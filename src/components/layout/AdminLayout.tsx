@@ -42,6 +42,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/admin/positivity-boosts", label: "Positivity Boost" },
       { href: "/admin/tune-your-brain/content", label: "Brain Builder" },
       { href: "/admin/questions", label: "Ask The Fixer" },
+      { href: "/admin/release-notes", label: "Release notes" },
     ],
   },
   {
