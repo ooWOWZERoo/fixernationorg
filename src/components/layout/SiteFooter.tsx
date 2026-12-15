@@ -13,6 +13,7 @@ const FOOTER_LINKS: Record<string, FooterLink[]> = {
     { href: "/morning-boost", label: "Morning Boost" },
     { href: "/resources", label: "Member Library" },
     { href: "/ask-the-fixer", label: "Ask The Fixer" },
+    { href: "/release-notes", label: "Release Notes" },
     { href: "https://fixernationeducation.com", label: "Explore Fixer Nation Education", external: true },
   ],
   Community: [
