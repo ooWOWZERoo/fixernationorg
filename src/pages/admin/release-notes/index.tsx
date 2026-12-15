@@ -83,7 +83,7 @@ const AdminReleaseNotesPage: NextPageWithLayout<Props> = ({ notes }) => {
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-sm text-slate-500">{note.publishedAt ? shortDate(note.publishedAt) : "—"}</td>
+                    <td className="px-4 py-3 text-sm text-slate-500">{note.publishedAt ? shortDate(note.publishedAt) : "Not published"}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-right">
                       <a
                         href={`/release-notes/${note.slug}`}

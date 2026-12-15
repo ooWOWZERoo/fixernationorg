@@ -310,7 +310,7 @@ export default async function globalTeardown() {
       run: async () =>
         (
           await db.releaseNote.deleteMany({
-            where: { createdAt: { gte: startedAt }, title: QA_NAME },
+            where: { createdAt: { gte: startedAt }, title: { startsWith: "QA e2e release note" } },
           })
         ).count,
     },

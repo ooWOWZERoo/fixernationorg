@@ -57,7 +57,7 @@ export const getServerSideProps: GetServerSideProps = async ({ res }) => {
     db.challenge.findMany({ where: { active: true }, select: { slug: true, updatedAt: true } }),
     db.growthPathway.findMany({ where: { active: true }, select: { slug: true, updatedAt: true } }),
     db.issueTopic.findMany({ where: { active: true }, select: { slug: true, updatedAt: true } }),
-    db.releaseNote.findMany({ where: { publishedAt: { not: null } }, select: { slug: true, updatedAt: true } }),
+    db.releaseNote.findMany({ where: { publishedAt: { not: null }, audience: { not: "ADMINS" } } , select: { slug: true, updatedAt: true } }),
   ]);
 
   const urls: UrlEntry[] = [

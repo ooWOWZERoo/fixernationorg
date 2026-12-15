@@ -3,9 +3,10 @@ import { signInAsTestAdmin, signInAsTestSuperAdmin } from "./helpers/auth";
 import { closeTestDb, deleteReleaseNotesBySlug, getReleaseNoteBySlug } from "./helpers/db";
 
 // Scoped spec: run on its own (npx playwright test tests/e2e/release-notes.spec.ts).
-// The publish step makes a QA note public on the live site for the few
-// seconds between publish and afterAll cleanup; global-teardown also sweeps
-// any QA-titled note this run created.
+// Banner behaviour is tested against a mocked /api/public/release-notes/latest,
+// so no QA note is ever published to the live site by default. The one real
+// publish test only runs with E2E_ALLOW_PUBLISH=1 (it briefly makes a QA note
+// public until afterAll deletes it; global-teardown also sweeps QA notes).
 const STAMP = Date.now();
 const TITLE = `QA e2e release note ${STAMP}`;
 const SLUG = `qa-e2e-release-note-${STAMP}`;
@@ -71,7 +72,46 @@ test("signed out: the draft is not on the index and its URL is a 404", async ({ 
   expect(res?.status()).toBe(404);
 });
 
-test("super admin publishes -> on index -> banner on / (dismiss persists) -> no banner on release notes, admin, or print", async ({ page }) => {
+const mockLatest = (page: Page, id: string) =>
+  page.route("**/api/public/release-notes/latest", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ id, slug: "qa-mock", publishedAt: new Date().toISOString() }),
+    })
+  );
+
+test("banner (mocked latest note): shows on /, dismiss persists, absent on release notes, admin, and print", async ({ page }) => {
+  test.setTimeout(60000);
+  await mockLatest(page, `qa-mock-${STAMP}`);
+
+  await page.goto("/release-notes");
+  await expect(page.getByRole("heading", { name: "Release notes", level: 1 })).toBeVisible();
+  await expect(banner(page)).toHaveCount(0);
+
+  await page.goto("/");
+  await expect(banner(page)).toBeVisible();
+  await expect(banner(page).getByText("New Features Are Released")).toBeVisible();
+  await expect(banner(page).getByRole("link", { name: "Read the release notes" })).toHaveAttribute("href", "/release-notes");
+
+  await page.emulateMedia({ media: "print" });
+  await expect(banner(page)).toBeHidden();
+  await page.emulateMedia({ media: "screen" });
+  await expect(banner(page)).toBeVisible();
+
+  await banner(page).getByRole("button", { name: "Dismiss this message" }).click();
+  await expect(banner(page)).toHaveCount(0);
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await expect(banner(page)).toHaveCount(0);
+
+  await signInAsTestAdmin(page);
+  await page.goto("/admin");
+  await expect(banner(page)).toHaveCount(0);
+});
+
+test("super admin publishes -> note is on the index (real publish; needs E2E_ALLOW_PUBLISH=1)", async ({ page }) => {
+  test.skip(!process.env.E2E_ALLOW_PUBLISH, "Skipped by default: publishing briefly exposes a QA note on the live site.");
   test.setTimeout(60000);
   expect(noteId).not.toBe("");
 
@@ -86,29 +126,4 @@ test("super admin publishes -> on index -> banner on / (dismiss persists) -> no 
   await expect(page.getByRole("link", { name: new RegExp(TITLE) })).toBeVisible();
   await page.goto("/release-notes?audience=members");
   await expect(page.getByRole("link", { name: new RegExp(TITLE) })).toBeVisible();
-  await expect(banner(page)).toHaveCount(0);
-
-  await page.goto("/");
-  await expect(banner(page)).toBeVisible();
-  await expect(banner(page).getByText("New Features Are Released")).toBeVisible();
-  await expect(banner(page).getByRole("link", { name: "Read the release notes" })).toHaveAttribute("href", "/release-notes");
-
-  await page.emulateMedia({ media: "print" });
-  await expect(banner(page)).toBeHidden();
-  await page.emulateMedia({ media: "screen" });
-  await expect(banner(page)).toBeVisible();
-
-  await page.goto("/admin");
-  await expect(banner(page)).toHaveCount(0);
-
-  await page.goto("/");
-  await expect(banner(page)).toBeVisible();
-  await banner(page).getByRole("button", { name: "Dismiss this message" }).click();
-  await expect(banner(page)).toHaveCount(0);
-
-  // Let the banner's own fetch settle after reload (it may be a browser-cache
-  // hit, so wait on network idle rather than a response event).
-  await page.reload();
-  await page.waitForLoadState("networkidle");
-  await expect(banner(page)).toHaveCount(0);
 });
