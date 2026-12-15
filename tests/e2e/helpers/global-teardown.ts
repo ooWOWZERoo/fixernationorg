@@ -305,6 +305,16 @@ export default async function globalTeardown() {
         ).count,
     },
     {
+      // Specs publish QA notes briefly; never let one linger on the public page or banner.
+      name: "releaseNotes",
+      run: async () =>
+        (
+          await db.releaseNote.deleteMany({
+            where: { createdAt: { gte: startedAt }, title: QA_NAME },
+          })
+        ).count,
+    },
+    {
       name: "mediaAssets",
       run: async () =>
         (

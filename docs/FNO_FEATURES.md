@@ -21,6 +21,8 @@ The app has two faces: the public/member-facing site (sections 1–6) and the ad
 - **Contact (`/contact`)** — contact form (name, email, subject, message) with honeypot spam protection.
 - **Legal** — Privacy (`/privacy`), Terms (`/terms`), Cookie Policy (`/cookie-policy`).
 - **Sitemap (`/sitemap.xml`)** — auto-generated, excludes gated/functional pages.
+- **Release notes (`/release-notes`, `/release-notes/[slug]`)** — published notes only, grouped by month, with an All / Members / Admins / Everyone filter. Each note has fixed plain-text sections (What's new, What changed, What we fixed, Good to know, Where to find it; empty ones hidden) and an optional link to a how-to video. Admins can open drafts with a "Draft preview" banner (noindex); everyone else gets a 404. Linked from the footer and listed in the sitemap.
+- **New-release banner** — thin navy bar above the header on public (SiteLayout) pages for 30 days after the newest note is published; dismissible per note (localStorage `fn_release_banner_dismissed`), hidden on `/release-notes`, admin pages, and in print. Decision logic in `src/lib/release-banner.ts` (unit test: `node --test tests/unit/release-banner.test.mjs`).
 
 ### 1.2 Member-gated content
 All three use the same pattern: a preview is public, the rest is blurred with a "Join Fixer Nation" gate for non-members.
@@ -144,6 +146,7 @@ Available once a user's role is `AMBASSADOR`.
 
 ### 7.5 Content management
 - **Blog (`/admin/blog`)**, **Morning Boost (`/admin/morning-boost`)**, **Resources (`/admin/resources`)** — standard content CRUD with images/video, draft/published state.
+- **Release notes (`/admin/release-notes`)** — ADMIN and SUPER_ADMIN create, edit, preview, and delete drafts; only SUPER_ADMIN can publish/unpublish (`POST /api/admin/release-notes/[id]/publish`) or change/delete a published note. Slug locks after first publish. Every create/update/delete/publish/unpublish writes an audit log entry (`release_note.*`). Seed drafts: `scripts/seed-release-note-drafts.js`.
 - **Pathways (`/admin/pathways`)** — multi-stage program builder.
 - **Challenges (`/admin/challenges`)** — multi-day program builder with per-day prompts and completion rewards.
 - **Issue Topics (`/admin/issue-topics`)** and **Focus Areas (`/admin/focus-areas`)** — configuration for the recommendation engine.

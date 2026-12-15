@@ -483,6 +483,16 @@ export async function createConsumerUser(email: string, password: string): Promi
   return row.id;
 }
 
+// ── Release notes ────────────────────────────────────────────────────────────
+
+export async function getReleaseNoteBySlug(slug: string): Promise<{ id: string; publishedAt: Date | null } | null> {
+  return client().releaseNote.findUnique({ where: { slug }, select: { id: true, publishedAt: true } });
+}
+
+export async function deleteReleaseNotesBySlug(slugs: string[]): Promise<void> {
+  await client().releaseNote.deleteMany({ where: { slug: { in: slugs } } });
+}
+
 export async function closeTestDb(): Promise<void> {
   if (prisma) {
     await prisma.$disconnect();
