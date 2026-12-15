@@ -2959,3 +2959,36 @@ model MailboxSendCounter {
 
   @@index([hourKey])
 }
+
+// ─── Release notes ───────────────────────────────────────────────────────────
+// Customer-facing change notes. publishedAt null = draft; set (by a
+// SUPER_ADMIN only) on publish, and it is both the note's date and the start
+// of the site banner's 30-day window. publishedById is kept after unpublish so
+// the slug stays locked once a note has ever been public.
+enum ReleaseNoteAudience {
+  MEMBERS
+  ADMINS
+  EVERYONE
+}
+
+model ReleaseNote {
+  id            String              @id @default(cuid())
+  slug          String              @unique
+  title         String
+  summary       String?             @db.Text
+  audience      ReleaseNoteAudience @default(EVERYONE)
+  whatsNew      String?             @db.Text
+  whatChanged   String?             @db.Text
+  whatWeFixed   String?             @db.Text
+  goodToKnow    String?             @db.Text
+  whereToFind   String?             @db.Text
+  videoKey      String?
+  publishedAt   DateTime?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  createdById   String?
+  publishedById String?
+
+  @@index([publishedAt])
+  @@index([audience])
+}
