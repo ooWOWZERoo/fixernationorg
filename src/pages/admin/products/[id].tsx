@@ -306,7 +306,16 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats }) =
 
       {/* Prices section */}
       <div className="mt-8">
-        <h2 className="mb-4 text-lg font-semibold text-slate-900">Prices</h2>
+        <h2 className="mb-1 text-lg font-semibold text-slate-900">
+          {product.type === "BOOK" ? "Prices on file" : "Prices"}
+        </h2>
+        <p className="mb-4 text-xs text-slate-400">
+          {product.type === "BOOK"
+            ? "Every price saved for this book. Add or change book prices in Formats below, one per paperback or hardcover; the manual form here is only for special cases."
+            : product.type === "MEMBERSHIP"
+              ? "The plans shown on the join page and at checkout: monthly, annual and free. Add each plan's price here."
+              : "The prices customers can pay for this product."}
+        </p>
 
         {product.prices.length > 0 ? (
           <div className="mb-4 overflow-hidden rounded-xl border border-slate-200 bg-white">
@@ -353,9 +362,17 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats }) =
           <p className="mb-4 text-sm text-slate-400">No prices configured yet.</p>
         )}
 
-        {/* Add price form */}
+        {/* Add price form. Books add prices through Formats below, so it starts collapsed there. */}
+        <details open={product.type !== "BOOK"} className="group">
+          {product.type === "BOOK" && (
+            <summary className="mb-3 cursor-pointer text-sm font-medium text-slate-500 hover:text-navy">
+              Add a price manually (special cases only)
+            </summary>
+          )}
         <form onSubmit={handleAddPrice} className="rounded-xl border border-slate-200 bg-white p-5">
-          <h3 className="mb-4 text-sm font-semibold text-slate-700">Add Price</h3>
+          <h3 className="mb-4 text-sm font-semibold text-slate-700">
+            {product.type === "MEMBERSHIP" ? "Add membership price" : "Add Price"}
+          </h3>
 
           {priceError && (
             <div className="mb-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{priceError}</div>
@@ -438,6 +455,7 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats }) =
             </button>
           </div>
         </form>
+        </details>
       </div>
 
       {product.type === "BOOK" && (

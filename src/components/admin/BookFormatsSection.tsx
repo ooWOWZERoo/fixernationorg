@@ -119,7 +119,7 @@ export function BookFormatsSection({ productId, prices, formats }: Props) {
     <div className="mt-8">
       <h2 className="mb-1 text-lg font-semibold text-slate-900">Formats</h2>
       <p className="mb-4 text-xs text-slate-400">
-        Paperback and hardcover can have a price here, an Amazon link, or both. Kindle goes to Amazon
+        This is where a book's prices are set: paperback and hardcover can each have a price here, an Amazon link, or both. Kindle goes to Amazon
         only, since there is no ebook delivery on this site. A format with neither one set stays off
         the book page.
       </p>

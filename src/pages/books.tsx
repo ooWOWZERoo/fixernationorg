@@ -110,7 +110,15 @@ const BooksPage: NextPageWithLayout<Props> = ({ books }) => {
                       {meta.tag}
                     </span>
                     <h3 className="text-sm font-extrabold leading-snug text-navy">{book.name}</h3>
-                    <p className="flex-1 text-sm leading-relaxed text-ink-soft">{book.description}</p>
+                    <div className="flex-1">
+                      <p className="line-clamp-4 text-sm leading-relaxed text-ink-soft">{book.description}</p>
+                      <Link
+                        href={`/books/${book.slug}`}
+                        className="mt-2 inline-block text-xs font-bold text-navy underline underline-offset-2 hover:text-amber-dark"
+                      >
+                        Read more
+                      </Link>
+                    </div>
 
                     {book.formats.length > 0 && (
                       <p className="text-xs font-semibold text-ink-soft">
