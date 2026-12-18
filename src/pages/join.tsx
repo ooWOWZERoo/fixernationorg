@@ -1,5 +1,6 @@
 import Head from "next/head";
 import Link from "next/link";
+import Image from "next/image";
 import { useState } from "react";
 import { useRouter } from "next/router";
 import type { GetServerSideProps } from "next";
@@ -21,6 +22,7 @@ interface ProductData {
   name: string;
   description: string | null;
   features: string[];
+  imageUrl: string | null;
   prices: PriceData[];
 }
 
@@ -138,6 +140,18 @@ const JoinPage: NextPageWithLayout<Props> = ({ freeWithBook, consumerMembership,
             {/* Free with Book card */}
             {freeWithBook && (
               <div className="relative rounded-2xl border-2 border-transparent bg-white p-8 shadow-[0_16px_34px_-22px_rgba(20,40,56,0.25)]">
+                {freeWithBook.imageUrl && (
+                  <div className="mb-5 flex h-36 items-center justify-center rounded-xl bg-cream-panel p-3">
+                    <Image
+                      src={freeWithBook.imageUrl}
+                      alt=""
+                      width={320}
+                      height={144}
+                      className="h-full w-auto max-w-full object-contain"
+                    />
+                  </div>
+                )}
+
                 <h3 className="text-lg font-extrabold text-navy">{freeWithBook.name}</h3>
                 <p className="mt-2 text-sm text-ink-soft">{freeWithBook.description}</p>
 
@@ -169,6 +183,18 @@ const JoinPage: NextPageWithLayout<Props> = ({ freeWithBook, consumerMembership,
                 <span className="absolute -top-3.5 right-6 rounded-full bg-amber px-4 py-1.5 text-xs font-extrabold uppercase tracking-wide text-navy-dark shadow-[0_10px_20px_-8px_rgba(242,169,60,0.6)]">
                   Most popular
                 </span>
+
+                {consumerMembership.imageUrl && (
+                  <div className="mb-5 flex h-36 items-center justify-center rounded-xl bg-cream-panel p-3">
+                    <Image
+                      src={consumerMembership.imageUrl}
+                      alt=""
+                      width={320}
+                      height={144}
+                      className="h-full w-auto max-w-full object-contain"
+                    />
+                  </div>
+                )}
 
                 <h3 className="text-lg font-extrabold text-navy">{consumerMembership.name}</h3>
                 <p className="mt-2 min-h-[2.5rem] text-sm text-ink-soft">{priceSub}</p>
@@ -308,6 +334,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
       name: true,
       description: true,
       features: true,
+      imageUrl: true,
       prices: {
         where: { active: true },
         select: { id: true, interval: true, amount: true, trialDays: true, stripePriceId: true },

@@ -304,31 +304,6 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats }) =
         </div>
       </form>
 
-      {/* Stripe sync */}
-      <div className="mt-6 rounded-xl border border-slate-200 bg-white p-5">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-900">Stripe</h2>
-            <p className="mt-0.5 text-xs text-slate-400">
-              Creates or updates the Stripe product and syncs any prices that haven't been pushed yet.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={handleStripeSync}
-            disabled={syncLoading}
-            className="shrink-0 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-navy hover:text-navy disabled:opacity-50 transition-colors"
-          >
-            {syncLoading ? "Syncing…" : "Sync to Stripe"}
-          </button>
-        </div>
-        {syncResult && (
-          <p className={`mt-3 text-xs font-medium ${syncResult.ok ? "text-green-700" : "text-red-600"}`}>
-            {syncResult.text}
-          </p>
-        )}
-      </div>
-
       {/* Prices section */}
       <div className="mt-8">
         <h2 className="mb-4 text-lg font-semibold text-slate-900">Prices</h2>
@@ -472,6 +447,31 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats }) =
           formats={bookFormats}
         />
       )}
+
+      {/* Stripe sync: last, because it pushes the prices and formats above */}
+      <div className="mt-8 rounded-xl border border-slate-200 bg-white p-5">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-900">Stripe</h2>
+            <p className="mt-0.5 text-xs text-slate-400">
+              Creates or updates the Stripe product and syncs any prices that haven't been pushed yet.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleStripeSync}
+            disabled={syncLoading}
+            className="shrink-0 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-navy hover:text-navy disabled:opacity-50 transition-colors"
+          >
+            {syncLoading ? "Syncing…" : "Sync to Stripe"}
+          </button>
+        </div>
+        {syncResult && (
+          <p className={`mt-3 text-xs font-medium ${syncResult.ok ? "text-green-700" : "text-red-600"}`}>
+            {syncResult.text}
+          </p>
+        )}
+      </div>
     </div>
   );
 };
