@@ -5,6 +5,7 @@ import { GetServerSideProps } from "next";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { ImageField } from "@/components/admin/ImageField";
 import type { NextPageWithLayout } from "@/types/next";
 
 const toSlug = (name: string) =>
@@ -163,18 +164,12 @@ const AdminProductsNew: NextPageWithLayout = () => {
           </div>
         )}
 
-        <div>
-          <label className="mb-1.5 block text-sm font-medium text-slate-700">
-            Image URL <span className="font-normal text-slate-400">(optional)</span>
-          </label>
-          <input
-            type="url"
-            value={form.imageUrl}
-            onChange={(e) => setForm((f) => ({ ...f, imageUrl: e.target.value }))}
-            placeholder="https://..."
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
-          />
-        </div>
+        <ImageField
+          label="Product image"
+          uploadEndpoint="/api/admin/media/upload"
+          value={form.imageUrl}
+          onChange={(url) => setForm((f) => ({ ...f, imageUrl: url }))}
+        />
 
         <div className="flex items-center gap-8">
           <div className="flex items-center gap-2">
