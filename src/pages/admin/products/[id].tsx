@@ -364,11 +364,15 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats }) =
 
         {/* Add price form. Books add prices through Formats below, so it starts collapsed there. */}
         <details open={product.type !== "BOOK"} className="group">
-          {product.type === "BOOK" && (
-            <summary className="mb-3 cursor-pointer text-sm font-medium text-slate-500 hover:text-navy">
-              Add a price manually (special cases only)
-            </summary>
-          )}
+          <summary
+            className={
+              product.type === "BOOK"
+                ? "mb-3 cursor-pointer text-sm font-medium text-slate-500 hover:text-navy"
+                : "sr-only"
+            }
+          >
+            {product.type === "BOOK" ? "Add a price manually (special cases only)" : "Add price"}
+          </summary>
         <form onSubmit={handleAddPrice} className="rounded-xl border border-slate-200 bg-white p-5">
           <h3 className="mb-4 text-sm font-semibold text-slate-700">
             {product.type === "MEMBERSHIP" ? "Add membership price" : "Add Price"}
