@@ -38,6 +38,11 @@ export function BookFormatsSection({ productId, prices, formats }: Props) {
   const attachedPriceIds = new Set(formats.map((f) => f.priceId).filter(Boolean) as string[]);
   const oneTimePrices = prices.filter((p) => p.interval === "ONE_TIME" && p.active);
   const unattached = oneTimePrices.filter((p) => !attachedPriceIds.has(p.id));
+  const attachedAmounts = new Set(
+    oneTimePrices.filter((p) => attachedPriceIds.has(p.id)).map((p) => p.amount)
+  );
+  const duplicates = unattached.filter((p) => attachedAmounts.has(p.amount));
+  const allDuplicates = unattached.length > 0 && duplicates.length === unattached.length;
 
   const priceById = (id: string | null) => (id ? prices.find((p) => p.id === id) ?? null : null);
 
@@ -130,7 +135,9 @@ export function BookFormatsSection({ productId, prices, formats }: Props) {
 
       {unattached.length > 0 && (
         <div className="mb-3 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          {unattached.length === 1
+          {allDuplicates
+            ? `${unattached.length === 1 ? "A second one-time price" : `${unattached.length} more one-time prices`} for ${unattached.map((p) => fmt(p.amount)).join(", ")} ${unattached.length === 1 ? "is" : "are"} on file but not used. The book page is not affected, because a format already uses a price with the same amount. To tidy up, turn the extra one off under Prices on file above.`
+            : unattached.length === 1
             ? `The one-time price ${fmt(unattached[0].amount)} is not attached to a format yet, so the book page shows no buy button for it. Attach it below.`
             : `${unattached.length} one-time prices are not attached to a format yet, so the book page shows no buy button for them. Attach them below.`}
         </div>

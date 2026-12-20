@@ -175,6 +175,21 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats, med
     }
   };
 
+  const handleTogglePrice = async (priceId: string, active: boolean) => {
+    if (!active && !confirm("Turn this price off? It stays on file for past orders but can't be used for new ones.")) return;
+    const res = await fetch(`/api/admin/products/${product.id}/prices?priceId=${priceId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ active }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      alert(data.error ?? "Could not update the price.");
+      return;
+    }
+    router.reload();
+  };
+
   const handleRemovePrice = async (priceId: string) => {
     if (!confirm("Remove this price?")) return;
     await fetch(`/api/admin/products/${product.id}/prices?priceId=${priceId}`, {
@@ -330,7 +345,7 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats, med
                   <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Amount</th>
                   <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Role</th>
                   <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Active</th>
-                  <th className="px-4 py-2.5 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">Remove</th>
+                  <th className="px-4 py-2.5 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -342,6 +357,9 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats, med
                     </td>
                     <td className="px-4 py-2.5 text-sm text-slate-700">
                       {price.amount === 0 ? "Free" : `$${(price.amount / 100).toFixed(2)}`}
+                      {product.type === "BOOK" && price.active && !bookFormats.some((f) => f.priceId === price.id) && (
+                        <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Not used by a format</span>
+                      )}
                     </td>
                     <td className="px-4 py-2.5 text-sm text-slate-700">{price.membershipRole ?? "—"}</td>
                     <td className="px-4 py-2.5">
@@ -350,6 +368,12 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats, med
                       </span>
                     </td>
                     <td className="px-4 py-2.5 text-right">
+                      <button
+                        onClick={() => handleTogglePrice(price.id, !price.active)}
+                        className="mr-4 text-sm font-medium text-slate-500 hover:text-navy"
+                      >
+                        {price.active ? "Turn off" : "Turn on"}
+                      </button>
                       <button
                         onClick={() => handleRemovePrice(price.id)}
                         className="text-sm font-medium text-red-500 hover:text-red-700"

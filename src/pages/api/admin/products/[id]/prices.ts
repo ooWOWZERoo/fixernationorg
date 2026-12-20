@@ -36,6 +36,27 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(201).json(price);
   }
 
+  // Switch a price on or off without deleting it (prices with orders can't be deleted).
+  if (req.method === "PATCH") {
+    const priceId = req.query.priceId as string;
+    const parsed = z.object({ active: z.boolean() }).safeParse(req.body);
+    if (!priceId || !parsed.success) return res.status(400).json({ error: "priceId and active are required" });
+    if (!parsed.data.active) {
+      const inUse = await (db as never as {
+        bookFormat: { findFirst: (a: unknown) => Promise<unknown> };
+      }).bookFormat.findFirst({ where: { priceId } });
+      if (inUse) {
+        return res.status(409).json({ error: "This price is attached to a book format. Detach it in Formats first." });
+      }
+    }
+    const result = await db.price.updateMany({
+      where: { id: priceId, productId: id },
+      data: { active: parsed.data.active },
+    });
+    if (result.count === 0) return res.status(404).json({ error: "Price not found" });
+    return res.status(200).json({ ok: true });
+  }
+
   if (req.method === "DELETE") {
     const priceId = req.query.priceId as string;
     if (!priceId) return res.status(400).json({ error: "priceId required" });
@@ -47,6 +68,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
   }
 
-  res.setHeader("Allow", "POST, DELETE");
+  res.setHeader("Allow", "POST, PATCH, DELETE");
   return res.status(405).json({ error: "Method not allowed" });
 }
