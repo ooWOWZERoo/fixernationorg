@@ -87,7 +87,7 @@ const EventsPage: NextPageWithLayout<Props> = ({ upcoming, past }) => {
         <title>Events — Fixer Nation</title>
         <meta name="description" content="Upcoming Fixer Nation workshops, meetups, and community events." />
       </Head>
-      <main className="mx-auto max-w-5xl px-6 py-12 lg:px-8">
+      <main className="mx-auto max-w-5xl xl:max-w-6xl 2xl:max-w-7xl px-4 sm:px-6 py-12 lg:px-8 xl:px-10">
         <div className="mb-10">
           <p className="mb-2 text-sm font-bold uppercase tracking-widest text-amber-dark">Events</p>
           <h1 className="mb-3 text-3xl font-extrabold text-navy">What&apos;s coming up</h1>

@@ -53,7 +53,7 @@ const NewProviderCampaignPage: NextPageWithLayout = () => {
         <title>New campaign — Fixer Nation</title>
       </Head>
 
-      <section className="px-6 py-14 lg:px-8">
+      <section className="px-4 sm:px-6 py-10 sm:py-12 lg:py-14 lg:px-8 xl:px-10">
         <div className="mx-auto max-w-2xl">
 
           <div className="mb-2 flex flex-wrap items-center gap-3">

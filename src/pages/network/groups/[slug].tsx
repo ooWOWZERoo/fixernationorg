@@ -170,7 +170,7 @@ const GroupPage: NextPageWithLayout<Props> = ({
         </div>
       </div>
 
-      <section className="px-6 py-10 lg:px-8">
+      <section className="px-4 sm:px-6 py-10 lg:px-8 xl:px-10">
         <div className="mx-auto max-w-2xl space-y-4">
           {!canSee ? (
             <div className="rounded-2xl border border-navy/10 bg-white p-10 text-center">

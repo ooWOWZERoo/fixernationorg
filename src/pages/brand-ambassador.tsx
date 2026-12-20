@@ -46,8 +46,8 @@ const BrandAmbassadorPage: NextPageWithLayout = () => {
 
       <main>
         {/* Hero */}
-        <section className="bg-navy px-6 py-20 text-white lg:px-8">
-          <div className="mx-auto max-w-3xl text-center">
+        <section className="bg-navy px-4 sm:px-6 py-12 sm:py-16 lg:py-20 text-white lg:px-8 xl:px-10">
+          <div className="mx-auto max-w-3xl md:max-w-4xl text-center">
             <p className="mb-3 text-sm font-bold uppercase tracking-widest text-amber">
               Brand Ambassadors
             </p>
@@ -77,8 +77,8 @@ const BrandAmbassadorPage: NextPageWithLayout = () => {
         </section>
 
         {/* Benefits */}
-        <section className="bg-white px-6 py-16 lg:px-8">
-          <div className="mx-auto max-w-4xl">
+        <section className="bg-white px-4 sm:px-6 py-10 sm:py-14 lg:py-16 lg:px-8 xl:px-10">
+          <div className="mx-auto max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
             <h2 className="mb-10 text-center text-2xl font-extrabold text-navy">
               What ambassadors get
             </h2>
@@ -98,7 +98,7 @@ const BrandAmbassadorPage: NextPageWithLayout = () => {
         </section>
 
         {/* Territory info */}
-        <section className="bg-slate-50 px-6 py-16 lg:px-8">
+        <section className="bg-slate-50 px-4 sm:px-6 py-10 sm:py-14 lg:py-16 lg:px-8 xl:px-10">
           <div className="mx-auto max-w-2xl">
             <h2 className="mb-5 text-center text-2xl font-extrabold text-navy">
               How territories work
@@ -123,7 +123,7 @@ const BrandAmbassadorPage: NextPageWithLayout = () => {
         </section>
 
         {/* Eligibility */}
-        <section className="bg-white px-6 py-16 lg:px-8">
+        <section className="bg-white px-4 sm:px-6 py-10 sm:py-14 lg:py-16 lg:px-8 xl:px-10">
           <div className="mx-auto max-w-2xl text-center">
             <h2 className="mb-5 text-2xl font-extrabold text-navy">What we look for</h2>
             <p className="text-base leading-relaxed text-ink-soft">
@@ -136,7 +136,7 @@ const BrandAmbassadorPage: NextPageWithLayout = () => {
         </section>
 
         {/* How it works */}
-        <section className="bg-slate-50 px-6 py-16 lg:px-8">
+        <section className="bg-slate-50 px-4 sm:px-6 py-10 sm:py-14 lg:py-16 lg:px-8 xl:px-10">
           <div className="mx-auto max-w-2xl">
             <h2 className="mb-10 text-center text-2xl font-extrabold text-navy">
               How it works
@@ -155,7 +155,7 @@ const BrandAmbassadorPage: NextPageWithLayout = () => {
         </section>
 
         {/* CTA */}
-        <section className="bg-amber/10 px-6 py-16 lg:px-8">
+        <section className="bg-amber/10 px-4 sm:px-6 py-10 sm:py-14 lg:py-16 lg:px-8 xl:px-10">
           <div className="mx-auto max-w-xl text-center">
             <h2 className="mb-3 text-2xl font-extrabold text-navy">Ready to apply?</h2>
             <p className="mb-7 text-base text-ink-soft">

@@ -145,8 +145,8 @@ const TuneYourBrainHubPage: NextPageWithLayout<Props> = ({ hasTimezone, earnedBa
         <title>Brain Builder — Fixer Nation</title>
       </Head>
       <TimezoneCapture hasTimezone={hasTimezone} />
-      <section className="px-6 py-8 lg:px-8">
-        <div className="mx-auto max-w-3xl">
+      <section className="px-4 sm:px-6 py-8 lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-3xl md:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
           <AccountNav />
 
           <div className="mb-2 flex items-center gap-2">

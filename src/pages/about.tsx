@@ -39,8 +39,8 @@ const AboutPage: NextPageWithLayout = () => {
       </Head>
 
       {/* Hero */}
-      <section className="px-6 pb-10 pt-16 lg:px-8">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-14 lg:grid-cols-[0.9fr_1.1fr]">
+      <section className="px-4 sm:px-6 pb-10 pt-16 lg:px-8 xl:px-10">
+        <div className="mx-auto grid max-w-6xl xl:max-w-7xl 2xl:max-w-[88rem] grid-cols-1 items-center gap-14 lg:grid-cols-[0.9fr_1.1fr]">
           {/* Photo */}
           <div className="overflow-hidden rounded-[20px] shadow-[0_20px_45px_-20px_rgba(20,40,56,0.3)]" style={{ aspectRatio: "3/3.6" }}>
             <Image
@@ -97,7 +97,7 @@ const AboutPage: NextPageWithLayout = () => {
       </section>
 
       {/* Story */}
-      <section className="px-6 py-16 lg:px-8">
+      <section className="px-4 sm:px-6 py-10 sm:py-14 lg:py-16 lg:px-8 xl:px-10">
         <div className="mx-auto max-w-[760px] text-base leading-relaxed text-ink">
           <p className="mb-5">
             Anthony J. Placito is dedicated to helping individuals overcome obstacles, build confidence, and make smarter decisions. With a passion for personal growth and resilience, he shares powerful insights through his books: <em>Your Past Doesn't Define You</em>, <em>Kill the Bully</em>, <em>Think with 5 Brains Then Make Up Your Mind</em>, and <em>How to Lie and Get Away with It Every Time</em>.
@@ -117,8 +117,8 @@ const AboutPage: NextPageWithLayout = () => {
       </section>
 
       {/* Books */}
-      <section className="bg-cream-panel px-6 py-16 lg:px-8">
-        <div className="mx-auto max-w-6xl">
+      <section className="bg-cream-panel px-4 sm:px-6 py-10 sm:py-14 lg:py-16 lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-6xl xl:max-w-7xl 2xl:max-w-[88rem]">
           <div className="mb-10 text-center">
             <span className="eyebrow">The Books</span>
             <h2 className="mt-3 text-3xl font-extrabold text-navy">Four Titles, One Philosophy</h2>
@@ -145,8 +145,8 @@ const AboutPage: NextPageWithLayout = () => {
       </section>
 
       {/* CTA */}
-      <section className="bg-amber px-6 py-16 text-center lg:px-8">
-        <div className="mx-auto max-w-6xl">
+      <section className="bg-amber px-4 sm:px-6 py-10 sm:py-14 lg:py-16 text-center lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-6xl xl:max-w-7xl 2xl:max-w-[88rem]">
           <span className="eyebrow" style={{ background: "rgba(20,40,56,0.1)", color: "#142838" }}>
             Join Fixer Nation
           </span>

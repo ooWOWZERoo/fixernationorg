@@ -50,8 +50,8 @@ const ResourcePage: NextPageWithLayout<Props> = ({ resource }) => {
       </div>
 
       {/* Header */}
-      <section className="px-6 pt-8 pb-4 lg:px-8">
-        <div className="mx-auto max-w-3xl">
+      <section className="px-4 sm:px-6 pt-8 pb-4 lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-3xl md:max-w-4xl">
           {resource.type && (
             <span className="mb-3 inline-block text-xs font-extrabold uppercase tracking-wider text-amber-dark">
               {resource.type}
@@ -90,8 +90,8 @@ const ResourcePage: NextPageWithLayout<Props> = ({ resource }) => {
       )}
 
       {/* Body */}
-      <section className="px-6 pb-20 pt-4 lg:px-8">
-        <div className="mx-auto max-w-3xl">
+      <section className="px-4 sm:px-6 pb-20 pt-4 lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-3xl md:max-w-4xl">
           {resource.body.split("\n\n").map((paragraph, i) => (
             <p key={i} className="mb-5 text-base leading-relaxed text-ink">{paragraph}</p>
           ))}
@@ -112,7 +112,7 @@ const ResourcePage: NextPageWithLayout<Props> = ({ resource }) => {
       </section>
 
       {/* CTA band */}
-      <section className="bg-navy px-6 py-20 text-center lg:px-8">
+      <section className="bg-navy px-4 sm:px-6 py-12 sm:py-16 lg:py-20 text-center lg:px-8 xl:px-10">
         <div className="mx-auto max-w-xl">
           <span className="eyebrow" style={{ background: "rgba(255,255,255,0.12)", color: "#F2D9AE" }}>
             Member Library

@@ -75,8 +75,8 @@ const BlogPostPage: NextPageWithLayout<Props> = ({ post, gated, bodyHtml, previe
       </div>
 
       {/* Hero */}
-      <section className="px-6 pt-8 pb-4 lg:px-8">
-        <div className="mx-auto max-w-3xl">
+      <section className="px-4 sm:px-6 pt-8 pb-4 lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-3xl md:max-w-4xl">
           {post.category && (
             <span className="mb-3 inline-block text-xs font-extrabold uppercase tracking-wider text-amber-dark">
               {post.category}
@@ -115,8 +115,8 @@ const BlogPostPage: NextPageWithLayout<Props> = ({ post, gated, bodyHtml, previe
 
       {/* Body or gate */}
       {gated ? (
-        <section className="px-6 pb-20 pt-4 lg:px-8">
-          <div className="mx-auto max-w-3xl">
+        <section className="px-4 sm:px-6 pb-20 pt-4 lg:px-8 xl:px-10">
+          <div className="mx-auto max-w-3xl md:max-w-4xl">
             {/* Blurred preview of opening paragraph */}
             {post.body && (
               <div className="relative mb-6 overflow-hidden rounded-xl">
@@ -155,8 +155,8 @@ const BlogPostPage: NextPageWithLayout<Props> = ({ post, gated, bodyHtml, previe
         </section>
       ) : (
         <>
-          <section className="px-6 pb-20 pt-4 lg:px-8">
-            <div className="mx-auto max-w-3xl">
+          <section className="px-4 sm:px-6 pb-20 pt-4 lg:px-8 xl:px-10">
+            <div className="mx-auto max-w-3xl md:max-w-4xl">
               {bodyHtml !== null ? (
                 <div className="blog-content" dangerouslySetInnerHTML={{ __html: bodyHtml }} />
               ) : (
@@ -172,7 +172,7 @@ const BlogPostPage: NextPageWithLayout<Props> = ({ post, gated, bodyHtml, previe
           </section>
 
           {/* CTA band */}
-          <section className="bg-navy px-6 py-20 text-center lg:px-8">
+          <section className="bg-navy px-4 sm:px-6 py-12 sm:py-16 lg:py-20 text-center lg:px-8 xl:px-10">
             <div className="mx-auto max-w-xl">
               <span
                 className="eyebrow"

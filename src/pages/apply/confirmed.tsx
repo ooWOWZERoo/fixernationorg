@@ -27,7 +27,7 @@ const ConfirmedPage: NextPageWithLayout = () => {
         <Head>
           <title>Email confirmed — Fixer Nation</title>
         </Head>
-        <section className="min-h-[60vh] px-6 py-24 text-center lg:px-8">
+        <section className="min-h-[60vh] px-4 sm:px-6 py-14 sm:py-20 lg:py-24 text-center lg:px-8 xl:px-10">
           <div className="mx-auto max-w-md">
             <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-green-100">
               <svg className="h-8 w-8 text-green-600" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
@@ -63,7 +63,7 @@ const ConfirmedPage: NextPageWithLayout = () => {
         <Head>
           <title>Verification link expired — Fixer Nation</title>
         </Head>
-        <section className="min-h-[60vh] px-6 py-24 text-center lg:px-8">
+        <section className="min-h-[60vh] px-4 sm:px-6 py-14 sm:py-20 lg:py-24 text-center lg:px-8 xl:px-10">
           <div className="mx-auto max-w-md">
             <h1 className="text-3xl font-extrabold text-navy">That link didn't work.</h1>
             <p className="mt-4 text-base leading-relaxed text-ink-soft">
@@ -87,7 +87,7 @@ const ConfirmedPage: NextPageWithLayout = () => {
         <title>Application received — Fixer Nation</title>
         <meta name="description" content="Your Fixer Nation application has been received." />
       </Head>
-      <section className="min-h-[60vh] px-6 py-24 text-center lg:px-8">
+      <section className="min-h-[60vh] px-4 sm:px-6 py-14 sm:py-20 lg:py-24 text-center lg:px-8 xl:px-10">
         <div className="mx-auto max-w-md">
           <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-navy/10">
             <svg className="h-8 w-8 text-navy" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">

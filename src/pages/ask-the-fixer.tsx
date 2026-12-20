@@ -71,8 +71,8 @@ const AskTheFixerPage: NextPageWithLayout = () => {
       </Head>
 
       {/* Hero */}
-      <section className="px-6 pb-4 pt-16 lg:px-8">
-        <div className="mx-auto max-w-3xl">
+      <section className="px-4 sm:px-6 pb-4 pt-16 lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-3xl md:max-w-4xl">
           <span className="eyebrow">Member Support</span>
           <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-navy lg:text-5xl">
             Ask The Fixer
@@ -84,8 +84,8 @@ const AskTheFixerPage: NextPageWithLayout = () => {
       </section>
 
       {/* Form panel */}
-      <section className="bg-cream-panel px-6 py-16 lg:px-8">
-        <div className="mx-auto grid max-w-5xl gap-12 lg:grid-cols-2 lg:items-start">
+      <section className="bg-cream-panel px-4 sm:px-6 py-10 sm:py-14 lg:py-16 lg:px-8 xl:px-10">
+        <div className="mx-auto grid max-w-5xl xl:max-w-6xl 2xl:max-w-7xl gap-12 lg:grid-cols-2 lg:items-start">
           <div>
             <h2 className="text-2xl font-extrabold text-navy">Send your question</h2>
             <p className="mt-4 text-[15px] leading-relaxed text-ink">
@@ -222,8 +222,8 @@ const AskTheFixerPage: NextPageWithLayout = () => {
       </section>
 
       {/* How it works */}
-      <section className="px-6 py-20 lg:px-8">
-        <div className="mx-auto max-w-5xl">
+      <section className="px-4 sm:px-6 py-12 sm:py-16 lg:py-20 lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-5xl xl:max-w-6xl 2xl:max-w-7xl">
           <div className="mb-10 text-center">
             <span className="eyebrow">How It Works</span>
             <h2 className="mt-4 text-3xl font-extrabold text-navy">
@@ -249,7 +249,7 @@ const AskTheFixerPage: NextPageWithLayout = () => {
       </section>
 
       {/* CTA band */}
-      <section className="bg-navy px-6 py-20 text-center lg:px-8">
+      <section className="bg-navy px-4 sm:px-6 py-12 sm:py-16 lg:py-20 text-center lg:px-8 xl:px-10">
         <div className="mx-auto max-w-xl">
           <span
             className="eyebrow"

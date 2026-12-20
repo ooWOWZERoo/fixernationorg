@@ -41,7 +41,7 @@ export function SiteFooter() {
 
   return (
     <footer className="bg-navy-dark text-white/75">
-      <div className="mx-auto max-w-6xl px-6 py-14 lg:px-8">
+      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8 xl:max-w-7xl xl:px-10 2xl:max-w-[88rem]">
         <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:grid-cols-7">
 
           {/* Brand column — wider, visually separated from nav links */}

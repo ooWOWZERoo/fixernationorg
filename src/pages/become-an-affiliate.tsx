@@ -411,7 +411,7 @@ const BecomeAnAffiliatePage: NextPageWithLayout<Props> = ({ prefillEmail, prefil
         <meta name="description" content="Share Fixer Nation with your network and earn a commission on everyone who joins through your link. You don't need a business or a service listing." />
       </Head>
 
-      <section className="px-6 pb-10 pt-20 text-center lg:px-8">
+      <section className="px-4 sm:px-6 pb-10 pt-20 text-center lg:px-8 xl:px-10">
         <div className="mx-auto max-w-2xl">
           <span className="eyebrow">Affiliates</span>
           <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-navy lg:text-5xl">
@@ -424,8 +424,8 @@ const BecomeAnAffiliatePage: NextPageWithLayout<Props> = ({ prefillEmail, prefil
         </div>
       </section>
 
-      <section className="px-6 pb-14 lg:px-8">
-        <div className="mx-auto max-w-4xl">
+      <section className="px-4 sm:px-6 pb-14 lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             {BENEFITS.map((b) => (
               <div key={b.label} className="rounded-2xl border border-navy/10 bg-white p-6 shadow-[0_10px_26px_-20px_rgba(20,40,56,0.25)]">
@@ -438,8 +438,8 @@ const BecomeAnAffiliatePage: NextPageWithLayout<Props> = ({ prefillEmail, prefil
         </div>
       </section>
 
-      <section className="bg-cream-panel px-6 py-14 lg:px-8">
-        <div className="mx-auto max-w-3xl">
+      <section className="bg-cream-panel px-4 sm:px-6 py-10 sm:py-12 lg:py-14 lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-3xl md:max-w-4xl">
           <h2 className="text-center text-2xl font-extrabold text-navy">How it works</h2>
           <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-3">
             {HOW_IT_WORKS.map((s, i) => (
@@ -455,7 +455,7 @@ const BecomeAnAffiliatePage: NextPageWithLayout<Props> = ({ prefillEmail, prefil
         </div>
       </section>
 
-      <section className="px-6 py-14 lg:px-8">
+      <section className="px-4 sm:px-6 py-10 sm:py-12 lg:py-14 lg:px-8 xl:px-10">
         <div ref={formSectionRef} className="mx-auto max-w-xl">
           {/* Progress */}
           <div className="mb-8">
@@ -522,7 +522,7 @@ const BecomeAnAffiliatePage: NextPageWithLayout<Props> = ({ prefillEmail, prefil
         </div>
       </section>
 
-      <section className="bg-navy px-6 py-14 text-center lg:px-8">
+      <section className="bg-navy px-4 sm:px-6 py-10 sm:py-12 lg:py-14 text-center lg:px-8 xl:px-10">
         <div className="mx-auto max-w-xl">
           <h2 className="text-2xl font-extrabold text-white">Looking for something bigger?</h2>
           <p className="mt-3 text-sm text-white/75">Ambassadors represent Fixer Nation in their own community and hold a territory. Providers list the services they actually sell. Both come with affiliate commissions built in.</p>

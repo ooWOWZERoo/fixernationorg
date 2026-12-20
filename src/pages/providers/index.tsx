@@ -63,8 +63,8 @@ const ProvidersPage: NextPageWithLayout<Props> = ({ providers, categories }) => 
         />
       </Head>
 
-      <section className="px-6 py-16 lg:px-8">
-        <div className="mx-auto max-w-5xl">
+      <section className="px-4 sm:px-6 py-10 sm:py-14 lg:py-16 lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-5xl xl:max-w-6xl 2xl:max-w-7xl">
 
           {/* Header */}
           <div className="mb-10">

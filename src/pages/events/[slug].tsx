@@ -88,7 +88,7 @@ const EventPage: NextPageWithLayout<Props> = ({ event, myRsvp: initialRsvp, isSi
         {event.description && <meta name="description" content={event.description} />}
       </Head>
 
-      <main className="mx-auto max-w-3xl px-6 py-10 lg:px-8">
+      <main className="mx-auto max-w-3xl md:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl px-4 sm:px-6 py-10 lg:px-8 xl:px-10">
         <Link href="/events" className="text-sm font-semibold text-ink-soft no-underline hover:text-navy">
           ← All events
         </Link>

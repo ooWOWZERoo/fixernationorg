@@ -47,7 +47,7 @@ const ProvidersPage: NextPageWithLayout<Props> = ({ providers }) => {
           content="Browse vetted service providers in the Fixer Nation community."
         />
       </Head>
-      <main className="mx-auto max-w-5xl px-6 py-12 lg:px-8">
+      <main className="mx-auto max-w-5xl xl:max-w-6xl 2xl:max-w-7xl px-4 sm:px-6 py-12 lg:px-8 xl:px-10">
         <div className="mb-8">
           <p className="mb-2 text-sm font-bold uppercase tracking-widest text-amber-dark">
             Service Providers

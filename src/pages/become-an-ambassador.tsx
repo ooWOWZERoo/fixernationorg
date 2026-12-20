@@ -418,7 +418,7 @@ const BecomeAnAmbassadorPage: NextPageWithLayout<Props> = ({ prefillEmail, prefi
         <meta name="description" content="Become a Fixer Nation Brand Ambassador. Share the mission, grow the community, and earn rewards for every member you bring in." />
       </Head>
 
-      <section className="px-6 pb-10 pt-20 text-center lg:px-8">
+      <section className="px-4 sm:px-6 pb-10 pt-20 text-center lg:px-8 xl:px-10">
         <div className="mx-auto max-w-2xl">
           <span className="eyebrow">Brand Ambassadors</span>
           <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-navy lg:text-5xl">
@@ -430,7 +430,7 @@ const BecomeAnAmbassadorPage: NextPageWithLayout<Props> = ({ prefillEmail, prefi
         </div>
       </section>
 
-      <section className="px-6 py-14 lg:px-8">
+      <section className="px-4 sm:px-6 py-10 sm:py-12 lg:py-14 lg:px-8 xl:px-10">
         <div ref={formSectionRef} className="mx-auto max-w-xl">
           {/* Progress */}
           <div className="mb-8">
@@ -497,7 +497,7 @@ const BecomeAnAmbassadorPage: NextPageWithLayout<Props> = ({ prefillEmail, prefi
         </div>
       </section>
 
-      <section className="bg-navy px-6 py-14 text-center lg:px-8">
+      <section className="bg-navy px-4 sm:px-6 py-10 sm:py-12 lg:py-14 text-center lg:px-8 xl:px-10">
         <div className="mx-auto max-w-xl">
           <h2 className="text-2xl font-extrabold text-white">Want to be a service provider instead?</h2>
           <p className="mt-3 text-sm text-white/75">If you offer services to the people Fixer Nation serves, we have a provider program for that.</p>

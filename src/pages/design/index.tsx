@@ -110,7 +110,7 @@ export default function DesignPage() {
           </div>
         </header>
 
-        <div className="max-w-5xl mx-auto flex gap-8 px-6 py-10">
+        <div className="max-w-5xl xl:max-w-6xl 2xl:max-w-7xl mx-auto flex gap-8 px-4 sm:px-6 py-10">
           {/* Sidebar */}
           <nav className="hidden lg:flex flex-col gap-0.5 w-44 shrink-0 self-start sticky top-20">
             {[

@@ -53,8 +53,8 @@ const ReleaseNotesPage: NextPageWithLayout<Props> = ({ notes, audience }) => {
         <meta name="description" content="What we've changed on Fixer Nation, with the newest changes at the top." />
       </Head>
 
-      <section className="px-6 pb-6 pt-12 lg:px-8">
-        <div className="mx-auto max-w-3xl">
+      <section className="px-4 sm:px-6 pb-6 pt-12 lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-3xl md:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
           <h1 className="text-3xl font-extrabold text-navy lg:text-4xl">Release notes</h1>
           <p className="mt-3 text-base leading-relaxed text-ink-soft">
             A running list of what we&apos;ve changed on Fixer Nation, with the newest changes at the top.
@@ -81,8 +81,8 @@ const ReleaseNotesPage: NextPageWithLayout<Props> = ({ notes, audience }) => {
         </div>
       </section>
 
-      <section className="px-6 pb-20 lg:px-8">
-        <div className="mx-auto max-w-3xl">
+      <section className="px-4 sm:px-6 pb-20 lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-3xl md:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
           {notes.length === 0 ? (
             <div className="rounded-2xl border border-navy/10 bg-white p-10 text-center">
               {audience ? (

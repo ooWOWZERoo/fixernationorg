@@ -146,15 +146,15 @@ const HomePage: NextPageWithLayout<Props> = ({ positivityBoost }) => {
       </section>
 
       {/* 1.5 Daily Positivity Boost */}
-      <section className="px-6 py-16 lg:px-8">
-        <div className="mx-auto max-w-6xl">
+      <section className="px-4 sm:px-6 py-10 sm:py-14 lg:py-16 lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-6xl xl:max-w-7xl 2xl:max-w-[88rem]">
           <DailyPositivityBoost {...positivityBoost} />
         </div>
       </section>
 
       {/* 2. Social media contrast */}
-      <section className="px-6 py-24 lg:px-8">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 lg:grid-cols-2">
+      <section className="px-4 sm:px-6 py-14 sm:py-20 lg:py-24 lg:px-8 xl:px-10">
+        <div className="mx-auto grid max-w-6xl xl:max-w-7xl 2xl:max-w-[88rem] grid-cols-1 items-center gap-12 lg:grid-cols-2">
           <div className="overflow-hidden rounded-xl shadow-[0_4px_32px_-4px_rgba(31,58,84,0.10)]">
             <Image
               src="/images/community.jpg"
@@ -176,8 +176,8 @@ const HomePage: NextPageWithLayout<Props> = ({ positivityBoost }) => {
       </section>
 
       {/* 3. Anthony + philosophy */}
-      <section className="bg-navy px-6 py-20 lg:px-8">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 lg:grid-cols-2">
+      <section className="bg-navy px-4 sm:px-6 py-12 sm:py-16 lg:py-20 lg:px-8 xl:px-10">
+        <div className="mx-auto grid max-w-6xl xl:max-w-7xl 2xl:max-w-[88rem] grid-cols-1 items-center gap-12 lg:grid-cols-2">
           <Image
             src="/images/anthony.png"
             alt="Anthony J. Placito"
@@ -203,8 +203,8 @@ const HomePage: NextPageWithLayout<Props> = ({ positivityBoost }) => {
       </section>
 
       {/* 4. Benefits */}
-      <section className="bg-cream-panel px-6 py-28 lg:px-8">
-        <div className="mx-auto max-w-6xl">
+      <section className="bg-cream-panel px-4 sm:px-6 py-16 sm:py-24 lg:py-28 lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-6xl xl:max-w-7xl 2xl:max-w-[88rem]">
           <div className="mx-auto mb-12 max-w-xl text-center">
             <h2 className="text-3xl font-extrabold text-navy">
               What changes for members
@@ -228,8 +228,8 @@ const HomePage: NextPageWithLayout<Props> = ({ positivityBoost }) => {
       </section>
 
       {/* 5. What's Inside */}
-      <section className="px-6 py-24 lg:px-8">
-        <div className="mx-auto max-w-6xl">
+      <section className="px-4 sm:px-6 py-14 sm:py-20 lg:py-24 lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-6xl xl:max-w-7xl 2xl:max-w-[88rem]">
           <div className="mx-auto mb-12 max-w-xl text-center">
             <h2 className="text-3xl font-extrabold text-navy">
               What you get with a Fixer Nation membership
@@ -254,8 +254,8 @@ const HomePage: NextPageWithLayout<Props> = ({ positivityBoost }) => {
       </section>
 
       {/* 5b. Tune Your Brain promo — member-benefit marketing copy only, no live game or auth-gated content */}
-      <section className="px-6 py-20 lg:px-8">
-        <div className="mx-auto max-w-4xl overflow-hidden rounded-xl bg-white p-8 shadow-[0_4px_32px_-4px_rgba(31,58,84,0.09)] sm:p-12">
+      <section className="px-4 sm:px-6 py-12 sm:py-16 lg:py-20 lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-4xl xl:max-w-5xl 2xl:max-w-6xl overflow-hidden rounded-xl bg-white p-8 shadow-[0_4px_32px_-4px_rgba(31,58,84,0.09)] sm:p-12">
           <div className="mx-auto max-w-2xl text-center">
             <span className="eyebrow">Brain Builder</span>
             <h2 className="mt-3 text-3xl font-extrabold text-navy">
@@ -275,8 +275,8 @@ const HomePage: NextPageWithLayout<Props> = ({ positivityBoost }) => {
       </section>
 
       {/* 6. The Statement — signature section */}
-      <section className="bg-forest px-6 py-28 lg:px-8">
-        <div className="mx-auto max-w-3xl text-center">
+      <section className="bg-forest px-4 sm:px-6 py-16 sm:py-24 lg:py-28 lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-3xl md:max-w-4xl text-center">
           <p className="font-display text-[clamp(2rem,4.5vw,4rem)] font-normal italic leading-[1.25] text-amber">
             "There are no problems in life...
           </p>
@@ -290,8 +290,8 @@ const HomePage: NextPageWithLayout<Props> = ({ positivityBoost }) => {
       </section>
 
       {/* 7. Member Story */}
-      <section className="px-6 py-24 lg:px-8">
-        <div className="mx-auto max-w-6xl">
+      <section className="px-4 sm:px-6 py-14 sm:py-20 lg:py-24 lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-6xl xl:max-w-7xl 2xl:max-w-[88rem]">
           <div className="mx-auto mb-10 max-w-xl text-center">
             <h2 className="text-3xl font-extrabold text-navy">Real results from real members</h2>
           </div>
@@ -316,8 +316,8 @@ const HomePage: NextPageWithLayout<Props> = ({ positivityBoost }) => {
       </section>
 
       {/* 8. CTA Band */}
-      <section className="bg-navy px-6 py-20 text-center lg:px-8">
-        <div className="mx-auto max-w-6xl">
+      <section className="bg-navy px-4 sm:px-6 py-12 sm:py-16 lg:py-20 text-center lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-6xl xl:max-w-7xl 2xl:max-w-[88rem]">
           <span
             className="eyebrow"
             style={{ background: "rgba(255,255,255,0.14)", color: "#F2D9AE" }}
@@ -337,7 +337,7 @@ const HomePage: NextPageWithLayout<Props> = ({ positivityBoost }) => {
       </section>
 
       {/* 9. Newsletter Band */}
-      <section className="bg-navy-dark px-6 py-16 lg:px-8">
+      <section className="bg-navy-dark px-4 sm:px-6 py-10 sm:py-14 lg:py-16 lg:px-8 xl:px-10">
         <div className="mx-auto max-w-lg text-center">
           <h2 className="text-2xl font-extrabold text-white">
             Get the Fixer Nation newsletter

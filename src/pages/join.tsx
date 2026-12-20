@@ -122,7 +122,7 @@ const JoinPage: NextPageWithLayout<Props> = ({ freeWithBook, consumerMembership,
       </Head>
 
       {/* Hero */}
-      <section className="px-6 pb-4 pt-16 text-center lg:px-8">
+      <section className="px-4 sm:px-6 pb-4 pt-16 text-center lg:px-8 xl:px-10">
         <div className="mx-auto max-w-2xl">
           <span className="eyebrow">Membership</span>
           <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-navy lg:text-5xl">
@@ -135,8 +135,8 @@ const JoinPage: NextPageWithLayout<Props> = ({ freeWithBook, consumerMembership,
       </section>
 
       {/* Pricing grid */}
-      <section className="px-6 py-14 lg:px-8">
-        <div className="mx-auto max-w-3xl">
+      <section className="px-4 sm:px-6 py-10 sm:py-12 lg:py-14 lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-3xl md:max-w-4xl">
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
 
             {/* Free with Book card */}
@@ -291,7 +291,7 @@ const JoinPage: NextPageWithLayout<Props> = ({ freeWithBook, consumerMembership,
       </section>
 
       {/* FAQ */}
-      <section className="px-6 pb-20 pt-4 lg:px-8">
+      <section className="px-4 sm:px-6 pb-20 pt-4 lg:px-8 xl:px-10">
         <div className="mx-auto max-w-2xl">
           <h2 className="mb-8 text-center text-3xl font-extrabold text-navy">Common questions</h2>
           <div className="space-y-4">
@@ -309,7 +309,7 @@ const JoinPage: NextPageWithLayout<Props> = ({ freeWithBook, consumerMembership,
       </section>
 
       {/* CTA Band */}
-      <section className="bg-navy px-6 py-20 text-center lg:px-8">
+      <section className="bg-navy px-4 sm:px-6 py-12 sm:py-16 lg:py-20 text-center lg:px-8 xl:px-10">
         <div className="mx-auto max-w-xl">
           <span
             className="eyebrow"

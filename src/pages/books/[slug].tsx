@@ -93,8 +93,8 @@ const BookDetailPage: NextPageWithLayout<Props> = ({ book, formats, media, isSig
       </div>
 
       {/* Main content */}
-      <section className="px-6 py-12 lg:px-8">
-        <div className="mx-auto max-w-5xl">
+      <section className="px-4 sm:px-6 py-8 sm:py-10 lg:py-12 lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-5xl xl:max-w-6xl 2xl:max-w-7xl">
           <div className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:items-start">
 
             {/* Cover + gallery */}
@@ -229,7 +229,7 @@ const BookDetailPage: NextPageWithLayout<Props> = ({ book, formats, media, isSig
       </section>
 
       {/* CTA band */}
-      <section className="bg-navy px-6 py-20 text-center lg:px-8">
+      <section className="bg-navy px-4 sm:px-6 py-12 sm:py-16 lg:py-20 text-center lg:px-8 xl:px-10">
         <div className="mx-auto max-w-xl">
           <span
             className="eyebrow"

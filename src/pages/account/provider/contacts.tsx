@@ -87,8 +87,8 @@ const ProviderContactsPage: NextPageWithLayout<Props> = ({ initialContacts }) =>
         <title>My contacts — Fixer Nation</title>
       </Head>
 
-      <section className="px-6 py-14 lg:px-8">
-        <div className="mx-auto max-w-3xl">
+      <section className="px-4 sm:px-6 py-10 sm:py-12 lg:py-14 lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-3xl md:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
 
           <AccountNav />
 

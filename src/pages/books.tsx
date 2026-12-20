@@ -47,7 +47,7 @@ const BooksPage: NextPageWithLayout<Props> = ({ books }) => {
       </Head>
 
       {/* Hero */}
-      <section className="px-6 pb-4 pt-16 text-center lg:px-8">
+      <section className="px-4 sm:px-6 pb-4 pt-16 text-center lg:px-8 xl:px-10">
         <div className="mx-auto max-w-2xl">
           <span className="eyebrow">Short Story Book Series</span>
           <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-navy lg:text-5xl">
@@ -60,8 +60,8 @@ const BooksPage: NextPageWithLayout<Props> = ({ books }) => {
       </section>
 
       {/* Books section */}
-      <section className="px-6 pb-20 pt-10 lg:px-8">
-        <div className="mx-auto max-w-6xl">
+      <section className="px-4 sm:px-6 pb-20 pt-10 lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-6xl xl:max-w-7xl 2xl:max-w-[88rem]">
 
           {/* Filter chips */}
           <div className="mb-10 flex flex-wrap justify-center gap-3">
@@ -177,7 +177,7 @@ const BooksPage: NextPageWithLayout<Props> = ({ books }) => {
       </section>
 
       {/* CTA band */}
-      <section className="bg-navy px-6 py-20 text-center lg:px-8">
+      <section className="bg-navy px-4 sm:px-6 py-12 sm:py-16 lg:py-20 text-center lg:px-8 xl:px-10">
         <div className="mx-auto max-w-xl">
           <span
             className="eyebrow"

@@ -132,7 +132,7 @@ const IssueDetailPage: NextPageWithLayout<Props> = ({ topic, existingIssue: init
       <Head>
         <title>{topic.title} — Fixer Nation</title>
       </Head>
-      <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-4xl xl:max-w-5xl 2xl:max-w-6xl px-4 py-12 sm:px-6 lg:px-8 xl:px-10">
         <div className="mb-4">
           <Link href="/issues" className="text-sm text-ink-soft hover:text-navy no-underline">
             ← What&apos;s going on?

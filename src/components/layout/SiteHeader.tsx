@@ -84,7 +84,7 @@ export function SiteHeader() {
         content width, not a fixed pixel breakpoint, so it stays correct
         regardless of logo size or how many nav items there are.
       */}
-      <div className="flex w-full flex-wrap items-center justify-between gap-y-1 px-6 py-1 lg:px-8">
+      <div className="flex w-full flex-wrap items-center justify-between gap-y-1 px-4 py-1 sm:px-6 lg:px-8 xl:px-10">
 
         {/* Brand */}
         <Link
@@ -93,9 +93,9 @@ export function SiteHeader() {
         >
           {logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={logoUrl} alt="Fixer Nation" className="h-32 w-auto max-w-[640px] object-contain" />
+            <img src={logoUrl} alt="Fixer Nation" className="h-14 w-auto max-w-[calc(100vw-10rem)] object-contain sm:h-20 lg:h-24 xl:h-32 xl:max-w-[640px]" />
           ) : (
-            <span className="flex h-32 w-32 items-center justify-center rounded-[16px] bg-navy text-amber text-5xl font-extrabold">
+            <span className="flex h-14 w-14 items-center justify-center rounded-[16px] bg-navy text-amber text-2xl font-extrabold sm:h-20 sm:w-20 sm:text-4xl lg:h-24 lg:w-24 xl:h-32 xl:w-32 xl:text-5xl">
               ✓
             </span>
           )}

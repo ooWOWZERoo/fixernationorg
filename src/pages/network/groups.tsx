@@ -46,8 +46,8 @@ const NetworkGroupsPage: NextPageWithLayout<Props> = ({ groups, isSignedIn }) =>
         <meta name="description" content="Browse Fixer Nation community groups." />
       </Head>
 
-      <section className="border-b border-navy/10 px-6 pb-0 pt-14 lg:px-8">
-        <div className="mx-auto max-w-6xl">
+      <section className="border-b border-navy/10 px-4 sm:px-6 pb-0 pt-14 lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-6xl xl:max-w-7xl 2xl:max-w-[88rem]">
           <span className="eyebrow">FN Network</span>
           <h1 className="mt-3 text-4xl font-extrabold tracking-tight text-navy">Community Groups</h1>
           <p className="mt-2 text-base text-ink-soft">
@@ -57,8 +57,8 @@ const NetworkGroupsPage: NextPageWithLayout<Props> = ({ groups, isSignedIn }) =>
         </div>
       </section>
 
-      <section className="px-6 py-12 lg:px-8">
-        <div className="mx-auto max-w-6xl">
+      <section className="px-4 sm:px-6 py-8 sm:py-10 lg:py-12 lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-6xl xl:max-w-7xl 2xl:max-w-[88rem]">
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {groups.map((g) => {
               const status = statuses[g.id];

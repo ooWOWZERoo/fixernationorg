@@ -106,7 +106,7 @@ const MorningBoostPage: NextPageWithLayout<Props> = ({ featured, archive, isActi
       </Head>
 
       {/* Hero */}
-      <section className="px-6 pb-4 pt-16 text-center lg:px-8">
+      <section className="px-4 sm:px-6 pb-4 pt-16 text-center lg:px-8 xl:px-10">
         <div className="mx-auto max-w-2xl">
           <span className="eyebrow">Daily Inspiration</span>
           <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-navy lg:text-5xl">
@@ -118,8 +118,8 @@ const MorningBoostPage: NextPageWithLayout<Props> = ({ featured, archive, isActi
         </div>
       </section>
 
-      <section className="px-6 pb-20 pt-10 lg:px-8">
-        <div className="mx-auto max-w-3xl">
+      <section className="px-4 sm:px-6 pb-20 pt-10 lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-3xl md:max-w-4xl">
 
           {/* No content yet */}
           {!featured && (
@@ -237,7 +237,7 @@ const MorningBoostPage: NextPageWithLayout<Props> = ({ featured, archive, isActi
 
       {/* CTA band — only shown to non-members */}
       {!isActiveMember && (
-        <section className="bg-navy px-6 py-20 text-center lg:px-8">
+        <section className="bg-navy px-4 sm:px-6 py-12 sm:py-16 lg:py-20 text-center lg:px-8 xl:px-10">
           <div className="mx-auto max-w-xl">
             <span
               className="eyebrow"

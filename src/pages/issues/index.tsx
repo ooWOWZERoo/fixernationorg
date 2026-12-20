@@ -26,7 +26,7 @@ const IssuesBrowsePage: NextPageWithLayout<Props> = ({ topics }) => {
       <Head>
         <title>What&apos;s going on? — Fixer Nation</title>
       </Head>
-      <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-5xl xl:max-w-6xl 2xl:max-w-7xl px-4 py-12 sm:px-6 lg:px-8 xl:px-10">
         <div className="mb-10 text-center">
           <h1 className="text-3xl font-extrabold text-navy sm:text-4xl">What&apos;s going on?</h1>
           <p className="mt-3 text-base text-ink-soft max-w-2xl mx-auto">

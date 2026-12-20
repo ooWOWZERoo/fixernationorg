@@ -61,7 +61,7 @@ const MorningBoostEntryPage: NextPageWithLayout<Props> = ({ entry, gated, favori
       </div>
 
       {/* Header */}
-      <section className="px-6 pt-8 pb-4 lg:px-8">
+      <section className="px-4 sm:px-6 pt-8 pb-4 lg:px-8 xl:px-10">
         <div className="mx-auto max-w-2xl">
           <span className="eyebrow">Morning Boost</span>
           <h1 className="mt-4 text-3xl font-extrabold leading-snug text-navy lg:text-4xl">
@@ -114,7 +114,7 @@ const MorningBoostEntryPage: NextPageWithLayout<Props> = ({ entry, gated, favori
 
       {/* Body or gate */}
       {gated ? (
-        <section className="px-6 pb-20 pt-4 lg:px-8">
+        <section className="px-4 sm:px-6 pb-20 pt-4 lg:px-8 xl:px-10">
           <div className="mx-auto max-w-2xl">
             {entry.excerpt && (
               <div className="relative mb-6 overflow-hidden rounded-xl">
@@ -152,7 +152,7 @@ const MorningBoostEntryPage: NextPageWithLayout<Props> = ({ entry, gated, favori
         </section>
       ) : (
         <>
-          <section className="px-6 pb-16 pt-4 lg:px-8">
+          <section className="px-4 sm:px-6 pb-16 pt-4 lg:px-8 xl:px-10">
             <div className="mx-auto max-w-2xl">
               <div
                 className="prose prose-lg max-w-none text-ink"
@@ -161,7 +161,7 @@ const MorningBoostEntryPage: NextPageWithLayout<Props> = ({ entry, gated, favori
             </div>
           </section>
 
-          <section className="border-t border-navy/10 px-6 py-10 lg:px-8">
+          <section className="border-t border-navy/10 px-4 sm:px-6 py-10 lg:px-8 xl:px-10">
             <div className="mx-auto flex max-w-2xl items-center justify-between">
               <Link
                 href="/morning-boost"

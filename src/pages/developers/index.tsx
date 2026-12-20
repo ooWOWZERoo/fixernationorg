@@ -1862,7 +1862,7 @@ const DevelopersPage: NextPageWithLayout = () => {
 
         {/* ── Main ────────────────────────────────────────────────────────── */}
         <main className="ml-[268px] min-h-screen flex-1 bg-slate-50/30">
-          <div className="mx-auto max-w-3xl px-8 py-12">
+          <div className="mx-auto max-w-3xl md:max-w-4xl px-8 py-12">
             {/* Hero */}
             <div className="mb-14">
               <p className="text-[11px] font-bold uppercase tracking-[0.15em] text-slate-400">Developer Reference</p>

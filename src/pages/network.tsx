@@ -65,8 +65,8 @@ const NetworkPage: NextPageWithLayout<Props> = ({
       </Head>
 
       {/* Page header */}
-      <section className="border-b border-navy/10 px-6 pb-0 pt-14 lg:px-8">
-        <div className="mx-auto max-w-6xl">
+      <section className="border-b border-navy/10 px-4 sm:px-6 pb-0 pt-14 lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-6xl xl:max-w-7xl 2xl:max-w-[88rem]">
           <span className="eyebrow">Community</span>
           <h1 className="mt-3 text-4xl font-extrabold tracking-tight text-navy">Community Feed</h1>
           <p className="mt-2 text-base text-ink-soft">
@@ -77,7 +77,7 @@ const NetworkPage: NextPageWithLayout<Props> = ({
       </section>
 
       {gated && (
-        <section className="px-6 py-20 text-center lg:px-8">
+        <section className="px-4 sm:px-6 py-12 sm:py-16 lg:py-20 text-center lg:px-8 xl:px-10">
           <div className="mx-auto max-w-xl">
             <div className="mb-6 inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-navy/8 text-3xl">
               👥
@@ -107,8 +107,8 @@ const NetworkPage: NextPageWithLayout<Props> = ({
       )}
 
       {!gated && (
-      <section className="px-6 py-10 lg:px-8">
-        <div className="mx-auto max-w-6xl">
+      <section className="px-4 sm:px-6 py-10 lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-6xl xl:max-w-7xl 2xl:max-w-[88rem]">
           <div className="flex gap-8">
             {/* Left sidebar — my groups */}
             <aside className="hidden w-56 flex-shrink-0 lg:block">

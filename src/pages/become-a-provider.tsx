@@ -396,7 +396,7 @@ const BecomeAProviderPage: NextPageWithLayout<Props> = ({ prefillEmail, prefillN
         <meta name="description" content="Join the Fixer Nation Service Provider Network. Reach motivated clients who are already looking for the help you offer." />
       </Head>
 
-      <section className="px-6 pb-10 pt-20 text-center lg:px-8">
+      <section className="px-4 sm:px-6 pb-10 pt-20 text-center lg:px-8 xl:px-10">
         <div className="mx-auto max-w-2xl">
           <span className="eyebrow">Service Providers</span>
           <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-navy lg:text-5xl">
@@ -408,7 +408,7 @@ const BecomeAProviderPage: NextPageWithLayout<Props> = ({ prefillEmail, prefillN
         </div>
       </section>
 
-      <section className="px-6 py-14 lg:px-8">
+      <section className="px-4 sm:px-6 py-10 sm:py-12 lg:py-14 lg:px-8 xl:px-10">
         <div ref={formSectionRef} className="mx-auto max-w-xl">
           {/* Progress */}
           <div className="mb-8">
@@ -475,7 +475,7 @@ const BecomeAProviderPage: NextPageWithLayout<Props> = ({ prefillEmail, prefillN
         </div>
       </section>
 
-      <section className="bg-navy px-6 py-14 text-center lg:px-8">
+      <section className="bg-navy px-4 sm:px-6 py-10 sm:py-12 lg:py-14 text-center lg:px-8 xl:px-10">
         <div className="mx-auto max-w-xl">
           <h2 className="text-2xl font-extrabold text-white">Not a service provider?</h2>
           <p className="mt-3 text-sm text-white/75">Members get access to the library, Morning Boost, the community, and more.</p>
