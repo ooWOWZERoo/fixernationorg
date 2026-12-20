@@ -230,3 +230,35 @@ export function RingHeroCard({
     </div>
   );
 }
+
+// A stat that is also a filter: pressing it narrows the list below; pressing it again clears it.
+export function FilterStatCard({
+  label,
+  value,
+  hint,
+  active,
+  onClick,
+}: {
+  label: string;
+  value: number;
+  hint?: string;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`rounded-xl border bg-white p-5 text-left transition-colors hover:bg-slate-50 dark:bg-slate-800 dark:hover:bg-slate-700 ${
+        active
+          ? "border-navy ring-2 ring-navy dark:border-sky-300 dark:ring-sky-300"
+          : "border-slate-200 dark:border-slate-700"
+      }`}
+    >
+      <span className="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</span>
+      <AnimatedNumber value={value} className="mt-2 block font-display text-4xl text-slate-900 dark:text-slate-100" />
+      {hint && <span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">{hint}</span>}
+    </button>
+  );
+}

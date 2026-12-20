@@ -1,11 +1,21 @@
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/router";
 import { GetServerSideProps } from "next";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { isTestEmail } from "@/lib/testContacts";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { FilterStatCard, FreshnessBar, HeroCard, StatusChip } from "@/components/dashboard/parts";
+import {
+  filterUsers,
+  parseUserFilter,
+  summarizeUsers,
+  userNotes,
+  RECENT_DAYS,
+  type UserFilter,
+} from "@/lib/user-list-insights";
 import type { NextPageWithLayout } from "@/types/next";
 
 // SP-67 Stage 4 — UserMembership isn't known to the local Prisma client yet.
@@ -60,10 +70,14 @@ interface Props {
   users: UserRow[];
   myId: string;
   myAdminRole: string;
+  loadedAt: string;
 }
 
-const AdminUsersPage: NextPageWithLayout<Props> = ({ users: initialUsers, myId, myAdminRole }) => {
+const AdminUsersPage: NextPageWithLayout<Props> = ({ users: initialUsers, myId, myAdminRole, loadedAt }) => {
+  const router = useRouter();
   const [users, setUsers] = useState(initialUsers);
+  // A refresh loads new rows; take them in.
+  useEffect(() => setUsers(initialUsers), [initialUsers]);
   const [saving, setSaving] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ id: string; ok: boolean; msg: string } | null>(null);
   const [passwordPanelFor, setPasswordPanelFor] = useState<string | null>(null);
@@ -72,10 +86,45 @@ const AdminUsersPage: NextPageWithLayout<Props> = ({ users: initialUsers, myId, 
   const [passwordFeedback, setPasswordFeedback] = useState<{ id: string; ok: boolean; msg: string } | null>(null);
   const [verifyingEmail, setVerifyingEmail] = useState<string | null>(null);
   const [resendingVerification, setResendingVerification] = useState<string | null>(null);
-  const [showTest, setShowTest] = useState(false);
+  // View state lives in the address (?filter=&q=&show=test) so a link or a reload keeps it.
+  // Local state is the source of truth so controls respond at once; the URL just follows.
+  const [filter, setFilter] = useState<UserFilter>(() => parseUserFilter(router.query.filter));
+  const [search, setSearch] = useState(() => (typeof router.query.q === "string" ? router.query.q : ""));
+  const [showTest, setShowTest] = useState(() => router.query.show === "test");
+
+  function syncUrl(next: { filter: UserFilter; q: string; showTest: boolean }) {
+    const query: Record<string, string> = {};
+    if (next.filter !== "all") query.filter = next.filter;
+    if (next.q.trim()) query.q = next.q.trim();
+    if (next.showTest) query.show = "test";
+    void router.replace({ pathname: router.pathname, query }, undefined, { shallow: true, scroll: false });
+  }
+  function changeFilter(f: UserFilter) {
+    const next = filter === f ? "all" : f;
+    setFilter(next);
+    syncUrl({ filter: next, q: search, showTest });
+  }
+  function changeSearch(q: string) {
+    setSearch(q);
+    syncUrl({ filter, q, showTest });
+  }
+  function changeShowTest(v: boolean) {
+    setShowTest(v);
+    syncUrl({ filter, q: search, showTest: v });
+  }
+  function clearView() {
+    setFilter("all");
+    setSearch("");
+    syncUrl({ filter: "all", q: "", showTest });
+  }
 
   const iAmSuperAdmin = myAdminRole === "SUPER_ADMIN";
-  const visibleUsers = showTest ? users : users.filter((u) => !isTestEmail(u.email));
+  const baseUsers = showTest ? users : users.filter((u) => !isTestEmail(u.email));
+  const hiddenTest = showTest ? 0 : users.length - baseUsers.length;
+  const summary = summarizeUsers(baseUsers, loadedAt);
+  const visibleUsers = filterUsers(baseUsers, filter, search, loadedAt);
+  const notes = userNotes(summary, hiddenTest);
+  const narrowed = filter !== "all" || search.trim() !== "";
 
   async function verifyEmail(userId: string) {
     setVerifyingEmail(userId);
@@ -171,32 +220,17 @@ const AdminUsersPage: NextPageWithLayout<Props> = ({ users: initialUsers, myId, 
 
   return (
     <div>
-      <div className="mb-6 flex items-start justify-between gap-4">
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Users</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            {visibleUsers.length} registered user{visibleUsers.length !== 1 ? "s" : ""}.{" "}
-            {iAmSuperAdmin && (
-              <span className="text-slate-500 dark:text-slate-400">Membership and staff access can be edited independently.</span>
-            )}
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+            {iAmSuperAdmin
+              ? "Membership and staff access can be edited independently."
+              : "Change a member's role or help them sign in."}
           </p>
         </div>
-        <div className="flex items-center gap-4">
-          <label className="flex items-center gap-2 whitespace-nowrap text-sm text-slate-500 dark:text-slate-400">
-            <input
-              type="checkbox"
-              checked={showTest}
-              onChange={(e) => setShowTest(e.target.checked)}
-              className="rounded border-slate-300 dark:border-slate-600"
-            />
-            Show test/QA accounts
-          </label>
-          <Link
-            href="/admin/users/grant-membership"
-            className="whitespace-nowrap text-sm font-semibold text-navy hover:underline dark:text-sky-300"
-          >
-            Grant a membership →
-          </Link>
+        <div className="flex flex-wrap items-center gap-4">
+          <FreshnessBar loadedAt={loadedAt} />
           {iAmSuperAdmin && (
             <Link
               href="/admin/team"
@@ -208,21 +242,115 @@ const AdminUsersPage: NextPageWithLayout<Props> = ({ users: initialUsers, myId, 
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+      <HeroCard
+        eyebrow="Registered users"
+        value={summary.total}
+        line={
+          summary.recent > 0
+            ? `${summary.recent} ${summary.recent === 1 ? "person" : "people"} joined in the last ${RECENT_DAYS} days.`
+            : `Nobody has joined in the last ${RECENT_DAYS} days.`
+        }
+        href="/admin/users/grant-membership"
+        linkLabel="Grant a membership"
+        needsAction={false}
+      />
+
+      {notes.length > 0 && (
+        <ul className="mb-8 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-800">
+          {notes.map((n) => (
+            <li key={n.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
+              <StatusChip tone={n.tone}>Keep an eye on</StatusChip>
+              <p className="min-w-0 flex-1 text-sm text-slate-800 dark:text-slate-100">{n.text}</p>
+              <button
+                type="button"
+                onClick={() => (n.id === "unverified" ? changeFilter("unverified") : changeShowTest(true))}
+                className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy-dark dark:text-sky-300 dark:hover:text-sky-200"
+              >
+                {n.linkLabel}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <FilterStatCard label="Unverified email" value={summary.unverified} active={filter === "unverified"} onClick={() => changeFilter("unverified")} />
+        <FilterStatCard label="Staff access" value={summary.staff} active={filter === "staff"} onClick={() => changeFilter("staff")} />
+        <FilterStatCard label="With a membership" value={summary.membership} active={filter === "membership"} onClick={() => changeFilter("membership")} />
+        <FilterStatCard label="Joined recently" value={summary.recent} hint={`Last ${RECENT_DAYS} days`} active={filter === "recent"} onClick={() => changeFilter("recent")} />
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div className="flex items-center gap-2">
+          <label htmlFor="user-search" className="text-sm font-medium text-slate-700 dark:text-slate-200">
+            Search
+          </label>
+          <input
+            id="user-search"
+            type="search"
+            value={search}
+            onChange={(e) => changeSearch(e.target.value)}
+            placeholder="Name or email"
+            className="w-64 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-navy focus:outline-none dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-sky-400"
+          />
+        </div>
+        <label className="flex items-center gap-2 whitespace-nowrap text-sm text-slate-600 dark:text-slate-300">
+          <input
+            type="checkbox"
+            checked={showTest}
+            onChange={(e) => changeShowTest(e.target.checked)}
+            className="rounded border-slate-300 dark:border-slate-600"
+          />
+          Show test/QA accounts
+        </label>
+        <p role="status" className="text-sm text-slate-600 dark:text-slate-300">
+          {narrowed ? `Showing ${visibleUsers.length} of ${baseUsers.length}` : `${baseUsers.length} ${baseUsers.length === 1 ? "user" : "users"}`}
+          {narrowed && (
+            <button
+              type="button"
+              onClick={clearView}
+              className="ml-3 font-semibold text-navy underline underline-offset-2 hover:text-navy-dark dark:text-sky-300"
+            >
+              Clear
+            </button>
+          )}
+        </p>
+      </div>
+
+      {visibleUsers.length === 0 && (
+        <div className="mb-8 rounded-xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center dark:border-slate-600 dark:bg-slate-800">
+          <svg aria-hidden="true" viewBox="0 0 48 48" className="mx-auto h-10 w-10 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2">
+            <circle cx="21" cy="21" r="12" />
+            <path d="M30 30l10 10" strokeLinecap="round" />
+          </svg>
+          <p className="mt-3 text-sm text-slate-700 dark:text-slate-200">No users match this view.</p>
+          {narrowed && (
+            <button
+              type="button"
+              onClick={clearView}
+              className="mt-2 text-sm font-semibold text-navy underline underline-offset-2 dark:text-sky-300"
+            >
+              Clear the search and filter
+            </button>
+          )}
+        </div>
+      )}
+
+      <div className={`overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800 ${visibleUsers.length === 0 ? "hidden" : ""}`}>
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
             <thead className="bg-slate-50 dark:bg-slate-900">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">User</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                <th scope="col" className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">User</th>
+                <th scope="col" className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                   Membership role
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                <th scope="col" className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                   Staff access
                   {iAmSuperAdmin && <span className="ml-1.5 text-[10px] font-normal normal-case text-amber-dark dark:text-amber">(Super Admin only)</span>}
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Joined</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Actions</th>
+                <th scope="col" className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Joined</th>
+                <th scope="col" className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
@@ -267,6 +395,7 @@ const AdminUsersPage: NextPageWithLayout<Props> = ({ users: initialUsers, myId, 
                       {canEditMembership ? (
                         <select
                           value={user.role}
+                          aria-label={`Membership role for ${user.email}`}
                           disabled={saving === user.id}
                           onChange={(e) => updateField(user.id, "role", e.target.value)}
                           className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 focus:border-navy focus:outline-none disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-sky-400"
@@ -288,6 +417,7 @@ const AdminUsersPage: NextPageWithLayout<Props> = ({ users: initialUsers, myId, 
                         {canEditAdmin ? (
                           <select
                             value={user.adminRole}
+                            aria-label={`Staff access for ${user.email}`}
                             disabled={saving === user.id}
                             onChange={(e) => updateField(user.id, "adminRole", e.target.value)}
                             className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 focus:border-navy focus:outline-none disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-sky-400"
@@ -303,7 +433,7 @@ const AdminUsersPage: NextPageWithLayout<Props> = ({ users: initialUsers, myId, 
                         )}
                         {saving === user.id && <span className="text-xs text-slate-500 dark:text-slate-400">Saving…</span>}
                         {fb && (
-                          <span className={`text-xs ${fb.ok ? "text-green-600 dark:text-green-400" : "text-red-500 dark:text-red-400"}`}>
+                          <span role={fb.ok ? "status" : "alert"} className={`text-xs ${fb.ok ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}`}>
                             {fb.msg}
                           </span>
                         )}
@@ -371,6 +501,7 @@ const AdminUsersPage: NextPageWithLayout<Props> = ({ users: initialUsers, myId, 
                             value={passwordDraft}
                             onChange={(e) => setPasswordDraft(e.target.value)}
                             placeholder="At least 8 characters"
+                            aria-label={`New password for ${user.email}`}
                             autoComplete="new-password"
                             disabled={settingPassword === user.id}
                             className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs focus:border-navy focus:outline-none disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:focus:border-sky-400"
@@ -384,7 +515,7 @@ const AdminUsersPage: NextPageWithLayout<Props> = ({ users: initialUsers, myId, 
                             {settingPassword === user.id ? "Saving…" : "Save password"}
                           </button>
                           {pwFb && (
-                            <span className={`text-xs ${pwFb.ok ? "text-green-600 dark:text-green-400" : "text-red-500 dark:text-red-400"}`}>
+                            <span role={pwFb.ok ? "status" : "alert"} className={`text-xs ${pwFb.ok ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}`}>
                               {pwFb.msg}
                             </span>
                           )}
@@ -430,6 +561,7 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
       users: JSON.parse(JSON.stringify(usersWithMembership)),
       myId: session.user.id,
       myAdminRole: session.user.adminRole,
+      loadedAt: new Date().toISOString(),
     },
   };
 };

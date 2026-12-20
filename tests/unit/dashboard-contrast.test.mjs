@@ -72,6 +72,16 @@ const PAIRS = [
   ["plan done item title ink-soft on cream panel", "#5C6470", "#EDEAE3", 4.5],
   ["plan done label ink-soft on cream page", "#5C6470", "#FAF9F6", 4.5],
   ["plan dialog error red-700 on white", "#b91c1c", "#ffffff", 4.5],
+  // Admin Users list
+  ["users message green-700 on white", "#15803d", "#ffffff", 4.5],
+  ["users message red-700 on white", "#b91c1c", "#ffffff", 4.5],
+  ["users status line slate-600 on white", "#475569", "#ffffff", 4.5],
+  ["users tile hint slate-600 on white", "#475569", "#ffffff", 4.5],
+  ["users dark message green-400 on slate-800", "#4ade80", "#1e293b", 4.5],
+  ["users dark message red-400 on slate-800", "#f87171", "#1e293b", 4.5],
+  ["users dark status line slate-300 on slate-900", "#cbd5e1", "#0f172a", 4.5],
+  ["users selected tile ring navy on white (graphic)", "#1F3A54", "#ffffff", 3],
+  ["users selected tile ring sky-300 on slate-800 (graphic)", "#7dd3fc", "#1e293b", 3],
   // Command palette (admin Cmd+K), light and dark
   ["palette title on white", "#0f172a", "#ffffff", 4.5],
   ["palette secondary slate-600 on white", "#475569", "#ffffff", 4.5],
