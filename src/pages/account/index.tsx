@@ -7,6 +7,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { SiteLayout } from "@/components/layout/SiteLayout";
+import { FormMessage } from "@/components/dashboard/parts";
 import { PushNotificationToggle } from "@/components/PushNotificationToggle";
 import type { NextPageWithLayout } from "@/types/next";
 
@@ -75,27 +76,41 @@ const AccountSettingsPage: NextPageWithLayout<Props> = ({ user }) => {
     e.preventDefault();
     setNameSaving(true);
     setNameMsg(null);
-    const res = await fetch("/api/account/settings", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "name", name }),
-    });
-    const data = await res.json();
-    setNameMsg(res.ok ? { ok: true, text: "Name updated." } : { ok: false, text: data.error ?? "Something went wrong." });
-    setNameSaving(false);
+    try {
+      const res = await fetch("/api/account/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "name", name }),
+      });
+      const data = await res.json();
+      setNameMsg(res.ok ? { ok: true, text: "Name updated." } : { ok: false, text: data.error ?? "Something went wrong." });
+    } catch {
+      setNameMsg({ ok: false, text: "Couldn't save that. Please try again." });
+    } finally {
+      setNameSaving(false);
+    }
   }
 
   async function saveEmailPref(topic: ConsentTopic, checked: boolean) {
     setPrefsSaving(topic);
     setPrefsMsg(null);
     setEmailPrefs((prev) => ({ ...prev, [topic]: checked }));
-    const res = await fetch("/api/account/settings", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "emailPrefs", topic, optedIn: checked }),
-    });
-    const data = await res.json();
-    setPrefsMsg(res.ok ? { topic, ok: true, text: "Saved." } : { topic, ok: false, text: data.error ?? "Something went wrong." });
+    let ok = false;
+    let error = "Something went wrong.";
+    try {
+      const res = await fetch("/api/account/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "emailPrefs", topic, optedIn: checked }),
+      });
+      ok = res.ok;
+      if (!ok) error = (await res.json()).error ?? error;
+    } catch {
+      error = "Couldn't save that. Please try again.";
+    }
+    // A failed save must not leave the box showing a choice that was never stored.
+    if (!ok) setEmailPrefs((prev) => ({ ...prev, [topic]: !checked }));
+    setPrefsMsg(ok ? { topic, ok: true, text: "Saved." } : { topic, ok: false, text: error });
     setTimeout(() => setPrefsMsg(null), 2500);
     setPrefsSaving(null);
   }
@@ -104,13 +119,21 @@ const AccountSettingsPage: NextPageWithLayout<Props> = ({ user }) => {
     setAutomationSaving("all");
     setAutomationMsg(null);
     setOptedOutAll(checked);
-    const res = await fetch("/api/account/settings", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "automationOptOutAll", optedOutAll: checked }),
-    });
-    const data = await res.json();
-    setAutomationMsg(res.ok ? { key: "all", ok: true, text: "Saved." } : { key: "all", ok: false, text: data.error ?? "Something went wrong." });
+    let ok = false;
+    let error = "Something went wrong.";
+    try {
+      const res = await fetch("/api/account/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "automationOptOutAll", optedOutAll: checked }),
+      });
+      ok = res.ok;
+      if (!ok) error = (await res.json()).error ?? error;
+    } catch {
+      error = "Couldn't save that. Please try again.";
+    }
+    if (!ok) setOptedOutAll(!checked);
+    setAutomationMsg(ok ? { key: "all", ok: true, text: "Saved." } : { key: "all", ok: false, text: error });
     setTimeout(() => setAutomationMsg(null), 2500);
     setAutomationSaving(null);
   }
@@ -121,13 +144,23 @@ const AccountSettingsPage: NextPageWithLayout<Props> = ({ user }) => {
     setAutomationSaving(category);
     setAutomationMsg(null);
     setCategoryOptOuts((prev) => (optedOut ? [...prev.filter((c) => c !== category), category] : prev.filter((c) => c !== category)));
-    const res = await fetch("/api/account/settings", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "automationCategoryOptOut", category, optedOut }),
-    });
-    const data = await res.json();
-    setAutomationMsg(res.ok ? { key: category, ok: true, text: "Saved." } : { key: category, ok: false, text: data.error ?? "Something went wrong." });
+    let ok = false;
+    let error = "Something went wrong.";
+    try {
+      const res = await fetch("/api/account/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "automationCategoryOptOut", category, optedOut }),
+      });
+      ok = res.ok;
+      if (!ok) error = (await res.json()).error ?? error;
+    } catch {
+      error = "Couldn't save that. Please try again.";
+    }
+    if (!ok) {
+      setCategoryOptOuts((prev) => (optedOut ? prev.filter((c) => c !== category) : [...prev.filter((c) => c !== category), category]));
+    }
+    setAutomationMsg(ok ? { key: category, ok: true, text: "Saved." } : { key: category, ok: false, text: error });
     setTimeout(() => setAutomationMsg(null), 2500);
     setAutomationSaving(null);
   }
@@ -140,21 +173,26 @@ const AccountSettingsPage: NextPageWithLayout<Props> = ({ user }) => {
     }
     setPwSaving(true);
     setPwMsg(null);
-    const res = await fetch("/api/account/settings", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "password", currentPassword: currentPw, newPassword: newPw }),
-    });
-    const data = await res.json();
-    if (res.ok) {
-      setPwMsg({ ok: true, text: "Password updated." });
-      setCurrentPw("");
-      setNewPw("");
-      setConfirmPw("");
-    } else {
-      setPwMsg({ ok: false, text: data.error ?? "Something went wrong." });
+    try {
+      const res = await fetch("/api/account/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "password", currentPassword: currentPw, newPassword: newPw }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setPwMsg({ ok: true, text: "Password updated." });
+        setCurrentPw("");
+        setNewPw("");
+        setConfirmPw("");
+      } else {
+        setPwMsg({ ok: false, text: data.error ?? "Something went wrong." });
+      }
+    } catch {
+      setPwMsg({ ok: false, text: "Couldn't save that. Please try again." });
+    } finally {
+      setPwSaving(false);
     }
-    setPwSaving(false);
   }
 
   return (
@@ -170,11 +208,13 @@ const AccountSettingsPage: NextPageWithLayout<Props> = ({ user }) => {
           <p className="mt-1 text-sm text-ink-soft">{user.email}</p>
 
           {/* Display name */}
-          <form onSubmit={saveName} className="mt-10 space-y-4 rounded-2xl border border-navy/8 bg-white p-6">
-            <h2 className="text-base font-extrabold text-navy">Display name</h2>
+          <form id="display-name" onSubmit={saveName} className="mt-10 scroll-mt-6 space-y-4 rounded-2xl border border-navy/8 bg-white p-6">
+            <h2 id="display-name-heading" className="text-base font-extrabold text-navy">Display name</h2>
             <div>
               <input
                 type="text"
+                aria-labelledby="display-name-heading"
+                autoComplete="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Your name"
@@ -184,9 +224,7 @@ const AccountSettingsPage: NextPageWithLayout<Props> = ({ user }) => {
               />
             </div>
             {nameMsg && (
-              <p className={`text-sm font-semibold ${nameMsg.ok ? "text-green-700" : "text-red-600"}`}>
-                {nameMsg.text}
-              </p>
+              <FormMessage ok={nameMsg.ok}>{nameMsg.text}</FormMessage>
             )}
             <button
               type="submit"
@@ -198,7 +236,7 @@ const AccountSettingsPage: NextPageWithLayout<Props> = ({ user }) => {
           </form>
 
           {/* Email preferences */}
-          <div className="mt-6 rounded-2xl border border-navy/8 bg-white p-6">
+          <div id="email-preferences" className="mt-6 scroll-mt-6 rounded-2xl border border-navy/8 bg-white p-6">
             <h2 className="text-base font-extrabold text-navy">Email preferences</h2>
 
             <h3 className="mt-5 text-sm font-bold uppercase tracking-wide text-ink-soft">Subscriptions</h3>
@@ -219,9 +257,7 @@ const AccountSettingsPage: NextPageWithLayout<Props> = ({ user }) => {
                     </span>
                   </label>
                   {prefsMsg?.topic === topic.key && (
-                    <p className={`mt-1.5 text-sm font-semibold ${prefsMsg.ok ? "text-green-700" : "text-red-600"}`}>
-                      {prefsMsg.text}
-                    </p>
+                    <FormMessage ok={prefsMsg.ok}>{prefsMsg.text}</FormMessage>
                   )}
                 </div>
               ))}
@@ -235,7 +271,7 @@ const AccountSettingsPage: NextPageWithLayout<Props> = ({ user }) => {
                   Automated & activity emails
                 </h3>
                 <p className="mt-1 text-sm text-ink-soft">
-                  Celebratory and progress emails triggered by things you do in Fixer Nation — challenges, pathways, check-ins, recognitions, Brain Builder, and more.
+                  Celebration and progress emails that follow what you do in Fixer Nation, such as challenges, pathways, check-ins, recognitions and Brain Builder.
                 </p>
                 <div className="mt-3">
                   <label className="flex cursor-pointer items-start gap-3">
@@ -252,9 +288,7 @@ const AccountSettingsPage: NextPageWithLayout<Props> = ({ user }) => {
                     </span>
                   </label>
                   {automationMsg?.key === "all" && (
-                    <p className={`mt-1.5 text-sm font-semibold ${automationMsg.ok ? "text-green-700" : "text-red-600"}`}>
-                      {automationMsg.text}
-                    </p>
+                    <FormMessage ok={automationMsg.ok}>{automationMsg.text}</FormMessage>
                   )}
                 </div>
                 <div className={`mt-4 space-y-4 border-t border-navy/8 pt-4 ${optedOutAll ? "opacity-40" : ""}`}>
@@ -273,9 +307,7 @@ const AccountSettingsPage: NextPageWithLayout<Props> = ({ user }) => {
                           <span className="block text-sm font-semibold text-ink">{cat.label}</span>
                         </label>
                         {automationMsg?.key === cat.key && (
-                          <p className={`mt-1.5 text-sm font-semibold ${automationMsg.ok ? "text-green-700" : "text-red-600"}`}>
-                            {automationMsg.text}
-                          </p>
+                          <FormMessage ok={automationMsg.ok}>{automationMsg.text}</FormMessage>
                         )}
                       </div>
                     );
@@ -287,11 +319,12 @@ const AccountSettingsPage: NextPageWithLayout<Props> = ({ user }) => {
 
           {/* Password */}
           {user.hasPassword ? (
-            <form onSubmit={savePassword} className="mt-6 space-y-4 rounded-2xl border border-navy/8 bg-white p-6">
+            <form id="password" onSubmit={savePassword} className="mt-6 scroll-mt-6 space-y-4 rounded-2xl border border-navy/8 bg-white p-6">
               <h2 className="text-base font-extrabold text-navy">Change password</h2>
               <div>
-                <label className="mb-1 block text-sm font-bold text-navy">Current password</label>
+                <label htmlFor="pw-current" className="mb-1 block text-sm font-bold text-navy">Current password</label>
                 <input
+                  id="pw-current"
                   type="password"
                   value={currentPw}
                   onChange={(e) => setCurrentPw(e.target.value)}
@@ -301,8 +334,9 @@ const AccountSettingsPage: NextPageWithLayout<Props> = ({ user }) => {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-sm font-bold text-navy">New password</label>
+                <label htmlFor="pw-new" className="mb-1 block text-sm font-bold text-navy">New password</label>
                 <input
+                  id="pw-new"
                   type="password"
                   value={newPw}
                   onChange={(e) => setNewPw(e.target.value)}
@@ -313,8 +347,9 @@ const AccountSettingsPage: NextPageWithLayout<Props> = ({ user }) => {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-sm font-bold text-navy">Confirm new password</label>
+                <label htmlFor="pw-confirm" className="mb-1 block text-sm font-bold text-navy">Confirm new password</label>
                 <input
+                  id="pw-confirm"
                   type="password"
                   value={confirmPw}
                   onChange={(e) => setConfirmPw(e.target.value)}
@@ -325,9 +360,7 @@ const AccountSettingsPage: NextPageWithLayout<Props> = ({ user }) => {
                 />
               </div>
               {pwMsg && (
-                <p className={`text-sm font-semibold ${pwMsg.ok ? "text-green-700" : "text-red-600"}`}>
-                  {pwMsg.text}
-                </p>
+                <FormMessage ok={pwMsg.ok}>{pwMsg.text}</FormMessage>
               )}
               <button
                 type="submit"
@@ -341,10 +374,32 @@ const AccountSettingsPage: NextPageWithLayout<Props> = ({ user }) => {
             <div className="mt-6 rounded-2xl border border-navy/8 bg-white p-6">
               <h2 className="text-base font-extrabold text-navy">Password</h2>
               <p className="mt-2 text-sm text-ink-soft">
-                This account uses social sign-in and doesn't have a password.
+                This account uses social sign-in and does not have a password.
               </p>
             </div>
           )}
+
+          {/* Next likely steps */}
+          <nav aria-label="Related account pages" className="mt-8 rounded-2xl border border-navy/10 bg-cream-panel p-5">
+            <p className="mb-3 text-xs font-bold uppercase tracking-widest text-navy">Also in your account</p>
+            <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+              <li>
+                <Link href="/account/security" className="font-semibold text-navy underline underline-offset-2 hover:text-navy-dark">
+                  Security and two-step sign-in
+                </Link>
+              </li>
+              <li>
+                <Link href="/account/billing" className="font-semibold text-navy underline underline-offset-2 hover:text-navy-dark">
+                  Billing and plan
+                </Link>
+              </li>
+              <li>
+                <Link href="/account/profile" className="font-semibold text-navy underline underline-offset-2 hover:text-navy-dark">
+                  My profile
+                </Link>
+              </li>
+            </ul>
+          </nav>
         </div>
       </section>
     </>

@@ -41,6 +41,10 @@ const PAIRS = [
   ["home blue badge", "#1e40af", "#dbeafe", 4.5],
   ["home orange badge", "#9a3412", "#ffedd5", 4.5],
   ["home green badge", "#166534", "#dcfce7", 4.5],
+  // Account settings (light only)
+  ["settings success message", "#15803d", "#ffffff", 4.5],
+  ["settings error message", "#b91c1c", "#ffffff", 4.5],
+  ["settings related links on cream panel", "#1F3A54", "#EDEAE3", 4.5],
   ["dark chip action", "#fecaca", "#450a0a", 4.5],
   ["dark chip watch", "#fde68a", "#451a03", 4.5],
   ["dark chip ok", "#bbf7d0", "#052e16", 4.5],

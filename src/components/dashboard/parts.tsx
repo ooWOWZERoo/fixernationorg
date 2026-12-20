@@ -186,3 +186,14 @@ export function NudgeList({
     </div>
   );
 }
+
+// Result of a save: icon plus word, announced to screen readers.
+// Success is a polite status; a failure is an alert.
+export function FormMessage({ ok, children }: { ok: boolean; children: React.ReactNode }) {
+  return (
+    <p role={ok ? "status" : "alert"} className={`mt-1.5 text-sm font-semibold ${ok ? "text-green-700" : "text-red-700"}`}>
+      <span aria-hidden="true">{ok ? "✓ " : "! "}</span>
+      {children}
+    </p>
+  );
+}
