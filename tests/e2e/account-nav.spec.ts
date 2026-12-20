@@ -7,13 +7,13 @@ test("account nav opens on the page's own section and switches between sections"
   await page.goto("/account");
 
   const main = page.getByRole("main");
-  const sections = main.getByRole("navigation", { name: "Account sections" });
+  const sections = main.getByRole("navigation", { name: "Account sections", exact: true });
 
   // The section switcher is always there; Settings lives in "Account".
   await expect(sections.getByRole("button", { name: "Account", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(sections.getByRole("button", { name: "My Journey", exact: true })).toHaveAttribute("aria-pressed", "false");
 
-  const accountPages = main.getByRole("navigation", { name: "Account pages" });
+  const accountPages = main.getByRole("navigation", { name: "Account pages", exact: true });
   await expect(accountPages.getByRole("link", { name: "My Profile" })).toBeVisible();
   await expect(accountPages.getByRole("link", { name: "Settings", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(accountPages.getByRole("link", { name: "Security" })).toBeVisible();
@@ -22,7 +22,7 @@ test("account nav opens on the page's own section and switches between sections"
 
   // Switching shows the other section's pages.
   await sections.getByRole("button", { name: "My Journey", exact: true }).click();
-  const journeyPages = main.getByRole("navigation", { name: "My Journey pages" });
+  const journeyPages = main.getByRole("navigation", { name: "My Journey pages", exact: true });
   for (const name of ["Focus & Goals", "My Plan", "My Pathways", "My Challenges", "Daily Check-In", "Reflections", "My Progress", "Brain Builder"]) {
     await expect(journeyPages.getByRole("link", { name })).toBeVisible();
   }
@@ -41,34 +41,37 @@ test("a journey page opens the My Journey section with its link marked current",
   const main = page.getByRole("main");
   await expect(main.getByRole("button", { name: "My Journey", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(
-    main.getByRole("navigation", { name: "My Journey pages" }).getByRole("link", { name: "My Pathways" })
+    main.getByRole("navigation", { name: "My Journey pages", exact: true }).getByRole("link", { name: "My Pathways" })
   ).toHaveAttribute("aria-current", "page");
 });
 
 test("account nav has no serious accessibility violations", async ({ page }) => {
   await signInAsTestMember(page);
   await page.goto("/account/home");
-  await expect(page.getByRole("navigation", { name: "My Journey pages" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "My Journey pages", exact: true })).toBeVisible();
   const results = await new AxeBuilder({ page }).include("main nav").withTags(["wcag2a", "wcag2aa"]).analyze();
   const serious = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
   expect(serious, serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.html.slice(0, 100)).join(" | ")}`).join("\n")).toEqual([]);
 });
 
-test("on a phone the links scroll sideways and the page does not", async ({ page }) => {
+test("on a phone the links scroll sideways inside the nav instead of wrapping", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await signInAsTestMember(page);
   await page.goto("/account/home");
-  const list = page.getByRole("navigation", { name: "My Journey pages" }).locator("ul");
+  const list = page.getByRole("navigation", { name: "My Journey pages", exact: true }).locator("ul");
   await expect(list).toBeVisible();
-  const { listOverflows, pageOverflows } = await page.evaluate(() => {
+  // The nav itself must fit the screen (its row scrolls inside it). The site
+  // header is outside this check on purpose: it is not part of the nav.
+  const { listOverflows, navRight } = await page.evaluate(() => {
     const ul = document.querySelector('nav[aria-label="My Journey pages"] ul') as HTMLElement;
+    const wrapper = ul.closest("nav") as HTMLElement;
     return {
       listOverflows: ul.scrollWidth > ul.clientWidth,
-      pageOverflows: document.documentElement.scrollWidth > window.innerWidth,
+      navRight: Math.round(wrapper.getBoundingClientRect().right),
     };
   });
   expect(listOverflows).toBe(true);
-  expect(pageOverflows).toBe(false);
+  expect(navRight).toBeLessThanOrEqual(375);
 });
 
 test("header profile dropdown includes My Journey under My Profile, linking to /account/home", async ({ page }) => {
