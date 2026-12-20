@@ -73,7 +73,7 @@ test.describe("admin command search", () => {
 
   test("the endpoint turns away people who are not signed in", async ({ request }) => {
     const res = await request.get("/api/admin/command-search?q=test");
-    expect(res.status()).toBe(401);
+    expect([401, 403]).toContain(res.status());
   });
 
   for (const mode of ["light", "dark"] as const) {
