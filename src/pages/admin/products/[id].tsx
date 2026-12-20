@@ -306,6 +306,8 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats, med
         </div>
       </form>
 
+      <ProductMediaSection productId={product.id} initial={media} />
+
       {/* Prices section */}
       <div className="mt-8">
         <h2 className="mb-1 text-lg font-semibold text-slate-900">
@@ -471,8 +473,6 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats, med
           formats={bookFormats}
         />
       )}
-
-      <ProductMediaSection productId={product.id} initial={media} />
 
       {/* Stripe sync: last, because it pushes the prices and formats above */}
       <div className="mt-8 rounded-xl border border-slate-200 bg-white p-5">
