@@ -2,6 +2,10 @@ import Link from "next/link";
 import { useRouter } from "next/router";
 import { useState } from "react";
 import { StateCountySelect } from "@/components/territory/StateCountySelect";
+import { AnimatedNumber } from "@/components/dashboard/AnimatedNumber";
+import { FormMessage, NudgeList, StatusChip } from "@/components/dashboard/parts";
+import { ProgressRing } from "@/components/dashboard/ProgressRing";
+import { affiliateInsights } from "@/lib/affiliate-insights";
 
 export interface PromoCodeData {
   id: string;
@@ -97,12 +101,18 @@ export function AffiliateSnapshotSections({
   showCommissionsLink = true,
 }: Props) {
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState(false);
 
   async function copyLink(code: string) {
     const url = `${siteUrl}/join?promo=${code}`;
-    await navigator.clipboard.writeText(url);
-    setCopiedCode(code);
-    setTimeout(() => setCopiedCode((c) => (c === code ? null : c)), 2000);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopyError(false);
+      setCopiedCode(code);
+      setTimeout(() => setCopiedCode((c) => (c === code ? null : c)), 2000);
+    } catch {
+      setCopyError(true);
+    }
   }
 
   const activeRules = commissionRules.filter((r) => r.active);
@@ -163,38 +173,52 @@ export function AffiliateSnapshotSections({
     }
   }
 
+  const insights = affiliateInsights({
+    promoCodes,
+    activeTerritories: activeAssignments.length,
+    pendingRequests: pendingRequests.length,
+  });
+
   return (
     <>
-      {/* Promo codes */}
-      <div className="mt-5 rounded-2xl border border-navy/8 bg-white p-6">
-        <h2 className="mb-1 text-base font-extrabold text-navy">
+      <NudgeList items={insights} />
+
+      {/* Promo codes: the hero of this page */}
+      <div id="promo-codes" className="mt-5 scroll-mt-6 rounded-2xl bg-navy p-6 text-white shadow-[0_16px_34px_-22px_rgba(20,40,56,0.5)]">
+        <h2 className="mb-1 text-base font-extrabold text-white">
           Your promo code{promoCodes.length === 1 ? "" : "s"}
         </h2>
-        <p className="mb-4 text-sm text-ink-soft">
+        <p className="mb-4 text-sm text-slate-200">
           Share this when you tell people about Fixer Nation. Anyone who signs up with it gets the discount, and it's tracked back to you.
         </p>
-        {promoCodes.length === 0 && <p className="text-sm text-ink-soft">No promo codes assigned yet.</p>}
+        {promoCodes.length === 0 && <p className="text-sm text-slate-200">No promo codes assigned yet.</p>}
         <div className="space-y-4">
           {promoCodes.map((pc) => {
             const shareUrl = `${siteUrl}/join?promo=${pc.code}`;
             return (
-              <div key={pc.id} className="rounded-xl border border-navy/10 p-4">
+              <div key={pc.id} className="rounded-xl bg-white/10 p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-sm font-semibold text-navy">{pc.code}</span>
-                  <span className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{pc.status}</span>
+                  <span className="font-mono text-xl font-semibold text-white">{pc.code}</span>
+                  <StatusChip tone={pc.status === "ACTIVE" ? "ok" : "neutral"}>{pc.status}</StatusChip>
                 </div>
-                <p className="mt-1 text-sm text-ink">
-                  {discountLabel(pc)}
-                  {pc.maxUses ? ` · ${pc.usedCount}/${pc.maxUses} used` : ` · ${pc.usedCount} used`}
-                </p>
+                <div className="mt-3 flex flex-wrap items-center gap-4">
+                  <p className="text-sm text-slate-200">{discountLabel(pc)}</p>
+                  {pc.maxUses ? (
+                    <ProgressRing value={pc.usedCount} total={pc.maxUses} label="uses taken" size={72} />
+                  ) : (
+                    <p className="text-sm text-slate-200">
+                      <AnimatedNumber value={pc.usedCount} className="font-display text-2xl text-white" /> used so far
+                    </p>
+                  )}
+                </div>
                 <div className="mt-3 flex items-center gap-2">
-                  <code className="flex-1 truncate rounded-lg bg-cream-panel px-3 py-2 text-sm font-mono text-navy">
+                  <code className="flex-1 truncate rounded-lg bg-white/10 px-3 py-2 text-sm font-mono text-white">
                     {shareUrl}
                   </code>
                   <button
                     type="button"
                     onClick={() => copyLink(pc.code)}
-                    className="shrink-0 rounded-lg border border-navy/15 px-4 py-2 text-sm font-semibold text-navy hover:bg-cream-panel transition-colors"
+                    className="shrink-0 rounded-lg bg-amber px-4 py-2 text-sm font-bold text-navy-dark hover:bg-amber-dark transition-colors"
                   >
                     {copiedCode === pc.code ? "Copied!" : "Copy"}
                   </button>
@@ -203,10 +227,16 @@ export function AffiliateSnapshotSections({
             );
           })}
         </div>
+        <p role="status" className="sr-only">{copiedCode ? "Link copied." : ""}</p>
+        {copyError && (
+          <p role="alert" className="mt-3 text-sm font-semibold text-amber">
+            Couldn&apos;t copy that. Select the link above and copy it by hand.
+          </p>
+        )}
       </div>
 
       {/* Territory assignment + requests */}
-      <div className="mt-5 rounded-2xl border border-navy/8 bg-white p-6">
+      <div id="territory" className="mt-5 scroll-mt-6 rounded-2xl border border-navy/8 bg-white p-6">
         <h2 className="mb-1 text-base font-extrabold text-navy">Your assigned territory</h2>
         <p className="mb-4 text-sm text-ink-soft">
           The territory assigned to you by Fixer Nation, separate from any area you describe yourself above.
@@ -226,10 +256,13 @@ export function AffiliateSnapshotSections({
                   {territoryLocation(ta.territory)} · {ta.territory.isExclusive ? "Exclusive" : "Shared"}
                 </p>
                 {pendingChange ? (
-                  <p className="mt-2 text-xs font-semibold text-amber-dark">
-                    Change to {pendingChange.requestedCounty}, {pendingChange.requestedState} is with the
-                    Fixer Nation team. This territory is yours until they decide.
-                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <StatusChip tone="watch">With the team</StatusChip>
+                    <p className="text-xs text-ink">
+                      Change to {pendingChange.requestedCounty}, {pendingChange.requestedState} is with the
+                      Fixer Nation team. This territory is yours until they decide.
+                    </p>
+                  </div>
                 ) : (
                   <button
                     type="button"
@@ -254,7 +287,7 @@ export function AffiliateSnapshotSections({
                   <p className="text-sm font-semibold text-navy">
                     {r.requestedCounty}, {r.requestedState}
                   </p>
-                  <p className="mt-0.5 text-xs text-amber-dark">
+                  <p className="mt-0.5 text-xs text-ink">
                     {REQUEST_LABEL[r.requestType]} · waiting on the Fixer Nation team
                   </p>
                 </div>
@@ -300,9 +333,7 @@ export function AffiliateSnapshotSections({
               />
             </div>
 
-            {requestError && (
-              <p className="mt-4 text-sm font-medium text-red-600">{requestError}</p>
-            )}
+            {requestError && <FormMessage ok={false}>{requestError}</FormMessage>}
 
             <div className="mt-5 flex flex-wrap gap-3">
               <button
@@ -328,7 +359,7 @@ export function AffiliateSnapshotSections({
         )}
 
         {submittedKind && (
-          <div className="mt-5 rounded-xl border border-green-200 bg-green-50 p-5">
+          <div role="status" className="mt-5 rounded-xl border border-green-200 bg-green-50 p-5">
             <p className="text-sm font-medium text-green-800">{SUBMITTED_TEXT}</p>
             {submittedKind === "CHANGE" && (
               <p className="mt-2 text-sm text-green-800">
@@ -345,10 +376,11 @@ export function AffiliateSnapshotSections({
         <h2 className="mb-1 text-base font-extrabold text-navy">Your commission rate</h2>
         {activeRules.length === 0 && <p className="mt-3 text-sm text-ink-soft">No active commission rules yet.</p>}
         {activeRules.length > 0 && (
-          <ul className="mt-3 space-y-1.5">
+          <ul className="mt-3 space-y-2">
             {activeRules.map((r) => (
-              <li key={r.id} className="text-sm text-ink">
-                You earn {formatRate(r.rate)} on {r.appliesTo ?? "all products except Book"}.
+              <li key={r.id} className="flex items-center gap-3 text-sm text-ink">
+                <span aria-hidden="true" className="font-display text-3xl text-navy">{formatRate(r.rate)}</span>
+                <span>You earn {formatRate(r.rate)} on {r.appliesTo ?? "all products except Book"}.</span>
               </li>
             ))}
           </ul>

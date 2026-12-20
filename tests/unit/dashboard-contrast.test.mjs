@@ -47,6 +47,11 @@ const PAIRS = [
   ["settings related links on cream panel", "#1F3A54", "#EDEAE3", 4.5],
   ["footer credo amber on navy-dark", "#F2A93C", "#142838", 4.5],
   ["account nav label ink-soft on cream", "#5C6470", "#FAF9F6", 4.5],
+  // Affiliate / ambassador / provider account pages
+  ["promo code on navy tile (white on navy+10% white)", "#ffffff", "#354e65", 4.5],
+  ["promo helper text on navy tile", "#e2e8f0", "#354e65", 4.5],
+  ["copy button text on amber", "#142838", "#F2A93C", 4.5],
+  ["pending note ink on white", "#23262B", "#ffffff", 4.5],
   ["dark chip action", "#fecaca", "#450a0a", 4.5],
   ["dark chip watch", "#fde68a", "#451a03", 4.5],
   ["dark chip ok", "#bbf7d0", "#052e16", 4.5],
