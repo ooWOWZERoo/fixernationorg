@@ -171,7 +171,7 @@ const AdminReleaseNoteEdit: NextPageWithLayout<Props> = ({ note: initial, isSupe
                 className={
                   published
                     ? "rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
-                    : "rounded-lg bg-green-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50"
+                    : "rounded-lg bg-green-700 px-3 py-1.5 text-sm font-semibold text-white hover:bg-green-800 disabled:opacity-50"
                 }
               >
                 {publishing ? "Working…" : published ? "Unpublish" : "Publish"}

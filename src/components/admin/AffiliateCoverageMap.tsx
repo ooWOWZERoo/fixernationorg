@@ -26,7 +26,7 @@ const STATUS_BADGE: Record<string, string> = {
   PENDING: "bg-amber/20 text-amber-dark",
   ACTIVE: "bg-green-100 text-green-700",
   ON_HOLD: "bg-blue-100 text-blue-700",
-  SUSPENDED: "bg-orange-100 text-orange-700",
+  SUSPENDED: "bg-orange-100 text-orange-700 dark:text-orange-300",
   REVOKED: "bg-slate-100 text-slate-600 dark:text-slate-300",
   CLOSED: "bg-slate-100 text-slate-500 dark:text-slate-400",
 };

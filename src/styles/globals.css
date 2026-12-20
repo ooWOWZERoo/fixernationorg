@@ -166,3 +166,29 @@
 .dark textarea::placeholder {
   color: #94a3b8;
 }
+
+/* Admin dark mode: plain links keep the base navy, which is unreadable on dark.
+   Anchors that set their own text colour (even only on hover) are left alone. */
+:where(.dark) a:not([class^="text-"]):not([class*=" text-"]) {
+  color: #7dd3fc;
+}
+
+/* Rich-text editor (Tiptap uses the typography plugin's prose classes). */
+.dark .prose {
+  --tw-prose-body: #e2e8f0;
+  --tw-prose-headings: #f8fafc;
+  --tw-prose-lead: #cbd5e1;
+  --tw-prose-links: #7dd3fc;
+  --tw-prose-bold: #f8fafc;
+  --tw-prose-counters: #94a3b8;
+  --tw-prose-bullets: #94a3b8;
+  --tw-prose-hr: #475569;
+  --tw-prose-quotes: #e2e8f0;
+  --tw-prose-quote-borders: #475569;
+  --tw-prose-captions: #94a3b8;
+  --tw-prose-code: #f8fafc;
+  --tw-prose-pre-code: #e2e8f0;
+  --tw-prose-pre-bg: #0f172a;
+  --tw-prose-th-borders: #475569;
+  --tw-prose-td-borders: #334155;
+}

@@ -358,7 +358,7 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats, med
                     <td className="px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200">
                       {price.amount === 0 ? "Free" : `$${(price.amount / 100).toFixed(2)}`}
                       {product.type === "BOOK" && price.active && !bookFormats.some((f) => f.priceId === price.id) && (
-                        <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Not used by a format</span>
+                        <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-300">Not used by a format</span>
                       )}
                     </td>
                     <td className="px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200">{price.membershipRole ?? "—"}</td>

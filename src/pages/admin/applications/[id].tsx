@@ -1130,7 +1130,7 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                       <label className="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">
                         Email
                         {editForm.email !== application.email && (
-                          <span className="ml-1.5 text-amber-600">(verification will be cleared)</span>
+                          <span className="ml-1.5 text-amber-600 dark:text-amber-300">(verification will be cleared)</span>
                         )}
                       </label>
                       <input
@@ -1649,7 +1649,7 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                 <button
                   onClick={() => openPreview("ACCEPTED_ONBOARDING_REQUIRED")}
                   disabled={acting || !!sendPreview}
-                  className="w-full rounded-lg bg-green-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-green-700 disabled:opacity-40"
+                  className="w-full rounded-lg bg-green-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-green-800 disabled:opacity-40"
                 >
                   Accept
                 </button>
@@ -1903,7 +1903,7 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                 )}
 
                 {isAffiliateCapable && !affiliate && (
-                  <p className="text-xs text-amber-600 font-semibold">No affiliate record yet — provision one before activating.</p>
+                  <p className="text-xs text-amber-600 font-semibold dark:text-amber-300">No affiliate record yet — provision one before activating.</p>
                 )}
 
                 {!paymentReady && (
@@ -1913,7 +1913,7 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                 <button
                   onClick={() => openPreview("ACTIVE")}
                   disabled={activating || acting || !!sendPreview || !paymentReady}
-                  className="w-full rounded-lg bg-green-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-green-700 disabled:opacity-40"
+                  className="w-full rounded-lg bg-green-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-green-800 disabled:opacity-40"
                 >
                   {activating ? "Activating…" : "Activate"}
                 </button>
@@ -2237,7 +2237,7 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
             <div className="flex justify-between"><span>ID</span><span className="font-mono">{application.id.slice(0, 12)}…</span></div>
             <div className="flex justify-between"><span>Created</span><span>{new Date(application.createdAt).toLocaleDateString()}</span></div>
             {!application.emailVerifiedAt && (
-              <p className="pt-1 text-amber-600 font-semibold">Email not yet verified</p>
+              <p className="pt-1 text-amber-600 font-semibold dark:text-amber-300">Email not yet verified</p>
             )}
           </div>
         </div>

@@ -170,7 +170,7 @@ const EditPositivityBoostPage: NextPageWithLayout<Props> = ({ boost: initial }) 
         )}
         {status === "APPROVED" && (
           <button type="button" onClick={() => handleStatusChange("ACTIVE")} disabled={saving}
-            className="ml-auto rounded-xl bg-green-600 px-4 py-2 text-sm font-bold text-white hover:bg-green-700 disabled:opacity-50">
+            className="ml-auto rounded-xl bg-green-700 px-4 py-2 text-sm font-bold text-white hover:bg-green-800 disabled:opacity-50">
             Activate
           </button>
         )}
@@ -182,7 +182,7 @@ const EditPositivityBoostPage: NextPageWithLayout<Props> = ({ boost: initial }) 
         )}
         {status === "INACTIVE" && (
           <button type="button" onClick={() => handleStatusChange("ACTIVE")} disabled={saving}
-            className="ml-auto rounded-xl bg-green-600 px-4 py-2 text-sm font-bold text-white hover:bg-green-700 disabled:opacity-50">
+            className="ml-auto rounded-xl bg-green-700 px-4 py-2 text-sm font-bold text-white hover:bg-green-800 disabled:opacity-50">
             Activate
           </button>
         )}

@@ -39,7 +39,7 @@ interface MembershipInfo {
 // Mirrors the badge styling in /admin/memberships/index.tsx for visual consistency.
 const MEMBERSHIP_STATUS_COLORS: Record<string, string> = {
   ACTIVE: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400",
-  TRIALING: "bg-amber-100 text-amber-700",
+  TRIALING: "bg-amber-100 text-amber-700 dark:text-amber-300",
   PAST_DUE: "bg-red-100 text-red-600 dark:bg-red-900 dark:text-red-300",
   CANCELED: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300",
   INCOMPLETE: "bg-orange-100 text-orange-600 dark:bg-orange-900 dark:text-orange-300",
@@ -934,7 +934,7 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
                       <div className="flex gap-1.5">
                         <button onClick={() => setConsent(topic, true)}
                           className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
-                            opted === true ? "bg-green-600 text-white" : "bg-navy/8 text-ink-soft hover:bg-green-100 dark:text-slate-300"
+                            opted === true ? "bg-green-700 text-white" : "bg-navy/8 text-ink-soft hover:bg-green-100 dark:text-slate-300"
                           }`}>
                           In
                         </button>

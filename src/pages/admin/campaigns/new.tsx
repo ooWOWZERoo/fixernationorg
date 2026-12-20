@@ -246,7 +246,7 @@ const AdminNewCampaignPage: NextPageWithLayout<Props> = ({ lists, templates, exi
                 <div className="flex items-center gap-1.5">
                   <div className={[
                     "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold",
-                    i < step ? "bg-green-600 text-white" : i === step ? "bg-navy text-white dark:bg-sky-700" : "bg-gray-100 text-gray-400",
+                    i < step ? "bg-green-700 text-white" : i === step ? "bg-navy text-white dark:bg-sky-700" : "bg-gray-100 text-gray-400",
                   ].join(" ")}>
                     {i < step ? "✓" : i + 1}
                   </div>
@@ -255,7 +255,7 @@ const AdminNewCampaignPage: NextPageWithLayout<Props> = ({ lists, templates, exi
                   </span>
                 </div>
                 {i < STEPS.length - 1 && (
-                  <div className={["mx-2 h-px w-6 shrink-0", i < step ? "bg-green-600" : "bg-gray-200"].join(" ")} />
+                  <div className={["mx-2 h-px w-6 shrink-0", i < step ? "bg-green-700" : "bg-gray-200"].join(" ")} />
                 )}
               </div>
             ))}
@@ -313,7 +313,7 @@ const AdminNewCampaignPage: NextPageWithLayout<Props> = ({ lists, templates, exi
         {/* ── Step 1: Content (push) ── */}
         {step === 1 && !isEmailCampaign && (
           <div className="space-y-5 rounded-2xl border border-navy/8 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
-            <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800">
+            <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
               Recipients must have granted notification permission in their browser.
             </div>
             <div>
@@ -469,7 +469,7 @@ const AdminNewCampaignPage: NextPageWithLayout<Props> = ({ lists, templates, exi
             {!isEmailCampaign ? (
               <p className="text-sm text-ink-soft dark:text-slate-300">Test sends are only available for email campaigns. Continue to the next step.</p>
             ) : !subject || !htmlBody ? (
-              <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800">
+              <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
                 Go back to step 2 and complete your subject line and email body before sending a test.
               </div>
             ) : (

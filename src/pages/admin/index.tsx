@@ -270,7 +270,7 @@ const AdminDashboard: NextPageWithLayout<Props> = ({
         </div>
         <div className="grid grid-cols-2 divide-x divide-y divide-slate-100 dark:divide-slate-700 sm:grid-cols-4">
           {[
-            { label: "Needs review",        value: funnel.needsReview,           color: "text-amber-600",  href: "/admin/applications?tab=QUEUE" },
+            { label: "Needs review",        value: funnel.needsReview,           color: "text-amber-600 dark:text-amber-300",  href: "/admin/applications?tab=QUEUE" },
             { label: "Under review",         value: funnel.underReview,           color: "text-blue-600",   href: "/admin/applications?tab=ACTIVE" },
             { label: "Awaiting applicant",   value: funnel.awaitingApplicant,     color: "text-purple-600", href: "/admin/applications?tab=ACTIVE" },
             { label: "Conditionally accepted", value: funnel.conditionallyAccepted, color: "text-teal-600",   href: "/admin/applications?tab=ACTIVE" },

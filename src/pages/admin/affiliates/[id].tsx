@@ -848,7 +848,7 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
             <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Balance</p>
             <div className="flex items-center justify-between">
               <span className="text-sm text-slate-500 dark:text-slate-400">Owed</span>
-              <span className="text-lg font-bold text-amber-700">{fmt(String(totalOwed))}</span>
+              <span className="text-lg font-bold text-amber-700 dark:text-amber-300">{fmt(String(totalOwed))}</span>
             </div>
             <div className="mt-1.5 flex items-center justify-between">
               <span className="text-sm text-slate-500 dark:text-slate-400">Paid out</span>

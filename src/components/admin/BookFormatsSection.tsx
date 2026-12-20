@@ -134,7 +134,7 @@ export function BookFormatsSection({ productId, prices, formats }: Props) {
       )}
 
       {unattached.length > 0 && (
-        <div className="mb-3 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        <div className="mb-3 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
           {allDuplicates
             ? `${unattached.length === 1 ? "A second one-time price" : `${unattached.length} more one-time prices`} for ${unattached.map((p) => fmt(p.amount)).join(", ")} ${unattached.length === 1 ? "is" : "are"} on file but not used. The book page is not affected, because a format already uses a price with the same amount. To tidy up, turn the extra one off under Prices on file above.`
             : unattached.length === 1
@@ -199,7 +199,7 @@ export function BookFormatsSection({ productId, prices, formats }: Props) {
                           {busy === `detach-${value}` ? "Detaching…" : "Detach"}
                         </button>
                         {!price.stripePriceId && (
-                          <span className="mt-1 block text-xs text-amber-700">
+                          <span className="mt-1 block text-xs text-amber-700 dark:text-amber-300">
                             Not in Stripe yet. Run Sync to Stripe above or the buy button stays hidden.
                           </span>
                         )}

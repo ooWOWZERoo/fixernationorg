@@ -110,7 +110,7 @@ const AdminBookOrdersPage: NextPageWithLayout<Props> = ({ orders: initialOrders 
                   <td className="px-4 py-3 font-semibold text-navy dark:text-sky-300">
                     {o.bookName}
                     {o.source === "ADMIN_GRANT" && (
-                      <span className="ml-2 inline-flex items-center rounded-full bg-amber/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
+                      <span className="ml-2 inline-flex items-center rounded-full bg-amber/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300">
                         Test
                       </span>
                     )}

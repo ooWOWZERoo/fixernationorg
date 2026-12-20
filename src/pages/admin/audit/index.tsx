@@ -42,7 +42,7 @@ const ACTION_LABELS: Record<string, { label: string; color: string }> = {
   "application.rejected":      { label: "Application rejected",   color: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200" },
   "user.role_changed":         { label: "Role changed",           color: "bg-navy/10 text-navy dark:text-sky-300" },
   "mfa.enabled":               { label: "MFA enabled",            color: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200" },
-  "mfa.disabled":              { label: "MFA disabled",           color: "bg-amber-100 text-amber-800" },
+  "mfa.disabled":              { label: "MFA disabled",           color: "bg-amber-100 text-amber-800 dark:text-amber-300" },
   "blog.created":              { label: "Blog post created",      color: "bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200" },
   "blog.deleted":              { label: "Blog post deleted",      color: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200" },
   "resource.created":          { label: "Resource created",       color: "bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200" },
@@ -55,8 +55,8 @@ const ACTION_LABELS: Record<string, { label: string; color: string }> = {
   "group_request.rejected":    { label: "Join request rejected",  color: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200" },
   "tunebrain.single_game_reset": { label: "Brain Builder: single-game reset", color: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200" },
   "tunebrain.full_reset":        { label: "Brain Builder: full reset",        color: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200" },
-  "tunebrain.badge_reset":       { label: "Brain Builder: badge removed",     color: "bg-amber-100 text-amber-800" },
-  "tunebrain.goal_reset":        { label: "Brain Builder: goal reset",        color: "bg-amber-100 text-amber-800" },
+  "tunebrain.badge_reset":       { label: "Brain Builder: badge removed",     color: "bg-amber-100 text-amber-800 dark:text-amber-300" },
+  "tunebrain.goal_reset":        { label: "Brain Builder: goal reset",        color: "bg-amber-100 text-amber-800 dark:text-amber-300" },
 };
 
 function actionDisplay(action: string) {

@@ -36,7 +36,7 @@ const TRIGGER_LABELS: Record<string, string> = {
 const STATUS_COLORS: Record<string, string> = {
   ACTIVE: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300",
   COMPLETED: "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300",
-  PAUSED: "bg-amber-100 text-amber-700",
+  PAUSED: "bg-amber-100 text-amber-700 dark:text-amber-300",
   CANCELLED: "bg-red-100 text-red-600 dark:bg-red-900 dark:text-red-300",
   FAILED: "bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300",
 };
@@ -291,7 +291,7 @@ const AutomationDetailPage: NextPageWithLayout<Props> = ({ journey: initial, tem
                     </span>
                   )}
                   {statusCounts.PAUSED > 0 && (
-                    <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
+                    <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
                       {statusCounts.PAUSED} paused
                     </span>
                   )}

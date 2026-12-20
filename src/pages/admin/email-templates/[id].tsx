@@ -183,7 +183,7 @@ const EditEmailTemplatePage: NextPageWithLayout<Props> = ({ template: initial })
 
         {status === "DRAFT" && (
           <button type="button" onClick={() => handleStatusChange("APPROVED")} disabled={saving}
-            className="ml-auto rounded-xl bg-green-600 px-4 py-2 text-sm font-bold text-white hover:bg-green-700 disabled:opacity-50">
+            className="ml-auto rounded-xl bg-green-700 px-4 py-2 text-sm font-bold text-white hover:bg-green-800 disabled:opacity-50">
             Approve
           </button>
         )}

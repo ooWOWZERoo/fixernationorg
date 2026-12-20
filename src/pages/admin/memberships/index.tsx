@@ -41,7 +41,7 @@ interface Props {
 
 const STATUS_COLORS: Record<string, string> = {
   ACTIVE: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400",
-  TRIALING: "bg-amber-100 text-amber-700",
+  TRIALING: "bg-amber-100 text-amber-700 dark:text-amber-300",
   PAST_DUE: "bg-red-100 text-red-600 dark:bg-red-900 dark:text-red-300",
   CANCELED: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300",
   INCOMPLETE: "bg-orange-100 text-orange-600 dark:bg-orange-900 dark:text-orange-300",
@@ -114,7 +114,7 @@ const AdminMembershipsPage: NextPageWithLayout<Props> = ({ memberships, counts }
         {[
           { label: "Total", value: total, color: "text-gray-900" },
           { label: "Active", value: counts.ACTIVE ?? 0, color: "text-green-700 dark:text-green-400" },
-          { label: "Trialing", value: counts.TRIALING ?? 0, color: "text-amber-700" },
+          { label: "Trialing", value: counts.TRIALING ?? 0, color: "text-amber-700 dark:text-amber-300" },
           { label: "Past due", value: counts.PAST_DUE ?? 0, color: "text-red-600 dark:text-red-300" },
         ].map(({ label, value, color }) => (
           <div key={label} className="bg-white border border-gray-200 rounded-lg p-4 dark:bg-slate-800">

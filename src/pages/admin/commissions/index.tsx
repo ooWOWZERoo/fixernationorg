@@ -230,7 +230,7 @@ const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, sum
                             <button
                               onClick={() => transition(e.id, "pay")}
                               disabled={transitioning.has(e.id)}
-                              className="rounded-lg bg-green-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-green-700 disabled:opacity-40 transition-colors"
+                              className="rounded-lg bg-green-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-green-800 disabled:opacity-40 transition-colors"
                             >
                               {transitioning.has(e.id) ? "…" : "Mark paid"}
                             </button>

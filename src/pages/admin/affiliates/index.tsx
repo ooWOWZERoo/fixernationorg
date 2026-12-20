@@ -125,7 +125,7 @@ const AffiliatePage: NextPageWithLayout<Props> = ({ affiliates: allAffiliates })
                         ? a.user.ambassadorProfile._count.referrals
                         : <span className="text-slate-300">—</span>}
                     </td>
-                    <td className="hidden px-4 py-3.5 text-right font-semibold text-amber-700 lg:table-cell">
+                    <td className="hidden px-4 py-3.5 text-right font-semibold text-amber-700 lg:table-cell dark:text-amber-300">
                       {a.totalOwed > 0
                         ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(a.totalOwed)
                         : <span className="text-slate-300">—</span>}
@@ -139,7 +139,7 @@ const AffiliatePage: NextPageWithLayout<Props> = ({ affiliates: allAffiliates })
                       {setupDone ? (
                         <span className="text-xs font-semibold text-green-600 dark:text-green-400">Complete</span>
                       ) : setupPartial ? (
-                        <span className="text-xs font-semibold text-amber-600">Partial</span>
+                        <span className="text-xs font-semibold text-amber-600 dark:text-amber-300">Partial</span>
                       ) : (
                         <span className="text-xs text-slate-500 dark:text-slate-400">Not started</span>
                       )}
