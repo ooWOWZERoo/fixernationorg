@@ -2,6 +2,12 @@ import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { signInAsTestMember } from "./helpers/auth";
 
+function summarize(violations: { id: string; nodes: { html: string }[] }[]) {
+  return violations
+    .map((v) => `${v.id}: ${v.nodes.slice(0, 6).map((n) => n.html.slice(0, 110)).join(" | ")}`)
+    .join("\n");
+}
+
 // Read-only checks for the Account settings page. Saves are mocked, so nothing
 // is written and no email is sent. Run scoped:
 //   npx playwright test tests/e2e/account-settings-ui.spec.ts
@@ -12,7 +18,7 @@ test("has no serious accessibility violations", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Account Settings", level: 1 })).toBeVisible();
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
   const serious = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
-  expect(serious, JSON.stringify(serious.map((v) => v.id))).toEqual([]);
+  expect(serious, summarize(serious)).toEqual([]);
 });
 
 test("a failed email-preference save puts the checkbox back and says so", async ({ page }) => {

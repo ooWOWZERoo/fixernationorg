@@ -20,7 +20,7 @@ export function AccountNav() {
       : "text-sm font-semibold text-ink-soft no-underline hover:text-navy";
   };
 
-  const sectionLabel = "mb-1.5 block text-[10px] font-semibold uppercase tracking-widest text-ink-soft/60";
+  const sectionLabel = "mb-1.5 block text-[10px] font-semibold uppercase tracking-widest text-ink-soft";
 
   return (
     <div className="mb-6 flex flex-wrap items-start gap-x-8 gap-y-4 border-b border-navy/10 pb-5">

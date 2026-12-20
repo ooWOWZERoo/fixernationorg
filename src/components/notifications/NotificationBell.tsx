@@ -133,7 +133,7 @@ export function NotificationBell() {
             className="absolute right-0 z-20 mt-1 w-80 overflow-hidden rounded-2xl border border-navy/6 bg-white shadow-[0_24px_50px_-20px_rgba(20,40,56,0.35)]"
           >
             <div className="flex items-center justify-between border-b border-navy/8 px-4 py-2.5">
-              <span className="text-xs font-semibold uppercase tracking-widest text-ink-soft/60">Notifications</span>
+              <span className="text-xs font-semibold uppercase tracking-widest text-ink-soft">Notifications</span>
               {unreadCount > 0 && (
                 <button type="button" onClick={handleMarkAllRead} className="text-xs font-semibold text-amber-dark hover:underline">
                   Mark all read
@@ -149,7 +149,7 @@ export function NotificationBell() {
                     <div className={`px-4 py-3 text-sm ${!item.readAt ? "bg-amber/5" : ""}`}>
                       <p className="font-semibold text-navy">{item.title}</p>
                       <p className="mt-0.5 text-ink-soft">{item.body}</p>
-                      <p className="mt-1 text-[11px] text-ink-soft/60">{relativeTime(item.createdAt)}</p>
+                      <p className="mt-1 text-[11px] text-ink-soft">{relativeTime(item.createdAt)}</p>
                     </div>
                   )
                   return item.link ? (

@@ -62,7 +62,7 @@ export function SiteFooter() {
                 <p className="mt-1 text-sm italic leading-relaxed text-white/85">
                   There are no problems in life&hellip; only issues and answers.
                 </p>
-                <p className="mt-2 text-[11px] font-bold uppercase tracking-[0.1em] text-amber/60">
+                <p className="mt-2 text-[11px] font-bold uppercase tracking-[0.1em] text-amber">
                   Fixer Nation Credo
                 </p>
               </div>
