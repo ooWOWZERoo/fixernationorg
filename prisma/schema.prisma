@@ -255,12 +255,18 @@ enum BookOrderStatus {
   CANCELED
 }
 
+enum BookOrderSource {
+  STRIPE       // real purchase, paid through Stripe Checkout
+  ADMIN_GRANT  // admin test order, no payment collected -- see src/lib/book-orders.ts
+}
+
 model BookOrder {
   id                      String          @id @default(cuid())
   userId                  String
   productId               String
   priceId                 String
   status                  BookOrderStatus @default(PENDING)
+  source                  BookOrderSource @default(STRIPE)
   stripeCheckoutSessionId String          @unique
   amountPaid              Int?            // cents, set once paid
   shippingName            String?

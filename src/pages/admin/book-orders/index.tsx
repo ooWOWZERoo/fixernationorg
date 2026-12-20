@@ -13,6 +13,7 @@ interface OrderRow {
   buyerName: string | null;
   buyerEmail: string;
   status: string;
+  source: string;
   amountPaid: number | null;
   shippingAddress: string | null;
   createdAt: string;
@@ -30,6 +31,7 @@ type BookOrderDb = {
     findMany: (a: unknown) => Promise<Array<{
       id: string;
       status: string;
+      source: string;
       amountPaid: number | null;
       shippingAddressLine1: string | null;
       shippingCity: string | null;
@@ -105,7 +107,14 @@ const AdminBookOrdersPage: NextPageWithLayout<Props> = ({ orders: initialOrders 
             <tbody>
               {orders.map((o) => (
                 <tr key={o.id} className="border-b border-navy/5 last:border-0 hover:bg-cream-panel/50">
-                  <td className="px-4 py-3 font-semibold text-navy">{o.bookName}</td>
+                  <td className="px-4 py-3 font-semibold text-navy">
+                    {o.bookName}
+                    {o.source === "ADMIN_GRANT" && (
+                      <span className="ml-2 inline-flex items-center rounded-full bg-amber/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
+                        Test
+                      </span>
+                    )}
+                  </td>
                   <td className="px-4 py-3 text-ink">
                     {o.buyerName ?? "—"}
                     <div className="text-xs text-ink-soft">{o.buyerEmail}</div>
@@ -176,6 +185,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
         buyerName: o.user.name,
         buyerEmail: o.user.email,
         status: o.status,
+        source: o.source,
         amountPaid: o.amountPaid,
         shippingAddress: o.shippingAddressLine1
           ? [o.shippingAddressLine1, o.shippingCity, o.shippingState, o.shippingPostalCode].filter(Boolean).join(", ")
