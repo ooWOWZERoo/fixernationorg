@@ -29,6 +29,18 @@ const PAIRS = [
   ["hero body on navy", "#e2e8f0", "#1F3A54", 4.5],
   ["hero number on navy (large)", "#ffffff", "#1F3A54", 3],
   ["hero button", "#142838", "#F2A93C", 4.5],
+  // My Journey Home (light only)
+  ["home eyebrow navy on white", "#1F3A54", "#ffffff", 4.5],
+  ["home body ink on white", "#23262B", "#ffffff", 4.5],
+  ["home soft ink on white", "#5C6470", "#ffffff", 4.5],
+  ["home soft ink on cream", "#5C6470", "#FAF9F6", 4.5],
+  ["home white text on navy hero", "#ffffff", "#1F3A54", 4.5],
+  ["home link on white", "#1F3A54", "#ffffff", 4.5],
+  ["home hero primary button", "#142838", "#F2A93C", 4.5],
+  ["home purple badge", "#6b21a8", "#f3e8ff", 4.5],
+  ["home blue badge", "#1e40af", "#dbeafe", 4.5],
+  ["home orange badge", "#9a3412", "#ffedd5", 4.5],
+  ["home green badge", "#166534", "#dcfce7", 4.5],
   ["dark chip action", "#fecaca", "#450a0a", 4.5],
   ["dark chip watch", "#fde68a", "#451a03", 4.5],
   ["dark chip ok", "#bbf7d0", "#052e16", 4.5],
@@ -47,6 +59,10 @@ for (const [name, fg, bg, min] of PAIRS) {
     assert.ok(r >= min, `${name} is ${r.toFixed(2)}:1, needs ${min}:1`);
   });
 }
+
+test("the old amber-dark eyebrow on white is rejected", () => {
+  assert.ok(ratio("#D98F1F", "#ffffff") < 4.5);
+});
 
 test("the checker can fail: slate-400 on white is rejected", () => {
   assert.ok(ratio("#94a3b8", "#ffffff") < 4.5);

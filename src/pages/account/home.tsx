@@ -8,6 +8,9 @@ import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { SiteLayout } from "@/components/layout/SiteLayout"
 import { AccountNav } from "@/components/account/AccountNav"
+import { AnimatedNumber } from "@/components/dashboard/AnimatedNumber"
+import { StatusChip } from "@/components/dashboard/parts"
+import { homeInsights } from "@/lib/home-insights"
 
 interface FeedbackRow {
   id: string
@@ -100,6 +103,9 @@ const PersonalizedHomePage: NextPageWithLayout<Props> = ({ firstName }) => {
   const [tuneUp, setTuneUp] = useState<TuneUpData | null | undefined>(undefined)
 
   const displayName = firstName ?? session?.user?.name?.split(" ")[0] ?? null
+  // Worked out after mount: the server's clock is not the member's clock.
+  const [greeting, setGreeting] = useState("Welcome back")
+  useEffect(() => setGreeting(getGreeting()), [])
 
   useEffect(() => {
     fetch("/api/account/recommendation/today")
@@ -130,7 +136,7 @@ const PersonalizedHomePage: NextPageWithLayout<Props> = ({ firstName }) => {
       if (res.ok) {
         const data = await res.json()
         setRec(data.recommendation)
-        if (action === "ACTED") showToast("You're on it — 10 points awarded!")
+        if (action === "ACTED") showToast("You're on it. 10 points added!")
         if (action === "SAVED") showToast("Saved for later.")
         if (action === "SKIPPED") showToast("Got it. Check back tomorrow.")
       }
@@ -161,6 +167,13 @@ const PersonalizedHomePage: NextPageWithLayout<Props> = ({ firstName }) => {
   const badge = rec ? (CATEGORY_BADGE[rec.category] ?? { label: rec.category, bg: "bg-gray-100", text: "text-gray-700" }) : null
   const action = rec?.feedback?.action ?? null
   const href = rec ? resourceHref(rec) : "#"
+  const insights = homeInsights({
+    streak: tuneUp && !tuneUp.isNew ? (tuneUp.globalStreak ?? 0) : 0,
+    hasIncompleteDailyGoal: !!(tuneUp && !tuneUp.isNew && tuneUp.hasIncompleteDailyGoal),
+    tuneUpHref: tuneUp?.game ? `/tune-your-brain/${tuneUp.game.routeSlug}` : "/tune-your-brain",
+    savedTitle: rec && action === "SAVED" ? rec.resourceTitle : null,
+    savedHref: href,
+  })
 
   return (
     <>
@@ -170,7 +183,7 @@ const PersonalizedHomePage: NextPageWithLayout<Props> = ({ firstName }) => {
 
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-navy px-5 py-3 text-sm font-semibold text-white shadow-lg">
+        <div role="status" aria-live="polite" className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-navy px-5 py-3 text-sm font-semibold text-white shadow-lg">
           {toast}
         </div>
       )}
@@ -182,31 +195,31 @@ const PersonalizedHomePage: NextPageWithLayout<Props> = ({ firstName }) => {
         <div className="mt-8">
           {/* Greeting */}
           <h1 className="text-2xl font-extrabold text-navy sm:text-3xl">
-            {getGreeting()}{displayName ? `, ${displayName}` : ""}.
+            {greeting}{displayName ? `, ${displayName}` : ""}.
           </h1>
           <p className="mt-1 text-sm text-ink-soft">Here's what we think you should focus on today.</p>
 
           {/* One Thing Today card */}
-          <div className="mt-6 rounded-2xl border border-navy/10 bg-white p-6 sm:p-8">
-            <p className="mb-4 text-xs font-bold uppercase tracking-widest text-amber-dark">
+          <div className="mt-6 rounded-2xl bg-navy p-6 text-white shadow-[0_16px_34px_-22px_rgba(20,40,56,0.5)] sm:p-8" aria-busy={loading}>
+            <p className="mb-4 text-xs font-bold uppercase tracking-widest text-amber">
               One thing today
             </p>
 
             {loading ? (
               <div className="space-y-3">
-                <div className="h-4 w-24 animate-pulse rounded bg-navy/8" />
-                <div className="h-6 w-3/4 animate-pulse rounded bg-navy/8" />
-                <div className="h-4 w-1/2 animate-pulse rounded bg-navy/8" />
+                <div className="h-4 w-24 rounded bg-white/15 motion-safe:animate-pulse" />
+                <div className="h-6 w-3/4 rounded bg-white/15 motion-safe:animate-pulse" />
+                <div className="h-4 w-1/2 rounded bg-white/15 motion-safe:animate-pulse" />
               </div>
             ) : !rec ? (
               <div className="text-center py-4">
-                <p className="text-sm text-ink-soft">
-                  No recommendation yet — try setting your{" "}
-                  <Link href="/account/focus" className="underline underline-offset-2 hover:text-navy">
+                <p className="text-sm text-slate-200">
+                  No recommendation yet. Try setting your{" "}
+                  <Link href="/account/focus" className="font-semibold text-white underline underline-offset-2 hover:text-amber">
                     focus areas
                   </Link>{" "}
                   or joining a{" "}
-                  <Link href="/challenges" className="underline underline-offset-2 hover:text-navy">
+                  <Link href="/challenges" className="font-semibold text-white underline underline-offset-2 hover:text-amber">
                     challenge
                   </Link>
                   .
@@ -220,12 +233,12 @@ const PersonalizedHomePage: NextPageWithLayout<Props> = ({ firstName }) => {
                   </span>
                 )}
 
-                <h2 className="text-xl font-extrabold text-navy sm:text-2xl leading-snug">
+                <h2 className="text-xl font-extrabold text-white sm:text-2xl leading-snug">
                   {rec.resourceTitle}
                 </h2>
 
                 {rec.reason && (
-                  <p className="mt-2 text-sm text-ink-soft">{rec.reason}</p>
+                  <p className="mt-2 text-sm text-slate-200">{rec.reason}</p>
                 )}
 
                 <div className="mt-6">
@@ -236,7 +249,7 @@ const PersonalizedHomePage: NextPageWithLayout<Props> = ({ firstName }) => {
                       </span>
                       <Link
                         href={href}
-                        className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy-dark"
+                        className="text-sm font-semibold text-white underline underline-offset-2 hover:text-amber"
                       >
                         Go there now →
                       </Link>
@@ -249,13 +262,13 @@ const PersonalizedHomePage: NextPageWithLayout<Props> = ({ firstName }) => {
                       <button
                         onClick={() => handleAction("SKIPPED")}
                         disabled={acting}
-                        className="text-sm text-ink-soft underline underline-offset-2 hover:text-navy disabled:opacity-50"
+                        className="text-sm text-slate-200 underline underline-offset-2 hover:text-white disabled:opacity-50"
                       >
                         Not for me
                       </button>
                     </div>
                   ) : action === "SKIPPED" ? (
-                    <p className="text-sm font-semibold text-ink-soft">
+                    <p className="text-sm font-semibold text-slate-200">
                       Got it. Check back tomorrow.
                     </p>
                   ) : (
@@ -270,14 +283,14 @@ const PersonalizedHomePage: NextPageWithLayout<Props> = ({ firstName }) => {
                       <button
                         onClick={() => handleAction("SAVED")}
                         disabled={acting}
-                        className="rounded-xl border border-navy/15 px-5 py-2.5 text-sm font-semibold text-navy transition hover:bg-cream-panel disabled:opacity-50"
+                        className="rounded-xl border border-white/30 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10 disabled:opacity-50"
                       >
                         Save for later
                       </button>
                       <button
                         onClick={() => handleAction("SKIPPED")}
                         disabled={acting}
-                        className="rounded-xl border border-navy/15 px-5 py-2.5 text-sm font-semibold text-ink-soft transition hover:bg-cream-panel disabled:opacity-50"
+                        className="rounded-xl border border-white/30 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10 disabled:opacity-50"
                       >
                         Not for me
                       </button>
@@ -289,7 +302,7 @@ const PersonalizedHomePage: NextPageWithLayout<Props> = ({ firstName }) => {
                   <button
                     onClick={handleRefresh}
                     disabled={refreshing || acting}
-                    className="text-xs text-ink-soft underline underline-offset-2 hover:text-navy disabled:opacity-50"
+                    className="text-xs text-slate-200 underline underline-offset-2 hover:text-white disabled:opacity-50"
                   >
                     {refreshing ? "Finding something new…" : "Get a different suggestion"}
                   </button>
@@ -298,16 +311,33 @@ const PersonalizedHomePage: NextPageWithLayout<Props> = ({ firstName }) => {
             )}
           </div>
 
+          {insights.length > 0 && (
+            <div className="mt-6 rounded-2xl border border-navy/10 bg-white p-5">
+              <p className="mb-3 text-xs font-bold uppercase tracking-widest text-navy">Worth a look</p>
+              <ul className="divide-y divide-navy/10">
+                {insights.map((i) => (
+                  <li key={i.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
+                    <StatusChip tone="watch">Heads up</StatusChip>
+                    <p className="min-w-0 flex-1 text-sm text-ink">{i.text}</p>
+                    <Link href={i.href} className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy-dark">
+                      {i.linkLabel}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {/* Today's Tune-Up card -- independent of the "One thing today" slot above, never fed by it */}
           <div className="mt-6 rounded-2xl border border-navy/10 bg-white p-6 sm:p-8">
-            <p className="mb-4 text-xs font-bold uppercase tracking-widest text-amber-dark">
+            <p className="mb-4 text-xs font-bold uppercase tracking-widest text-navy">
               Today&apos;s Tune-Up
             </p>
 
             {tuneUp === undefined ? (
               <div className="space-y-3">
-                <div className="h-4 w-24 animate-pulse rounded bg-navy/8" />
-                <div className="h-6 w-3/4 animate-pulse rounded bg-navy/8" />
+                <div className="h-4 w-24 rounded bg-navy/8 motion-safe:animate-pulse" />
+                <div className="h-6 w-3/4 rounded bg-navy/8 motion-safe:animate-pulse" />
               </div>
             ) : !tuneUp || tuneUp.isNew ? (
               <>
@@ -337,7 +367,10 @@ const PersonalizedHomePage: NextPageWithLayout<Props> = ({ firstName }) => {
 
                 <div className="mt-2 flex flex-wrap items-center gap-3 text-xs font-semibold text-ink-soft">
                   {!!tuneUp.globalStreak && tuneUp.globalStreak > 1 && (
-                    <span>🔥 {tuneUp.globalStreak}-day streak</span>
+                    <span>
+                      <span aria-hidden="true">🔥 </span>
+                      <AnimatedNumber value={tuneUp.globalStreak} />-day streak
+                    </span>
                   )}
                   {tuneUp.game?.tier && (
                     <span className="rounded-full bg-navy/6 px-2.5 py-0.5 text-navy">
