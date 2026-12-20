@@ -64,8 +64,8 @@ const ACTIVE_STATUSES = new Set(["UNDER_REVIEW", "ADDITIONAL_INFO_REQUIRED", "CO
 
 const STATUS_BADGE: Record<string, string> = {
   DRAFT: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300",
-  PENDING: "bg-amber/20 text-amber-dark dark:text-amber",
-  SUBMITTED: "bg-amber/20 text-amber-dark dark:text-amber",
+  PENDING: "bg-amber/20 text-amber-dark dark:text-amber-200",
+  SUBMITTED: "bg-amber/20 text-amber-dark dark:text-amber-200",
   RESUBMITTED: "bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300",
   UNDER_REVIEW: "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300",
   ADDITIONAL_INFO_REQUIRED: "bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300",

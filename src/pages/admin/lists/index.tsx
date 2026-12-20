@@ -92,7 +92,7 @@ const AdminListsPage: NextPageWithLayout<Props> = ({ lists }) => {
                 <span className="font-semibold text-navy dark:text-sky-300">{l.name}</span>
                 <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
                   l.ownerType === "FN_ADMIN" ? "bg-navy/8 text-navy dark:text-sky-300" :
-                  l.ownerType === "AMBASSADOR" ? "bg-amber/20 text-amber-dark dark:text-amber" :
+                  l.ownerType === "AMBASSADOR" ? "bg-amber/20 text-amber-dark dark:text-amber-200" :
                   "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
                 }`}>{l.ownerType.replace("_", " ").toLowerCase()}</span>
               </div>

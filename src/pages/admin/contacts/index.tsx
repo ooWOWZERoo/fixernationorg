@@ -18,7 +18,7 @@ const ATTR_COLORS: Record<string, string> = {
   IMPORT: "bg-navy/8 text-navy dark:text-sky-300",
   MANUAL: "bg-navy/8 text-navy dark:text-sky-300",
   INVITE: "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-300",
-  SUBSCRIBE_FORM: "bg-amber/20 text-amber-dark dark:text-amber",
+  SUBSCRIBE_FORM: "bg-amber/20 text-amber-dark dark:text-amber-200",
   CAMPAIGN: "bg-teal-100 text-teal-800 dark:bg-teal-900 dark:text-teal-300",
 };
 

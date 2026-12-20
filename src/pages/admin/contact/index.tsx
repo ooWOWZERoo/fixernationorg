@@ -14,7 +14,7 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 const STATUS_COLORS: Record<string, string> = {
-  NEW: "bg-amber/20 text-amber-dark dark:text-amber",
+  NEW: "bg-amber/20 text-amber-dark dark:text-amber-200",
   READ: "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300",
   ARCHIVED: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300",
 };
@@ -61,7 +61,7 @@ const AdminContactPage: NextPageWithLayout<Props> = ({ messages: initial }) => {
           <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
             Contact Messages
             {newCount > 0 && (
-              <span className="ml-2 rounded-full bg-amber/20 px-2 py-0.5 text-sm font-semibold text-amber-dark dark:text-amber">
+              <span className="ml-2 rounded-full bg-amber/20 px-2 py-0.5 text-sm font-semibold text-amber-dark dark:text-amber-200">
                 {newCount} new
               </span>
             )}

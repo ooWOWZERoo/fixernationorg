@@ -363,7 +363,7 @@ const AdminChallengeDetailPage: NextPageWithLayout<Props> = ({ challenge: initia
         {days.map((day) => (
           <div key={day}>
             <div className="mb-2 flex items-center gap-2">
-              <span className="rounded-full bg-amber/20 px-3 py-1 text-xs font-bold text-amber-dark dark:text-amber">
+              <span className="rounded-full bg-amber/20 px-3 py-1 text-xs font-bold text-amber-dark dark:text-amber-200">
                 Day {day}
               </span>
             </div>

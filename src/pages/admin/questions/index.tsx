@@ -25,7 +25,7 @@ interface Props {
 const STATUS_OPTIONS = ["NEW", "IN_REVIEW", "RESPONDED", "CLOSED"] as const;
 
 const STATUS_BADGE: Record<string, string> = {
-  NEW: "bg-amber/20 text-amber-dark dark:text-amber",
+  NEW: "bg-amber/20 text-amber-dark dark:text-amber-200",
   IN_REVIEW: "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300",
   RESPONDED: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400",
   CLOSED: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300",

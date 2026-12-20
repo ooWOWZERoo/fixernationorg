@@ -36,7 +36,7 @@ interface Props {
 
 const STATUS_BADGE: Record<string, string> = {
   ACTIVE: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400",
-  RESERVED: "bg-amber/20 text-amber-dark dark:text-amber",
+  RESERVED: "bg-amber/20 text-amber-dark dark:text-amber-200",
   LOCKED: "bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300",
   INACTIVE: "bg-slate-100 text-slate-500 dark:text-slate-300 dark:bg-slate-700",
 };

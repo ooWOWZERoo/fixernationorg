@@ -181,7 +181,7 @@ const AdminMorningBoostEdit: NextPageWithLayout<Props> = ({ entry, sendTemplateI
                 Published
               </span>
             ) : status === "SCHEDULED" ? (
-              <span className="mt-1 inline-flex rounded-full bg-amber/20 px-2.5 py-0.5 text-xs font-medium text-amber-dark dark:text-amber">
+              <span className="mt-1 inline-flex rounded-full bg-amber/20 px-2.5 py-0.5 text-xs font-medium text-amber-dark dark:text-amber-200">
                 Scheduled
               </span>
             ) : (

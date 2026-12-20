@@ -214,7 +214,7 @@ const AdminFocusAreasPage: NextPageWithLayout<Props> = ({ initialAreas }) => {
                           onClick={() => toggleActive(area)}
                           className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
                             area.active
-                              ? "border-amber/30 bg-amber/8 text-amber-dark hover:bg-amber/20 dark:text-amber"
+                              ? "border-amber/30 bg-amber/8 text-amber-dark hover:bg-amber/20 dark:text-amber-200"
                               : "border-green-300 bg-green-50 text-green-700 hover:bg-green-100 dark:bg-green-950 dark:text-green-400"
                           }`}
                         >

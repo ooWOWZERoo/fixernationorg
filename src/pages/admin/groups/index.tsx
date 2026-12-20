@@ -103,7 +103,7 @@ const AdminGroupsPage: NextPageWithLayout<Props> = ({ groups }) => (
                   {g.pendingRequests > 0 ? (
                     <Link
                       href={`/admin/groups/${g.id}/requests`}
-                      className="inline-flex items-center gap-1 rounded-full bg-amber/20 px-2.5 py-0.5 text-xs font-semibold text-amber-dark no-underline hover:bg-amber/30 dark:text-amber"
+                      className="inline-flex items-center gap-1 rounded-full bg-amber/20 px-2.5 py-0.5 text-xs font-semibold text-amber-dark no-underline hover:bg-amber/30 dark:text-amber-200"
                     >
                       {g.pendingRequests} pending
                     </Link>

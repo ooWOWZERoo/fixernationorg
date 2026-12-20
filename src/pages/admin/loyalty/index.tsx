@@ -12,8 +12,8 @@ const ROLE_BADGE: Record<string, string> = {
   MEMBER: "bg-navy/10 text-navy dark:text-sky-300",
   PROVIDER: "bg-sky-100 text-sky-700 dark:bg-sky-900 dark:text-sky-300",
   AMBASSADOR: "bg-violet-100 text-violet-700",
-  ADMIN: "bg-amber/15 text-amber-dark dark:text-amber",
-  SUPER_ADMIN: "bg-amber/30 text-amber-dark font-bold dark:text-amber",
+  ADMIN: "bg-amber/15 text-amber-dark dark:text-amber-200",
+  SUPER_ADMIN: "bg-amber/30 text-amber-dark font-bold dark:text-amber-200",
 };
 
 interface UserRow {

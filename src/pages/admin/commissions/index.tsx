@@ -42,7 +42,7 @@ interface Props {
 }
 
 const LEDGER_BADGE: Record<string, string> = {
-  PENDING: "bg-amber/20 text-amber-dark dark:text-amber",
+  PENDING: "bg-amber/20 text-amber-dark dark:text-amber-200",
   APPROVED: "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300",
   PAID: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400",
   REVERSED: "bg-red-100 text-red-600 dark:bg-red-900 dark:text-red-300",

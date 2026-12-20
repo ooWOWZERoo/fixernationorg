@@ -85,7 +85,7 @@ interface Props {
 
 const STATUS_COLORS: Record<string, string> = {
   DRAFT: "bg-navy/8 text-navy dark:text-sky-300",
-  SCHEDULED: "bg-amber/20 text-amber-dark dark:text-amber",
+  SCHEDULED: "bg-amber/20 text-amber-dark dark:text-amber-200",
   SENDING: "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300",
   SENT: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
   PAUSED: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300",

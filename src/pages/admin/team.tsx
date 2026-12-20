@@ -26,7 +26,7 @@ const ROLE_LABEL: Record<string, string> = {
 };
 
 const ROLE_BADGE: Record<string, string> = {
-  SUPER_ADMIN: "bg-amber/20 text-amber-dark border border-amber/30 dark:text-amber",
+  SUPER_ADMIN: "bg-amber/20 text-amber-dark border border-amber/30 dark:text-amber-200",
   ADMIN: "bg-navy/10 text-navy border border-navy/20 dark:text-sky-300 dark:border-slate-700",
 };
 

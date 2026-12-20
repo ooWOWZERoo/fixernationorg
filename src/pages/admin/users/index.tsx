@@ -41,8 +41,8 @@ const MEMBERSHIP_BADGE: Record<string, string> = {
 
 const ADMIN_BADGE: Record<string, string> = {
   NONE: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300",
-  ADMIN: "bg-amber/15 text-amber-dark border border-amber/30 dark:text-amber",
-  SUPER_ADMIN: "bg-amber/30 text-amber-dark border border-amber/50 font-bold dark:text-amber",
+  ADMIN: "bg-amber/15 text-amber-dark border border-amber/30 dark:text-amber-200",
+  SUPER_ADMIN: "bg-amber/30 text-amber-dark border border-amber/50 font-bold dark:text-amber-200",
 };
 
 interface UserRow {
