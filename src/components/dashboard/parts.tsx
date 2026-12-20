@@ -2,6 +2,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/router";
 import { AnimatedNumber } from "./AnimatedNumber";
+import { ProgressRing } from "./ProgressRing";
 
 export type Tone = "action" | "watch" | "ok" | "neutral";
 
@@ -166,7 +167,7 @@ export function FreshnessBar({ loadedAt }: { loadedAt: string }) {
 export function NudgeList({
   items,
 }: {
-  items: { id: string; text: string; href: string; linkLabel: string }[];
+  items: { id: string; text: string; href?: string; linkLabel?: string }[];
 }) {
   if (items.length === 0) return null;
   return (
@@ -177,9 +178,11 @@ export function NudgeList({
           <li key={i.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
             <StatusChip tone="watch">Heads up</StatusChip>
             <p className="min-w-0 flex-1 text-sm text-ink">{i.text}</p>
-            <Link href={i.href} className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy-dark">
-              {i.linkLabel}
-            </Link>
+            {i.href && i.linkLabel && (
+              <Link href={i.href} className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy-dark">
+                {i.linkLabel}
+              </Link>
+            )}
           </li>
         ))}
       </ul>
@@ -195,5 +198,35 @@ export function FormMessage({ ok, children }: { ok: boolean; children: React.Rea
       <span aria-hidden="true">{ok ? "✓ " : "! "}</span>
       {children}
     </p>
+  );
+}
+
+// Hero with a progress ring: for a page whose main question is "how far along am I?".
+// The title is the page's one heading for this object; the ring is a picture of the counts.
+export function RingHeroCard({
+  eyebrow,
+  title,
+  line,
+  ring,
+  children,
+}: {
+  eyebrow: string;
+  title: string;
+  line: string;
+  ring: { value: number; total: number; label: string } | null;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-2xl bg-navy p-6 text-white shadow-[0_16px_34px_-22px_rgba(20,40,56,0.5)] lg:p-8">
+      <div className="flex flex-wrap items-center justify-between gap-6">
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-extrabold uppercase tracking-wider text-amber">{eyebrow}</p>
+          <h2 className="mt-2 break-words font-display text-3xl leading-tight text-white">{title}</h2>
+          <p className="mt-3 text-sm text-slate-200">{line}</p>
+          {children && <div className="mt-5 flex flex-wrap items-center gap-3">{children}</div>}
+        </div>
+        {ring && <ProgressRing value={ring.value} total={ring.total} label={ring.label} />}
+      </div>
+    </div>
   );
 }

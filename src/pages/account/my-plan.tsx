@@ -1,6 +1,8 @@
 import Head from "next/head"
 import { AccountNav } from "@/components/account/AccountNav"
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { NudgeList, RingHeroCard, StatusChip, type Tone } from "@/components/dashboard/parts"
+import { planAgeDays, planCounts, planNotes } from "@/lib/plan-insights"
 import { GetServerSideProps } from "next"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
@@ -42,6 +44,7 @@ type FixerPlanRow = {
 interface Props {
   activePlan: FixerPlanRow | null
   pastPlans: FixerPlanRow[]
+  loadedAt: string
 }
 
 const ITEM_TYPES = [
@@ -61,18 +64,30 @@ const TYPE_LABELS: Record<string, string> = {
 }
 
 const STATUS_LABELS: Record<string, string> = {
-  PENDING: "Pending",
+  PENDING: "Open",
   COMPLETED: "Done",
   SKIPPED: "Skipped",
 }
 
-const STATUS_COLORS: Record<string, string> = {
-  PENDING: "bg-amber/15 text-amber-dark",
-  COMPLETED: "bg-green-50 text-green-700",
-  SKIPPED: "bg-navy/8 text-ink-soft",
+const STATUS_TONES: Record<string, Tone> = {
+  PENDING: "neutral",
+  COMPLETED: "ok",
+  SKIPPED: "neutral",
 }
 
-const MyPlanPage: NextPageWithLayout<Props> = ({ activePlan: initialPlan, pastPlans: initialPast }) => {
+// Closes a dialog on Escape, as the buttons already do on click.
+function useEscape(open: boolean, onClose: () => void) {
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose()
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [open, onClose])
+}
+
+const MyPlanPage: NextPageWithLayout<Props> = ({ activePlan: initialPlan, pastPlans: initialPast, loadedAt }) => {
   const [activePlan, setActivePlan] = useState<FixerPlanRow | null>(initialPlan)
   const [pastPlans, setPastPlans] = useState<FixerPlanRow[]>(initialPast)
   const [showNewPlanModal, setShowNewPlanModal] = useState(false)
@@ -195,6 +210,11 @@ const MyPlanPage: NextPageWithLayout<Props> = ({ activePlan: initialPlan, pastPl
   const items = activePlan?.items ?? []
   const pendingItems = items.filter((i) => i.status === "PENDING")
   const doneItems = items.filter((i) => i.status !== "PENDING")
+  const counts = planCounts(items)
+  const notes = activePlan ? planNotes(counts, planAgeDays(activePlan.createdAt, loadedAt)) : []
+
+  useEscape(showNewPlanModal, () => { setShowNewPlanModal(false); setPlanError(null) })
+  useEscape(showAddItemModal, () => { setShowAddItemModal(false); setItemError(null) })
 
   return (
     <>
@@ -224,18 +244,29 @@ const MyPlanPage: NextPageWithLayout<Props> = ({ activePlan: initialPlan, pastPl
           {/* Active plan */}
           {activePlan ? (
             <div className="mt-10">
-              <div className="flex items-center justify-between gap-4 mb-5">
-                <div>
-                  <span className="text-xs font-bold uppercase tracking-widest text-amber-dark">Active plan</span>
-                  <h2 className="mt-0.5 text-xl font-extrabold text-navy">{activePlan.title}</h2>
-                </div>
+              <RingHeroCard
+                eyebrow="Active plan"
+                title={activePlan.title}
+                line={
+                  counts.total === 0
+                    ? "Nothing in this plan yet."
+                    : counts.open === 0
+                      ? "Everything here is done or skipped."
+                      : `${counts.open} ${counts.open === 1 ? "item is" : "items are"} still open.`
+                }
+                ring={counts.total > 0 ? { value: counts.done, total: counts.total, label: "items done" } : null}
+              >
                 <button
                   onClick={() => setShowAddItemModal(true)}
-                  className="shrink-0 rounded-[10px] border border-navy/20 bg-white px-4 py-2.5 text-sm font-bold text-navy hover:bg-cream-panel transition-colors"
+                  className="rounded-lg bg-amber px-4 py-2 text-sm font-bold text-navy-dark transition-colors hover:bg-amber-dark"
                 >
                   Add item
                 </button>
-              </div>
+              </RingHeroCard>
+
+              <NudgeList items={notes} />
+
+              <div className="mb-5" />
 
               {items.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-navy/15 px-6 py-10 text-center">
@@ -244,7 +275,7 @@ const MyPlanPage: NextPageWithLayout<Props> = ({ activePlan: initialPlan, pastPl
                   </p>
                 </div>
               ) : (
-                <div className="space-y-2">
+                <div id="open-items" className="scroll-mt-24 space-y-2">
                   {pendingItems.map((item) => (
                     <div
                       key={item.id}
@@ -255,9 +286,9 @@ const MyPlanPage: NextPageWithLayout<Props> = ({ activePlan: initialPlan, pastPl
                           <span className="text-xs font-semibold text-ink-soft">
                             {TYPE_LABELS[item.type] ?? item.type}
                           </span>
-                          <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_COLORS[item.status] ?? ""}`}>
+                          <StatusChip tone={STATUS_TONES[item.status] ?? "neutral"}>
                             {STATUS_LABELS[item.status] ?? item.status}
-                          </span>
+                          </StatusChip>
                         </div>
                         <p className="text-sm font-semibold text-navy">{item.title}</p>
                         {item.notes && (
@@ -290,24 +321,24 @@ const MyPlanPage: NextPageWithLayout<Props> = ({ activePlan: initialPlan, pastPl
 
                   {doneItems.length > 0 && (
                     <>
-                      <p className="pt-4 text-xs font-bold uppercase tracking-widest text-ink-soft">
+                      <p id="done-list" className="scroll-mt-24 pt-4 text-xs font-bold uppercase tracking-widest text-ink-soft">
                         Done
                       </p>
                       {doneItems.map((item) => (
                         <div
                           key={item.id}
-                          className="flex items-start gap-3 rounded-xl border border-navy/8 bg-cream-panel px-4 py-3 opacity-60"
+                          className="flex items-start gap-3 rounded-xl border border-navy/10 bg-cream-panel px-4 py-3"
                         >
                           <div className="flex-1 min-w-0">
                             <div className="flex flex-wrap items-center gap-2 mb-0.5">
                               <span className="text-xs font-semibold text-ink-soft">
                                 {TYPE_LABELS[item.type] ?? item.type}
                               </span>
-                              <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_COLORS[item.status] ?? ""}`}>
+                              <StatusChip tone={STATUS_TONES[item.status] ?? "neutral"}>
                                 {STATUS_LABELS[item.status] ?? item.status}
-                              </span>
+                              </StatusChip>
                             </div>
-                            <p className="text-sm font-semibold text-navy line-through">{item.title}</p>
+                            <p className="text-sm font-semibold text-ink-soft line-through">{item.title}</p>
                           </div>
                           <div className="flex shrink-0 gap-2">
                             <button
@@ -393,8 +424,8 @@ const MyPlanPage: NextPageWithLayout<Props> = ({ activePlan: initialPlan, pastPl
       {/* New plan modal */}
       {showNewPlanModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/40 px-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-            <h2 className="text-lg font-extrabold text-navy">New plan</h2>
+          <div role="dialog" aria-modal="true" aria-labelledby="new-plan-title" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+            <h2 id="new-plan-title" className="text-lg font-extrabold text-navy">New plan</h2>
             {activePlan && (
               <p className="mt-2 text-sm text-amber-dark">
                 This will pause your current plan. You can pick it back up whenever you&apos;re ready.
@@ -402,10 +433,11 @@ const MyPlanPage: NextPageWithLayout<Props> = ({ activePlan: initialPlan, pastPl
             )}
             <form onSubmit={handleCreatePlan} className="mt-5 space-y-4">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-widest text-ink-soft mb-1.5">
+                <label htmlFor="new-plan-name" className="block text-xs font-bold uppercase tracking-widest text-ink-soft mb-1.5">
                   Plan name
                 </label>
                 <input
+                  id="new-plan-name"
                   type="text"
                   value={newPlanTitle}
                   onChange={(e) => setNewPlanTitle(e.target.value)}
@@ -415,7 +447,7 @@ const MyPlanPage: NextPageWithLayout<Props> = ({ activePlan: initialPlan, pastPl
                 />
               </div>
               {planError && (
-                <p className="text-sm text-red-600">{planError}</p>
+                <p role="alert" className="text-sm font-semibold text-red-700">{planError}</p>
               )}
               <div className="flex gap-3 pt-2">
                 <button
@@ -441,14 +473,15 @@ const MyPlanPage: NextPageWithLayout<Props> = ({ activePlan: initialPlan, pastPl
       {/* Add item modal */}
       {showAddItemModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/40 px-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-            <h2 className="text-lg font-extrabold text-navy">Add something to your plan</h2>
+          <div role="dialog" aria-modal="true" aria-labelledby="add-item-title" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+            <h2 id="add-item-title" className="text-lg font-extrabold text-navy">Add something to your plan</h2>
             <form onSubmit={handleAddItem} className="mt-5 space-y-4">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-widest text-ink-soft mb-1.5">
+                <label htmlFor="item-type" className="block text-xs font-bold uppercase tracking-widest text-ink-soft mb-1.5">
                   Type
                 </label>
                 <select
+                  id="item-type"
                   value={itemType}
                   onChange={(e) => setItemType(e.target.value)}
                   className="w-full rounded-xl border border-navy/15 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
@@ -459,10 +492,11 @@ const MyPlanPage: NextPageWithLayout<Props> = ({ activePlan: initialPlan, pastPl
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-bold uppercase tracking-widest text-ink-soft mb-1.5">
+                <label htmlFor="item-title" className="block text-xs font-bold uppercase tracking-widest text-ink-soft mb-1.5">
                   Title
                 </label>
                 <input
+                  id="item-title"
                   type="text"
                   value={itemTitle}
                   onChange={(e) => setItemTitle(e.target.value)}
@@ -472,10 +506,11 @@ const MyPlanPage: NextPageWithLayout<Props> = ({ activePlan: initialPlan, pastPl
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold uppercase tracking-widest text-ink-soft mb-1.5">
+                <label htmlFor="item-notes" className="block text-xs font-bold uppercase tracking-widest text-ink-soft mb-1.5">
                   Notes <span className="normal-case font-normal">(optional)</span>
                 </label>
                 <textarea
+                  id="item-notes"
                   value={itemNotes}
                   onChange={(e) => setItemNotes(e.target.value)}
                   rows={2}
@@ -483,7 +518,7 @@ const MyPlanPage: NextPageWithLayout<Props> = ({ activePlan: initialPlan, pastPl
                 />
               </div>
               {itemError && (
-                <p className="text-sm text-red-600">{itemError}</p>
+                <p role="alert" className="text-sm font-semibold text-red-700">{itemError}</p>
               )}
               <div className="flex gap-3 pt-2">
                 <button
@@ -544,6 +579,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
     props: {
       activePlan: activePlan ? JSON.parse(JSON.stringify(activePlan)) : null,
       pastPlans: JSON.parse(JSON.stringify(pastPlans)),
+      loadedAt: new Date().toISOString(),
     },
   }
 }

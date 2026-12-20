@@ -63,6 +63,15 @@ const PAIRS = [
   ["dark link", "#7dd3fc", "#1e293b", 4.5],
   ["dark page secondary text", "#cbd5e1", "#0f172a", 4.5],
   ["dark hero on navy-dark", "#e2e8f0", "#142838", 4.5],
+  // Billing and My Fixer Plan (light only)
+  ["billing detail label slate-600 on white", "#475569", "#ffffff", 4.5],
+  ["billing detail value slate-900 on white", "#0f172a", "#ffffff", 4.5],
+  ["billing success banner emerald-900 on emerald-50", "#064e3b", "#ecfdf5", 4.5],
+  ["billing helper ink-soft on cream page", "#5C6470", "#FAF9F6", 4.5],
+  ["plan hero line slate-200 on navy", "#e2e8f0", "#1F3A54", 4.5],
+  ["plan done item title ink-soft on cream panel", "#5C6470", "#EDEAE3", 4.5],
+  ["plan done label ink-soft on cream page", "#5C6470", "#FAF9F6", 4.5],
+  ["plan dialog error red-700 on white", "#b91c1c", "#ffffff", 4.5],
 ];
 
 for (const [name, fg, bg, min] of PAIRS) {
@@ -82,4 +91,9 @@ test("the old white/40 sidebar label on navy is rejected", () => {
 
 test("the checker can fail: slate-400 on white is rejected", () => {
   assert.ok(ratio("#94a3b8", "#ffffff") < 4.5);
+});
+
+test("the old plan pending chip (amber-dark on amber/15) is rejected", () => {
+  // amber/15 over white is about #FDF6EB
+  assert.ok(ratio("#D98F1F", "#FDF6EB") < 4.5);
 });
