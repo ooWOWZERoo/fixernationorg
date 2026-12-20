@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Link from "next/link";
 import { GetServerSideProps } from "next";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -74,9 +75,17 @@ const AdminBookOrdersPage: NextPageWithLayout<Props> = ({ orders: initialOrders 
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-2xl font-extrabold text-navy">Book orders</h1>
-        <p className="mt-1 text-sm text-ink-soft">{orders.length} orders</p>
+      <div className="mb-6 flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-extrabold text-navy">Book orders</h1>
+          <p className="mt-1 text-sm text-ink-soft">{orders.length} orders</p>
+        </div>
+        <Link
+          href="/admin/book-orders/grant"
+          className="whitespace-nowrap text-sm font-semibold text-navy hover:underline"
+        >
+          Grant a test order →
+        </Link>
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-navy/8 bg-white">

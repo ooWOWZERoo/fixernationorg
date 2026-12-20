@@ -13,6 +13,7 @@ import {
 import { enrollInJourneys, cancelActiveEnrollments } from "@/lib/automation";
 import { MB_TRIAL_TAG } from "@/lib/trial-automation";
 import { ensureContactForUser, ensureDefaultMorningBoostConsent } from "@/lib/contacts";
+import { grantFreeBookGiftMembership } from "@/lib/book-orders";
 import {
   attributeAffiliateCommission,
   attributeAffiliateCommissionForBookOrder,
@@ -53,49 +54,6 @@ type BookOrderDb = {
     update: (a: unknown) => Promise<{ id: string; userId: string } | unknown>;
   };
 };
-
-const GIFT_MEMBERSHIP_PRODUCT_SLUG = "free-90-day-book-gift";
-
-// Grants the same free 90-day gift membership the book's in-cover QR code
-// grants (src/pages/api/redeem.ts) — a direct on-site purchase gets the
-// membership automatically, no physical code needed.
-async function grantFreeBookGiftMembership(userId: string): Promise<void> {
-  const giftPrice = await db.price.findFirst({
-    where: { product: { slug: GIFT_MEMBERSHIP_PRODUCT_SLUG } },
-    select: { id: true, membershipRole: true },
-  });
-  if (!giftPrice || !giftPrice.membershipRole) return;
-
-  const grantedRole = giftPrice.membershipRole;
-  const currentPeriodEnd = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000);
-
-  await db.$transaction(async (tx) => {
-    await tx.user.update({ where: { id: userId }, data: { role: grantedRole } });
-    const membershipTx = tx as never as MembershipDb;
-    await membershipTx.userMembership.upsert({
-      where: { userId } as unknown as Record<string, unknown>,
-      create: {
-        userId,
-        priceId: giftPrice.id,
-        source: "GIFT_CODE",
-        status: "ACTIVE",
-        currentPeriodEnd,
-      },
-      update: {
-        priceId: giftPrice.id,
-        source: "GIFT_CODE",
-        status: "ACTIVE",
-        currentPeriodEnd,
-        stripeSubscriptionId: null,
-        cancelAtPeriodEnd: false,
-        trialEnd: null,
-        updatedAt: new Date(),
-      },
-    } as unknown as Record<string, unknown>);
-  });
-
-  enrollInJourneys({ trigger: "ROLE_CHANGE", userId, triggerConfig: { role: grantedRole, source: "GIFT_CODE" } }).catch(() => {});
-}
 
 // Look up userId from Stripe customerId
 async function userIdFromCustomer(customerId: string): Promise<string | null> {

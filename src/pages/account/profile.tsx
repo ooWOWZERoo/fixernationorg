@@ -7,6 +7,9 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { SiteLayout } from "@/components/layout/SiteLayout";
+import { FormMessage, StatusChip } from "@/components/dashboard/parts";
+import { ProgressRing } from "@/components/dashboard/ProgressRing";
+import { profileCompleteness } from "@/lib/profile-completeness";
 import type { NextPageWithLayout } from "@/types/next";
 
 interface Props {
@@ -32,6 +35,8 @@ const EditProfilePage: NextPageWithLayout<Props> = ({ initial, role }) => {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  // The public link should follow what is actually saved, not what is being typed.
+  const [savedUsername, setSavedUsername] = useState(initial.username);
 
   async function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -40,15 +45,20 @@ const EditProfilePage: NextPageWithLayout<Props> = ({ initial, role }) => {
     setError(null);
     const form = new FormData();
     form.append("file", file);
-    const res = await fetch("/api/network/upload", { method: "POST", body: form });
-    if (res.ok) {
-      const data = await res.json();
-      setAvatarUrl(data.url);
-    } else {
-      setError("Upload failed. Images must be under 5 MB.");
+    try {
+      const res = await fetch("/api/network/upload", { method: "POST", body: form });
+      if (res.ok) {
+        const data = await res.json();
+        setAvatarUrl(data.url);
+      } else {
+        setError("Upload failed. Images must be under 5 MB.");
+      }
+    } catch {
+      setError("Upload failed. Check your connection and try again.");
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = "";
     }
-    setUploading(false);
-    if (fileRef.current) fileRef.current.value = "";
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -57,22 +67,29 @@ const EditProfilePage: NextPageWithLayout<Props> = ({ initial, role }) => {
     setError(null);
     setSuccess(false);
 
-    const res = await fetch("/api/account/profile", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username, headline, bio, location, avatarUrl }),
-    });
-    const data = await res.json();
+    try {
+      const res = await fetch("/api/account/profile", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, headline, bio, location, avatarUrl }),
+      });
+      const data = await res.json();
 
-    if (!res.ok) {
-      setError(data.error ?? "Something went wrong.");
-    } else {
-      setSuccess(true);
+      if (!res.ok) {
+        setError(data.error ?? "Something went wrong.");
+      } else {
+        setSuccess(true);
+        setSavedUsername(username || null);
+      }
+    } catch {
+      setError("Couldn't save that. Please try again.");
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
   }
 
   const initials = (username || "?")[0].toUpperCase();
+  const completeness = profileCompleteness({ username, headline, bio, location, avatarUrl });
 
   return (
     <>
@@ -83,14 +100,57 @@ const EditProfilePage: NextPageWithLayout<Props> = ({ initial, role }) => {
       <section className="px-6 py-14 lg:px-8">
         <div className="mx-auto max-w-3xl">
           <AccountNav />
-          <h1 className="text-3xl font-extrabold tracking-tight text-navy">Your Profile</h1>
+          <h1 className="text-3xl font-extrabold tracking-tight text-navy">Your profile</h1>
           <p className="mt-2 text-sm text-ink-soft">
             This is what other members see when they visit your profile.
           </p>
 
-          <form onSubmit={handleSubmit} className="mt-10 space-y-6">
+          {/* Preview of the public profile; follows the form as you type */}
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-6 rounded-2xl bg-navy p-6 text-white shadow-[0_16px_34px_-22px_rgba(20,40,56,0.5)] sm:p-8">
+            <div className="flex min-w-0 items-center gap-4">
+              {avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={avatarUrl} alt="" className="h-16 w-16 shrink-0 rounded-full object-cover ring-2 ring-white/30" />
+              ) : (
+                <div aria-hidden="true" className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-amber text-2xl font-bold text-navy-dark">
+                  {initials}
+                </div>
+              )}
+              <div className="min-w-0">
+                <p className="text-xs font-bold uppercase tracking-widest text-amber">How members see you</p>
+                <p className="mt-1 truncate font-display text-2xl text-white">
+                  {username ? `@${username}` : "Pick a username"}
+                </p>
+                <p className="truncate text-sm text-slate-200">{headline || "Your headline shows here."}</p>
+                {location && <p className="truncate text-sm text-slate-200">{location}</p>}
+                <p className="mt-1 text-xs text-slate-200">Changes show here as you type and go live when you save.</p>
+              </div>
+            </div>
+            <ProgressRing value={completeness.done} total={completeness.total} label="profile steps done" size={96} />
+          </div>
+
+          {completeness.missing.length > 0 ? (
+            <div className="mt-4 rounded-2xl border border-navy/10 bg-white p-5">
+              <p className="mb-2 text-xs font-bold uppercase tracking-widest text-navy">Still to add</p>
+              <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
+                {completeness.missing.map((m) => (
+                  <li key={m.id}>
+                    <a href={m.href} className="font-semibold text-navy underline underline-offset-2 hover:text-navy-dark">
+                      {m.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <div className="mt-4">
+              <StatusChip tone="ok">Profile complete</StatusChip>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="mt-8 space-y-6">
             {/* Avatar */}
-            <div className="flex items-center gap-5">
+            <div id="profile-photo" className="flex scroll-mt-6 items-center gap-5">
               {avatarUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -121,7 +181,7 @@ const EditProfilePage: NextPageWithLayout<Props> = ({ initial, role }) => {
                     Remove
                   </button>
                 )}
-                <p className="mt-1 text-xs text-ink-soft">JPG, PNG, GIF — up to 5 MB</p>
+                <p className="mt-1 text-xs text-ink-soft">JPG, PNG, GIF or WebP, up to 5 MB</p>
               </div>
               <input
                 ref={fileRef}
@@ -138,7 +198,7 @@ const EditProfilePage: NextPageWithLayout<Props> = ({ initial, role }) => {
                 Username
               </label>
               <p className="mt-0.5 text-xs text-ink-soft">
-                Your public handle — lowercase letters, numbers, underscores only.
+                Your public handle. Use lowercase letters, numbers and underscores.
               </p>
               <div className="relative mt-1.5">
                 <span className="absolute inset-y-0 left-3 flex items-center text-sm text-ink-soft">@</span>
@@ -203,16 +263,8 @@ const EditProfilePage: NextPageWithLayout<Props> = ({ initial, role }) => {
               />
             </div>
 
-            {error && (
-              <p className="rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-600">
-                {error}
-              </p>
-            )}
-            {success && (
-              <p className="rounded-xl bg-green-50 px-4 py-3 text-sm font-semibold text-green-700">
-                Profile saved.
-              </p>
-            )}
+            {error && <FormMessage ok={false}>{error}</FormMessage>}
+            {success && <FormMessage ok>Profile saved.</FormMessage>}
 
             <div className="flex items-center gap-4 pt-2">
               <button
@@ -222,9 +274,9 @@ const EditProfilePage: NextPageWithLayout<Props> = ({ initial, role }) => {
               >
                 {saving ? "Saving…" : "Save profile"}
               </button>
-              {initial.username && (
+              {savedUsername && (
                 <a
-                  href={`/profile/${initial.username}`}
+                  href={`/profile/${savedUsername}`}
                   className="text-sm font-semibold text-ink-soft no-underline hover:text-navy transition-colors"
                 >
                   View public profile →
