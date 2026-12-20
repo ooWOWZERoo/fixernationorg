@@ -339,7 +339,7 @@ const AdminCampaignDetailPage: NextPageWithLayout<Props> = ({ campaign: initial,
               <button onClick={togglePause} disabled={pauseToggling}
                 className={[
                   "rounded-full px-4 py-2 text-sm font-bold transition-colors disabled:opacity-40",
-                  recurrenceActive ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-900 dark:text-emerald-300" : "bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-400 dark:hover:bg-slate-600",
+                  recurrenceActive ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-900 dark:text-emerald-300" : "bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600",
                 ].join(" ")}>
                 {pauseToggling ? "…" : recurrenceActive ? "Active — click to pause" : "Paused — click to resume"}
               </button>
@@ -430,7 +430,7 @@ const AdminCampaignDetailPage: NextPageWithLayout<Props> = ({ campaign: initial,
                         <div className="text-xs text-ink-soft dark:text-slate-300">{o.subject}</div>
                       </td>
                       <td className="px-5 py-3">
-                        <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_COLORS[o.status] ?? "bg-navy/8 text-navy"}`}>
+                        <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_COLORS[o.status] ?? "bg-navy/8 text-navy dark:text-sky-300"}`}>
                           {o.status.toLowerCase()}
                         </span>
                       </td>
@@ -469,7 +469,7 @@ const AdminCampaignDetailPage: NextPageWithLayout<Props> = ({ campaign: initial,
                 {campaign.channelType === "PUSH" && (
                   <span className="rounded-full bg-violet-100 px-3 py-1 text-xs font-semibold text-violet-700">Push</span>
                 )}
-                <span className={`rounded-full px-3 py-1 text-xs font-semibold ${STATUS_COLORS[campaign.status] ?? "bg-navy/8 text-navy"}`}>
+                <span className={`rounded-full px-3 py-1 text-xs font-semibold ${STATUS_COLORS[campaign.status] ?? "bg-navy/8 text-navy dark:text-sky-300"}`}>
                   {campaign.status.toLowerCase()}
                 </span>
               </div>
@@ -567,13 +567,13 @@ const AdminCampaignDetailPage: NextPageWithLayout<Props> = ({ campaign: initial,
                   <img src={campaign.pushIcon} alt="" className="h-10 w-10 rounded-lg object-cover flex-shrink-0" />
                 ) : (
                   <div className="h-10 w-10 rounded-lg bg-navy/10 flex items-center justify-center flex-shrink-0">
-                    <svg className="h-5 w-5 text-navy/40" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
+                    <svg className="h-5 w-5 text-navy dark:text-sky-300" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
                   </div>
                 )}
                 <div>
                   <p className="text-sm font-semibold text-navy dark:text-sky-300">{campaign.subject}</p>
                   {campaign.textBody && <p className="mt-0.5 text-xs text-ink-soft dark:text-slate-300">{campaign.textBody}</p>}
-                  {campaign.pushUrl && <p className="mt-1 text-xs text-ink-soft/60">{campaign.pushUrl}</p>}
+                  {campaign.pushUrl && <p className="mt-1 text-xs text-ink-soft dark:text-slate-300">{campaign.pushUrl}</p>}
                 </div>
               </div>
             </div>
@@ -773,7 +773,7 @@ const AdminCampaignDetailPage: NextPageWithLayout<Props> = ({ campaign: initial,
                         <tr key={vs.variantId ?? "control"} className={isWinner ? "bg-green-50/50" : ""}>
                           <td className="py-2.5 pr-4">
                             <div className="flex items-center gap-2">
-                              <span className={`w-6 h-6 flex items-center justify-center rounded-full text-xs font-extrabold ${vs.variantId === null ? "bg-navy text-white" : "bg-amber/30 text-navy-dark"}`}>
+                              <span className={`w-6 h-6 flex items-center justify-center rounded-full text-xs font-extrabold ${vs.variantId === null ? "bg-navy text-white dark:bg-sky-700" : "bg-amber/30 text-navy-dark"}`}>
                                 {vs.name}
                               </span>
                               {isWinner && <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-semibold text-green-800 dark:bg-green-900 dark:text-green-200">Winner</span>}
@@ -885,7 +885,7 @@ const AdminCampaignDetailPage: NextPageWithLayout<Props> = ({ campaign: initial,
                       </div>
                     )}
                   </div>
-                  <p className="text-xs text-ink-soft/60">
+                  <p className="text-xs text-ink-soft dark:text-slate-300">
                     Computed {new Date(metric.computedAt).toLocaleString()}
                   </p>
                 </div>

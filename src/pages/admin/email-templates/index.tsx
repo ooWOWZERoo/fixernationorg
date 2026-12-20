@@ -24,7 +24,7 @@ interface Props { templates: TemplateRow[] }
 const STATUS_STYLES: Record<string, string> = {
   DRAFT:    "bg-navy/8 text-navy dark:text-sky-300",
   APPROVED: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
-  RETIRED:  "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
+  RETIRED:  "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300",
 };
 
 const EmailTemplatesPage: NextPageWithLayout<Props> = ({ templates: initial }) => {

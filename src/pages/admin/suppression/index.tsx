@@ -188,7 +188,7 @@ const SuppressionPage: NextPageWithLayout<Props> = ({ records: initial, total })
                 <tr key={r.id} className={r.active ? "" : "opacity-50"}>
                   <td className="px-5 py-3 font-medium text-navy dark:text-sky-300">{r.email}</td>
                   <td className="px-5 py-3">
-                    <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${TYPE_STYLES[r.type] ?? "bg-navy/8 text-navy"}`}>
+                    <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${TYPE_STYLES[r.type] ?? "bg-navy/8 text-navy dark:text-sky-300"}`}>
                       {TYPE_LABELS[r.type] ?? r.type}
                     </span>
                   </td>

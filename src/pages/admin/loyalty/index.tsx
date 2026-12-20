@@ -168,7 +168,7 @@ const AdminLoyaltyPage: NextPageWithLayout<Props> = ({ users: initialUsers, tota
                       <p className="text-xs text-ink-soft dark:text-slate-300">{u.email}</p>
                     </td>
                     <td className="px-4 py-3">
-                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${ROLE_BADGE[u.role] ?? "bg-slate-100 text-slate-600"}`}>
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${ROLE_BADGE[u.role] ?? "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300"}`}>
                         {u.role}
                       </span>
                     </td>
@@ -230,7 +230,7 @@ const AdminLoyaltyPage: NextPageWithLayout<Props> = ({ users: initialUsers, tota
                             {awardSaving ? "Saving..." : "Award"}
                           </button>
                           {awardMsg && (
-                            <p className={`text-sm font-semibold ${awardMsg.ok ? "text-green-700" : "text-red-600"}`}>
+                            <p className={`text-sm font-semibold ${awardMsg.ok ? "text-green-700 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
                               {awardMsg.text}
                             </p>
                           )}

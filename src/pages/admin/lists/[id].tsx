@@ -143,7 +143,7 @@ const AdminListDetailPage: NextPageWithLayout<Props> = ({ list, members: initial
             <div className="mt-1 flex items-center gap-3">
               <p className="text-xs text-ink-soft dark:text-slate-300">{members.length} contact{members.length !== 1 ? "s" : ""}</p>
               <button onClick={() => setEditingHeader(true)}
-                className="text-xs font-semibold text-navy/60 hover:text-navy dark:hover:text-sky-300">
+                className="text-xs font-semibold text-navy dark:text-sky-300 hover:text-navy dark:hover:text-sky-300">
                 Edit name
               </button>
             </div>

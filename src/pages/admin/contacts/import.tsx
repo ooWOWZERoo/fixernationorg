@@ -543,7 +543,7 @@ const AdminContactImportPage: NextPageWithLayout<Props> = ({ batches }) => {
                   {batches.map((b) => (
                     <tr key={b.id} className="hover:bg-slate-50 dark:hover:bg-slate-700">
                       <td className="px-4 py-2 text-slate-700 max-w-[180px] truncate dark:text-slate-200" title={b.filename ?? undefined}>
-                        {b.filename ?? <span className="text-ink-soft/60 italic">unnamed</span>}
+                        {b.filename ?? <span className="text-ink-soft dark:text-slate-300 italic">unnamed</span>}
                       </td>
                       <td className="px-4 py-2 text-slate-700 dark:text-slate-200">{b.totalRows}</td>
                       <td className="px-4 py-2 font-semibold text-green-700 dark:text-green-400">{b.created}</td>

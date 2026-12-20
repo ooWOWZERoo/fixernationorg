@@ -379,9 +379,9 @@ const AdminNewCampaignPage: NextPageWithLayout<Props> = ({ lists, templates, exi
                 <label className="text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Email body *</label>
                 <div className="flex overflow-hidden rounded-lg border border-navy/15 text-xs font-medium dark:border-slate-700">
                   <button type="button" onClick={() => setUseComposer(true)}
-                    className={`px-3 py-1 ${useComposer ? "bg-navy text-white" : "text-ink-soft hover:bg-cream-panel"}`}>Visual</button>
+                    className={`px-3 py-1 ${useComposer ? "bg-navy text-white dark:bg-sky-700" : "text-ink-soft hover:bg-cream-panel dark:text-slate-300 dark:hover:bg-slate-700"}`}>Visual</button>
                   <button type="button" onClick={() => setUseComposer(false)}
-                    className={`px-3 py-1 ${!useComposer ? "bg-navy text-white" : "text-ink-soft hover:bg-cream-panel"}`}>HTML</button>
+                    className={`px-3 py-1 ${!useComposer ? "bg-navy text-white dark:bg-sky-700" : "text-ink-soft hover:bg-cream-panel dark:text-slate-300 dark:hover:bg-slate-700"}`}>HTML</button>
                 </div>
               </div>
               {useComposer ? (
@@ -491,7 +491,7 @@ const AdminNewCampaignPage: NextPageWithLayout<Props> = ({ lists, templates, exi
                     </button>
                   </div>
                   {testResult && (
-                    <p className={`mt-2 text-sm font-semibold ${testResult.ok ? "text-green-700" : "text-red-600"}`}>
+                    <p className={`mt-2 text-sm font-semibold ${testResult.ok ? "text-green-700 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
                       {testResult.message}
                     </p>
                   )}
@@ -546,9 +546,9 @@ const AdminNewCampaignPage: NextPageWithLayout<Props> = ({ lists, templates, exi
             {channelType === "EMAIL" && (
               <div className="mb-5 flex overflow-hidden rounded-lg border border-navy/15 text-xs font-medium w-fit dark:border-slate-700">
                 <button type="button" onClick={() => setIsRecurring(false)}
-                  className={`px-3 py-1.5 ${!isRecurring ? "bg-navy text-white" : "text-ink-soft hover:bg-cream-panel"}`}>One-time</button>
+                  className={`px-3 py-1.5 ${!isRecurring ? "bg-navy text-white dark:bg-sky-700" : "text-ink-soft hover:bg-cream-panel dark:text-slate-300 dark:hover:bg-slate-700"}`}>One-time</button>
                 <button type="button" onClick={() => setIsRecurring(true)}
-                  className={`px-3 py-1.5 ${isRecurring ? "bg-navy text-white" : "text-ink-soft hover:bg-cream-panel"}`}>Recurring</button>
+                  className={`px-3 py-1.5 ${isRecurring ? "bg-navy text-white dark:bg-sky-700" : "text-ink-soft hover:bg-cream-panel dark:text-slate-300 dark:hover:bg-slate-700"}`}>Recurring</button>
               </div>
             )}
 

@@ -189,7 +189,7 @@ const AdminContactsPage: NextPageWithLayout<Props> = ({ contacts, total, page, p
                   <td className="px-5 py-3 text-ink-soft dark:text-slate-300">{c.source ?? "—"}</td>
                   <td className="px-5 py-3">
                     {c.attributionSource ? (
-                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${ATTR_COLORS[c.attributionSource] ?? "bg-navy/8 text-navy"}`}>
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${ATTR_COLORS[c.attributionSource] ?? "bg-navy/8 text-navy dark:text-sky-300"}`}>
                         {c.attributionSource.charAt(0) + c.attributionSource.slice(1).toLowerCase().replace(/_/g, " ")}
                       </span>
                     ) : (

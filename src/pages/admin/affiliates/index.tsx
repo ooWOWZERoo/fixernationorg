@@ -37,8 +37,8 @@ const STATUS_BADGE: Record<string, string> = {
   ACTIVE: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400",
   ON_HOLD: "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300",
   SUSPENDED: "bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300",
-  REVOKED: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
-  CLOSED: "bg-slate-100 text-slate-500 dark:text-slate-400 dark:bg-slate-700",
+  REVOKED: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300",
+  CLOSED: "bg-slate-100 text-slate-500 dark:text-slate-300 dark:bg-slate-700",
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -108,12 +108,12 @@ const AffiliatePage: NextPageWithLayout<Props> = ({ affiliates: allAffiliates })
                       <p className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">{a.user.email}</p>
                     </td>
                     <td className="hidden px-4 py-3.5 text-slate-600 md:table-cell dark:text-slate-300">
-                      <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${a.affiliateType === "AMBASSADOR" ? "bg-purple-100 text-purple-700" : "bg-navy/10 text-navy"}`}>
+                      <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${a.affiliateType === "AMBASSADOR" ? "bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300" : "bg-navy/10 text-navy dark:text-sky-300"}`}>
                         {a.affiliateType}
                       </span>
                     </td>
                     <td className="px-4 py-3.5">
-                      <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_BADGE[a.status] ?? "bg-slate-100 text-slate-500"}`}>
+                      <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_BADGE[a.status] ?? "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300"}`}>
                         {STATUS_LABEL[a.status] ?? a.status}
                       </span>
                     </td>

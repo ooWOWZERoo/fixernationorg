@@ -363,7 +363,7 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats, med
                     </td>
                     <td className="px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200">{price.membershipRole ?? "—"}</td>
                     <td className="px-4 py-2.5">
-                      <span className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-xs ${price.active ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-400"}`}>
+                      <span className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-xs ${price.active ? "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400" : "bg-slate-100 text-slate-500 dark:text-slate-300 dark:bg-slate-700"}`}>
                         {price.active ? "✓" : "—"}
                       </span>
                     </td>
@@ -517,7 +517,7 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats, med
           </button>
         </div>
         {syncResult && (
-          <p className={`mt-3 text-xs font-medium ${syncResult.ok ? "text-green-700" : "text-red-600"}`}>
+          <p className={`mt-3 text-xs font-medium ${syncResult.ok ? "text-green-700 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
             {syncResult.text}
           </p>
         )}

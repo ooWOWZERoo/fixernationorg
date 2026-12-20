@@ -260,7 +260,7 @@ const AdminTuneBrainContentNew: NextPageWithLayout = () => {
             </button>
           </div>
           {validation && (
-            <p className={`mt-2 text-sm font-semibold ${validation.passed ? "text-green-700" : "text-red-600"}`}>
+            <p className={`mt-2 text-sm font-semibold ${validation.passed ? "text-green-700 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
               {validation.passed ? "Validation: Passed" : "Not Eligible for Publishing"}
               {!validation.passed && validation.notes.length > 0 && (
                 <span className="mt-1 block text-xs font-normal text-red-500 dark:text-red-300">{validation.notes.join("; ")}</span>

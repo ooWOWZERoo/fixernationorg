@@ -30,7 +30,7 @@ interface Props { template: TemplateData }
 const STATUS_STYLES: Record<string, string> = {
   DRAFT:    "bg-navy/8 text-navy dark:text-sky-300",
   APPROVED: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
-  RETIRED:  "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
+  RETIRED:  "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300",
 };
 
 const EditEmailTemplatePage: NextPageWithLayout<Props> = ({ template: initial }) => {
@@ -155,7 +155,7 @@ const EditEmailTemplatePage: NextPageWithLayout<Props> = ({ template: initial })
       {/* Header */}
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <Link href="/admin/email-templates" className="text-sm text-ink-soft hover:text-navy dark:text-slate-300 dark:hover:text-sky-300">← Templates</Link>
-        <span className="text-ink-soft/40 dark:text-slate-400">/</span>
+        <span className="text-ink-soft dark:text-slate-300 dark:text-slate-400">/</span>
         <span className="text-sm font-medium text-navy truncate max-w-xs dark:text-sky-300">{initial.name}</span>
         <span className={`ml-auto rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS_STYLES[status] ?? STATUS_STYLES.DRAFT}`}>
           {status.charAt(0) + status.slice(1).toLowerCase()}

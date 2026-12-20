@@ -63,7 +63,7 @@ const QUEUE_STATUSES = new Set(["PENDING", "SUBMITTED", "RESUBMITTED"]);
 const ACTIVE_STATUSES = new Set(["UNDER_REVIEW", "ADDITIONAL_INFO_REQUIRED", "CONDITIONALLY_ACCEPTED"]);
 
 const STATUS_BADGE: Record<string, string> = {
-  DRAFT: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
+  DRAFT: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300",
   PENDING: "bg-amber/20 text-amber-dark dark:text-amber",
   SUBMITTED: "bg-amber/20 text-amber-dark dark:text-amber",
   RESUBMITTED: "bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300",
@@ -77,10 +77,10 @@ const STATUS_BADGE: Record<string, string> = {
   PAYMENT_PENDING: "bg-sky-100 text-sky-700 dark:bg-sky-900 dark:text-sky-300",
   PAYMENT_FAILED: "bg-red-100 text-red-600 dark:bg-red-900 dark:text-red-300",
   ACTIVE: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
-  DECLINED: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
-  REJECTED: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
-  WITHDRAWN: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
-  EXPIRED: "bg-slate-100 text-slate-500 dark:text-slate-400 dark:bg-slate-700",
+  DECLINED: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300",
+  REJECTED: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300",
+  WITHDRAWN: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300",
+  EXPIRED: "bg-slate-100 text-slate-500 dark:text-slate-300 dark:bg-slate-700",
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -504,7 +504,7 @@ const AdminApplicationsPage: NextPageWithLayout<Props> = ({
                   <div className="flex shrink-0 items-center gap-3">
                     <span
                       className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                        STATUS_BADGE[app.status] ?? "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400"
+                        STATUS_BADGE[app.status] ?? "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300"
                       }`}
                     >
                       {STATUS_LABEL[app.status] ?? app.status}

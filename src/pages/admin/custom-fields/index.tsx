@@ -276,7 +276,7 @@ const CustomFieldsPage: NextPageWithLayout<Props> = ({ fields: initial }) => {
                       onClick={() => handleToggleActive(f.id, f.active)}
                       disabled={togglingId === f.id}
                       className={`rounded-full px-2.5 py-0.5 text-xs font-bold transition-colors ${
-                        f.active ? "bg-green-100 text-green-800 hover:bg-green-200 dark:bg-green-900 dark:text-green-200" : "bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-400 dark:hover:bg-slate-600"
+                        f.active ? "bg-green-100 text-green-800 hover:bg-green-200 dark:bg-green-900 dark:text-green-200" : "bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600"
                       }`}>
                       {togglingId === f.id ? "…" : f.active ? "Active" : "Inactive"}
                     </button>

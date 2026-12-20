@@ -72,7 +72,7 @@ const NewEmailTemplatePage: NextPageWithLayout = () => {
 
       <div className="mb-6 flex items-center gap-3">
         <Link href="/admin/email-templates" className="text-sm text-ink-soft hover:text-navy dark:text-slate-300 dark:hover:text-sky-300">← Templates</Link>
-        <span className="text-ink-soft/40 dark:text-slate-400">/</span>
+        <span className="text-ink-soft dark:text-slate-300 dark:text-slate-400">/</span>
         <h1 className="text-xl font-extrabold text-navy dark:text-sky-300">New template</h1>
       </div>
 

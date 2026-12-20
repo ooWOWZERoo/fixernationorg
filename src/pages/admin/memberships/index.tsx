@@ -43,7 +43,7 @@ const STATUS_COLORS: Record<string, string> = {
   ACTIVE: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400",
   TRIALING: "bg-amber-100 text-amber-700",
   PAST_DUE: "bg-red-100 text-red-600 dark:bg-red-900 dark:text-red-300",
-  CANCELED: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
+  CANCELED: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300",
   INCOMPLETE: "bg-orange-100 text-orange-600 dark:bg-orange-900 dark:text-orange-300",
 };
 

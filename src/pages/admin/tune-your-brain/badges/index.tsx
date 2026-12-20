@@ -127,7 +127,7 @@ const AdminTuneBrainBadgesPage: NextPageWithLayout<Props> = ({ badges }) => {
                     <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">{b.pointsReward}</td>
                     <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">{b.earnedCount}</td>
                     <td className="px-4 py-3">
-                      <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${b.isActive ? "bg-green-100 text-green-800" : "bg-slate-100 text-slate-500"}`}>
+                      <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${b.isActive ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200" : "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300"}`}>
                         {b.isActive ? "Active" : "Inactive"}
                       </span>
                     </td>

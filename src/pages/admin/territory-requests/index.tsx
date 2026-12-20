@@ -170,7 +170,7 @@ const TerritoryRequestsPage: NextPageWithLayout<Props> = ({ requests, pendingCou
                     </span>
                     <span
                       className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                        STATUS_BADGE[r.status] ?? "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400"
+                        STATUS_BADGE[r.status] ?? "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300"
                       }`}
                     >
                       {r.status}

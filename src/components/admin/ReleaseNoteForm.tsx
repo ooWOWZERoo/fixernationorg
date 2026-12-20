@@ -107,7 +107,7 @@ export function ReleaseNoteForm({
             readOnly={slugLocked}
             pattern="[a-z0-9]+(-[a-z0-9]+)*"
             maxLength={120}
-            className={`${inputClass} font-mono ${slugLocked ? "bg-slate-50 text-slate-500" : ""}`}
+            className={`${inputClass} font-mono ${slugLocked ? "bg-slate-50 text-slate-500 dark:bg-slate-900 dark:text-slate-400" : ""}`}
           />
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             {slugLocked

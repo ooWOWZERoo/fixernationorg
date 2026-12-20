@@ -87,7 +87,7 @@ const AdminPathwaysPage: NextPageWithLayout<Props> = ({ pathways: initial }) => 
                 <td className="px-4 py-3">
                   <span
                     className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${
-                      p.active ? "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400" : "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400"
+                      p.active ? "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400" : "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300"
                     }`}
                   >
                     {p.active ? "Active" : "Inactive"}

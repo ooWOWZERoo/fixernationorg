@@ -296,7 +296,7 @@ const AutomationDetailPage: NextPageWithLayout<Props> = ({ journey: initial, tem
                     </span>
                   )}
                   {statusCounts.CANCELLED > 0 && (
-                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-500 dark:bg-slate-700 dark:text-slate-400">
+                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-500 dark:bg-slate-700 dark:text-slate-300">
                       {statusCounts.CANCELLED} cancelled
                     </span>
                   )}
@@ -312,7 +312,7 @@ const AutomationDetailPage: NextPageWithLayout<Props> = ({ journey: initial, tem
               "shrink-0 rounded-full px-4 py-1.5 text-sm font-bold transition-colors disabled:opacity-40",
               journey.active
                 ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-900 dark:text-emerald-300"
-                : "bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-400 dark:hover:bg-slate-600",
+                : "bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600",
             ].join(" ")}
           >
             {togglingActive ? "…" : journey.active ? "Active" : "Inactive"}
@@ -543,7 +543,7 @@ const AutomationDetailPage: NextPageWithLayout<Props> = ({ journey: initial, tem
                           {e.nextRunAt ? new Date(e.nextRunAt).toLocaleDateString() : "—"}
                         </td>
                         <td className="px-4 py-3">
-                          <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${STATUS_COLORS[e.status] ?? "bg-slate-100 text-slate-600"}`}>
+                          <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${STATUS_COLORS[e.status] ?? "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300"}`}>
                             {e.status.toLowerCase()}
                           </span>
                         </td>

@@ -16,7 +16,7 @@ const STATUS_LABEL: Record<string, string> = {
 const STATUS_COLORS: Record<string, string> = {
   NEW: "bg-amber/20 text-amber-dark dark:text-amber",
   READ: "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300",
-  ARCHIVED: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
+  ARCHIVED: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300",
 };
 
 interface Props {

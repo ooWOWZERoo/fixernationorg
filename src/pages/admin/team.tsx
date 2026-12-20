@@ -186,7 +186,7 @@ const AdminTeamPage: NextPageWithLayout<Props> = ({
                 <tr key={inv.id} className="hover:bg-slate-50 dark:hover:bg-slate-700">
                   <td className="px-4 py-3 text-sm text-slate-700 dark:text-slate-200">{inv.email}</td>
                   <td className="px-4 py-3">
-                    <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold ${ROLE_BADGE[inv.role] ?? "bg-slate-100 text-slate-600"}`}>
+                    <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold ${ROLE_BADGE[inv.role] ?? "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300"}`}>
                       {ROLE_LABEL[inv.role] ?? inv.role}
                     </span>
                   </td>

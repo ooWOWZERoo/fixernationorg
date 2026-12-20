@@ -585,11 +585,11 @@ const AutomationsPage: NextPageWithLayout<Props> = ({ journeys: initial }) => {
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Completed (7d)</p>
           <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">{totalCompleted7d}</p>
         </div>
-        <div className={`rounded-xl border p-4 ${attentionJourneys.length > 0 ? "border-red-200 bg-red-50" : "border-slate-200 bg-white"}`}>
-          <p className={`text-xs font-semibold uppercase tracking-wide ${attentionJourneys.length > 0 ? "text-red-500" : "text-slate-400"}`}>
+        <div className={`rounded-xl border p-4 ${attentionJourneys.length > 0 ? "border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950" : "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800"}`}>
+          <p className={`text-xs font-semibold uppercase tracking-wide ${attentionJourneys.length > 0 ? "text-red-500 dark:text-red-400" : "text-slate-500 dark:text-slate-400"}`}>
             Needs attention
           </p>
-          <p className={`mt-1 text-2xl font-bold ${attentionJourneys.length > 0 ? "text-red-700" : "text-slate-900"}`}>
+          <p className={`mt-1 text-2xl font-bold ${attentionJourneys.length > 0 ? "text-red-700 dark:text-red-400" : "text-slate-900 dark:text-slate-100"}`}>
             {attentionJourneys.length}
           </p>
           {totalFailed > 0 && (
@@ -611,7 +611,7 @@ const AutomationsPage: NextPageWithLayout<Props> = ({ journeys: initial }) => {
                 "rounded-full px-3 py-1 text-xs font-semibold transition-colors",
                 templateCat === null
                   ? "bg-navy text-white dark:bg-sky-700"
-                  : "bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-400 dark:hover:bg-slate-600",
+                  : "bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600",
               ].join(" ")}
             >
               All ({JOURNEY_TEMPLATES.length})
@@ -627,7 +627,7 @@ const AutomationsPage: NextPageWithLayout<Props> = ({ journeys: initial }) => {
                     "rounded-full px-3 py-1 text-xs font-semibold transition-colors",
                     templateCat === c.key
                       ? "bg-navy text-white dark:bg-sky-700"
-                      : "bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-400 dark:hover:bg-slate-600",
+                      : "bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600",
                   ].join(" ")}
                 >
                   {c.label} ({count})
@@ -793,7 +793,7 @@ function JourneyTable({
                       "rounded-full px-3 py-1 text-xs font-bold transition-colors disabled:opacity-40",
                       j.active
                         ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-900 dark:text-emerald-300"
-                        : "bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-400 dark:hover:bg-slate-600",
+                        : "bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600",
                     ].join(" ")}
                   >
                     {toggling.has(j.id) ? "…" : j.active ? "Active" : "Inactive"}

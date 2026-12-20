@@ -146,7 +146,7 @@ const EditTemplatePage: NextPageWithLayout<Props> = ({ template }) => {
                 {saving ? "Saving…" : "Save template"}
               </button>
               {result && (
-                <p className={`text-sm ${result.ok ? "text-green-600" : "text-red-500"}`}>
+                <p className={`text-sm ${result.ok ? "text-green-600 dark:text-green-400" : "text-red-500 dark:text-red-400"}`}>
                   {result.message}
                 </p>
               )}

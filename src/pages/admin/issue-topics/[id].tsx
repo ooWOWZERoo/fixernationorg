@@ -141,7 +141,7 @@ const AdminIssueTopicDetailPage: NextPageWithLayout<Props> = ({ topic: initial }
         <Link href="/admin/issue-topics" className="text-sm text-ink-soft hover:text-navy no-underline dark:text-slate-300 dark:hover:text-sky-300">
           ← Issue Topics
         </Link>
-        <span className="text-ink-soft/40 dark:text-slate-400">/</span>
+        <span className="text-ink-soft dark:text-slate-300 dark:text-slate-400">/</span>
         <span className="text-sm font-semibold text-navy dark:text-sky-300">{topic.title}</span>
       </div>
 

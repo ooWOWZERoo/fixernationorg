@@ -78,7 +78,7 @@ const AdminProductsPage: NextPageWithLayout<Props> = ({ products }) => {
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    <span className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-xs ${product.active ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-400"}`}>
+                    <span className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-xs ${product.active ? "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400" : "bg-slate-100 text-slate-500 dark:text-slate-300 dark:bg-slate-700"}`}>
                       {product.active ? "✓" : "—"}
                     </span>
                   </td>

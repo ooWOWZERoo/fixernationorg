@@ -75,7 +75,7 @@ const AdminResourcesPage: NextPageWithLayout<Props> = ({ resources }) => {
                         Published
                       </span>
                     ) : (
-                      <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-500 dark:bg-slate-700 dark:text-slate-400">
+                      <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-500 dark:bg-slate-700 dark:text-slate-300">
                         Draft
                       </span>
                     )}

@@ -46,8 +46,8 @@ const LEDGER_BADGE: Record<string, string> = {
   APPROVED: "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300",
   PAID: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400",
   REVERSED: "bg-red-100 text-red-600 dark:bg-red-900 dark:text-red-300",
-  ON_HOLD: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
-  CANCELLED: "bg-slate-100 text-slate-500 dark:text-slate-400 dark:bg-slate-700",
+  ON_HOLD: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300",
+  CANCELLED: "bg-slate-100 text-slate-500 dark:text-slate-300 dark:bg-slate-700",
 };
 
 function fmt(n: number) {
@@ -127,7 +127,7 @@ const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, sum
             <div key={s.status} className="rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-800">
               <p className="text-lg font-extrabold text-slate-900 dark:text-slate-100">{fmt(s.total)}</p>
               <div className="mt-0.5 flex items-center gap-1.5">
-                <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${LEDGER_BADGE[s.status] ?? "bg-slate-100 text-slate-500"}`}>
+                <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${LEDGER_BADGE[s.status] ?? "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300"}`}>
                   {s.status}
                 </span>
                 <span className="text-xs text-slate-500 dark:text-slate-400">{s.count} entries</span>
@@ -174,7 +174,7 @@ const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, sum
                       <p className="font-semibold text-slate-900 dark:text-slate-100">{g.userName ?? g.userEmail}</p>
                       <p className="text-xs text-slate-500 dark:text-slate-400">{g.userEmail}</p>
                     </div>
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${g.affiliateType === "AMBASSADOR" ? "bg-purple-100 text-purple-700" : "bg-navy/10 text-navy"}`}>
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${g.affiliateType === "AMBASSADOR" ? "bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300" : "bg-navy/10 text-navy dark:text-sky-300"}`}>
                       {g.affiliateType}
                     </span>
                   </div>

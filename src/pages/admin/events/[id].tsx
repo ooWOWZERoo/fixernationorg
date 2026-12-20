@@ -235,7 +235,7 @@ const EditEventPage: NextPageWithLayout<Props> = ({ event, attendees }) => {
                     <p className="text-sm font-semibold text-navy dark:text-sky-300">{a.name ?? a.email}</p>
                     {a.name && <p className="text-xs text-ink-soft dark:text-slate-300">{a.email}</p>}
                   </div>
-                  <span className={`text-xs font-bold ${a.status === "REGISTERED" ? "text-green-600" : a.status === "WAITLISTED" ? "text-amber-dark" : "text-ink-soft"}`}>
+                  <span className={`text-xs font-bold ${a.status === "REGISTERED" ? "text-green-600 dark:text-green-400" : a.status === "WAITLISTED" ? "text-amber-dark dark:text-amber" : "text-ink-soft dark:text-slate-300"}`}>
                     {a.status}
                   </span>
                 </div>

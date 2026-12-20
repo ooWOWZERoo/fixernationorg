@@ -38,7 +38,7 @@ const STATUS_BADGE: Record<string, string> = {
   ACTIVE: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400",
   RESERVED: "bg-amber/20 text-amber-dark dark:text-amber",
   LOCKED: "bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300",
-  INACTIVE: "bg-slate-100 text-slate-500 dark:text-slate-400 dark:bg-slate-700",
+  INACTIVE: "bg-slate-100 text-slate-500 dark:text-slate-300 dark:bg-slate-700",
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -380,12 +380,12 @@ const TerritoriesPage: NextPageWithLayout<Props> = ({ territories: initial }) =>
                     {t.city && <div className="text-xs text-slate-500 dark:text-slate-400">{t.city}</div>}
                   </td>
                   <td className="px-4 py-3.5">
-                    <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_BADGE[t.status] ?? "bg-slate-100 text-slate-500"}`}>
+                    <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_BADGE[t.status] ?? "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300"}`}>
                       {STATUS_LABEL[t.status] ?? t.status}
                     </span>
                   </td>
                   <td className="hidden px-4 py-3.5 text-right sm:table-cell">
-                    <span className={`text-sm font-semibold ${t._count.assignments > 0 ? "text-slate-800" : "text-slate-300"}`}>
+                    <span className={`text-sm font-semibold ${t._count.assignments > 0 ? "text-slate-800 dark:text-slate-100" : "text-slate-300"}`}>
                       {t._count.assignments}
                     </span>
                   </td>

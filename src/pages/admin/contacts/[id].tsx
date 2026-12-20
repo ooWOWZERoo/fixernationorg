@@ -41,7 +41,7 @@ const MEMBERSHIP_STATUS_COLORS: Record<string, string> = {
   ACTIVE: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400",
   TRIALING: "bg-amber-100 text-amber-700",
   PAST_DUE: "bg-red-100 text-red-600 dark:bg-red-900 dark:text-red-300",
-  CANCELED: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
+  CANCELED: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300",
   INCOMPLETE: "bg-orange-100 text-orange-600 dark:bg-orange-900 dark:text-orange-300",
 };
 
@@ -580,7 +580,7 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
                     <span key={t}
                       className="flex items-center gap-1 rounded-full bg-navy/8 px-2.5 py-0.5 text-xs font-medium text-navy dark:text-sky-300">
                       {t}
-                      <button onClick={() => removeTag(t)} className="ml-0.5 text-navy/50 hover:text-red-600 dark:hover:text-red-300">×</button>
+                      <button onClick={() => removeTag(t)} className="ml-0.5 text-navy dark:text-sky-300 hover:text-red-600 dark:hover:text-red-300">×</button>
                     </span>
                   ))}
                 </div>
@@ -605,7 +605,7 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
                   <>
                     {contact.attribution ? (
                       <>
-                        <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${ATTR_COLORS[contact.attribution.source] ?? "bg-navy/8 text-navy"}`}>
+                        <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${ATTR_COLORS[contact.attribution.source] ?? "bg-navy/8 text-navy dark:text-sky-300"}`}>
                           {contact.attribution.source.toLowerCase().replace(/_/g, " ")}
                         </span>
                         <span className="text-xs text-ink-soft dark:text-slate-300">
@@ -700,7 +700,7 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
                 <span className="text-ink-soft dark:text-slate-300">
                   {fmtMoney(membership.priceAmount)} / {membership.priceInterval.toLowerCase()}
                 </span>
-                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${MEMBERSHIP_STATUS_COLORS[membership.status] ?? "bg-navy/8 text-navy"}`}>
+                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${MEMBERSHIP_STATUS_COLORS[membership.status] ?? "bg-navy/8 text-navy dark:text-sky-300"}`}>
                   {membership.status.replace("_", " ")}
                   {membership.cancelAtPeriodEnd ? " · cancels at period end" : ""}
                 </span>
@@ -945,7 +945,7 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
                           Out
                         </button>
                         {opted === null && (
-                          <span className="rounded-lg bg-navy/4 px-3 py-1 text-xs text-ink-soft/60">No record</span>
+                          <span className="rounded-lg bg-navy/4 px-3 py-1 text-xs text-ink-soft dark:text-slate-300">No record</span>
                         )}
                       </div>
                     </div>

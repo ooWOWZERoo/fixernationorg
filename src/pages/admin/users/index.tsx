@@ -40,7 +40,7 @@ const MEMBERSHIP_BADGE: Record<string, string> = {
 };
 
 const ADMIN_BADGE: Record<string, string> = {
-  NONE: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
+  NONE: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300",
   ADMIN: "bg-amber/15 text-amber-dark border border-amber/30 dark:text-amber",
   SUPER_ADMIN: "bg-amber/30 text-amber-dark border border-amber/50 font-bold dark:text-amber",
 };
@@ -276,7 +276,7 @@ const AdminUsersPage: NextPageWithLayout<Props> = ({ users: initialUsers, myId, 
                           ))}
                         </select>
                       ) : (
-                        <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${MEMBERSHIP_BADGE[user.role] ?? "bg-slate-100 text-slate-600"}`}>
+                        <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${MEMBERSHIP_BADGE[user.role] ?? "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300"}`}>
                           {MEMBERSHIP_LABEL[user.role] ?? user.role}
                         </span>
                       )}
@@ -297,13 +297,13 @@ const AdminUsersPage: NextPageWithLayout<Props> = ({ users: initialUsers, myId, 
                             ))}
                           </select>
                         ) : (
-                          <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${ADMIN_BADGE[user.adminRole] ?? "bg-slate-100 text-slate-500"}`}>
+                          <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${ADMIN_BADGE[user.adminRole] ?? "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300"}`}>
                             {ADMIN_LABEL[user.adminRole] ?? user.adminRole}
                           </span>
                         )}
                         {saving === user.id && <span className="text-xs text-slate-500 dark:text-slate-400">Saving…</span>}
                         {fb && (
-                          <span className={`text-xs ${fb.ok ? "text-green-600" : "text-red-500"}`}>
+                          <span className={`text-xs ${fb.ok ? "text-green-600 dark:text-green-400" : "text-red-500 dark:text-red-400"}`}>
                             {fb.msg}
                           </span>
                         )}
@@ -384,7 +384,7 @@ const AdminUsersPage: NextPageWithLayout<Props> = ({ users: initialUsers, myId, 
                             {settingPassword === user.id ? "Saving…" : "Save password"}
                           </button>
                           {pwFb && (
-                            <span className={`text-xs ${pwFb.ok ? "text-green-600" : "text-red-500"}`}>
+                            <span className={`text-xs ${pwFb.ok ? "text-green-600 dark:text-green-400" : "text-red-500 dark:text-red-400"}`}>
                               {pwFb.msg}
                             </span>
                           )}

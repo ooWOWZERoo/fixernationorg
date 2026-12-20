@@ -87,8 +87,8 @@ const STATUS_BADGE: Record<string, string> = {
   ACTIVE: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400",
   ON_HOLD: "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300",
   SUSPENDED: "bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300",
-  REVOKED: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
-  CLOSED: "bg-slate-100 text-slate-500 dark:text-slate-400 dark:bg-slate-700",
+  REVOKED: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300",
+  CLOSED: "bg-slate-100 text-slate-500 dark:text-slate-300 dark:bg-slate-700",
 };
 
 const LEDGER_BADGE: Record<string, string> = {
@@ -96,14 +96,14 @@ const LEDGER_BADGE: Record<string, string> = {
   APPROVED: "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300",
   PAID: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400",
   REVERSED: "bg-red-100 text-red-600 dark:bg-red-900 dark:text-red-300",
-  ON_HOLD: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
-  CANCELLED: "bg-slate-100 text-slate-500 dark:text-slate-400 dark:bg-slate-700",
+  ON_HOLD: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300",
+  CANCELLED: "bg-slate-100 text-slate-500 dark:text-slate-300 dark:bg-slate-700",
 };
 
 const PROMO_BADGE: Record<string, string> = {
   ACTIVE: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400",
-  INACTIVE: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
-  EXPIRED: "bg-slate-100 text-slate-500 dark:text-slate-400 dark:bg-slate-700",
+  INACTIVE: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300",
+  EXPIRED: "bg-slate-100 text-slate-500 dark:text-slate-300 dark:bg-slate-700",
 };
 
 // ── helpers ───────────────────────────────────────────────────────────────────
@@ -349,10 +349,10 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
         <div>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{displayName}</h1>
-            <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${affiliate.affiliateType === "AMBASSADOR" ? "bg-purple-100 text-purple-700" : "bg-navy/10 text-navy"}`}>
+            <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${affiliate.affiliateType === "AMBASSADOR" ? "bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300" : "bg-navy/10 text-navy dark:text-sky-300"}`}>
               {affiliate.affiliateType}
             </span>
-            <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_BADGE[affiliate.status] ?? "bg-slate-100 text-slate-500"}`}>
+            <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_BADGE[affiliate.status] ?? "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300"}`}>
               {affiliate.status}
             </span>
           </div>
@@ -377,11 +377,11 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
               <button
                 key={t}
                 onClick={() => setActiveTab(t)}
-                className={`px-4 py-2.5 text-sm font-semibold capitalize transition-colors ${activeTab === t ? "border-b-2 border-navy text-navy" : "text-slate-500 hover:text-slate-800"}`}
+                className={`px-4 py-2.5 text-sm font-semibold capitalize transition-colors ${activeTab === t ? "border-b-2 border-navy text-navy dark:text-sky-300" : "text-slate-500 hover:text-slate-800 dark:text-slate-400"}`}
               >
                 {t === "promo" ? "Promo codes" : t === "rules" ? "Commission rules" : t === "ledger" ? "Ledger" : "Settings"}
                 {t === "promo" && affiliate.promoCodes.length > 0 && (
-                  <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500 dark:bg-slate-700 dark:text-slate-400">{affiliate.promoCodes.length}</span>
+                  <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500 dark:bg-slate-700 dark:text-slate-300">{affiliate.promoCodes.length}</span>
                 )}
               </button>
             ))}
@@ -394,7 +394,7 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
               <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
                 <h3 className="mb-4 text-sm font-bold text-slate-800 dark:text-slate-100">Add promo code</h3>
                 {promoResult && (
-                  <div className={`mb-3 rounded-lg px-3 py-2 text-sm font-medium ${promoResult.ok ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>
+                  <div className={`mb-3 rounded-lg px-3 py-2 text-sm font-medium ${promoResult.ok ? "bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-400" : "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-400"}`}>
                     {promoResult.message}
                   </div>
                 )}
@@ -463,7 +463,7 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
                             {p.validUntil ? new Date(p.validUntil).toLocaleDateString() : "—"}
                           </td>
                           <td className="px-4 py-3">
-                            <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${PROMO_BADGE[p.status] ?? "bg-slate-100 text-slate-500"}`}>
+                            <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${PROMO_BADGE[p.status] ?? "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300"}`}>
                               {p.status}
                             </span>
                           </td>
@@ -530,9 +530,9 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
               ) : (
                 <div className="space-y-2">
                   {affiliate.commissionRules.map((r) => (
-                    <div key={r.id} className={`flex items-start justify-between gap-3 rounded-xl border px-4 py-3 ${r.active ? "border-slate-200 bg-white" : "border-slate-100 bg-slate-50"}`}>
+                    <div key={r.id} className={`flex items-start justify-between gap-3 rounded-xl border px-4 py-3 ${r.active ? "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800" : "border-slate-100 bg-slate-50 dark:border-slate-700 dark:bg-slate-900"}`}>
                       <div>
-                        <p className={`font-semibold text-sm ${r.active ? "text-slate-900" : "text-slate-400 line-through"}`}>{r.name}</p>
+                        <p className={`font-semibold text-sm ${r.active ? "text-slate-900 dark:text-slate-100" : "text-slate-500 line-through dark:text-slate-400"}`}>{r.name}</p>
                         <p className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">
                           {r.type === "PERCENTAGE" ? pct(r.rate) : fmt(r.rate)} &middot; {r.pendingDays}d pending
                           {r.appliesTo ? ` · ${r.appliesTo}` : " · all products except Book"}
@@ -556,7 +556,7 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
               <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
                 <h3 className="mb-4 text-sm font-bold text-slate-800 dark:text-slate-100">Add manual entry</h3>
                 {ledgerResult && (
-                  <div className={`mb-3 rounded-lg px-3 py-2 text-sm font-medium ${ledgerResult.ok ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>
+                  <div className={`mb-3 rounded-lg px-3 py-2 text-sm font-medium ${ledgerResult.ok ? "bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-400" : "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-400"}`}>
                     {ledgerResult.message}
                   </div>
                 )}
@@ -620,7 +620,7 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
                             <td className="hidden px-4 py-3 text-right text-slate-600 sm:table-cell dark:text-slate-300">{fmt(l.grossAmount)}</td>
                             <td className="px-4 py-3 text-right font-semibold text-slate-900 dark:text-slate-100">{fmt(l.commissionAmount)}</td>
                             <td className="px-4 py-3">
-                              <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${LEDGER_BADGE[l.status] ?? "bg-slate-100 text-slate-500"}`}>
+                              <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${LEDGER_BADGE[l.status] ?? "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300"}`}>
                                 {l.status}
                               </span>
                             </td>
@@ -789,7 +789,7 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
                   key={s}
                   onClick={() => setNewStatus(newStatus === s ? "" : s)}
                   disabled={affiliate.status === s}
-                  className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-30 ${newStatus === s ? "border-navy bg-navy text-white" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-30 ${newStatus === s ? "border-navy bg-navy text-white dark:bg-sky-700" : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"}`}
                 >
                   {s.replace("_", " ")}
                 </button>
@@ -830,7 +830,7 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
                 { label: "Activated", done: affiliate.status === "ACTIVE" },
               ].map(({ label, done }) => (
                 <div key={label} className="flex items-center gap-2.5">
-                  <span className={`h-4 w-4 rounded-full flex items-center justify-center shrink-0 ${done ? "bg-green-500" : "bg-slate-200"}`}>
+                  <span className={`h-4 w-4 rounded-full flex items-center justify-center shrink-0 ${done ? "bg-green-500" : "bg-slate-200 dark:bg-slate-600"}`}>
                     {done && (
                       <svg className="h-2.5 w-2.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />

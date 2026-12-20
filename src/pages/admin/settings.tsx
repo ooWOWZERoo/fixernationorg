@@ -253,7 +253,7 @@ const AdminSettingsPage: NextPageWithLayout<Props> = ({
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Site Settings</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Runtime configuration flags stored in the database — change behavior without a code deploy. Examples: <code className="rounded bg-slate-100 px-1 text-xs dark:bg-slate-700">maintenance.mode</code>, <code className="rounded bg-slate-100 px-1 text-xs dark:bg-slate-700">banner.message</code>.
+          Runtime configuration flags stored in the database — change behavior without a code deploy. Examples: <code className="rounded bg-slate-100 px-1 text-xs text-slate-800 dark:bg-slate-700 dark:text-slate-100">maintenance.mode</code>, <code className="rounded bg-slate-100 px-1 text-xs text-slate-800 dark:bg-slate-700 dark:text-slate-100">banner.message</code>.
         </p>
       </div>
 
@@ -333,7 +333,7 @@ const AdminSettingsPage: NextPageWithLayout<Props> = ({
                   >
                     {agreementSaving === key ? "Saving…" : "Save"}
                   </button>
-                  {fb && <span className={`text-xs ${fb.ok ? "text-green-600" : "text-red-500"}`}>{fb.msg}</span>}
+                  {fb && <span className={`text-xs ${fb.ok ? "text-green-600 dark:text-green-400" : "text-red-500 dark:text-red-400"}`}>{fb.msg}</span>}
                 </div>
               </div>
             );
@@ -476,7 +476,7 @@ const AdminSettingsPage: NextPageWithLayout<Props> = ({
                       <div className="flex items-center justify-end gap-2">
                         {fb && (
                           <span
-                            className={`text-xs ${fb.ok ? "text-green-600" : "text-red-500"}`}
+                            className={`text-xs ${fb.ok ? "text-green-600 dark:text-green-400" : "text-red-500 dark:text-red-400"}`}
                           >
                             {fb.msg}
                           </span>

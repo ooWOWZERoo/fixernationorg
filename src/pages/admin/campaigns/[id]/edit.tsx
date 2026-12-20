@@ -142,11 +142,11 @@ const AdminEditCampaignPage: NextPageWithLayout<Props> = ({ campaign, lists }) =
               <label className="text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">HTML body *</label>
               <div className="flex rounded-lg border border-navy/15 overflow-hidden text-xs font-medium dark:border-slate-700">
                 <button type="button" onClick={() => setUseComposer(false)}
-                  className={`px-3 py-1 ${!useComposer ? "bg-navy text-white" : "text-ink-soft hover:bg-cream-panel"}`}>
+                  className={`px-3 py-1 ${!useComposer ? "bg-navy text-white dark:bg-sky-700" : "text-ink-soft hover:bg-cream-panel dark:text-slate-300 dark:hover:bg-slate-700"}`}>
                   HTML
                 </button>
                 <button type="button" onClick={() => setUseComposer(true)}
-                  className={`px-3 py-1 ${useComposer ? "bg-navy text-white" : "text-ink-soft hover:bg-cream-panel"}`}>
+                  className={`px-3 py-1 ${useComposer ? "bg-navy text-white dark:bg-sky-700" : "text-ink-soft hover:bg-cream-panel dark:text-slate-300 dark:hover:bg-slate-700"}`}>
                   Visual
                 </button>
               </div>

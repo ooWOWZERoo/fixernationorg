@@ -72,7 +72,7 @@ function StatusCell({ c }: { c: CampaignRow }) {
     );
   }
   return (
-    <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_COLORS[c.status] ?? "bg-navy/8 text-navy"}`}>
+    <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_COLORS[c.status] ?? "bg-navy/8 text-navy dark:text-sky-300"}`}>
       {c.status.toLowerCase()}
     </span>
   );
@@ -102,7 +102,7 @@ function CampaignTable({ campaigns }: { campaigns: CampaignRow[] }) {
                   </Link>
                   <div className="text-xs text-ink-soft dark:text-slate-300">{c.subject}</div>
                   {c.parentCampaignId && (
-                    <Link href={`/admin/campaigns/${c.parentCampaignId}`} className="text-xs text-ink-soft/70 hover:underline">
+                    <Link href={`/admin/campaigns/${c.parentCampaignId}`} className="text-xs text-ink-soft dark:text-slate-300 hover:underline">
                       🔁 recurring occurrence
                     </Link>
                   )}
@@ -116,13 +116,13 @@ function CampaignTable({ campaigns }: { campaigns: CampaignRow[] }) {
                   {c.openRate != null ? (
                     <span>
                       <span className="font-semibold text-green-700 dark:text-green-400">{Math.round(c.openRate * 100)}%</span>
-                      <span className="mx-1 text-ink-soft/40 dark:text-slate-400">·</span>
+                      <span className="mx-1 text-ink-soft dark:text-slate-300 dark:text-slate-400">·</span>
                       <span className={c.bounceRate && c.bounceRate > 0.05 ? "font-semibold text-red-600 dark:text-red-300" : "text-ink-soft dark:text-slate-300"}>
                         {Math.round((c.bounceRate ?? 0) * 100)}%
                       </span>
                     </span>
                   ) : (
-                    <span className="text-ink-soft/50">—</span>
+                    <span className="text-ink-soft dark:text-slate-300">—</span>
                   )}
                 </td>
                 <td className="px-5 py-3 text-ink-soft dark:text-slate-300">
@@ -197,11 +197,11 @@ const AdminCampaignsPage: NextPageWithLayout<Props> = ({ campaigns, stats }) => 
               <p className="mt-1 text-2xl font-extrabold text-navy dark:text-sky-300">{value}</p>
             </div>
           ))}
-          <div className={`rounded-2xl border p-4 ${grouped.attention.length > 0 ? "border-red-200 bg-red-50" : "border-navy/8 bg-white"}`}>
-            <p className={`text-xs font-bold uppercase tracking-widest ${grouped.attention.length > 0 ? "text-red-500" : "text-ink-soft"}`}>
+          <div className={`rounded-2xl border p-4 ${grouped.attention.length > 0 ? "border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950" : "border-navy/8 bg-white dark:border-slate-700 dark:bg-slate-800"}`}>
+            <p className={`text-xs font-bold uppercase tracking-widest ${grouped.attention.length > 0 ? "text-red-500 dark:text-red-400" : "text-ink-soft dark:text-slate-300"}`}>
               Needs attention
             </p>
-            <p className={`mt-1 text-2xl font-extrabold ${grouped.attention.length > 0 ? "text-red-700" : "text-navy"}`}>
+            <p className={`mt-1 text-2xl font-extrabold ${grouped.attention.length > 0 ? "text-red-700 dark:text-red-400" : "text-navy dark:text-sky-300"}`}>
               {grouped.attention.length}
             </p>
           </div>
@@ -211,7 +211,7 @@ const AdminCampaignsPage: NextPageWithLayout<Props> = ({ campaigns, stats }) => 
       {templates.length > 0 && (
         <div className="mb-6">
           <h2 className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-soft dark:text-slate-300">
-            Recurring campaigns <span className="font-normal text-ink-soft/60">({templates.length})</span>
+            Recurring campaigns <span className="font-normal text-ink-soft dark:text-slate-300">({templates.length})</span>
           </h2>
           <div className="rounded-2xl border border-navy/8 bg-white dark:border-slate-700 dark:bg-slate-800">
             <div className="overflow-x-auto">
@@ -244,7 +244,7 @@ const AdminCampaignsPage: NextPageWithLayout<Props> = ({ campaigns, stats }) => 
                             "rounded-full px-3 py-1 text-xs font-bold transition-colors disabled:opacity-40",
                             t.recurrenceActive
                               ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-900 dark:text-emerald-300"
-                              : "bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-400 dark:hover:bg-slate-600",
+                              : "bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600",
                           ].join(" ")}
                         >
                           {togglingId === t.id ? "…" : t.recurrenceActive ? "Active" : "Paused"}
@@ -269,7 +269,7 @@ const AdminCampaignsPage: NextPageWithLayout<Props> = ({ campaigns, stats }) => 
             grouped[key].length === 0 ? null : (
               <div key={key}>
                 <h2 className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-soft dark:text-slate-300">
-                  {label} <span className="font-normal text-ink-soft/60">({grouped[key].length})</span>
+                  {label} <span className="font-normal text-ink-soft dark:text-slate-300">({grouped[key].length})</span>
                 </h2>
                 <CampaignTable campaigns={grouped[key]} />
               </div>
@@ -283,7 +283,7 @@ const AdminCampaignsPage: NextPageWithLayout<Props> = ({ campaigns, stats }) => 
                 className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-ink-soft hover:text-navy dark:text-slate-300 dark:hover:text-sky-300"
               >
                 <span className={`transition-transform ${showPausedCancelled ? "rotate-90" : ""}`}>&rsaquo;</span>
-                Paused &amp; cancelled <span className="font-normal text-ink-soft/60">({grouped.paused_cancelled.length})</span>
+                Paused &amp; cancelled <span className="font-normal text-ink-soft dark:text-slate-300">({grouped.paused_cancelled.length})</span>
               </button>
               {showPausedCancelled && <CampaignTable campaigns={grouped.paused_cancelled} />}
             </div>
