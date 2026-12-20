@@ -186,6 +186,7 @@ model Product {
   prices          Price[]
   bookOrders      BookOrder[]
   bookFormats     BookFormat[]
+  media           ProductMedia[]
 
   @@index([type, active])
   @@index([sortOrder])
@@ -2991,4 +2992,23 @@ model ReleaseNote {
 
   @@index([publishedAt])
   @@index([audience])
+}
+
+enum ProductMediaKind {
+  IMAGE
+  VIDEO
+}
+
+// Extra pictures and videos for a product, shown in the gallery on its page.
+// Product.imageUrl stays the main picture used on cards and lists.
+model ProductMedia {
+  id        String           @id @default(cuid())
+  productId String
+  kind      ProductMediaKind
+  url       String
+  sortOrder Int              @default(0)
+  createdAt DateTime         @default(now())
+  product   Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, sortOrder])
 }

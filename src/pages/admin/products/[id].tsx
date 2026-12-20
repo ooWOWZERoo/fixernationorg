@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { fetchBookFormats } from "@/lib/book-formats";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { ImageField } from "@/components/admin/ImageField";
+import { ProductMediaSection, type ProductMediaRow } from "@/components/admin/ProductMediaSection";
 import { BookFormatsSection, type BookFormatRow } from "@/components/admin/BookFormatsSection";
 import type { NextPageWithLayout } from "@/types/next";
 
@@ -37,9 +38,10 @@ type ProductWithPrices = Product & { prices: Price[] };
 interface Props {
   product: ProductWithPrices;
   bookFormats: BookFormatRow[];
+  media: ProductMediaRow[];
 }
 
-const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats }) => {
+const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats, media }) => {
   const router = useRouter();
 
   const [form, setForm] = useState({
@@ -470,6 +472,8 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats }) =
         />
       )}
 
+      <ProductMediaSection productId={product.id} initial={media} />
+
       {/* Stripe sync: last, because it pushes the prices and formats above */}
       <div className="mt-8 rounded-xl border border-slate-200 bg-white p-5">
         <div className="flex items-center justify-between gap-4">
@@ -514,6 +518,12 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
 
   if (!product) return { notFound: true };
 
+  const media = await db.productMedia.findMany({
+    where: { productId: id },
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+    select: { id: true, kind: true, url: true },
+  });
+
   const rows = product.type === "BOOK" ? await fetchBookFormats([product.id]) : [];
   const bookFormats: BookFormatRow[] = rows.map((r) => ({
     format: r.format,
@@ -525,6 +535,7 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
   return {
     props: {
       product: JSON.parse(JSON.stringify(product)),
+      media: JSON.parse(JSON.stringify(media)),
       bookFormats: JSON.parse(JSON.stringify(bookFormats)),
     },
   };

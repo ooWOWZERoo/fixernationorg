@@ -10,6 +10,7 @@ import { db } from "@/lib/db";
 import { fetchBookFormats, toPublicFormats, type PublicBookFormat } from "@/lib/book-formats";
 import { NEW_ARRIVAL_SLUGS } from "@/lib/book-presentation";
 import { SiteLayout } from "@/components/layout/SiteLayout";
+import { ProductGallery, type GalleryItem } from "@/components/ProductGallery";
 import type { NextPageWithLayout } from "@/types/next";
 
 interface BookProps {
@@ -24,10 +25,11 @@ interface BookProps {
 interface Props {
   book: BookProps;
   formats: PublicBookFormat[];
+  media: GalleryItem[];
   isSignedIn: boolean;
 }
 
-const BookDetailPage: NextPageWithLayout<Props> = ({ book, formats, isSignedIn }) => {
+const BookDetailPage: NextPageWithLayout<Props> = ({ book, formats, media, isSignedIn }) => {
   const router = useRouter();
   const isNewArrival = NEW_ARRIVAL_SLUGS.includes(book.slug);
   const hasInSitePrice = formats.some((f) => f.priceId);
@@ -95,7 +97,8 @@ const BookDetailPage: NextPageWithLayout<Props> = ({ book, formats, isSignedIn }
         <div className="mx-auto max-w-5xl">
           <div className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:items-start">
 
-            {/* Cover */}
+            {/* Cover + gallery */}
+            <div>
             <div className="flex items-center justify-center rounded-2xl bg-white p-10 shadow-[0_20px_45px_-20px_rgba(20,40,56,0.25)]">
               {book.imageUrl ? (
                 <Image
@@ -110,6 +113,8 @@ const BookDetailPage: NextPageWithLayout<Props> = ({ book, formats, isSignedIn }
                   No cover image
                 </div>
               )}
+            </div>
+            <ProductGallery items={media} name={book.name} />
             </div>
 
             {/* Info */}
@@ -273,11 +278,17 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
   }
 
   const formats = toPublicFormats(await fetchBookFormats([book.id]));
+  const media = await db.productMedia.findMany({
+    where: { productId: book.id },
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+    select: { id: true, kind: true, url: true },
+  });
 
   return {
     props: {
       book: JSON.parse(JSON.stringify(book)),
       formats: JSON.parse(JSON.stringify(formats)),
+      media: JSON.parse(JSON.stringify(media)),
       isSignedIn: !!session?.user?.id,
     },
   };
