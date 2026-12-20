@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useRouter } from "next/router";
 import { signOut, useSession } from "next-auth/react";
 import { useSiteLogoUrl } from "@/hooks/useSiteLogoUrl";
+import { CommandPalette } from "@/components/dashboard/CommandPalette";
+import type { PagePick } from "@/lib/command-search";
 
 type NavItem = { href: string; label: string };
 type NavGroup = { label: string; items: NavItem[] };
@@ -95,6 +97,12 @@ const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
+// Every page the sidebar links to, as the command palette sees it.
+const PALETTE_PAGES: PagePick[] = [
+  { href: STANDALONE.href, label: STANDALONE.label, group: "Overview" },
+  ...NAV_GROUPS.flatMap((g) => g.items.map((i) => ({ href: i.href, label: i.label, group: g.label }))),
+];
+
 interface AdminLayoutProps {
   children: React.ReactNode;
   // Every admin page has dark styles now. A page that turns out to need work
@@ -121,6 +129,20 @@ export function AdminLayout({ children, darkReady = true }: AdminLayoutProps) {
     window.localStorage.setItem("fn_admin_theme", next ? "dark" : "light");
   };
   const themed = darkReady && dark;
+
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [isMac, setIsMac] = useState(false);
+  useEffect(() => {
+    setIsMac(/Mac|iPhone|iPad/.test(navigator.platform));
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const logoUrl = useSiteLogoUrl();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -170,6 +192,27 @@ export function AdminLayout({ children, darkReady = true }: AdminLayoutProps) {
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
             <path d="M1 1l12 12M13 1L1 13" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round"/>
           </svg>
+        </button>
+      </div>
+
+      <div className="shrink-0 px-2 pt-2">
+        <button
+          type="button"
+          onClick={() => {
+            setSidebarOpen(false);
+            setPaletteOpen(true);
+          }}
+          aria-haspopup="dialog"
+          className="flex w-full items-center gap-2 rounded-lg bg-white/10 px-3 py-2 text-left text-sm font-semibold text-white hover:bg-white/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber"
+        >
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <circle cx="7" cy="7" r="5" stroke="currentColor" strokeWidth="1.75" />
+            <path d="M11 11l3.5 3.5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+          </svg>
+          Search
+          <span className="ml-auto rounded bg-white/15 px-1.5 py-0.5 text-xs font-semibold text-white" aria-hidden="true">
+            {isMac ? "⌘K" : "Ctrl K"}
+          </span>
         </button>
       </div>
 
@@ -313,6 +356,7 @@ export function AdminLayout({ children, darkReady = true }: AdminLayoutProps) {
         <main className="flex-1 p-4 lg:p-8">{children}</main>
       </div>
     </div>
+    <CommandPalette pages={PALETTE_PAGES} open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </div>
   );
 }
