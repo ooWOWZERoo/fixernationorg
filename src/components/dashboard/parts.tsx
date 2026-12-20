@@ -250,7 +250,7 @@ export function FilterStatCard({
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`rounded-xl border bg-white p-5 text-left transition-colors hover:bg-slate-50 dark:bg-slate-800 dark:hover:bg-slate-700 ${
+      className={`rounded-xl border bg-white p-5 text-left hover:bg-slate-50 dark:bg-slate-800 dark:hover:bg-slate-700 ${
         active
           ? "border-navy ring-2 ring-navy dark:border-sky-300 dark:ring-sky-300"
           : "border-slate-200 dark:border-slate-700"
