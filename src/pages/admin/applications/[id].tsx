@@ -208,20 +208,20 @@ interface Props {
 // ── constants ─────────────────────────────────────────────────────────────────
 
 const STATUS_BADGE: Record<string, string> = {
-  PENDING: "bg-amber/20 text-amber-dark",
-  SUBMITTED: "bg-amber/20 text-amber-dark",
-  RESUBMITTED: "bg-orange-100 text-orange-700",
-  UNDER_REVIEW: "bg-blue-100 text-blue-700",
-  ADDITIONAL_INFO_REQUIRED: "bg-purple-100 text-purple-700",
-  CONDITIONALLY_ACCEPTED: "bg-teal-100 text-teal-700",
-  ACCEPTED_ONBOARDING_REQUIRED: "bg-green-100 text-green-700",
-  APPROVED: "bg-green-100 text-green-700",
-  ONBOARDING_IN_PROGRESS: "bg-teal-100 text-teal-700",
-  ACTIVE: "bg-green-100 text-green-800",
-  DECLINED: "bg-slate-100 text-slate-500",
-  REJECTED: "bg-slate-100 text-slate-500",
-  WITHDRAWN: "bg-slate-100 text-slate-400",
-  EXPIRED: "bg-slate-100 text-slate-400",
+  PENDING: "bg-amber/20 text-amber-dark dark:text-amber",
+  SUBMITTED: "bg-amber/20 text-amber-dark dark:text-amber",
+  RESUBMITTED: "bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300",
+  UNDER_REVIEW: "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300",
+  ADDITIONAL_INFO_REQUIRED: "bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300",
+  CONDITIONALLY_ACCEPTED: "bg-teal-100 text-teal-700 dark:bg-teal-900 dark:text-teal-300",
+  ACCEPTED_ONBOARDING_REQUIRED: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400",
+  APPROVED: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400",
+  ONBOARDING_IN_PROGRESS: "bg-teal-100 text-teal-700 dark:bg-teal-900 dark:text-teal-300",
+  ACTIVE: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
+  DECLINED: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
+  REJECTED: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
+  WITHDRAWN: "bg-slate-100 text-slate-500 dark:text-slate-400 dark:bg-slate-700",
+  EXPIRED: "bg-slate-100 text-slate-500 dark:text-slate-400 dark:bg-slate-700",
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -296,9 +296,9 @@ const AFFILIATE_CHECKLIST: ChecklistDef[] = [
 const AFFILIATE_CAPABLE_TYPES = ["AMBASSADOR", "PROVIDER", "AFFILIATE"];
 
 const TYPE_BADGE: Record<string, string> = {
-  PROVIDER: "bg-navy/10 text-navy",
-  AMBASSADOR: "bg-purple-100 text-purple-700",
-  AFFILIATE: "bg-teal-100 text-teal-700",
+  PROVIDER: "bg-navy/10 text-navy dark:text-sky-300",
+  AMBASSADOR: "bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300",
+  AFFILIATE: "bg-teal-100 text-teal-700 dark:bg-teal-900 dark:text-teal-300",
 };
 
 const TYPE_ACTIVE_LABEL: Record<string, string> = {
@@ -329,9 +329,9 @@ function Row({ label, value }: { label: string; value?: string | null | boolean 
   if (value === undefined || value === null || value === "" || value === false) return null;
   const display = typeof value === "boolean" ? (value ? "Yes" : "No") : value;
   return (
-    <div className="flex gap-3 py-1.5 border-b border-slate-100 last:border-0">
-      <dt className="w-44 shrink-0 text-xs font-semibold text-slate-500">{label}</dt>
-      <dd className="min-w-0 flex-1 text-sm text-slate-800 break-words">{display}</dd>
+    <div className="flex gap-3 py-1.5 border-b border-slate-100 last:border-0 dark:border-slate-700">
+      <dt className="w-44 shrink-0 text-xs font-semibold text-slate-500 dark:text-slate-400">{label}</dt>
+      <dd className="min-w-0 flex-1 text-sm text-slate-800 break-words dark:text-slate-100">{display}</dd>
     </div>
   );
 }
@@ -339,18 +339,18 @@ function Row({ label, value }: { label: string; value?: string | null | boolean 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(true);
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between px-5 py-3.5 text-left hover:bg-slate-50"
+        className="flex w-full items-center justify-between px-5 py-3.5 text-left hover:bg-slate-50 dark:hover:bg-slate-700"
       >
-        <span className="text-sm font-bold text-slate-800">{title}</span>
-        <span className="text-slate-400 text-xs">{open ? "▲" : "▼"}</span>
+        <span className="text-sm font-bold text-slate-800 dark:text-slate-100">{title}</span>
+        <span className="text-slate-500 text-xs dark:text-slate-400">{open ? "▲" : "▼"}</span>
       </button>
       {open && (
-        <div className="border-t border-slate-100 px-5 pb-4 pt-2">
-          <dl className="divide-y divide-slate-100">{children}</dl>
+        <div className="border-t border-slate-100 px-5 pb-4 pt-2 dark:border-slate-700">
+          <dl className="divide-y divide-slate-100 dark:divide-slate-700">{children}</dl>
         </div>
       )}
     </div>
@@ -365,7 +365,7 @@ function ExternalLink({ href, label }: { href?: string | null; label: string }) 
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex items-center gap-1 text-navy underline underline-offset-2 hover:opacity-70 text-sm"
+      className="inline-flex items-center gap-1 text-navy underline underline-offset-2 hover:opacity-70 text-sm dark:text-sky-300"
     >
       {label}
       <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -378,12 +378,12 @@ function ExternalLink({ href, label }: { href?: string | null; label: string }) 
 // ── main page ─────────────────────────────────────────────────────────────────
 
 const AFFILIATE_STATUS_BADGE: Record<string, string> = {
-  PENDING: "bg-amber/20 text-amber-dark",
-  ACTIVE: "bg-green-100 text-green-700",
-  ON_HOLD: "bg-blue-100 text-blue-700",
-  SUSPENDED: "bg-orange-100 text-orange-700",
-  REVOKED: "bg-slate-100 text-slate-500",
-  CLOSED: "bg-slate-100 text-slate-400",
+  PENDING: "bg-amber/20 text-amber-dark dark:text-amber",
+  ACTIVE: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400",
+  ON_HOLD: "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300",
+  SUSPENDED: "bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300",
+  REVOKED: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
+  CLOSED: "bg-slate-100 text-slate-500 dark:text-slate-400 dark:bg-slate-700",
 };
 
 const ONBOARDING_STATUSES = new Set([
@@ -393,16 +393,16 @@ const ONBOARDING_STATUSES = new Set([
 ]);
 
 const EVENT_DOT: Record<string, string> = {
-  STATUS_CHANGED:        "border-blue-400 bg-blue-100",
+  STATUS_CHANGED:        "border-blue-400 bg-blue-100 dark:bg-blue-900",
   EMAIL_SENT:            "border-violet-400 bg-violet-100",
-  INVITE_SENT:           "border-teal-400 bg-teal-100",
-  INVITE_RESENT:         "border-teal-300 bg-teal-50",
-  INVITE_REVOKED:        "border-red-300 bg-red-50",
+  INVITE_SENT:           "border-teal-400 bg-teal-100 dark:bg-teal-900",
+  INVITE_RESENT:         "border-teal-300 bg-teal-50 dark:bg-teal-950",
+  INVITE_REVOKED:        "border-red-300 bg-red-50 dark:bg-red-950",
   TERRITORY_ASSIGNED:    "border-amber-400 bg-amber-100",
-  TERRITORY_REVOKED:     "border-orange-300 bg-orange-50",
-  AFFILIATE_PROVISIONED: "border-green-400 bg-green-100",
+  TERRITORY_REVOKED:     "border-orange-300 bg-orange-50 dark:bg-orange-950",
+  AFFILIATE_PROVISIONED: "border-green-400 bg-green-100 dark:bg-green-900",
   ACCOUNT_CREATED:       "border-green-500 bg-green-200",
-  FIELDS_EDITED:         "border-slate-400 bg-slate-100",
+  FIELDS_EDITED:         "border-slate-400 bg-slate-100 dark:bg-slate-700",
 };
 
 function formatEventLabel(ev: AppEvent): string {
@@ -463,44 +463,44 @@ function SendPreviewPanel({
   sending,
 }: SendPreviewPanelProps) {
   return (
-    <div className="rounded-lg border border-navy/20 bg-navy/5 p-4 space-y-3">
-      <p className="text-xs font-bold uppercase tracking-wide text-navy">
+    <div className="rounded-lg border border-navy/20 bg-navy/5 p-4 space-y-3 dark:border-slate-700">
+      <p className="text-xs font-bold uppercase tracking-wide text-navy dark:text-sky-300">
         Review email before sending
       </p>
       {preview.loading ? (
-        <p className="text-xs text-slate-400">Loading template…</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400">Loading template…</p>
       ) : (
         <>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-500">Subject</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">Subject</label>
             <input
               type="text"
               value={preview.subject}
               onChange={(e) => onSubjectChange(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-500">Body</label>
+            <label className="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">Body</label>
             <textarea
               value={preview.body}
               onChange={(e) => onBodyChange(e.target.value)}
               rows={8}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy resize-y"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy resize-y dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
             />
           </div>
           <div className="flex gap-2">
             <button
               onClick={onSend}
               disabled={sending}
-              className="flex-1 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-navy-dark disabled:opacity-50"
+              className="flex-1 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-navy-dark disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800"
             >
               {sending ? "Sending…" : "Send email & update status"}
             </button>
             <button
               onClick={onCancel}
               disabled={sending}
-              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50"
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
             >
               Cancel
             </button>
@@ -1044,19 +1044,19 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
   return (
     <div>
       {/* Breadcrumb */}
-      <div className="mb-5 flex items-center gap-2 text-sm text-slate-500">
-        <Link href="/admin/applications" className="hover:text-navy transition-colors">
+      <div className="mb-5 flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+        <Link href="/admin/applications" className="hover:text-navy transition-colors dark:hover:text-sky-300">
           Applications
         </Link>
         <span>/</span>
-        <span className="font-medium text-slate-800 truncate max-w-[24rem]">{displayName}</span>
+        <span className="font-medium text-slate-800 truncate max-w-[24rem] dark:text-slate-100">{displayName}</span>
       </div>
 
       {/* Header */}
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold text-slate-900">{displayName}</h1>
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{displayName}</h1>
             <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide ${TYPE_BADGE[application.type] ?? "bg-slate-100 text-slate-600"}`}>
               {application.type}
             </span>
@@ -1064,7 +1064,7 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
               {STATUS_LABEL[application.status] ?? application.status}
             </span>
             {application.emailVerifiedAt && (
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-green-600">
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-green-600 dark:text-green-400">
                 <svg className="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 20 20">
                   <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clipRule="evenodd" />
                 </svg>
@@ -1072,7 +1072,7 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
               </span>
             )}
           </div>
-          <div className="mt-1.5 flex flex-wrap gap-4 text-xs text-slate-400">
+          <div className="mt-1.5 flex flex-wrap gap-4 text-xs text-slate-500 dark:text-slate-400">
             <span>Submitted {application.submittedAt ? new Date(application.submittedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—"}</span>
             {application.reviewedBy && (
               <span>Last reviewed by {application.reviewedBy} on {new Date(application.reviewedAt!).toLocaleDateString()}</span>
@@ -1098,36 +1098,36 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
           </Section>
 
           {/* Edit fields panel */}
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
             <button
               type="button"
               onClick={() => (editOpen ? setEditOpen(false) : openEditPanel())}
-              className="flex w-full items-center justify-between px-5 py-3.5 text-left hover:bg-slate-50"
+              className="flex w-full items-center justify-between px-5 py-3.5 text-left hover:bg-slate-50 dark:hover:bg-slate-700"
             >
-              <span className="text-sm font-bold text-slate-800">Edit application fields</span>
-              <span className="text-slate-400 text-xs">{editOpen ? "▲" : "▼"}</span>
+              <span className="text-sm font-bold text-slate-800 dark:text-slate-100">Edit application fields</span>
+              <span className="text-slate-500 text-xs dark:text-slate-400">{editOpen ? "▲" : "▼"}</span>
             </button>
             {editOpen && (
-              <div className="border-t border-slate-100 px-5 pb-5 pt-4 space-y-4">
-                <p className="text-xs text-slate-500">
+              <div className="border-t border-slate-100 px-5 pb-5 pt-4 space-y-4 dark:border-slate-700">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   Changes are logged to the activity timeline. Email changes clear email verification.
                 </p>
 
                 {/* Contact fields */}
                 <fieldset className="space-y-3">
-                  <legend className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-2">Contact</legend>
+                  <legend className="text-xs font-bold uppercase tracking-wide text-slate-500 mb-2 dark:text-slate-400">Contact</legend>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1 block text-xs font-semibold text-slate-500">Full name</label>
+                      <label className="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">Full name</label>
                       <input
                         type="text"
                         value={editForm.name}
                         onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
-                        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-semibold text-slate-500">
+                      <label className="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">
                         Email
                         {editForm.email !== application.email && (
                           <span className="ml-1.5 text-amber-600">(verification will be cleared)</span>
@@ -1137,25 +1137,25 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                         type="email"
                         value={editForm.email}
                         onChange={(e) => setEditForm((f) => ({ ...f, email: e.target.value }))}
-                        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-semibold text-slate-500">Phone</label>
+                      <label className="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">Phone</label>
                       <input
                         type="text"
                         value={editForm.phone}
                         onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))}
-                        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-semibold text-slate-500">Business name</label>
+                      <label className="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">Business name</label>
                       <input
                         type="text"
                         value={editForm.businessName}
                         onChange={(e) => setEditForm((f) => ({ ...f, businessName: e.target.value }))}
-                        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                       />
                     </div>
                   </div>
@@ -1163,24 +1163,24 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
 
                 {/* Attribution */}
                 <fieldset className="space-y-3">
-                  <legend className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-2">Attribution</legend>
+                  <legend className="text-xs font-bold uppercase tracking-wide text-slate-500 mb-2 dark:text-slate-400">Attribution</legend>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1 block text-xs font-semibold text-slate-500">Referral code</label>
+                      <label className="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">Referral code</label>
                       <input
                         type="text"
                         value={editForm.referralCode}
                         onChange={(e) => setEditForm((f) => ({ ...f, referralCode: e.target.value }))}
-                        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-semibold text-slate-500">Campaign source</label>
+                      <label className="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">Campaign source</label>
                       <input
                         type="text"
                         value={editForm.campaignSource}
                         onChange={(e) => setEditForm((f) => ({ ...f, campaignSource: e.target.value }))}
-                        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                       />
                     </div>
                   </div>
@@ -1189,51 +1189,51 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                 {/* Provider-specific fields */}
                 {application.providerDetail && (
                   <fieldset className="space-y-3">
-                    <legend className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-2">Provider details</legend>
+                    <legend className="text-xs font-bold uppercase tracking-wide text-slate-500 mb-2 dark:text-slate-400">Provider details</legend>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div>
-                        <label className="mb-1 block text-xs font-semibold text-slate-500">Service category</label>
+                        <label className="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">Service category</label>
                         <input
                           type="text"
                           value={editForm.serviceCategory}
                           onChange={(e) => setEditForm((f) => ({ ...f, serviceCategory: e.target.value }))}
-                          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                         />
                       </div>
                       <div>
-                        <label className="mb-1 block text-xs font-semibold text-slate-500">Business type</label>
+                        <label className="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">Business type</label>
                         <input
                           type="text"
                           value={editForm.businessType}
                           onChange={(e) => setEditForm((f) => ({ ...f, businessType: e.target.value }))}
-                          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                         />
                       </div>
                       <div>
-                        <label className="mb-1 block text-xs font-semibold text-slate-500">License number</label>
+                        <label className="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">License number</label>
                         <input
                           type="text"
                           value={editForm.licenseNumber}
                           onChange={(e) => setEditForm((f) => ({ ...f, licenseNumber: e.target.value }))}
-                          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                         />
                       </div>
                       <div>
-                        <label className="mb-1 block text-xs font-semibold text-slate-500">Website</label>
+                        <label className="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">Website</label>
                         <input
                           type="text"
                           value={editForm.website}
                           onChange={(e) => setEditForm((f) => ({ ...f, website: e.target.value }))}
-                          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                         />
                       </div>
                       <div className="sm:col-span-2">
-                        <label className="mb-1 block text-xs font-semibold text-slate-500">Service areas <span className="font-normal text-slate-400">(comma-separated)</span></label>
+                        <label className="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">Service areas <span className="font-normal text-slate-500 dark:text-slate-400">(comma-separated)</span></label>
                         <input
                           type="text"
                           value={editForm.serviceAreas}
                           onChange={(e) => setEditForm((f) => ({ ...f, serviceAreas: e.target.value }))}
-                          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                         />
                       </div>
                     </div>
@@ -1243,35 +1243,35 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                 {/* Ambassador / affiliate shared fields */}
                 {(application.ambassadorDetail || application.affiliateDetail) && (
                   <fieldset className="space-y-3">
-                    <legend className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-2">
+                    <legend className="text-xs font-bold uppercase tracking-wide text-slate-500 mb-2 dark:text-slate-400">
                       {application.ambassadorDetail ? "Ambassador details" : "Affiliate details"}
                     </legend>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div>
-                        <label className="mb-1 block text-xs font-semibold text-slate-500">City</label>
+                        <label className="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">City</label>
                         <input
                           type="text"
                           value={editForm.city}
                           onChange={(e) => setEditForm((f) => ({ ...f, city: e.target.value }))}
-                          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                         />
                       </div>
                       <div>
-                        <label className="mb-1 block text-xs font-semibold text-slate-500">State</label>
+                        <label className="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">State</label>
                         <input
                           type="text"
                           value={editForm.state}
                           onChange={(e) => setEditForm((f) => ({ ...f, state: e.target.value }))}
-                          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                         />
                       </div>
                       <div className="sm:col-span-2">
-                        <label className="mb-1 block text-xs font-semibold text-slate-500">Platforms used <span className="font-normal text-slate-400">(comma-separated)</span></label>
+                        <label className="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">Platforms used <span className="font-normal text-slate-500 dark:text-slate-400">(comma-separated)</span></label>
                         <input
                           type="text"
                           value={editForm.platformsUsed}
                           onChange={(e) => setEditForm((f) => ({ ...f, platformsUsed: e.target.value }))}
-                          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                         />
                       </div>
                     </div>
@@ -1280,15 +1280,15 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
 
                 {/* Reason (required) */}
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-500">
-                    Reason for edit <span className="text-red-500">*</span>
+                  <label className="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    Reason for edit <span className="text-red-500 dark:text-red-300">*</span>
                   </label>
                   <textarea
                     value={editReason}
                     onChange={(e) => setEditReason(e.target.value)}
                     rows={2}
                     placeholder="e.g. Applicant reported typo in email address"
-                    className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                    className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                   />
                 </div>
 
@@ -1302,14 +1302,14 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                   <button
                     onClick={saveFieldEdits}
                     disabled={saving}
-                    className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-navy-dark disabled:opacity-50"
+                    className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-navy-dark disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800"
                   >
                     {saving ? "Saving…" : "Save changes"}
                   </button>
                   <button
                     onClick={() => setEditOpen(false)}
                     disabled={saving}
-                    className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50 transition-colors"
+                    className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50 transition-colors dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
                   >
                     Cancel
                   </button>
@@ -1327,8 +1327,8 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                 <Row label="Years in business" value={pd.yearsInBusiness} />
                 <Row label="Website" value={pd.website ? undefined : null} />
                 {pd.website && (
-                  <div className="flex gap-3 py-1.5 border-b border-slate-100">
-                    <dt className="w-44 shrink-0 text-xs font-semibold text-slate-500">Website</dt>
+                  <div className="flex gap-3 py-1.5 border-b border-slate-100 dark:border-slate-700">
+                    <dt className="w-44 shrink-0 text-xs font-semibold text-slate-500 dark:text-slate-400">Website</dt>
                     <dd className="text-sm"><ExternalLink href={pd.website} label={pd.website} /></dd>
                   </div>
                 )}
@@ -1344,40 +1344,40 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                 <Row label="Price range" value={pd.priceRange} />
                 {pd.serviceDescription && (
                   <div className="py-2">
-                    <p className="text-xs font-semibold text-slate-500 mb-1.5">Description</p>
-                    <p className="text-sm leading-relaxed text-slate-800 whitespace-pre-wrap">{pd.serviceDescription}</p>
+                    <p className="text-xs font-semibold text-slate-500 mb-1.5 dark:text-slate-400">Description</p>
+                    <p className="text-sm leading-relaxed text-slate-800 whitespace-pre-wrap dark:text-slate-100">{pd.serviceDescription}</p>
                   </div>
                 )}
               </Section>
 
               <Section title="Their story">
                 {pd.whyJoining && (
-                  <div className="py-2 border-b border-slate-100">
-                    <p className="text-xs font-semibold text-slate-500 mb-1.5">Why joining</p>
-                    <p className="text-sm leading-relaxed text-slate-800 whitespace-pre-wrap">{pd.whyJoining}</p>
+                  <div className="py-2 border-b border-slate-100 dark:border-slate-700">
+                    <p className="text-xs font-semibold text-slate-500 mb-1.5 dark:text-slate-400">Why joining</p>
+                    <p className="text-sm leading-relaxed text-slate-800 whitespace-pre-wrap dark:text-slate-100">{pd.whyJoining}</p>
                   </div>
                 )}
                 {pd.targetAudience && (
-                  <div className="py-2 border-b border-slate-100">
-                    <p className="text-xs font-semibold text-slate-500 mb-1.5">Who they serve</p>
-                    <p className="text-sm leading-relaxed text-slate-800 whitespace-pre-wrap">{pd.targetAudience}</p>
+                  <div className="py-2 border-b border-slate-100 dark:border-slate-700">
+                    <p className="text-xs font-semibold text-slate-500 mb-1.5 dark:text-slate-400">Who they serve</p>
+                    <p className="text-sm leading-relaxed text-slate-800 whitespace-pre-wrap dark:text-slate-100">{pd.targetAudience}</p>
                   </div>
                 )}
                 {pd.differentiation && (
                   <div className="py-2">
-                    <p className="text-xs font-semibold text-slate-500 mb-1.5">What makes them different</p>
-                    <p className="text-sm leading-relaxed text-slate-800 whitespace-pre-wrap">{pd.differentiation}</p>
+                    <p className="text-xs font-semibold text-slate-500 mb-1.5 dark:text-slate-400">What makes them different</p>
+                    <p className="text-sm leading-relaxed text-slate-800 whitespace-pre-wrap dark:text-slate-100">{pd.differentiation}</p>
                   </div>
                 )}
               </Section>
 
               <Section title="Online presence">
-                {pd.linkedinUrl && <div className="py-1.5 border-b border-slate-100"><ExternalLink href={pd.linkedinUrl} label="LinkedIn" /></div>}
-                {pd.facebookUrl && <div className="py-1.5 border-b border-slate-100"><ExternalLink href={pd.facebookUrl} label="Facebook" /></div>}
-                {pd.instagramUrl && <div className="py-1.5 border-b border-slate-100"><ExternalLink href={pd.instagramUrl} label="Instagram" /></div>}
+                {pd.linkedinUrl && <div className="py-1.5 border-b border-slate-100 dark:border-slate-700"><ExternalLink href={pd.linkedinUrl} label="LinkedIn" /></div>}
+                {pd.facebookUrl && <div className="py-1.5 border-b border-slate-100 dark:border-slate-700"><ExternalLink href={pd.facebookUrl} label="Facebook" /></div>}
+                {pd.instagramUrl && <div className="py-1.5 border-b border-slate-100 dark:border-slate-700"><ExternalLink href={pd.instagramUrl} label="Instagram" /></div>}
                 {pd.otherSocialUrl && <div className="py-1.5"><ExternalLink href={pd.otherSocialUrl} label="Other link" /></div>}
                 {!pd.linkedinUrl && !pd.facebookUrl && !pd.instagramUrl && !pd.otherSocialUrl && (
-                  <p className="py-2 text-sm text-slate-400">No links provided.</p>
+                  <p className="py-2 text-sm text-slate-500 dark:text-slate-400">No links provided.</p>
                 )}
               </Section>
 
@@ -1408,43 +1408,43 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                 <Row label="Geographic focus" value={ad.geographicFocus} />
                 {ad.communityDescription && (
                   <div className="py-2">
-                    <p className="text-xs font-semibold text-slate-500 mb-1.5">Community description</p>
-                    <p className="text-sm leading-relaxed text-slate-800 whitespace-pre-wrap">{ad.communityDescription}</p>
+                    <p className="text-xs font-semibold text-slate-500 mb-1.5 dark:text-slate-400">Community description</p>
+                    <p className="text-sm leading-relaxed text-slate-800 whitespace-pre-wrap dark:text-slate-100">{ad.communityDescription}</p>
                   </div>
                 )}
               </Section>
 
               <Section title="Why ambassador">
                 {ad.whyJoining && (
-                  <div className="py-2 border-b border-slate-100">
-                    <p className="text-xs font-semibold text-slate-500 mb-1.5">Why joining</p>
-                    <p className="text-sm leading-relaxed text-slate-800 whitespace-pre-wrap">{ad.whyJoining}</p>
+                  <div className="py-2 border-b border-slate-100 dark:border-slate-700">
+                    <p className="text-xs font-semibold text-slate-500 mb-1.5 dark:text-slate-400">Why joining</p>
+                    <p className="text-sm leading-relaxed text-slate-800 whitespace-pre-wrap dark:text-slate-100">{ad.whyJoining}</p>
                   </div>
                 )}
                 {ad.missionAlignment && (
-                  <div className="py-2 border-b border-slate-100">
-                    <p className="text-xs font-semibold text-slate-500 mb-1.5">Mission alignment</p>
-                    <p className="text-sm leading-relaxed text-slate-800 whitespace-pre-wrap">{ad.missionAlignment}</p>
+                  <div className="py-2 border-b border-slate-100 dark:border-slate-700">
+                    <p className="text-xs font-semibold text-slate-500 mb-1.5 dark:text-slate-400">Mission alignment</p>
+                    <p className="text-sm leading-relaxed text-slate-800 whitespace-pre-wrap dark:text-slate-100">{ad.missionAlignment}</p>
                   </div>
                 )}
                 {ad.referralNetwork && (
                   <div className="py-2">
-                    <p className="text-xs font-semibold text-slate-500 mb-1.5">Referral network</p>
-                    <p className="text-sm leading-relaxed text-slate-800 whitespace-pre-wrap">{ad.referralNetwork}</p>
+                    <p className="text-xs font-semibold text-slate-500 mb-1.5 dark:text-slate-400">Referral network</p>
+                    <p className="text-sm leading-relaxed text-slate-800 whitespace-pre-wrap dark:text-slate-100">{ad.referralNetwork}</p>
                   </div>
                 )}
               </Section>
 
               <Section title="Online presence">
-                {ad.linkedinUrl && <div className="py-1.5 border-b border-slate-100"><ExternalLink href={ad.linkedinUrl} label="LinkedIn" /></div>}
-                {ad.facebookUrl && <div className="py-1.5 border-b border-slate-100"><ExternalLink href={ad.facebookUrl} label="Facebook" /></div>}
-                {ad.instagramUrl && <div className="py-1.5 border-b border-slate-100"><ExternalLink href={ad.instagramUrl} label="Instagram" /></div>}
-                {ad.tiktokUrl && <div className="py-1.5 border-b border-slate-100"><ExternalLink href={ad.tiktokUrl} label="TikTok" /></div>}
-                {ad.youtubeUrl && <div className="py-1.5 border-b border-slate-100"><ExternalLink href={ad.youtubeUrl} label="YouTube" /></div>}
-                {ad.podcastUrl && <div className="py-1.5 border-b border-slate-100"><ExternalLink href={ad.podcastUrl} label="Podcast" /></div>}
+                {ad.linkedinUrl && <div className="py-1.5 border-b border-slate-100 dark:border-slate-700"><ExternalLink href={ad.linkedinUrl} label="LinkedIn" /></div>}
+                {ad.facebookUrl && <div className="py-1.5 border-b border-slate-100 dark:border-slate-700"><ExternalLink href={ad.facebookUrl} label="Facebook" /></div>}
+                {ad.instagramUrl && <div className="py-1.5 border-b border-slate-100 dark:border-slate-700"><ExternalLink href={ad.instagramUrl} label="Instagram" /></div>}
+                {ad.tiktokUrl && <div className="py-1.5 border-b border-slate-100 dark:border-slate-700"><ExternalLink href={ad.tiktokUrl} label="TikTok" /></div>}
+                {ad.youtubeUrl && <div className="py-1.5 border-b border-slate-100 dark:border-slate-700"><ExternalLink href={ad.youtubeUrl} label="YouTube" /></div>}
+                {ad.podcastUrl && <div className="py-1.5 border-b border-slate-100 dark:border-slate-700"><ExternalLink href={ad.podcastUrl} label="Podcast" /></div>}
                 {ad.blogUrl && <div className="py-1.5"><ExternalLink href={ad.blogUrl} label="Blog / Website" /></div>}
                 {!ad.linkedinUrl && !ad.facebookUrl && !ad.instagramUrl && !ad.tiktokUrl && !ad.youtubeUrl && !ad.podcastUrl && !ad.blogUrl && (
-                  <p className="py-2 text-sm text-slate-400">No links provided.</p>
+                  <p className="py-2 text-sm text-slate-500 dark:text-slate-400">No links provided.</p>
                 )}
               </Section>
 
@@ -1472,22 +1472,22 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                 <Row label="Geographic focus" value={afd.geographicFocus} />
                 {afd.whyJoining && (
                   <div className="py-2">
-                    <p className="text-xs font-semibold text-slate-500 mb-1.5">Why affiliate (and territory interest)</p>
-                    <p className="text-sm leading-relaxed text-slate-800 whitespace-pre-wrap">{afd.whyJoining}</p>
+                    <p className="text-xs font-semibold text-slate-500 mb-1.5 dark:text-slate-400">Why affiliate (and territory interest)</p>
+                    <p className="text-sm leading-relaxed text-slate-800 whitespace-pre-wrap dark:text-slate-100">{afd.whyJoining}</p>
                   </div>
                 )}
               </Section>
 
               <Section title="Online presence">
-                {afd.linkedinUrl && <div className="py-1.5 border-b border-slate-100"><ExternalLink href={afd.linkedinUrl} label="LinkedIn" /></div>}
-                {afd.facebookUrl && <div className="py-1.5 border-b border-slate-100"><ExternalLink href={afd.facebookUrl} label="Facebook" /></div>}
-                {afd.instagramUrl && <div className="py-1.5 border-b border-slate-100"><ExternalLink href={afd.instagramUrl} label="Instagram" /></div>}
-                {afd.tiktokUrl && <div className="py-1.5 border-b border-slate-100"><ExternalLink href={afd.tiktokUrl} label="TikTok" /></div>}
-                {afd.youtubeUrl && <div className="py-1.5 border-b border-slate-100"><ExternalLink href={afd.youtubeUrl} label="YouTube" /></div>}
-                {afd.podcastUrl && <div className="py-1.5 border-b border-slate-100"><ExternalLink href={afd.podcastUrl} label="Podcast" /></div>}
+                {afd.linkedinUrl && <div className="py-1.5 border-b border-slate-100 dark:border-slate-700"><ExternalLink href={afd.linkedinUrl} label="LinkedIn" /></div>}
+                {afd.facebookUrl && <div className="py-1.5 border-b border-slate-100 dark:border-slate-700"><ExternalLink href={afd.facebookUrl} label="Facebook" /></div>}
+                {afd.instagramUrl && <div className="py-1.5 border-b border-slate-100 dark:border-slate-700"><ExternalLink href={afd.instagramUrl} label="Instagram" /></div>}
+                {afd.tiktokUrl && <div className="py-1.5 border-b border-slate-100 dark:border-slate-700"><ExternalLink href={afd.tiktokUrl} label="TikTok" /></div>}
+                {afd.youtubeUrl && <div className="py-1.5 border-b border-slate-100 dark:border-slate-700"><ExternalLink href={afd.youtubeUrl} label="YouTube" /></div>}
+                {afd.podcastUrl && <div className="py-1.5 border-b border-slate-100 dark:border-slate-700"><ExternalLink href={afd.podcastUrl} label="Podcast" /></div>}
                 {afd.blogUrl && <div className="py-1.5"><ExternalLink href={afd.blogUrl} label="Blog / Website" /></div>}
                 {!afd.linkedinUrl && !afd.facebookUrl && !afd.instagramUrl && !afd.tiktokUrl && !afd.youtubeUrl && !afd.podcastUrl && !afd.blogUrl && (
-                  <p className="py-2 text-sm text-slate-400">No links provided.</p>
+                  <p className="py-2 text-sm text-slate-500 dark:text-slate-400">No links provided.</p>
                 )}
               </Section>
 
@@ -1504,14 +1504,14 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
           {/* Legacy applications with no detail model */}
           {!pd && !ad && !afd && application.message && (
             <Section title="Application message">
-              <p className="py-2 text-sm leading-relaxed text-slate-800 whitespace-pre-wrap">{application.message}</p>
+              <p className="py-2 text-sm leading-relaxed text-slate-800 whitespace-pre-wrap dark:text-slate-100">{application.message}</p>
             </Section>
           )}
 
           {/* Activity timeline */}
           <Section title={`Activity${events.length > 0 ? ` (${events.length})` : ""}`}>
             {events.length === 0 ? (
-              <p className="py-2 text-sm text-slate-400">No recorded events yet.</p>
+              <p className="py-2 text-sm text-slate-500 dark:text-slate-400">No recorded events yet.</p>
             ) : (
               <div className="space-y-0 py-1">
                 {events.map((ev, i) => (
@@ -1519,12 +1519,12 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                     {/* Timeline dot + line */}
                     <div className="flex flex-col items-center">
                       <div className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full border-2 ${EVENT_DOT[ev.type] ?? "border-slate-300 bg-white"}`} />
-                      {i < events.length - 1 && <div className="w-px flex-1 bg-slate-100" />}
+                      {i < events.length - 1 && <div className="w-px flex-1 bg-slate-100 dark:bg-slate-700" />}
                     </div>
                     {/* Content */}
                     <div className="min-w-0 flex-1 pb-4">
-                      <p className="text-sm font-semibold text-slate-800 leading-snug">{formatEventLabel(ev)}</p>
-                      <p className="mt-0.5 text-xs text-slate-400">
+                      <p className="text-sm font-semibold text-slate-800 leading-snug dark:text-slate-100">{formatEventLabel(ev)}</p>
+                      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                         {ev.actor ?? "system"} &middot;{" "}
                         {new Date(ev.createdAt).toLocaleString("en-US", {
                           month: "short",
@@ -1546,10 +1546,10 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
         <div className="space-y-4">
 
           {/* Checklist */}
-          <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
             <div className="mb-3 flex items-center justify-between">
-              <p className="text-sm font-bold text-slate-800">Onboarding checklist</p>
-              <span className="text-xs text-slate-400">{checkedCount}/{checklistDefs.length} done</span>
+              <p className="text-sm font-bold text-slate-800 dark:text-slate-100">Onboarding checklist</p>
+              <span className="text-xs text-slate-500 dark:text-slate-400">{checkedCount}/{checklistDefs.length} done</span>
             </div>
             <div className="space-y-1.5">
               {checklistDefs.map(({ key, label }) => {
@@ -1563,7 +1563,7 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                     <select
                       value={status}
                       onChange={(e) => updateChecklistItem(key, e.target.value)}
-                      className="shrink-0 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-xs text-slate-600 focus:border-navy focus:outline-none"
+                      className="shrink-0 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-xs text-slate-600 focus:border-navy focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:focus:border-sky-400"
                     >
                       <option value="PENDING">Pending</option>
                       <option value="PASSED">Passed</option>
@@ -1578,22 +1578,22 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
           </div>
 
           {/* Review notes */}
-          <div className="rounded-xl border border-slate-200 bg-white p-5">
-            <p className="mb-3 text-sm font-bold text-slate-800">Review notes</p>
+          <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
+            <p className="mb-3 text-sm font-bold text-slate-800 dark:text-slate-100">Review notes</p>
             <textarea
               value={reviewNotes}
               onChange={(e) => setReviewNotes(e.target.value)}
               rows={3}
               placeholder="Internal notes — not sent to the applicant."
               disabled={!isReviewable}
-              className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy disabled:bg-slate-50 disabled:text-slate-400"
+              className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy disabled:bg-slate-50 disabled:text-slate-400 dark:border-slate-700 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
             />
           </div>
 
           {/* Action panel */}
           {isReviewable ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
-              <p className="text-sm font-bold text-slate-800">Decision</p>
+            <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4 dark:border-slate-700 dark:bg-slate-800">
+              <p className="text-sm font-bold text-slate-800 dark:text-slate-100">Decision</p>
 
               {actionResult && (
                 <div className={`rounded-lg px-3 py-2.5 text-sm font-medium ${actionResult.ok ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>
@@ -1606,11 +1606,11 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                 <button
                   onClick={() => openPreview("UNDER_REVIEW")}
                   disabled={acting || !!sendPreview || application.status === "UNDER_REVIEW"}
-                  className="w-full rounded-lg border border-blue-200 px-4 py-2.5 text-sm font-semibold text-blue-700 transition-colors hover:bg-blue-50 disabled:opacity-40"
+                  className="w-full rounded-lg border border-blue-200 px-4 py-2.5 text-sm font-semibold text-blue-700 transition-colors hover:bg-blue-50 disabled:opacity-40 dark:text-blue-300"
                 >
                   Mark under review
                 </button>
-                <p className="mt-1 text-xs text-slate-400">Sends "your application is under review" email.</p>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Sends "your application is under review" email.</p>
               </div>
 
               {/* Info request */}
@@ -1618,7 +1618,7 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                 <button
                   onClick={() => openPreview("ADDITIONAL_INFO_REQUIRED")}
                   disabled={acting || !!sendPreview || !infoRequestNotes.trim()}
-                  className="w-full rounded-lg border border-purple-200 px-4 py-2.5 text-sm font-semibold text-purple-700 transition-colors hover:bg-purple-50 disabled:opacity-40"
+                  className="w-full rounded-lg border border-purple-200 px-4 py-2.5 text-sm font-semibold text-purple-700 transition-colors hover:bg-purple-50 disabled:opacity-40 dark:text-purple-300"
                 >
                   Request more info
                 </button>
@@ -1627,9 +1627,9 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                   onChange={(e) => setInfoRequestNotes(e.target.value)}
                   rows={3}
                   placeholder="What do you need? This message is emailed to the applicant."
-                  className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                  className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                 />
-                <p className="text-xs text-slate-400">Required — the message above goes in the email.</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Required — the message above goes in the email.</p>
               </div>
 
               {/* Conditional */}
@@ -1637,11 +1637,11 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                 <button
                   onClick={() => openPreview("CONDITIONALLY_ACCEPTED")}
                   disabled={acting || !!sendPreview}
-                  className="w-full rounded-lg border border-teal-200 px-4 py-2.5 text-sm font-semibold text-teal-700 transition-colors hover:bg-teal-50 disabled:opacity-40"
+                  className="w-full rounded-lg border border-teal-200 px-4 py-2.5 text-sm font-semibold text-teal-700 transition-colors hover:bg-teal-50 disabled:opacity-40 dark:text-teal-300"
                 >
                   Conditionally accept
                 </button>
-                <p className="mt-1 text-xs text-slate-400">Sends conditional acceptance email. Add review notes above to include next steps.</p>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Sends conditional acceptance email. Add review notes above to include next steps.</p>
               </div>
 
               {/* Accept */}
@@ -1653,7 +1653,7 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                 >
                   Accept
                 </button>
-                <p className="mt-1 text-xs text-slate-400">
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                   Upgrades their account to{" "}
                   <strong>{application.type}</strong>
                   {application.userId ? "." : " when they create an account."}
@@ -1665,25 +1665,25 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                 <button
                   onClick={() => openPreview("DECLINED")}
                   disabled={acting || !!sendPreview}
-                  className="w-full rounded-lg border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-600 transition-colors hover:bg-red-50 disabled:opacity-40"
+                  className="w-full rounded-lg border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-600 transition-colors hover:bg-red-50 disabled:opacity-40 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950"
                 >
                   Decline
                 </button>
-                <p className="mt-1 text-xs text-slate-400">Sends decline email. This cannot be undone.</p>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Sends decline email. This cannot be undone.</p>
               </div>
 
               {/* Mark spam */}
-              <div className="border-t border-slate-100 pt-3">
+              <div className="border-t border-slate-100 pt-3 dark:border-slate-700">
                 {markedSpam ? (
                   <div>
                     <div className="mb-1.5 flex items-center gap-2">
-                      <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">Spam</span>
-                      <span className="text-xs text-slate-400">Email is blocked from reapplying</span>
+                      <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700 dark:bg-red-900 dark:text-red-300">Spam</span>
+                      <span className="text-xs text-slate-500 dark:text-slate-400">Email is blocked from reapplying</span>
                     </div>
                     <button
                       onClick={() => handleMarkSpam(false)}
                       disabled={markingSpam}
-                      className="text-xs font-semibold text-slate-400 underline underline-offset-2 hover:text-slate-700 disabled:opacity-40"
+                      className="text-xs font-semibold text-slate-500 underline underline-offset-2 hover:text-slate-700 disabled:opacity-40 dark:text-slate-400"
                     >
                       {markingSpam ? "…" : "Remove spam flag"}
                     </button>
@@ -1692,7 +1692,7 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                   <button
                     onClick={() => handleMarkSpam(true)}
                     disabled={markingSpam}
-                    className="w-full rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-500 transition-colors hover:border-red-200 hover:text-red-600 disabled:opacity-40"
+                    className="w-full rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-500 transition-colors hover:border-red-200 hover:text-red-600 disabled:opacity-40 dark:border-slate-700 dark:text-slate-400 dark:hover:text-red-300"
                   >
                     {markingSpam ? "…" : "Mark as spam + block email"}
                   </button>
@@ -1713,9 +1713,9 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
             </div>
           ) : isOnboarding ? (
             /* ── Onboarding & payment panel ────────────────────────────────── */
-            <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+            <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4 dark:border-slate-700 dark:bg-slate-800">
               <div className="flex items-center justify-between">
-                <p className="text-sm font-bold text-slate-800">Onboarding &amp; payment</p>
+                <p className="text-sm font-bold text-slate-800 dark:text-slate-100">Onboarding &amp; payment</p>
                 <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_BADGE[application.status] ?? "bg-slate-100 text-slate-500"}`}>
                   {STATUS_LABEL[application.status] ?? application.status}
                 </span>
@@ -1738,11 +1738,11 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
               {/* Pricing form */}
               <form onSubmit={saveOnboarding} className="space-y-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Pricing type</label>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Pricing type</label>
                   <select
                     value={onboardingForm.pricingType}
                     onChange={(e) => setOnboardingForm((f) => ({ ...f, pricingType: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                   >
                     {Object.entries(PRICING_LABELS).map(([v, l]) => (
                       <option key={v} value={v}>{l}</option>
@@ -1753,7 +1753,7 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                 {!["FULL_WAIVER", "COMPLIMENTARY"].includes(onboardingForm.pricingType) && (
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-xs font-semibold text-slate-600 mb-1">
+                      <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">
                         {onboardingForm.pricingType === "PARTIAL_DISCOUNT" ? "Original $" : "Amount $"}
                       </label>
                       <input
@@ -1761,41 +1761,41 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                         value={onboardingForm.quotedAmount as string}
                         onChange={(e) => setOnboardingForm((f) => ({ ...f, quotedAmount: e.target.value }))}
                         placeholder="0.00"
-                        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                       />
                     </div>
                     {onboardingForm.pricingType === "PARTIAL_DISCOUNT" ? (
                       <>
                         <div>
-                          <label className="block text-xs font-semibold text-slate-600 mb-1">Discount %</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Discount %</label>
                           <input
                             type="number" min="0" max="100" step="0.1"
                             value={onboardingForm.discountPercent as string}
                             onChange={(e) => setOnboardingForm((f) => ({ ...f, discountPercent: e.target.value }))}
                             placeholder="e.g. 25"
-                            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                           />
                         </div>
                         <div className="col-span-2">
-                          <label className="block text-xs font-semibold text-slate-600 mb-1">Final amount $</label>
+                          <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Final amount $</label>
                           <input
                             type="number" min="0" step="0.01"
                             value={onboardingForm.finalAmount as string}
                             onChange={(e) => setOnboardingForm((f) => ({ ...f, finalAmount: e.target.value }))}
                             placeholder="0.00"
-                            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                           />
                         </div>
                       </>
                     ) : (
                       <div>
-                        <label className="block text-xs font-semibold text-slate-600 mb-1">Final amount $</label>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Final amount $</label>
                         <input
                           type="number" min="0" step="0.01"
                           value={onboardingForm.finalAmount as string}
                           onChange={(e) => setOnboardingForm((f) => ({ ...f, finalAmount: e.target.value }))}
                           placeholder="= amount if same"
-                          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                         />
                       </div>
                     )}
@@ -1803,11 +1803,11 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                 )}
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Payment status</label>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Payment status</label>
                   <select
                     value={onboardingForm.paymentStatus}
                     onChange={(e) => setOnboardingForm((f) => ({ ...f, paymentStatus: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                   >
                     <option value="PENDING">Pending</option>
                     <option value="COMPLETED">Completed</option>
@@ -1818,24 +1818,24 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
 
                 {onboardingForm.paymentStatus === "COMPLETED" && (
                   <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Payment date</label>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Payment date</label>
                     <input
                       type="date"
                       value={onboardingForm.paidAt}
                       onChange={(e) => setOnboardingForm((f) => ({ ...f, paidAt: e.target.value }))}
-                      className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                      className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                     />
                   </div>
                 )}
 
                 {onboardingForm.paymentStatus === "WAIVED" && (
                   <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Waiver reason</label>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Waiver reason</label>
                     <textarea
                       value={onboardingForm.waiverReason}
                       onChange={(e) => setOnboardingForm((f) => ({ ...f, waiverReason: e.target.value }))}
                       rows={2}
-                      className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                      className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                     />
                   </div>
                 )}
@@ -1849,7 +1849,7 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                 <button
                   type="submit"
                   disabled={savingOnboarding}
-                  className="w-full rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                  className="w-full rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700"
                 >
                   {savingOnboarding ? "Saving…" : "Save pricing"}
                 </button>
@@ -1859,31 +1859,31 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
               {!["FULL_WAIVER", "COMPLIMENTARY"].includes(onboardingForm.pricingType) &&
                 onboarding?.paymentStatus !== "COMPLETED" &&
                 onboarding?.paymentStatus !== "WAIVED" && (
-                <div className="border-t border-slate-100 pt-3 space-y-2">
-                  <p className="text-xs font-semibold text-slate-600">Stripe payment link</p>
+                <div className="border-t border-slate-100 pt-3 space-y-2 dark:border-slate-700">
+                  <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">Stripe payment link</p>
                   {paymentLink ? (
                     <div className="flex gap-2">
                       <input
                         readOnly
                         value={paymentLink}
-                        className="min-w-0 flex-1 truncate rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600"
+                        className="min-w-0 flex-1 truncate rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
                       />
                       <button
                         type="button"
                         onClick={() => navigator.clipboard.writeText(paymentLink)}
-                        className="shrink-0 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                        className="shrink-0 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
                       >
                         Copy
                       </button>
                     </div>
                   ) : (
-                    <p className="text-xs text-slate-400">No payment link yet.</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">No payment link yet.</p>
                   )}
                   <button
                     type="button"
                     onClick={generatePaymentLink}
                     disabled={generatingLink || !onboarding}
-                    className="w-full rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                    className="w-full rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700"
                   >
                     {generatingLink
                       ? "Generating…"
@@ -1891,11 +1891,11 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                       ? "Regenerate payment link"
                       : "Generate payment link"}
                   </button>
-                  <p className="text-xs text-slate-400">Link expires after 24 hours. Save pricing before generating.</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Link expires after 24 hours. Save pricing before generating.</p>
                 </div>
               )}
 
-              <div className="border-t border-slate-100 pt-3 space-y-2">
+              <div className="border-t border-slate-100 pt-3 space-y-2 dark:border-slate-700">
                 {actionResult && (
                   <div className={`rounded-lg px-3 py-2.5 text-sm font-medium ${actionResult.ok ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>
                     {actionResult.message}
@@ -1907,7 +1907,7 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                 )}
 
                 {!paymentReady && (
-                  <p className="text-xs text-slate-400">Payment must be completed or waived before activation.</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Payment must be completed or waived before activation.</p>
                 )}
 
                 <button
@@ -1917,7 +1917,7 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                 >
                   {activating ? "Activating…" : "Activate"}
                 </button>
-                <p className="text-xs text-slate-400 text-center">Marks as Active and sends welcome email.</p>
+                <p className="text-xs text-slate-500 text-center dark:text-slate-400">Marks as Active and sends welcome email.</p>
 
                 {sendPreview && (
                   <SendPreviewPanel
@@ -1932,37 +1932,37 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
               </div>
             </div>
           ) : isActive ? (
-            <div className="rounded-xl border border-green-200 bg-green-50 p-5 space-y-3">
+            <div className="rounded-xl border border-green-200 bg-green-50 p-5 space-y-3 dark:border-green-900 dark:bg-green-950">
               <div className="text-center space-y-1">
-                <p className="text-sm font-bold text-green-800">Active</p>
-                <p className="text-xs text-green-600">
+                <p className="text-sm font-bold text-green-800 dark:text-green-200">Active</p>
+                <p className="text-xs text-green-600 dark:text-green-400">
                   {TYPE_ACTIVE_LABEL[application.type] ?? application.type} account is live.
                 </p>
                 {application.reviewedBy && (
-                  <p className="text-xs text-green-600">
+                  <p className="text-xs text-green-600 dark:text-green-400">
                     Activated by {application.reviewedBy} on{" "}
                     {application.reviewedAt ? new Date(application.reviewedAt).toLocaleDateString() : "—"}
                   </p>
                 )}
                 {onboarding && (
-                  <p className="text-xs text-green-600">
+                  <p className="text-xs text-green-600 dark:text-green-400">
                     {PRICING_LABELS[onboarding.pricingType] ?? onboarding.pricingType} &middot; payment {onboarding.paymentStatus.toLowerCase()}
                   </p>
                 )}
               </div>
               {application.type === "PROVIDER" && (
-                <div className="border-t border-green-200 pt-3">
+                <div className="border-t border-green-200 pt-3 dark:border-green-900">
                   <label className="flex cursor-pointer items-center gap-3">
                     <input
                       type="checkbox"
                       checked={directoryListed}
                       disabled={togglingDirectory}
                       onChange={(e) => toggleDirectoryListing(e.target.checked)}
-                      className="h-4 w-4 rounded border-green-400 text-green-600 focus:ring-green-500 disabled:opacity-40"
+                      className="h-4 w-4 rounded border-green-400 text-green-600 focus:ring-green-500 disabled:opacity-40 dark:text-green-400"
                     />
-                    <span className="text-xs font-semibold text-green-800">Listed in provider directory</span>
+                    <span className="text-xs font-semibold text-green-800 dark:text-green-200">Listed in provider directory</span>
                   </label>
-                  <p className="mt-1 pl-7 text-xs text-green-600">
+                  <p className="mt-1 pl-7 text-xs text-green-600 dark:text-green-400">
                     {directoryListed
                       ? "Visible on the public /providers page."
                       : "Not yet visible to the public."}
@@ -1971,30 +1971,30 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
               )}
             </div>
           ) : (
-            <div className="rounded-xl border border-slate-100 bg-slate-50 p-5 text-center">
-              <p className="text-sm font-semibold text-slate-500">
+            <div className="rounded-xl border border-slate-100 bg-slate-50 p-5 text-center dark:border-slate-700 dark:bg-slate-900">
+              <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">
                 {STATUS_LABEL[application.status] ?? application.status}
               </p>
-              <p className="mt-1 text-xs text-slate-400">
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 Reviewed by {application.reviewedBy ?? "admin"} on{" "}
                 {application.reviewedAt ? new Date(application.reviewedAt).toLocaleDateString() : "—"}
               </p>
               {application.reviewNotes && (
-                <p className="mt-2 text-xs italic text-slate-500">{application.reviewNotes}</p>
+                <p className="mt-2 text-xs italic text-slate-500 dark:text-slate-400">{application.reviewNotes}</p>
               )}
             </div>
           )}
 
           {/* Account invite panel — shown when accepted/onboarding but no account yet */}
           {!application.userId && isOnboarding && (
-            <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
-              <p className="text-sm font-bold text-slate-800">Account invite</p>
+            <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3 dark:border-slate-700 dark:bg-slate-800">
+              <p className="text-sm font-bold text-slate-800 dark:text-slate-100">Account invite</p>
 
               {application.userId ? (
-                <p className="text-xs text-green-600 font-semibold">Account linked.</p>
+                <p className="text-xs text-green-600 font-semibold dark:text-green-400">Account linked.</p>
               ) : inviteHasToken ? (
                 <div className="space-y-1">
-                  <p className="text-xs text-slate-600">
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
                     Invite sent{" "}
                     {inviteSentAt
                       ? new Date(inviteSentAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
@@ -2009,7 +2009,7 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                   )}
                 </div>
               ) : (
-                <p className="text-xs text-slate-400">No invite sent yet. Send one so they can create their account.</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">No invite sent yet. Send one so they can create their account.</p>
               )}
 
               {inviteResult && (
@@ -2022,7 +2022,7 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                 <button
                   onClick={sendInvite}
                   disabled={inviting || revoking2}
-                  className="w-full rounded-lg bg-navy px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-navy-dark disabled:opacity-40"
+                  className="w-full rounded-lg bg-navy px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-navy-dark disabled:opacity-40 dark:bg-sky-700 dark:hover:bg-sky-800"
                 >
                   {inviting ? "Sending…" : inviteHasToken ? "Resend invite" : "Send invite"}
                 </button>
@@ -2030,7 +2030,7 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                   <button
                     onClick={revokeInvite}
                     disabled={inviting || revoking2}
-                    className="w-full rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 transition-colors hover:bg-red-50 disabled:opacity-40"
+                    className="w-full rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 transition-colors hover:bg-red-50 disabled:opacity-40 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950"
                   >
                     {revoking2 ? "Revoking…" : "Revoke invite"}
                   </button>
@@ -2041,10 +2041,10 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
 
           {/* Territory assignment — ambassador, provider, and affiliate */}
           {isAffiliateCapable && (
-            <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+            <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4 dark:border-slate-700 dark:bg-slate-800">
               <div className="flex items-center justify-between">
-                <p className="text-sm font-bold text-slate-800">Territory</p>
-                <Link href="/admin/territories" className="text-xs font-semibold text-navy hover:underline underline-offset-2">
+                <p className="text-sm font-bold text-slate-800 dark:text-slate-100">Territory</p>
+                <Link href="/admin/territories" className="text-xs font-semibold text-navy hover:underline underline-offset-2 dark:text-sky-300">
                   Manage territories →
                 </Link>
               </div>
@@ -2057,27 +2057,27 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                       key={a.id}
                       className={`flex items-start justify-between gap-2 rounded-lg border px-3 py-2.5 text-sm ${
                         a.status === "ACTIVE"
-                          ? "border-teal-200 bg-teal-50"
-                          : "border-slate-100 bg-slate-50"
+                          ? "border-teal-200 bg-teal-50 dark:bg-teal-950"
+                          : "border-slate-100 bg-slate-50 dark:border-slate-700 dark:bg-slate-900"
                       }`}
                     >
                       <div className="min-w-0">
                         <p className={`font-semibold truncate ${a.status === "ACTIVE" ? "text-teal-800" : "text-slate-400"}`}>
                           {a.territory.name}
                         </p>
-                        <p className="text-xs text-slate-400 mt-0.5">
+                        <p className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">
                           {a.territory.scope}{a.territory.county ? ` · ${a.territory.county}` : ""}{a.territory.state ? `, ${a.territory.state}` : ""}
                           {" · "}Assigned {new Date(a.startDate).toLocaleDateString()}
                         </p>
                         {a.status !== "ACTIVE" && (
-                          <p className="text-xs text-slate-400 capitalize">{a.status.toLowerCase()}{a.revokedAt ? ` on ${new Date(a.revokedAt).toLocaleDateString()}` : ""}</p>
+                          <p className="text-xs text-slate-500 capitalize dark:text-slate-400">{a.status.toLowerCase()}{a.revokedAt ? ` on ${new Date(a.revokedAt).toLocaleDateString()}` : ""}</p>
                         )}
                       </div>
                       {a.status === "ACTIVE" && (
                         <button
                           onClick={() => revokeTerritory(a.id, a.territory.id)}
                           disabled={revoking === a.id}
-                          className="shrink-0 rounded px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-40"
+                          className="shrink-0 rounded px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-40 dark:text-red-300 dark:hover:bg-red-950"
                         >
                           {revoking === a.id ? "…" : "Revoke"}
                         </button>
@@ -2098,7 +2098,7 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                 <select
                   value={selectedTerritoryId}
                   onChange={(e) => setSelectedTerritoryId(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                 >
                   <option value="">— select a territory —</option>
                   {availableTerritories.map((t) => (
@@ -2112,7 +2112,7 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                   value={assignNotes}
                   onChange={(e) => setAssignNotes(e.target.value)}
                   placeholder="Assignment notes (optional)"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                 />
                 <button
                   onClick={assignTerritory}
@@ -2124,9 +2124,9 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
               </div>
 
               {availableTerritories.length === 0 && (
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   No active territories yet.{" "}
-                  <Link href="/admin/territories" className="text-navy underline underline-offset-2">
+                  <Link href="/admin/territories" className="text-navy underline underline-offset-2 dark:text-sky-300">
                     Create one
                   </Link>{" "}
                   first.
@@ -2137,11 +2137,11 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
 
           {/* Affiliate panel — ambassador, provider, and affiliate */}
           {isAffiliateCapable && (
-            <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+            <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3 dark:border-slate-700 dark:bg-slate-800">
               <div className="flex items-center justify-between">
-                <p className="text-sm font-bold text-slate-800">Affiliate</p>
+                <p className="text-sm font-bold text-slate-800 dark:text-slate-100">Affiliate</p>
                 {affiliate && (
-                  <Link href={`/admin/affiliates/${affiliate.id}`} className="text-xs font-semibold text-navy hover:underline underline-offset-2">
+                  <Link href={`/admin/affiliates/${affiliate.id}`} className="text-xs font-semibold text-navy hover:underline underline-offset-2 dark:text-sky-300">
                     Manage →
                   </Link>
                 )}
@@ -2156,25 +2156,25 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
               {affiliate ? (
                 <div className="space-y-2 text-sm">
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-600">Status</span>
+                    <span className="text-slate-600 dark:text-slate-300">Status</span>
                     <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${AFFILIATE_STATUS_BADGE[affiliate.status] ?? "bg-slate-100 text-slate-500"}`}>
                       {affiliate.status}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-xs text-slate-500">
+                  <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                     <span>Tax onboarding</span>
-                    <span className={affiliate.taxOnboardingDone ? "text-green-600 font-semibold" : "text-slate-400"}>
+                    <span className={affiliate.taxOnboardingDone ? "text-green-600 font-semibold dark:text-green-400" : "text-slate-500 dark:text-slate-400"}>
                       {affiliate.taxOnboardingDone ? "Done" : "Pending"}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-xs text-slate-500">
+                  <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                     <span>Payout onboarding</span>
-                    <span className={affiliate.payoutOnboardingDone ? "text-green-600 font-semibold" : "text-slate-400"}>
+                    <span className={affiliate.payoutOnboardingDone ? "text-green-600 font-semibold dark:text-green-400" : "text-slate-500 dark:text-slate-400"}>
                       {affiliate.payoutOnboardingDone ? "Done" : "Pending"}
                     </span>
                   </div>
                   {affiliate.activatedAt && (
-                    <div className="flex items-center justify-between text-xs text-slate-500">
+                    <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                       <span>Activated</span>
                       <span>{new Date(affiliate.activatedAt).toLocaleDateString()}</span>
                     </div>
@@ -2182,7 +2182,7 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                 </div>
               ) : (
                 <div className="space-y-2">
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     No affiliate record yet. This is created automatically when you accept the application.
                     {application.userId ? " You can also provision it manually below." : " Requires an account."}
                   </p>
@@ -2190,7 +2190,7 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                     <button
                       onClick={provisionAffiliate}
                       disabled={provisioning}
-                      className="w-full rounded-lg border border-purple-200 px-4 py-2.5 text-sm font-semibold text-purple-700 transition-colors hover:bg-purple-50 disabled:opacity-40"
+                      className="w-full rounded-lg border border-purple-200 px-4 py-2.5 text-sm font-semibold text-purple-700 transition-colors hover:bg-purple-50 disabled:opacity-40 dark:text-purple-300"
                     >
                       {provisioning ? "Provisioning…" : "Provision affiliate manually"}
                     </button>
@@ -2203,7 +2203,7 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
           {/* Prior application history */}
           {priorApplications.length > 0 && (
             <div className="rounded-xl border border-amber/30 bg-amber/5 p-4 space-y-2">
-              <p className="text-xs font-bold text-amber-dark">Prior applications ({priorApplications.length})</p>
+              <p className="text-xs font-bold text-amber-dark dark:text-amber">Prior applications ({priorApplications.length})</p>
               {priorApplications.map((p) => (
                 <div key={p.id} className="flex items-center justify-between gap-2">
                   <div>
@@ -2215,14 +2215,14 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-slate-400">
+                    <span className="text-xs text-slate-500 dark:text-slate-400">
                       {p.submittedAt
                         ? new Date(p.submittedAt).toLocaleDateString()
                         : new Date(p.createdAt).toLocaleDateString()}
                     </span>
                     <Link
                       href={`/admin/applications/${p.id}`}
-                      className="text-xs font-semibold text-navy hover:underline underline-offset-2"
+                      className="text-xs font-semibold text-navy hover:underline underline-offset-2 dark:text-sky-300"
                     >
                       View →
                     </Link>
@@ -2233,7 +2233,7 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
           )}
 
           {/* Application metadata */}
-          <div className="rounded-xl border border-slate-100 bg-slate-50 p-4 text-xs text-slate-400 space-y-1">
+          <div className="rounded-xl border border-slate-100 bg-slate-50 p-4 text-xs text-slate-500 space-y-1 dark:text-slate-400 dark:border-slate-700 dark:bg-slate-900">
             <div className="flex justify-between"><span>ID</span><span className="font-mono">{application.id.slice(0, 12)}…</span></div>
             <div className="flex justify-between"><span>Created</span><span>{new Date(application.createdAt).toLocaleDateString()}</span></div>
             {!application.emailVerifiedAt && (

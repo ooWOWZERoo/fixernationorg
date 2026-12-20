@@ -122,15 +122,15 @@ export function BookFormatsSection({ productId, prices, formats }: Props) {
 
   return (
     <div className="mt-8">
-      <h2 className="mb-1 text-lg font-semibold text-slate-900">Formats</h2>
-      <p className="mb-4 text-xs text-slate-400">
+      <h2 className="mb-1 text-lg font-semibold text-slate-900 dark:text-slate-100">Formats</h2>
+      <p className="mb-4 text-xs text-slate-500 dark:text-slate-400">
         This is where a book's prices are set: paperback and hardcover can each have a price here, an Amazon link, or both. Kindle goes to Amazon
         only, since there is no ebook delivery on this site. A format with neither one set stays off
         the book page.
       </p>
 
       {error && (
-        <div className="mb-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
+        <div className="mb-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{error}</div>
       )}
 
       {unattached.length > 0 && (
@@ -144,24 +144,24 @@ export function BookFormatsSection({ productId, prices, formats }: Props) {
       )}
 
       <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
-          <thead className="bg-slate-50">
+        <table className="min-w-full divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-800">
+          <thead className="bg-slate-50 dark:bg-slate-900">
             <tr>
-              <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Format</th>
-              <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Amazon link</th>
-              <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Price on this site</th>
-              <th className="px-4 py-2.5 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">Remove</th>
+              <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Format</th>
+              <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Amazon link</th>
+              <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Price on this site</th>
+              <th className="px-4 py-2.5 text-right text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Remove</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
             {FORMATS.map(({ value, label, note }) => {
               const row = byFormat.get(value);
               const price = priceById(row?.priceId ?? null);
               return (
                 <tr key={value} className="align-top">
                   <td className="whitespace-nowrap px-4 py-3">
-                    <span className="text-sm font-medium text-slate-800">{label}</span>
-                    {note && <span className="mt-0.5 block text-xs text-slate-400">{note}</span>}
+                    <span className="text-sm font-medium text-slate-800 dark:text-slate-100">{label}</span>
+                    {note && <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">{note}</span>}
                   </td>
 
                   <td className="px-4 py-3">
@@ -171,13 +171,13 @@ export function BookFormatsSection({ productId, prices, formats }: Props) {
                         value={urlDraft[value] ?? ""}
                         onChange={(e) => setUrlDraft((d) => ({ ...d, [value]: e.target.value }))}
                         placeholder="https://www.amazon.com/dp/..."
-                        className="w-64 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                        className="w-64 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                       />
                       <button
                         type="button"
                         onClick={() => saveUrl(value)}
                         disabled={busy !== null}
-                        className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-navy hover:text-navy disabled:opacity-50 transition-colors"
+                        className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-navy hover:text-navy disabled:opacity-50 transition-colors dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:text-sky-300"
                       >
                         {busy === `url-${value}` ? "Saving…" : "Save link"}
                       </button>
@@ -186,15 +186,15 @@ export function BookFormatsSection({ productId, prices, formats }: Props) {
 
                   <td className="px-4 py-3">
                     {value === "DIGITAL" ? (
-                      <span className="text-sm text-slate-400">Amazon only</span>
+                      <span className="text-sm text-slate-500 dark:text-slate-400">Amazon only</span>
                     ) : price ? (
                       <div>
-                        <span className="text-sm font-medium text-slate-800">{fmt(price.amount)}</span>
+                        <span className="text-sm font-medium text-slate-800 dark:text-slate-100">{fmt(price.amount)}</span>
                         <button
                           type="button"
                           onClick={() => detach(value)}
                           disabled={busy !== null}
-                          className="ml-3 text-xs font-medium text-red-500 hover:text-red-700 disabled:opacity-50"
+                          className="ml-3 text-xs font-medium text-red-500 hover:text-red-700 disabled:opacity-50 dark:text-red-300 dark:hover:text-red-300"
                         >
                           {busy === `detach-${value}` ? "Detaching…" : "Detach"}
                         </button>
@@ -214,13 +214,13 @@ export function BookFormatsSection({ productId, prices, formats }: Props) {
                             value={amountDraft[value] ?? ""}
                             onChange={(e) => setAmountDraft((d) => ({ ...d, [value]: e.target.value }))}
                             placeholder="12.99"
-                            className="w-24 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                            className="w-24 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                           />
                           <button
                             type="button"
                             onClick={() => addAndAttach(value)}
                             disabled={busy !== null}
-                            className="shrink-0 rounded-lg bg-navy px-3 py-2 text-xs font-semibold text-white hover:bg-navy-dark disabled:opacity-50 transition-colors"
+                            className="shrink-0 rounded-lg bg-navy px-3 py-2 text-xs font-semibold text-white hover:bg-navy-dark disabled:opacity-50 transition-colors dark:bg-sky-700 dark:hover:bg-sky-800"
                           >
                             {busy === `new-${value}` ? "Adding…" : "Add price"}
                           </button>
@@ -230,7 +230,7 @@ export function BookFormatsSection({ productId, prices, formats }: Props) {
                             <select
                               value={existingDraft[value] ?? ""}
                               onChange={(e) => setExistingDraft((d) => ({ ...d, [value]: e.target.value }))}
-                              className="w-40 rounded-lg border border-slate-300 px-2 py-2 text-xs text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                              className="w-40 rounded-lg border border-slate-300 px-2 py-2 text-xs text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                             >
                               <option value="">Use a price you already added</option>
                               {unattached.map((p) => (
@@ -244,7 +244,7 @@ export function BookFormatsSection({ productId, prices, formats }: Props) {
                               type="button"
                               onClick={() => attachExisting(value)}
                               disabled={busy !== null}
-                              className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-navy hover:text-navy disabled:opacity-50 transition-colors"
+                              className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-navy hover:text-navy disabled:opacity-50 transition-colors dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:text-sky-300"
                             >
                               {busy === `attach-${value}` ? "Attaching…" : "Attach"}
                             </button>
@@ -260,7 +260,7 @@ export function BookFormatsSection({ productId, prices, formats }: Props) {
                         type="button"
                         onClick={() => removeFormat(value)}
                         disabled={busy !== null}
-                        className="text-sm font-medium text-red-500 hover:text-red-700 disabled:opacity-50"
+                        className="text-sm font-medium text-red-500 hover:text-red-700 disabled:opacity-50 dark:text-red-300 dark:hover:text-red-300"
                       >
                         {busy === `remove-${value}` ? "Removing…" : "Remove"}
                       </button>

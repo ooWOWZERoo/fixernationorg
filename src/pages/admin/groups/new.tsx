@@ -8,8 +8,8 @@ import type { NextPageWithLayout } from "@/types/next";
 const AdminGroupNewPage: NextPageWithLayout = () => (
   <div>
     <div className="mb-6">
-      <h1 className="text-2xl font-bold text-slate-900">New Group</h1>
-      <p className="mt-1 text-sm text-slate-500">Create a new FN Network community group.</p>
+      <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">New Group</h1>
+      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Create a new FN Network community group.</p>
     </div>
     <GroupForm mode="create" />
   </div>

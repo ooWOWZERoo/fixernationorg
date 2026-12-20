@@ -13,13 +13,13 @@ import type { NextPageWithLayout } from "@/types/next";
 const PAGE_SIZE = 50;
 
 const ATTR_COLORS: Record<string, string> = {
-  ORGANIC: "bg-green-100 text-green-800",
-  REFERRAL: "bg-blue-100 text-blue-800",
-  IMPORT: "bg-navy/8 text-navy",
-  MANUAL: "bg-navy/8 text-navy",
-  INVITE: "bg-purple-100 text-purple-800",
-  SUBSCRIBE_FORM: "bg-amber/20 text-amber-dark",
-  CAMPAIGN: "bg-teal-100 text-teal-800",
+  ORGANIC: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
+  REFERRAL: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
+  IMPORT: "bg-navy/8 text-navy dark:text-sky-300",
+  MANUAL: "bg-navy/8 text-navy dark:text-sky-300",
+  INVITE: "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-300",
+  SUBSCRIBE_FORM: "bg-amber/20 text-amber-dark dark:text-amber",
+  CAMPAIGN: "bg-teal-100 text-teal-800 dark:bg-teal-900 dark:text-teal-300",
 };
 
 const ATTRIBUTION_SOURCES = ["ORGANIC", "REFERRAL", "IMPORT", "MANUAL", "INVITE", "SUBSCRIBE_FORM", "CAMPAIGN"];
@@ -90,20 +90,20 @@ const AdminContactsPage: NextPageWithLayout<Props> = ({ contacts, total, page, p
       <Head><title>Contacts — Admin</title></Head>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-y-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-navy">Contacts</h1>
-          <p className="mt-0.5 text-sm text-ink-soft">{total.toLocaleString()} total</p>
+          <h1 className="text-2xl font-extrabold text-navy dark:text-sky-300">Contacts</h1>
+          <p className="mt-0.5 text-sm text-ink-soft dark:text-slate-300">{total.toLocaleString()} total</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <a
             href={`/api/admin/contacts/export`}
             download
-            className="rounded-xl border border-navy/15 px-4 py-2 text-sm font-bold text-ink-soft no-underline hover:bg-cream-panel"
+            className="rounded-xl border border-navy/15 px-4 py-2 text-sm font-bold text-ink-soft no-underline hover:bg-cream-panel dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
           >
             Export CSV
           </a>
           <Link
             href="/admin/contacts/import"
-            className="rounded-xl border border-navy/15 px-4 py-2 text-sm font-bold text-ink-soft no-underline hover:bg-cream-panel"
+            className="rounded-xl border border-navy/15 px-4 py-2 text-sm font-bold text-ink-soft no-underline hover:bg-cream-panel dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
           >
             Import CSV
           </Link>
@@ -122,39 +122,39 @@ const AdminContactsPage: NextPageWithLayout<Props> = ({ contacts, total, page, p
           placeholder="Search by name, email, or company…"
           value={q}
           onChange={(e) => handleSearchChange(e.target.value)}
-          className="w-full max-w-sm rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+          className="w-full max-w-sm rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
         />
         <select
           value={initialAttr}
           onChange={(e) => handleAttrChange(e.target.value)}
-          className="rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+          className="rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
         >
           <option value="">All attribution sources</option>
           {ATTRIBUTION_SOURCES.map((s) => (
             <option key={s} value={s}>{s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, " ")}</option>
           ))}
         </select>
-        <label className="flex items-center gap-2 rounded-xl border border-navy/15 px-4 py-2 text-sm text-ink-soft">
+        <label className="flex items-center gap-2 rounded-xl border border-navy/15 px-4 py-2 text-sm text-ink-soft dark:border-slate-700 dark:text-slate-300">
           <input
             type="checkbox"
             checked={initialShowTest}
             onChange={(e) => navigate({ showTest: e.target.checked, page: 1 })}
-            className="rounded border-navy/30"
+            className="rounded border-navy/30 dark:border-slate-700"
           />
           Show test/QA contacts
         </label>
       </div>
 
       {contacts.length === 0 ? (
-        <div className="rounded-2xl border border-navy/8 bg-white p-12 text-center">
-          <p className="text-sm text-ink-soft">{initialQ || initialAttr ? "No contacts match your search." : "No contacts yet."}</p>
+        <div className="rounded-2xl border border-navy/8 bg-white p-12 text-center dark:border-slate-700 dark:bg-slate-800">
+          <p className="text-sm text-ink-soft dark:text-slate-300">{initialQ || initialAttr ? "No contacts match your search." : "No contacts yet."}</p>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-navy/8 bg-white">
+        <div className="overflow-hidden rounded-2xl border border-navy/8 bg-white dark:border-slate-700 dark:bg-slate-800">
           <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-navy/8 text-left text-xs font-bold uppercase tracking-widest text-ink-soft">
+              <tr className="border-b border-navy/8 text-left text-xs font-bold uppercase tracking-widest text-ink-soft dark:border-slate-700 dark:text-slate-300">
                 <th className="px-5 py-3">Name / Email</th>
                 <th className="px-5 py-3">Company</th>
                 <th className="px-5 py-3">Tags</th>
@@ -166,37 +166,37 @@ const AdminContactsPage: NextPageWithLayout<Props> = ({ contacts, total, page, p
             </thead>
             <tbody>
               {contacts.map((c) => (
-                <tr key={c.id} className="border-b border-navy/5 hover:bg-cream-panel/40">
+                <tr key={c.id} className="border-b border-navy/5 hover:bg-cream-panel/40 dark:border-slate-700">
                   <td className="px-5 py-3">
-                    <Link href={`/admin/contacts/${c.id}`} className="font-semibold text-navy hover:underline">
+                    <Link href={`/admin/contacts/${c.id}`} className="font-semibold text-navy hover:underline dark:text-sky-300">
                       {c.firstName || c.lastName ? `${c.firstName ?? ""} ${c.lastName ?? ""}`.trim() : c.email}
                     </Link>
                     {(c.firstName || c.lastName) && (
-                      <div className="text-xs text-ink-soft">{c.email}</div>
+                      <div className="text-xs text-ink-soft dark:text-slate-300">{c.email}</div>
                     )}
                   </td>
-                  <td className="px-5 py-3 text-ink-soft">{c.company ?? "—"}</td>
+                  <td className="px-5 py-3 text-ink-soft dark:text-slate-300">{c.company ?? "—"}</td>
                   <td className="px-5 py-3">
                     <div className="flex flex-wrap gap-1">
                       {c.tags.map((t) => (
-                        <span key={t} className="rounded-full bg-navy/8 px-2 py-0.5 text-xs font-medium text-navy">
+                        <span key={t} className="rounded-full bg-navy/8 px-2 py-0.5 text-xs font-medium text-navy dark:text-sky-300">
                           {t}
                         </span>
                       ))}
                     </div>
                   </td>
-                  <td className="px-5 py-3 text-center text-ink-soft">{c.listCount}</td>
-                  <td className="px-5 py-3 text-ink-soft">{c.source ?? "—"}</td>
+                  <td className="px-5 py-3 text-center text-ink-soft dark:text-slate-300">{c.listCount}</td>
+                  <td className="px-5 py-3 text-ink-soft dark:text-slate-300">{c.source ?? "—"}</td>
                   <td className="px-5 py-3">
                     {c.attributionSource ? (
                       <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${ATTR_COLORS[c.attributionSource] ?? "bg-navy/8 text-navy"}`}>
                         {c.attributionSource.charAt(0) + c.attributionSource.slice(1).toLowerCase().replace(/_/g, " ")}
                       </span>
                     ) : (
-                      <span className="text-ink-soft">—</span>
+                      <span className="text-ink-soft dark:text-slate-300">—</span>
                     )}
                   </td>
-                  <td className="px-5 py-3 text-ink-soft">
+                  <td className="px-5 py-3 text-ink-soft dark:text-slate-300">
                     {new Date(c.createdAt).toLocaleDateString()}
                   </td>
                 </tr>
@@ -206,25 +206,25 @@ const AdminContactsPage: NextPageWithLayout<Props> = ({ contacts, total, page, p
           </div>
 
           {totalPages > 1 && (
-            <div className="flex items-center justify-between border-t border-navy/8 px-5 py-3">
-              <span className="text-xs text-ink-soft">
+            <div className="flex items-center justify-between border-t border-navy/8 px-5 py-3 dark:border-slate-700">
+              <span className="text-xs text-ink-soft dark:text-slate-300">
                 {start}–{end} of {total.toLocaleString()}
               </span>
               <div className="flex gap-2">
                 <button
                   onClick={() => navigate({ page: page - 1 })}
                   disabled={page <= 1}
-                  className="rounded-lg border border-navy/15 px-3 py-1.5 text-xs font-semibold text-ink-soft hover:bg-cream-panel disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="rounded-lg border border-navy/15 px-3 py-1.5 text-xs font-semibold text-ink-soft hover:bg-cream-panel disabled:opacity-40 disabled:cursor-not-allowed dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
                 >
                   ← Prev
                 </button>
-                <span className="flex items-center px-2 text-xs text-ink-soft">
+                <span className="flex items-center px-2 text-xs text-ink-soft dark:text-slate-300">
                   {page} / {totalPages}
                 </span>
                 <button
                   onClick={() => navigate({ page: page + 1 })}
                   disabled={page >= totalPages}
-                  className="rounded-lg border border-navy/15 px-3 py-1.5 text-xs font-semibold text-ink-soft hover:bg-cream-panel disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="rounded-lg border border-navy/15 px-3 py-1.5 text-xs font-semibold text-ink-soft hover:bg-cream-panel disabled:opacity-40 disabled:cursor-not-allowed dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
                 >
                   Next →
                 </button>

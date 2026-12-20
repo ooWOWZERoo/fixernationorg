@@ -24,8 +24,8 @@ interface GrantResult {
 }
 
 const inputClass =
-  "w-full rounded-xl border border-navy/15 bg-cream px-3 py-2 text-sm text-navy focus:border-amber focus:outline-none";
-const labelClass = "block text-xs font-bold uppercase tracking-wide text-ink-soft mb-1";
+  "w-full rounded-xl border border-navy/15 bg-cream px-3 py-2 text-sm text-navy focus:border-amber focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-sky-300";
+const labelClass = "block text-xs font-bold uppercase tracking-wide text-ink-soft mb-1 dark:text-slate-300";
 
 const EMPTY_FORM = { email: "" };
 
@@ -63,11 +63,11 @@ const GrantBookOrderPage: NextPageWithLayout<Props> = ({ books }) => {
   return (
     <div className="mx-auto max-w-3xl">
       <div className="mb-6">
-        <Link href="/admin/book-orders" className="text-sm font-semibold text-ink-soft hover:text-navy">
+        <Link href="/admin/book-orders" className="text-sm font-semibold text-ink-soft hover:text-navy dark:text-slate-300 dark:hover:text-sky-300">
           ← Back to book orders
         </Link>
-        <h1 className="mt-2 text-2xl font-extrabold text-navy">Grant a test book order</h1>
-        <p className="mt-1 text-sm text-ink-soft">
+        <h1 className="mt-2 text-2xl font-extrabold text-navy dark:text-sky-300">Grant a test book order</h1>
+        <p className="mt-1 text-sm text-ink-soft dark:text-slate-300">
           Marks a book as purchased for an existing account — no Stripe, no charge — so you can test
           fulfillment, the free 90-day gift membership, and the purchase-receipt email without really
           buying anything. Requires an account that already exists; use your own or a dedicated QA account.
@@ -76,10 +76,10 @@ const GrantBookOrderPage: NextPageWithLayout<Props> = ({ books }) => {
 
       {books.length === 0 ? (
         <div className="rounded-2xl border border-amber/40 bg-amber/10 p-6">
-          <p className="text-sm font-semibold text-navy">No eligible book prices to grant.</p>
-          <p className="mt-1 text-sm text-ink-soft">
+          <p className="text-sm font-semibold text-navy dark:text-sky-300">No eligible book prices to grant.</p>
+          <p className="mt-1 text-sm text-ink-soft dark:text-slate-300">
             Add an active, one-time, non-Kindle price under{" "}
-            <Link href="/admin/products" className="font-semibold text-navy hover:underline">
+            <Link href="/admin/products" className="font-semibold text-navy hover:underline dark:text-sky-300">
               Products
             </Link>{" "}
             first.
@@ -88,8 +88,8 @@ const GrantBookOrderPage: NextPageWithLayout<Props> = ({ books }) => {
       ) : (
         <>
           {result && (
-            <div className="mb-6 rounded-2xl border border-green-300 bg-green-50 p-6">
-              <p className="font-bold text-green-800">
+            <div className="mb-6 rounded-2xl border border-green-300 bg-green-50 p-6 dark:bg-green-950">
+              <p className="font-bold text-green-800 dark:text-green-200">
                 {result.email} now has a PAID order for {result.productName} — no charge.
               </p>
               <p className="mt-1 text-sm text-green-900">
@@ -98,14 +98,14 @@ const GrantBookOrderPage: NextPageWithLayout<Props> = ({ books }) => {
               </p>
               <Link
                 href={`/admin/book-orders`}
-                className="mt-3 inline-block text-sm font-semibold text-navy hover:underline"
+                className="mt-3 inline-block text-sm font-semibold text-navy hover:underline dark:text-sky-300"
               >
                 View in book orders list →
               </Link>
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="rounded-2xl border border-navy/8 bg-white p-6">
+          <form onSubmit={handleSubmit} className="rounded-2xl border border-navy/8 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className={labelClass} htmlFor="grant-book-email">
@@ -119,7 +119,7 @@ const GrantBookOrderPage: NextPageWithLayout<Props> = ({ books }) => {
                   onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
                   className={inputClass}
                 />
-                <p className="mt-1 text-xs text-ink-soft">Has to be an existing account.</p>
+                <p className="mt-1 text-xs text-ink-soft dark:text-slate-300">Has to be an existing account.</p>
               </div>
               <div>
                 <label className={labelClass} htmlFor="grant-book-price">
@@ -149,7 +149,7 @@ const GrantBookOrderPage: NextPageWithLayout<Props> = ({ books }) => {
               >
                 {submitting ? "Creating..." : "Grant test order"}
               </button>
-              {error && <p className="text-sm font-semibold text-red-600">{error}</p>}
+              {error && <p className="text-sm font-semibold text-red-600 dark:text-red-300">{error}</p>}
             </div>
           </form>
         </>

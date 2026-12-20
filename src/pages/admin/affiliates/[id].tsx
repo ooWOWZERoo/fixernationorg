@@ -83,27 +83,27 @@ interface Props {
 // ── constants ─────────────────────────────────────────────────────────────────
 
 const STATUS_BADGE: Record<string, string> = {
-  PENDING: "bg-amber/20 text-amber-dark",
-  ACTIVE: "bg-green-100 text-green-700",
-  ON_HOLD: "bg-blue-100 text-blue-700",
-  SUSPENDED: "bg-orange-100 text-orange-700",
-  REVOKED: "bg-slate-100 text-slate-500",
-  CLOSED: "bg-slate-100 text-slate-400",
+  PENDING: "bg-amber/20 text-amber-dark dark:text-amber",
+  ACTIVE: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400",
+  ON_HOLD: "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300",
+  SUSPENDED: "bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300",
+  REVOKED: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
+  CLOSED: "bg-slate-100 text-slate-500 dark:text-slate-400 dark:bg-slate-700",
 };
 
 const LEDGER_BADGE: Record<string, string> = {
-  PENDING: "bg-amber/20 text-amber-dark",
-  APPROVED: "bg-blue-100 text-blue-700",
-  PAID: "bg-green-100 text-green-700",
-  REVERSED: "bg-red-100 text-red-600",
-  ON_HOLD: "bg-slate-100 text-slate-500",
-  CANCELLED: "bg-slate-100 text-slate-400",
+  PENDING: "bg-amber/20 text-amber-dark dark:text-amber",
+  APPROVED: "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300",
+  PAID: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400",
+  REVERSED: "bg-red-100 text-red-600 dark:bg-red-900 dark:text-red-300",
+  ON_HOLD: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
+  CANCELLED: "bg-slate-100 text-slate-500 dark:text-slate-400 dark:bg-slate-700",
 };
 
 const PROMO_BADGE: Record<string, string> = {
-  ACTIVE: "bg-green-100 text-green-700",
-  INACTIVE: "bg-slate-100 text-slate-500",
-  EXPIRED: "bg-slate-100 text-slate-400",
+  ACTIVE: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400",
+  INACTIVE: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
+  EXPIRED: "bg-slate-100 text-slate-500 dark:text-slate-400 dark:bg-slate-700",
 };
 
 // ── helpers ───────────────────────────────────────────────────────────────────
@@ -338,17 +338,17 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
   return (
     <div>
       {/* Breadcrumb */}
-      <div className="mb-5 flex items-center gap-2 text-sm text-slate-500">
-        <Link href="/admin/affiliates" className="hover:text-navy transition-colors">Affiliates</Link>
+      <div className="mb-5 flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+        <Link href="/admin/affiliates" className="hover:text-navy transition-colors dark:hover:text-sky-300">Affiliates</Link>
         <span>/</span>
-        <span className="font-medium text-slate-800 truncate max-w-sm">{displayName}</span>
+        <span className="font-medium text-slate-800 truncate max-w-sm dark:text-slate-100">{displayName}</span>
       </div>
 
       {/* Header */}
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold text-slate-900">{displayName}</h1>
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{displayName}</h1>
             <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${affiliate.affiliateType === "AMBASSADOR" ? "bg-purple-100 text-purple-700" : "bg-navy/10 text-navy"}`}>
               {affiliate.affiliateType}
             </span>
@@ -356,12 +356,12 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
               {affiliate.status}
             </span>
           </div>
-          <p className="mt-1 text-sm text-slate-500">{affiliate.user.email}</p>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{affiliate.user.email}</p>
         </div>
         {affiliate.application && (
           <Link
             href={`/admin/applications/${affiliate.application.id}`}
-            className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+            className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700"
           >
             View application →
           </Link>
@@ -372,7 +372,7 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
         {/* ── Left: tabs ──────────────────────────────────────────────────── */}
         <div className="space-y-4 lg:col-span-2">
           {/* Tab bar */}
-          <div className="flex border-b border-slate-200">
+          <div className="flex border-b border-slate-200 dark:border-slate-700">
             {(["promo", "rules", "ledger", "settings"] as const).map((t) => (
               <button
                 key={t}
@@ -381,7 +381,7 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
               >
                 {t === "promo" ? "Promo codes" : t === "rules" ? "Commission rules" : t === "ledger" ? "Ledger" : "Settings"}
                 {t === "promo" && affiliate.promoCodes.length > 0 && (
-                  <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500">{affiliate.promoCodes.length}</span>
+                  <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500 dark:bg-slate-700 dark:text-slate-400">{affiliate.promoCodes.length}</span>
                 )}
               </button>
             ))}
@@ -391,8 +391,8 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
           {activeTab === "promo" && (
             <div className="space-y-4">
               {/* Add promo form */}
-              <div className="rounded-xl border border-slate-200 bg-white p-5">
-                <h3 className="mb-4 text-sm font-bold text-slate-800">Add promo code</h3>
+              <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
+                <h3 className="mb-4 text-sm font-bold text-slate-800 dark:text-slate-100">Add promo code</h3>
                 {promoResult && (
                   <div className={`mb-3 rounded-lg px-3 py-2 text-sm font-medium ${promoResult.ok ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>
                     {promoResult.message}
@@ -401,32 +401,32 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
                 <form onSubmit={handleAddPromo} className="space-y-3">
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                     <div>
-                      <label className="block text-xs font-semibold text-slate-600 mb-1">Discount type</label>
-                      <select value={promoForm.discountType} onChange={(e) => setPromoForm((f) => ({ ...f, discountType: e.target.value }))} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy">
+                      <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Discount type</label>
+                      <select value={promoForm.discountType} onChange={(e) => setPromoForm((f) => ({ ...f, discountType: e.target.value }))} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400">
                         <option value="PERCENTAGE">Percentage</option>
                         <option value="FLAT">Flat amount</option>
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-600 mb-1">
+                      <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">
                         {promoForm.discountType === "PERCENTAGE" ? "Discount %" : "Discount $"} *
                       </label>
-                      <input required type="number" min="0.01" step="0.01" value={promoForm.discountValue} onChange={(e) => setPromoForm((f) => ({ ...f, discountValue: e.target.value }))} placeholder={promoForm.discountType === "PERCENTAGE" ? "10" : "25.00"} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy" />
+                      <input required type="number" min="0.01" step="0.01" value={promoForm.discountValue} onChange={(e) => setPromoForm((f) => ({ ...f, discountValue: e.target.value }))} placeholder={promoForm.discountType === "PERCENTAGE" ? "10" : "25.00"} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400" />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-600 mb-1">Max uses</label>
-                      <input type="number" min="1" value={promoForm.maxUses} onChange={(e) => setPromoForm((f) => ({ ...f, maxUses: e.target.value }))} placeholder="Unlimited" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy" />
+                      <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Max uses</label>
+                      <input type="number" min="1" value={promoForm.maxUses} onChange={(e) => setPromoForm((f) => ({ ...f, maxUses: e.target.value }))} placeholder="Unlimited" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400" />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-600 mb-1">Custom code</label>
-                      <input value={promoForm.customCode} onChange={(e) => setPromoForm((f) => ({ ...f, customCode: e.target.value }))} placeholder="Auto-generated if blank" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy uppercase" />
+                      <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Custom code</label>
+                      <input value={promoForm.customCode} onChange={(e) => setPromoForm((f) => ({ ...f, customCode: e.target.value }))} placeholder="Auto-generated if blank" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy uppercase dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400" />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-600 mb-1">Expires</label>
-                      <input type="date" value={promoForm.validUntil} onChange={(e) => setPromoForm((f) => ({ ...f, validUntil: e.target.value }))} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy" />
+                      <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Expires</label>
+                      <input type="date" value={promoForm.validUntil} onChange={(e) => setPromoForm((f) => ({ ...f, validUntil: e.target.value }))} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400" />
                     </div>
                   </div>
-                  <button type="submit" disabled={addingPromo || !promoForm.discountValue} className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-40">
+                  <button type="submit" disabled={addingPromo || !promoForm.discountValue} className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-40 dark:bg-sky-700 dark:hover:bg-sky-800">
                     {addingPromo ? "Creating…" : "Create code"}
                   </button>
                 </form>
@@ -434,32 +434,32 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
 
               {/* Promo code list */}
               {affiliate.promoCodes.length === 0 ? (
-                <p className="text-sm text-slate-400 px-1">No promo codes yet.</p>
+                <p className="text-sm text-slate-500 px-1 dark:text-slate-400">No promo codes yet.</p>
               ) : (
-                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
                   <table className="w-full text-sm">
-                    <thead className="border-b border-slate-100 bg-slate-50">
+                    <thead className="border-b border-slate-100 bg-slate-50 dark:border-slate-700 dark:bg-slate-900">
                       <tr>
-                        <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500">Code</th>
-                        <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500">Discount</th>
-                        <th className="hidden px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 sm:table-cell">Uses</th>
-                        <th className="hidden px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 md:table-cell">Expires</th>
-                        <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500">Status</th>
+                        <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Code</th>
+                        <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Discount</th>
+                        <th className="hidden px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 sm:table-cell dark:text-slate-400">Uses</th>
+                        <th className="hidden px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 md:table-cell dark:text-slate-400">Expires</th>
+                        <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Status</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
                       {affiliate.promoCodes.map((p) => (
                         <tr key={p.id}>
-                          <td className="px-4 py-3 font-mono font-semibold text-slate-900">{p.code}</td>
-                          <td className="px-4 py-3 text-slate-700">
+                          <td className="px-4 py-3 font-mono font-semibold text-slate-900 dark:text-slate-100">{p.code}</td>
+                          <td className="px-4 py-3 text-slate-700 dark:text-slate-200">
                             {p.discountType === "PERCENTAGE"
                               ? `${parseFloat(p.discountValue)}%`
                               : fmt(p.discountValue)}
                           </td>
-                          <td className="hidden px-4 py-3 text-slate-600 sm:table-cell">
+                          <td className="hidden px-4 py-3 text-slate-600 sm:table-cell dark:text-slate-300">
                             {p.usedCount}{p.maxUses ? ` / ${p.maxUses}` : ""}
                           </td>
-                          <td className="hidden px-4 py-3 text-slate-600 md:table-cell">
+                          <td className="hidden px-4 py-3 text-slate-600 md:table-cell dark:text-slate-300">
                             {p.validUntil ? new Date(p.validUntil).toLocaleDateString() : "—"}
                           </td>
                           <td className="px-4 py-3">
@@ -479,67 +479,67 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
           {/* ── Commission rules tab ────────────────────────────────────────── */}
           {activeTab === "rules" && (
             <div className="space-y-4">
-              <div className="rounded-xl border border-slate-200 bg-white p-5">
-                <h3 className="mb-4 text-sm font-bold text-slate-800">Add commission rule</h3>
+              <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
+                <h3 className="mb-4 text-sm font-bold text-slate-800 dark:text-slate-100">Add commission rule</h3>
                 <form onSubmit={handleAddRule} className="space-y-3">
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                     <div className="sm:col-span-2">
-                      <label className="block text-xs font-semibold text-slate-600 mb-1">Rule name *</label>
-                      <input required value={ruleForm.name} onChange={(e) => setRuleForm((f) => ({ ...f, name: e.target.value }))} placeholder="e.g. Standard referral 10%" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy" />
+                      <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Rule name *</label>
+                      <input required value={ruleForm.name} onChange={(e) => setRuleForm((f) => ({ ...f, name: e.target.value }))} placeholder="e.g. Standard referral 10%" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400" />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-600 mb-1">Type</label>
-                      <select value={ruleForm.type} onChange={(e) => setRuleForm((f) => ({ ...f, type: e.target.value }))} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy">
+                      <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Type</label>
+                      <select value={ruleForm.type} onChange={(e) => setRuleForm((f) => ({ ...f, type: e.target.value }))} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400">
                         <option value="PERCENTAGE">Percentage</option>
                         <option value="FLAT">Flat $</option>
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-600 mb-1">
+                      <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">
                         Rate {ruleForm.type === "PERCENTAGE" ? "(%)" : "($)"} *
                       </label>
-                      <input required type="number" min="0.01" step="0.01" value={ruleForm.rate} onChange={(e) => setRuleForm((f) => ({ ...f, rate: e.target.value }))} placeholder={ruleForm.type === "PERCENTAGE" ? "10" : "25.00"} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy" />
+                      <input required type="number" min="0.01" step="0.01" value={ruleForm.rate} onChange={(e) => setRuleForm((f) => ({ ...f, rate: e.target.value }))} placeholder={ruleForm.type === "PERCENTAGE" ? "10" : "25.00"} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400" />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-600 mb-1">Pending days</label>
-                      <input type="number" min="0" value={ruleForm.pendingDays} onChange={(e) => setRuleForm((f) => ({ ...f, pendingDays: e.target.value }))} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy" />
+                      <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Pending days</label>
+                      <input type="number" min="0" value={ruleForm.pendingDays} onChange={(e) => setRuleForm((f) => ({ ...f, pendingDays: e.target.value }))} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400" />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-600 mb-1">Applies to</label>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Applies to</label>
                       {/* Fixed set, not free text -- appliesTo is matched by exact string
                           equality in pickRule() (src/lib/commission.ts), so a typo here
                           (e.g. "Book" vs "BOOK") would silently produce $0 commission with
                           no error. Only MEMBERSHIP and BOOK are wired to an actual
                           attribution path today; DIGITAL/PHYSICAL exist as ProductType
                           values but nothing computes them for commission purposes yet. */}
-                      <select value={ruleForm.appliesTo} onChange={(e) => setRuleForm((f) => ({ ...f, appliesTo: e.target.value }))} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy">
+                      <select value={ruleForm.appliesTo} onChange={(e) => setRuleForm((f) => ({ ...f, appliesTo: e.target.value }))} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400">
                         <option value="">All products except Book (catch-all)</option>
                         <option value="MEMBERSHIP">Membership</option>
                         <option value="BOOK">Book</option>
                       </select>
                     </div>
                   </div>
-                  <button type="submit" disabled={addingRule || !ruleForm.name || !ruleForm.rate} className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-40">
+                  <button type="submit" disabled={addingRule || !ruleForm.name || !ruleForm.rate} className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-40 dark:bg-sky-700 dark:hover:bg-sky-800">
                     {addingRule ? "Adding…" : "Add rule"}
                   </button>
                 </form>
               </div>
 
               {affiliate.commissionRules.length === 0 ? (
-                <p className="text-sm text-slate-400 px-1">No commission rules yet.</p>
+                <p className="text-sm text-slate-500 px-1 dark:text-slate-400">No commission rules yet.</p>
               ) : (
                 <div className="space-y-2">
                   {affiliate.commissionRules.map((r) => (
                     <div key={r.id} className={`flex items-start justify-between gap-3 rounded-xl border px-4 py-3 ${r.active ? "border-slate-200 bg-white" : "border-slate-100 bg-slate-50"}`}>
                       <div>
                         <p className={`font-semibold text-sm ${r.active ? "text-slate-900" : "text-slate-400 line-through"}`}>{r.name}</p>
-                        <p className="text-xs text-slate-500 mt-0.5">
+                        <p className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">
                           {r.type === "PERCENTAGE" ? pct(r.rate) : fmt(r.rate)} &middot; {r.pendingDays}d pending
                           {r.appliesTo ? ` · ${r.appliesTo}` : " · all products except Book"}
                         </p>
                       </div>
                       {r.active && (
-                        <button onClick={() => handleDeactivateRule(r.id)} className="shrink-0 rounded px-2 py-1 text-xs font-semibold text-slate-400 hover:text-red-600 hover:bg-red-50">
+                        <button onClick={() => handleDeactivateRule(r.id)} className="shrink-0 rounded px-2 py-1 text-xs font-semibold text-slate-500 hover:text-red-600 hover:bg-red-50 dark:text-slate-400 dark:hover:text-red-300 dark:hover:bg-red-950">
                           Deactivate
                         </button>
                       )}
@@ -553,8 +553,8 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
           {/* ── Ledger tab ─────────────────────────────────────────────────── */}
           {activeTab === "ledger" && (
             <div className="space-y-4">
-              <div className="rounded-xl border border-slate-200 bg-white p-5">
-                <h3 className="mb-4 text-sm font-bold text-slate-800">Add manual entry</h3>
+              <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
+                <h3 className="mb-4 text-sm font-bold text-slate-800 dark:text-slate-100">Add manual entry</h3>
                 {ledgerResult && (
                   <div className={`mb-3 rounded-lg px-3 py-2 text-sm font-medium ${ledgerResult.ok ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>
                     {ledgerResult.message}
@@ -563,62 +563,62 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
                 <form onSubmit={handleAddLedger} className="space-y-3">
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                     <div>
-                      <label className="block text-xs font-semibold text-slate-600 mb-1">Type</label>
-                      <select value={ledgerForm.sourceType} onChange={(e) => setLedgerForm((f) => ({ ...f, sourceType: e.target.value }))} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy">
+                      <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Type</label>
+                      <select value={ledgerForm.sourceType} onChange={(e) => setLedgerForm((f) => ({ ...f, sourceType: e.target.value }))} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400">
                         <option value="MANUAL">Manual adjustment</option>
                         <option value="BONUS">Bonus</option>
                         <option value="REVERSAL">Reversal</option>
                       </select>
                     </div>
                     <div className="sm:col-span-2">
-                      <label className="block text-xs font-semibold text-slate-600 mb-1">Description *</label>
-                      <input required value={ledgerForm.description} onChange={(e) => setLedgerForm((f) => ({ ...f, description: e.target.value }))} placeholder="e.g. Q3 performance bonus" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy" />
+                      <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Description *</label>
+                      <input required value={ledgerForm.description} onChange={(e) => setLedgerForm((f) => ({ ...f, description: e.target.value }))} placeholder="e.g. Q3 performance bonus" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400" />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-600 mb-1">Transaction $ *</label>
-                      <input required type="number" step="0.01" value={ledgerForm.grossAmount} onChange={(e) => setLedgerForm((f) => ({ ...f, grossAmount: e.target.value }))} placeholder="0.00" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy" />
+                      <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Transaction $ *</label>
+                      <input required type="number" step="0.01" value={ledgerForm.grossAmount} onChange={(e) => setLedgerForm((f) => ({ ...f, grossAmount: e.target.value }))} placeholder="0.00" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400" />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-600 mb-1">Commission $ *</label>
-                      <input required type="number" step="0.01" value={ledgerForm.commissionAmount} onChange={(e) => setLedgerForm((f) => ({ ...f, commissionAmount: e.target.value }))} placeholder="0.00" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy" />
+                      <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Commission $ *</label>
+                      <input required type="number" step="0.01" value={ledgerForm.commissionAmount} onChange={(e) => setLedgerForm((f) => ({ ...f, commissionAmount: e.target.value }))} placeholder="0.00" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400" />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-600 mb-1">Pending days</label>
-                      <input type="number" min="0" value={ledgerForm.pendingDays} onChange={(e) => setLedgerForm((f) => ({ ...f, pendingDays: e.target.value }))} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy" />
+                      <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Pending days</label>
+                      <input type="number" min="0" value={ledgerForm.pendingDays} onChange={(e) => setLedgerForm((f) => ({ ...f, pendingDays: e.target.value }))} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400" />
                     </div>
                   </div>
-                  <button type="submit" disabled={addingLedger || !ledgerForm.description || !ledgerForm.grossAmount || !ledgerForm.commissionAmount} className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-40">
+                  <button type="submit" disabled={addingLedger || !ledgerForm.description || !ledgerForm.grossAmount || !ledgerForm.commissionAmount} className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-40 dark:bg-sky-700 dark:hover:bg-sky-800">
                     {addingLedger ? "Adding…" : "Add entry"}
                   </button>
                 </form>
               </div>
 
               {affiliate.ledgerEntries.length === 0 ? (
-                <p className="text-sm text-slate-400 px-1">No ledger entries yet. Entries are created automatically when referrals convert or manually above.</p>
+                <p className="text-sm text-slate-500 px-1 dark:text-slate-400">No ledger entries yet. Entries are created automatically when referrals convert or manually above.</p>
               ) : (
-                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
                   <table className="w-full text-sm">
-                    <thead className="border-b border-slate-100 bg-slate-50">
+                    <thead className="border-b border-slate-100 bg-slate-50 dark:border-slate-700 dark:bg-slate-900">
                       <tr>
-                        <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500">Description</th>
-                        <th className="hidden px-4 py-3 text-right text-xs font-bold uppercase tracking-wide text-slate-500 sm:table-cell">Transaction</th>
-                        <th className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wide text-slate-500">Commission</th>
-                        <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500">Status</th>
-                        <th className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wide text-slate-500">Actions</th>
+                        <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Description</th>
+                        <th className="hidden px-4 py-3 text-right text-xs font-bold uppercase tracking-wide text-slate-500 sm:table-cell dark:text-slate-400">Transaction</th>
+                        <th className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Commission</th>
+                        <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Status</th>
+                        <th className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
                       {affiliate.ledgerEntries.map((l) => (
                         <>
-                          <tr key={l.id} className="hover:bg-slate-50 transition-colors">
+                          <tr key={l.id} className="hover:bg-slate-50 transition-colors dark:hover:bg-slate-700">
                             <td className="px-4 py-3">
-                              <p className="font-medium text-slate-900">{l.description ?? l.sourceType}</p>
-                              <p className="text-xs text-slate-400">
+                              <p className="font-medium text-slate-900 dark:text-slate-100">{l.description ?? l.sourceType}</p>
+                              <p className="text-xs text-slate-500 dark:text-slate-400">
                                 {l.sourceType} &middot; {new Date(l.createdAt).toLocaleDateString()}
                               </p>
                             </td>
-                            <td className="hidden px-4 py-3 text-right text-slate-600 sm:table-cell">{fmt(l.grossAmount)}</td>
-                            <td className="px-4 py-3 text-right font-semibold text-slate-900">{fmt(l.commissionAmount)}</td>
+                            <td className="hidden px-4 py-3 text-right text-slate-600 sm:table-cell dark:text-slate-300">{fmt(l.grossAmount)}</td>
+                            <td className="px-4 py-3 text-right font-semibold text-slate-900 dark:text-slate-100">{fmt(l.commissionAmount)}</td>
                             <td className="px-4 py-3">
                               <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${LEDGER_BADGE[l.status] ?? "bg-slate-100 text-slate-500"}`}>
                                 {l.status}
@@ -631,7 +631,7 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
                                     <button
                                       onClick={() => handleLedgerTransition(l.id, "approve")}
                                       disabled={transitioningEntry.has(l.id)}
-                                      className="rounded px-2 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-40"
+                                      className="rounded px-2 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-40 dark:text-blue-300"
                                     >
                                       Approve
                                     </button>
@@ -640,7 +640,7 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
                                     <button
                                       onClick={() => handleLedgerTransition(l.id, "release")}
                                       disabled={transitioningEntry.has(l.id)}
-                                      className="rounded px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-40"
+                                      className="rounded px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-700"
                                     >
                                       Release
                                     </button>
@@ -649,7 +649,7 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
                                     <button
                                       onClick={() => handleLedgerTransition(l.id, "hold")}
                                       disabled={transitioningEntry.has(l.id)}
-                                      className="rounded px-2 py-1 text-xs font-semibold text-slate-400 hover:bg-slate-100 disabled:opacity-40"
+                                      className="rounded px-2 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-100 disabled:opacity-40 dark:text-slate-400 dark:hover:bg-slate-700"
                                     >
                                       Hold
                                     </button>
@@ -657,7 +657,7 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
                                   <button
                                     onClick={() => setReverseTarget(reverseTarget === l.id ? null : l.id)}
                                     disabled={transitioningEntry.has(l.id)}
-                                    className="rounded px-2 py-1 text-xs font-semibold text-red-400 hover:bg-red-50 disabled:opacity-40"
+                                    className="rounded px-2 py-1 text-xs font-semibold text-red-400 hover:bg-red-50 disabled:opacity-40 dark:hover:bg-red-950"
                                   >
                                     Reverse
                                   </button>
@@ -668,21 +668,21 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
                                   <button
                                     onClick={() => handleLedgerTransition(l.id, "pay")}
                                     disabled={transitioningEntry.has(l.id)}
-                                    className="rounded px-2 py-1 text-xs font-semibold text-green-700 hover:bg-green-50 disabled:opacity-40"
+                                    className="rounded px-2 py-1 text-xs font-semibold text-green-700 hover:bg-green-50 disabled:opacity-40 dark:text-green-400"
                                   >
                                     {transitioningEntry.has(l.id) ? "…" : "Mark paid"}
                                   </button>
                                   <button
                                     onClick={() => handleLedgerTransition(l.id, "hold")}
                                     disabled={transitioningEntry.has(l.id)}
-                                    className="rounded px-2 py-1 text-xs font-semibold text-slate-400 hover:bg-slate-100 disabled:opacity-40"
+                                    className="rounded px-2 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-100 disabled:opacity-40 dark:text-slate-400 dark:hover:bg-slate-700"
                                   >
                                     Hold
                                   </button>
                                   <button
                                     onClick={() => setReverseTarget(reverseTarget === l.id ? null : l.id)}
                                     disabled={transitioningEntry.has(l.id)}
-                                    className="rounded px-2 py-1 text-xs font-semibold text-red-400 hover:bg-red-50 disabled:opacity-40"
+                                    className="rounded px-2 py-1 text-xs font-semibold text-red-400 hover:bg-red-50 disabled:opacity-40 dark:hover:bg-red-950"
                                   >
                                     Reverse
                                   </button>
@@ -692,13 +692,13 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
                           </tr>
                           {reverseTarget === l.id && (
                             <tr key={`${l.id}-reverse`}>
-                              <td colSpan={5} className="bg-red-50 px-4 py-3">
+                              <td colSpan={5} className="bg-red-50 px-4 py-3 dark:bg-red-950">
                                 <div className="flex items-center gap-2">
                                   <input
                                     value={reverseReason}
                                     onChange={(e) => setReverseReason(e.target.value)}
                                     placeholder="Reason for reversal (required)"
-                                    className="flex-1 rounded-lg border border-red-200 px-3 py-1.5 text-sm focus:border-red-400 focus:outline-none focus:ring-1 focus:ring-red-300"
+                                    className="flex-1 rounded-lg border border-red-200 px-3 py-1.5 text-sm focus:border-red-400 focus:outline-none focus:ring-1 focus:ring-red-300 dark:border-red-900"
                                   />
                                   <button
                                     onClick={() => handleLedgerTransition(l.id, "reverse", { reason: reverseReason })}
@@ -709,7 +709,7 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
                                   </button>
                                   <button
                                     onClick={() => { setReverseTarget(null); setReverseReason(""); }}
-                                    className="text-xs font-semibold text-slate-400 hover:text-slate-700"
+                                    className="text-xs font-semibold text-slate-500 hover:text-slate-700 dark:text-slate-400"
                                   >
                                     Cancel
                                   </button>
@@ -728,49 +728,49 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
 
           {/* ── Settings tab ───────────────────────────────────────────────── */}
           {activeTab === "settings" && (
-            <div className="rounded-xl border border-slate-200 bg-white p-5">
-              <h3 className="mb-4 text-sm font-bold text-slate-800">Affiliate settings</h3>
+            <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
+              <h3 className="mb-4 text-sm font-bold text-slate-800 dark:text-slate-100">Affiliate settings</h3>
               <form onSubmit={handleSaveSettings} className="space-y-4">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Attribution window (days)</label>
-                    <input type="number" min="1" value={settings.attributionWindowDays} onChange={(e) => setSettings((s) => ({ ...s, attributionWindowDays: e.target.value }))} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy" />
+                    <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Attribution window (days)</label>
+                    <input type="number" min="1" value={settings.attributionWindowDays} onChange={(e) => setSettings((s) => ({ ...s, attributionWindowDays: e.target.value }))} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400" />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Payout cycle</label>
-                    <select value={settings.payoutCycle} onChange={(e) => setSettings((s) => ({ ...s, payoutCycle: e.target.value }))} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy">
+                    <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Payout cycle</label>
+                    <select value={settings.payoutCycle} onChange={(e) => setSettings((s) => ({ ...s, payoutCycle: e.target.value }))} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400">
                       <option value="MONTHLY">Monthly</option>
                       <option value="BIWEEKLY">Biweekly</option>
                       <option value="WEEKLY">Weekly</option>
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Payout threshold ($)</label>
-                    <input type="number" min="0" step="0.01" value={settings.payoutThreshold} onChange={(e) => setSettings((s) => ({ ...s, payoutThreshold: e.target.value }))} placeholder="e.g. 50.00" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy" />
+                    <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Payout threshold ($)</label>
+                    <input type="number" min="0" step="0.01" value={settings.payoutThreshold} onChange={(e) => setSettings((s) => ({ ...s, payoutThreshold: e.target.value }))} placeholder="e.g. 50.00" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400" />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Stripe Connect ID</label>
-                    <input value={settings.stripeConnectId} onChange={(e) => setSettings((s) => ({ ...s, stripeConnectId: e.target.value }))} placeholder="acct_..." className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy font-mono" />
+                    <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Stripe Connect ID</label>
+                    <input value={settings.stripeConnectId} onChange={(e) => setSettings((s) => ({ ...s, stripeConnectId: e.target.value }))} placeholder="acct_..." className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy font-mono dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400" />
                   </div>
                 </div>
 
                 <div className="flex flex-wrap gap-4 pt-1">
                   <label className="flex items-center gap-2 cursor-pointer">
-                    <input type="checkbox" checked={settings.taxOnboardingDone} onChange={(e) => setSettings((s) => ({ ...s, taxOnboardingDone: e.target.checked }))} className="h-4 w-4 rounded border-slate-300 text-navy focus:ring-navy" />
-                    <span className="text-sm text-slate-700">Tax onboarding complete (W-9/W-8)</span>
+                    <input type="checkbox" checked={settings.taxOnboardingDone} onChange={(e) => setSettings((s) => ({ ...s, taxOnboardingDone: e.target.checked }))} className="h-4 w-4 rounded border-slate-300 text-navy focus:ring-navy dark:border-slate-600 dark:text-sky-300 dark:focus:ring-sky-400" />
+                    <span className="text-sm text-slate-700 dark:text-slate-200">Tax onboarding complete (W-9/W-8)</span>
                   </label>
                   <label className="flex items-center gap-2 cursor-pointer">
-                    <input type="checkbox" checked={settings.payoutOnboardingDone} onChange={(e) => setSettings((s) => ({ ...s, payoutOnboardingDone: e.target.checked }))} className="h-4 w-4 rounded border-slate-300 text-navy focus:ring-navy" />
-                    <span className="text-sm text-slate-700">Payout onboarding complete</span>
+                    <input type="checkbox" checked={settings.payoutOnboardingDone} onChange={(e) => setSettings((s) => ({ ...s, payoutOnboardingDone: e.target.checked }))} className="h-4 w-4 rounded border-slate-300 text-navy focus:ring-navy dark:border-slate-600 dark:text-sky-300 dark:focus:ring-sky-400" />
+                    <span className="text-sm text-slate-700 dark:text-slate-200">Payout onboarding complete</span>
                   </label>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Internal notes</label>
-                  <textarea value={settings.notes} onChange={(e) => setSettings((s) => ({ ...s, notes: e.target.value }))} rows={3} className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy" />
+                  <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Internal notes</label>
+                  <textarea value={settings.notes} onChange={(e) => setSettings((s) => ({ ...s, notes: e.target.value }))} rows={3} className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400" />
                 </div>
 
-                <button type="submit" disabled={savingSettings} className="rounded-lg bg-navy px-5 py-2.5 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-40">
+                <button type="submit" disabled={savingSettings} className="rounded-lg bg-navy px-5 py-2.5 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-40 dark:bg-sky-700 dark:hover:bg-sky-800">
                   {savingSettings ? "Saving…" : "Save settings"}
                 </button>
               </form>
@@ -781,8 +781,8 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
         {/* ── Right: status + overview ─────────────────────────────────────── */}
         <div className="space-y-4">
           {/* Status management */}
-          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
-            <p className="text-sm font-bold text-slate-800">Status</p>
+          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3 dark:border-slate-700 dark:bg-slate-800">
+            <p className="text-sm font-bold text-slate-800 dark:text-slate-100">Status</p>
             <div className="flex flex-wrap gap-2">
               {(["PENDING", "ACTIVE", "ON_HOLD", "SUSPENDED", "REVOKED", "CLOSED"] as const).map((s) => (
                 <button
@@ -802,13 +802,13 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
                     value={statusReason}
                     onChange={(e) => setStatusReason(e.target.value)}
                     placeholder="Reason (optional)"
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                   />
                 )}
                 <button
                   onClick={handleStatusChange}
                   disabled={changingStatus}
-                  className="w-full rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-40"
+                  className="w-full rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-40 dark:bg-sky-700 dark:hover:bg-sky-800"
                 >
                   {changingStatus ? "Updating…" : `Set to ${newStatus.replace("_", " ")}`}
                 </button>
@@ -817,8 +817,8 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
           </div>
 
           {/* Onboarding checklist */}
-          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
-            <p className="text-sm font-bold text-slate-800">Onboarding status</p>
+          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3 dark:border-slate-700 dark:bg-slate-800">
+            <p className="text-sm font-bold text-slate-800 dark:text-slate-100">Onboarding status</p>
             <div className="space-y-2 text-sm">
               {[
                 { label: "Application accepted", done: true },
@@ -837,28 +837,28 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
                       </svg>
                     )}
                   </span>
-                  <span className={done ? "text-slate-700" : "text-slate-400"}>{label}</span>
+                  <span className={done ? "text-slate-700 dark:text-slate-200" : "text-slate-500 dark:text-slate-400"}>{label}</span>
                 </div>
               ))}
             </div>
           </div>
 
           {/* Running balance */}
-          <div className="rounded-xl border border-slate-200 bg-white p-4">
-            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Balance</p>
+          <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
+            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Balance</p>
             <div className="flex items-center justify-between">
-              <span className="text-sm text-slate-500">Owed</span>
+              <span className="text-sm text-slate-500 dark:text-slate-400">Owed</span>
               <span className="text-lg font-bold text-amber-700">{fmt(String(totalOwed))}</span>
             </div>
             <div className="mt-1.5 flex items-center justify-between">
-              <span className="text-sm text-slate-500">Paid out</span>
-              <span className="text-sm font-semibold text-slate-600">{fmt(String(totalPaid))}</span>
+              <span className="text-sm text-slate-500 dark:text-slate-400">Paid out</span>
+              <span className="text-sm font-semibold text-slate-600 dark:text-slate-300">{fmt(String(totalPaid))}</span>
             </div>
-            <p className="mt-2 text-xs text-slate-400">Owed = APPROVED entries awaiting payout. Mark an entry Paid on the Ledger tab to move it here.</p>
+            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Owed = APPROVED entries awaiting payout. Mark an entry Paid on the Ledger tab to move it here.</p>
           </div>
 
           {/* Metadata */}
-          <div className="rounded-xl border border-slate-100 bg-slate-50 p-4 text-xs text-slate-400 space-y-1">
+          <div className="rounded-xl border border-slate-100 bg-slate-50 p-4 text-xs text-slate-500 space-y-1 dark:text-slate-400 dark:border-slate-700 dark:bg-slate-900">
             <div className="flex justify-between"><span>Attribution window</span><span>{affiliate.attributionWindowDays}d</span></div>
             <div className="flex justify-between"><span>Payout cycle</span><span>{affiliate.payoutCycle}</span></div>
             {affiliate.payoutThreshold && <div className="flex justify-between"><span>Payout threshold</span><span>{fmt(affiliate.payoutThreshold)}</span></div>}

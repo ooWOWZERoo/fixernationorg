@@ -152,8 +152,8 @@ const CustomFieldsPage: NextPageWithLayout<Props> = ({ fields: initial }) => {
 
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-extrabold text-navy">Custom fields</h1>
-          <p className="mt-1 text-sm text-ink-soft">Define extra data fields that appear on every contact record.</p>
+          <h1 className="text-2xl font-extrabold text-navy dark:text-sky-300">Custom fields</h1>
+          <p className="mt-1 text-sm text-ink-soft dark:text-slate-300">Define extra data fields that appear on every contact record.</p>
         </div>
         <button type="button" onClick={() => setCreating(v => !v)}
           className="rounded-xl bg-amber px-4 py-2 text-sm font-bold text-navy-dark hover:bg-amber-dark">
@@ -163,46 +163,46 @@ const CustomFieldsPage: NextPageWithLayout<Props> = ({ fields: initial }) => {
 
       {/* Create form */}
       {creating && (
-        <form onSubmit={handleCreate} className="mb-6 rounded-2xl border border-navy/8 bg-white p-5">
-          <h2 className="mb-4 text-sm font-bold uppercase tracking-widest text-ink-soft">New field</h2>
+        <form onSubmit={handleCreate} className="mb-6 rounded-2xl border border-navy/8 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
+          <h2 className="mb-4 text-sm font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">New field</h2>
           {newError && (
-            <div className="mb-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">{newError}</div>
+            <div className="mb-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">{newError}</div>
           )}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div>
-              <label className="block text-sm font-semibold text-navy mb-1">Label <span className="text-red-400">*</span></label>
+              <label className="block text-sm font-semibold text-navy mb-1 dark:text-sky-300">Label <span className="text-red-400">*</span></label>
               <input type="text" value={newForm.label} onChange={e => setNewForm(f => ({ ...f, label: e.target.value }))} required
                 placeholder="e.g. Lead score"
-                className="w-full rounded-lg border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30" />
+                className="w-full rounded-lg border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-navy mb-1">Type</label>
+              <label className="block text-sm font-semibold text-navy mb-1 dark:text-sky-300">Type</label>
               <select value={newForm.type} onChange={e => setNewForm(f => ({ ...f, type: e.target.value as FieldType }))}
-                className="w-full rounded-lg border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30">
+                className="w-full rounded-lg border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40">
                 {FIELD_TYPES.map(t => <option key={t} value={t}>{TYPE_LABELS[t]}</option>)}
               </select>
             </div>
             {newForm.type === "DROPDOWN" && (
               <div>
-                <label className="block text-sm font-semibold text-navy mb-1">Options <span className="text-ink-soft font-normal">(comma-separated)</span></label>
+                <label className="block text-sm font-semibold text-navy mb-1 dark:text-sky-300">Options <span className="text-ink-soft font-normal dark:text-slate-300">(comma-separated)</span></label>
                 <input type="text" value={newForm.options} onChange={e => setNewForm(f => ({ ...f, options: e.target.value }))}
                   placeholder="Hot lead, Warm, Cold"
-                  className="w-full rounded-lg border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30" />
+                  className="w-full rounded-lg border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
               </div>
             )}
             <div className="flex items-center gap-2 pt-5">
               <input type="checkbox" id="req" checked={newForm.required} onChange={e => setNewForm(f => ({ ...f, required: e.target.checked }))}
                 className="accent-navy" />
-              <label htmlFor="req" className="text-sm text-ink">Required field</label>
+              <label htmlFor="req" className="text-sm text-ink dark:text-slate-100">Required field</label>
             </div>
           </div>
           <div className="mt-4 flex gap-3">
             <button type="submit" disabled={savingNew || !newForm.label.trim()}
-              className="rounded-xl bg-navy px-4 py-2 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-50">
+              className="rounded-xl bg-navy px-4 py-2 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800">
               {savingNew ? "Creating…" : "Create field"}
             </button>
             <button type="button" onClick={() => { setCreating(false); setNewForm(blankForm); setNewError(""); }}
-              className="rounded-xl border border-navy/15 px-4 py-2 text-sm text-ink-soft hover:bg-cream-panel">
+              className="rounded-xl border border-navy/15 px-4 py-2 text-sm text-ink-soft hover:bg-cream-panel dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700">
               Cancel
             </button>
           </div>
@@ -211,15 +211,15 @@ const CustomFieldsPage: NextPageWithLayout<Props> = ({ fields: initial }) => {
 
       {/* Field list */}
       {fields.length === 0 ? (
-        <div className="rounded-2xl border border-navy/8 bg-white p-12 text-center">
-          <p className="text-sm text-ink-soft">No custom fields defined. Add one to extend contact records.</p>
+        <div className="rounded-2xl border border-navy/8 bg-white p-12 text-center dark:border-slate-700 dark:bg-slate-800">
+          <p className="text-sm text-ink-soft dark:text-slate-300">No custom fields defined. Add one to extend contact records.</p>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-navy/8 bg-white">
+        <div className="overflow-hidden rounded-2xl border border-navy/8 bg-white dark:border-slate-700 dark:bg-slate-800">
           <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-navy/8 text-left text-xs font-bold uppercase tracking-widest text-ink-soft">
+              <tr className="border-b border-navy/8 text-left text-xs font-bold uppercase tracking-widest text-ink-soft dark:border-slate-700 dark:text-slate-300">
                 <th className="px-5 py-3">Label / slug</th>
                 <th className="px-5 py-3">Type</th>
                 <th className="px-5 py-3">Options</th>
@@ -235,16 +235,16 @@ const CustomFieldsPage: NextPageWithLayout<Props> = ({ fields: initial }) => {
                   <td className="px-5 py-3">
                     {editingId === f.id ? (
                       <input autoFocus type="text" value={editForm.label} onChange={e => setEditForm(x => ({ ...x, label: e.target.value }))}
-                        className="w-full rounded-lg border border-navy/15 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30" />
+                        className="w-full rounded-lg border border-navy/15 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
                     ) : (
                       <>
-                        <span className="font-semibold text-navy">{f.label}</span>
-                        <span className="ml-2 text-xs text-ink-soft">{f.slug}</span>
+                        <span className="font-semibold text-navy dark:text-sky-300">{f.label}</span>
+                        <span className="ml-2 text-xs text-ink-soft dark:text-slate-300">{f.slug}</span>
                       </>
                     )}
                   </td>
                   <td className="px-5 py-3">
-                    <span className="rounded-full bg-navy/8 px-2 py-0.5 text-xs font-semibold text-navy">
+                    <span className="rounded-full bg-navy/8 px-2 py-0.5 text-xs font-semibold text-navy dark:text-sky-300">
                       {TYPE_LABELS[f.type]}
                     </span>
                   </td>
@@ -253,12 +253,12 @@ const CustomFieldsPage: NextPageWithLayout<Props> = ({ fields: initial }) => {
                       editingId === f.id ? (
                         <input type="text" value={editForm.options} onChange={e => setEditForm(x => ({ ...x, options: e.target.value }))}
                           placeholder="opt1, opt2, opt3"
-                          className="w-full rounded-lg border border-navy/15 px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-navy/30" />
+                          className="w-full rounded-lg border border-navy/15 px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
                       ) : (
-                        <span className="text-xs text-ink-soft">{f.options?.join(", ") || "—"}</span>
+                        <span className="text-xs text-ink-soft dark:text-slate-300">{f.options?.join(", ") || "—"}</span>
                       )
                     ) : (
-                      <span className="text-xs text-ink-soft">—</span>
+                      <span className="text-xs text-ink-soft dark:text-slate-300">—</span>
                     )}
                   </td>
                   <td className="px-5 py-3 text-center">
@@ -266,7 +266,7 @@ const CustomFieldsPage: NextPageWithLayout<Props> = ({ fields: initial }) => {
                       <input type="checkbox" checked={editForm.required} onChange={e => setEditForm(x => ({ ...x, required: e.target.checked }))}
                         className="accent-navy" />
                     ) : (
-                      <span className={f.required ? "text-navy font-bold" : "text-ink-soft"}>
+                      <span className={f.required ? "text-navy font-bold dark:text-sky-300" : "text-ink-soft dark:text-slate-300"}>
                         {f.required ? "Yes" : "No"}
                       </span>
                     )}
@@ -276,27 +276,27 @@ const CustomFieldsPage: NextPageWithLayout<Props> = ({ fields: initial }) => {
                       onClick={() => handleToggleActive(f.id, f.active)}
                       disabled={togglingId === f.id}
                       className={`rounded-full px-2.5 py-0.5 text-xs font-bold transition-colors ${
-                        f.active ? "bg-green-100 text-green-800 hover:bg-green-200" : "bg-slate-100 text-slate-500 hover:bg-slate-200"
+                        f.active ? "bg-green-100 text-green-800 hover:bg-green-200 dark:bg-green-900 dark:text-green-200" : "bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-400 dark:hover:bg-slate-600"
                       }`}>
                       {togglingId === f.id ? "…" : f.active ? "Active" : "Inactive"}
                     </button>
                   </td>
-                  <td className="px-5 py-3 text-right text-ink-soft">{f.valueCount.toLocaleString()}</td>
+                  <td className="px-5 py-3 text-right text-ink-soft dark:text-slate-300">{f.valueCount.toLocaleString()}</td>
                   <td className="px-5 py-3">
                     <div className="flex justify-end gap-2">
                       {editingId === f.id ? (
                         <>
                           <button type="button" onClick={() => handleEdit(f.id)} disabled={savingEdit}
-                            className="text-xs font-semibold text-navy hover:underline disabled:opacity-50">
+                            className="text-xs font-semibold text-navy hover:underline disabled:opacity-50 dark:text-sky-300">
                             {savingEdit ? "…" : "Save"}
                           </button>
-                          <button type="button" onClick={() => setEditingId(null)} className="text-xs text-ink-soft hover:underline">
+                          <button type="button" onClick={() => setEditingId(null)} className="text-xs text-ink-soft hover:underline dark:text-slate-300">
                             Cancel
                           </button>
                         </>
                       ) : (
                         <>
-                          <button type="button" onClick={() => startEdit(f)} className="text-xs text-navy hover:underline">
+                          <button type="button" onClick={() => startEdit(f)} className="text-xs text-navy hover:underline dark:text-sky-300">
                             Edit
                           </button>
                           <button type="button" onClick={() => handleDelete(f.id, f.label)}

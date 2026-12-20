@@ -8,13 +8,13 @@ export function HowToVideo({ feature }: { feature: string }) {
   if (!video) return null;
 
   return (
-    <details className="group mb-6 rounded-xl border border-slate-200 bg-white">
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold text-navy">
+    <details className="group mb-6 rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold text-navy dark:text-sky-300">
         <span aria-hidden="true">▶</span>
         Watch how this works
-        <span className="font-normal text-slate-400">({video.title})</span>
+        <span className="font-normal text-slate-500 dark:text-slate-400">({video.title})</span>
       </summary>
-      <div className="border-t border-slate-100 p-4">
+      <div className="border-t border-slate-100 p-4 dark:border-slate-700">
         <video
           controls
           preload="none"

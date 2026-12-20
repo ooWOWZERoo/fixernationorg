@@ -26,7 +26,7 @@ function ToolbarButton({
       aria-label={label}
       title={label}
       className={`rounded-md px-2 py-1 text-sm font-semibold transition-colors ${
-        active ? "bg-navy text-white" : "text-slate-600 hover:bg-slate-100"
+        active ? "bg-navy text-white dark:bg-sky-700" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
       }`}
     >
       {children}
@@ -78,8 +78,8 @@ export function RichTextEditor({ value, onChange }: RichTextEditorProps) {
   };
 
   return (
-    <div className="rounded-lg border border-slate-300 focus-within:border-navy focus-within:ring-1 focus-within:ring-navy">
-      <div className="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-slate-50 px-2 py-1.5">
+    <div className="rounded-lg border border-slate-300 focus-within:border-navy focus-within:ring-1 focus-within:ring-navy dark:border-slate-600">
+      <div className="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-slate-50 px-2 py-1.5 dark:border-slate-700 dark:bg-slate-900">
         <ToolbarButton label="Bold" active={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}>
           B
         </ToolbarButton>

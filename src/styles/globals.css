@@ -148,3 +148,21 @@
 .blog-content code { padding: 0.1rem 0.3rem; border-radius: 0.25rem; background: rgba(31, 58, 84, 0.08); font-size: 0.9em; }
 .blog-content pre { margin: 0 0 1.25rem; padding: 0.75rem 1rem; border-radius: 0.5rem; background: rgba(31, 58, 84, 0.08); overflow-x: auto; }
 .blog-content pre code { padding: 0; background: none; }
+
+/* Admin dark mode: form controls get their background from the forms plugin, so
+   they need an explicit dark value. Scoped to the .dark wrapper in AdminLayout;
+   the member site never has that class. */
+.dark {
+  color-scheme: dark;
+}
+.dark input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]),
+.dark textarea,
+.dark select {
+  background-color: #0f172a;
+  color: #f1f5f9;
+  border-color: #475569;
+}
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #94a3b8;
+}

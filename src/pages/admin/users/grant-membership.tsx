@@ -43,8 +43,8 @@ const ROLE_LABEL: Record<string, string> = {
 };
 
 const inputClass =
-  "w-full rounded-xl border border-navy/15 bg-cream px-3 py-2 text-sm text-navy focus:border-amber focus:outline-none";
-const labelClass = "block text-xs font-bold uppercase tracking-wide text-ink-soft mb-1";
+  "w-full rounded-xl border border-navy/15 bg-cream px-3 py-2 text-sm text-navy focus:border-amber focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-sky-300";
+const labelClass = "block text-xs font-bold uppercase tracking-wide text-ink-soft mb-1 dark:text-slate-300";
 
 const EMPTY_FORM = { name: "", email: "", priceId: "", currentPeriodEnd: "", note: "" };
 
@@ -95,11 +95,11 @@ const GrantMembershipPage: NextPageWithLayout<Props> = ({ plans }) => {
   return (
     <div className="mx-auto max-w-3xl">
       <div className="mb-6">
-        <Link href="/admin/users" className="text-sm font-semibold text-ink-soft hover:text-navy">
+        <Link href="/admin/users" className="text-sm font-semibold text-ink-soft hover:text-navy dark:text-slate-300 dark:hover:text-sky-300">
           ← Back to users
         </Link>
-        <h1 className="mt-2 text-2xl font-extrabold text-navy">Grant a membership</h1>
-        <p className="mt-1 text-sm text-ink-soft">
+        <h1 className="mt-2 text-2xl font-extrabold text-navy dark:text-sky-300">Grant a membership</h1>
+        <p className="mt-1 text-sm text-ink-soft dark:text-slate-300">
           For someone who already paid on the old site but has no account here. This builds the
           account and the membership record together, then emails them a link to set their password.
         </p>
@@ -107,10 +107,10 @@ const GrantMembershipPage: NextPageWithLayout<Props> = ({ plans }) => {
 
       {plans.length === 0 ? (
         <div className="rounded-2xl border border-amber/40 bg-amber/10 p-6">
-          <p className="text-sm font-semibold text-navy">No active membership plans to grant.</p>
-          <p className="mt-1 text-sm text-ink-soft">
+          <p className="text-sm font-semibold text-navy dark:text-sky-300">No active membership plans to grant.</p>
+          <p className="mt-1 text-sm text-ink-soft dark:text-slate-300">
             Add or reactivate a membership price under{" "}
-            <Link href="/admin/products" className="font-semibold text-navy hover:underline">
+            <Link href="/admin/products" className="font-semibold text-navy hover:underline dark:text-sky-300">
               Products
             </Link>{" "}
             first.
@@ -119,8 +119,8 @@ const GrantMembershipPage: NextPageWithLayout<Props> = ({ plans }) => {
       ) : (
         <>
           {result && (
-            <div className="mb-6 rounded-2xl border border-green-300 bg-green-50 p-6">
-              <p className="font-bold text-green-800">
+            <div className="mb-6 rounded-2xl border border-green-300 bg-green-50 p-6 dark:bg-green-950">
+              <p className="font-bold text-green-800 dark:text-green-200">
                 {result.email} is set up with {result.planName}.
               </p>
               <p className="mt-1 text-sm text-green-900">
@@ -140,24 +140,24 @@ const GrantMembershipPage: NextPageWithLayout<Props> = ({ plans }) => {
                 </p>
               ) : (
                 <div className="mt-3 rounded-xl border border-amber/50 bg-amber/10 p-3">
-                  <p className="text-sm font-bold text-navy">The email didn&apos;t go out.</p>
-                  <p className="mt-1 text-sm text-ink-soft">
+                  <p className="text-sm font-bold text-navy dark:text-sky-300">The email didn&apos;t go out.</p>
+                  <p className="mt-1 text-sm text-ink-soft dark:text-slate-300">
                     The account and membership are saved. Send them this link yourself — it works
                     for 30 days:
                   </p>
-                  <p className="mt-2 break-all font-mono text-xs text-navy">{result.setPasswordUrl}</p>
+                  <p className="mt-2 break-all font-mono text-xs text-navy dark:text-sky-300">{result.setPasswordUrl}</p>
                 </div>
               )}
               <Link
                 href={`/admin/users`}
-                className="mt-3 inline-block text-sm font-semibold text-navy hover:underline"
+                className="mt-3 inline-block text-sm font-semibold text-navy hover:underline dark:text-sky-300"
               >
                 View in users list →
               </Link>
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="rounded-2xl border border-navy/8 bg-white p-6">
+          <form onSubmit={handleSubmit} className="rounded-2xl border border-navy/8 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className={labelClass} htmlFor="grant-name">
@@ -185,7 +185,7 @@ const GrantMembershipPage: NextPageWithLayout<Props> = ({ plans }) => {
                   onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
                   className={inputClass}
                 />
-                <p className="mt-1 text-xs text-ink-soft">
+                <p className="mt-1 text-xs text-ink-soft dark:text-slate-300">
                   Has to be an email with no account yet. Double-check it — this is where the
                   set-password link goes.
                 </p>
@@ -208,7 +208,7 @@ const GrantMembershipPage: NextPageWithLayout<Props> = ({ plans }) => {
                   ))}
                 </select>
                 {selectedPlan && (
-                  <p className="mt-1 text-xs text-ink-soft">
+                  <p className="mt-1 text-xs text-ink-soft dark:text-slate-300">
                     Grants the {ROLE_LABEL[selectedPlan.grantedRole] ?? selectedPlan.grantedRole}{" "}
                     role.
                   </p>
@@ -225,7 +225,7 @@ const GrantMembershipPage: NextPageWithLayout<Props> = ({ plans }) => {
                   onChange={(e) => setForm((f) => ({ ...f, currentPeriodEnd: e.target.value }))}
                   className={inputClass}
                 />
-                <p className="mt-1 text-xs text-ink-soft">
+                <p className="mt-1 text-xs text-ink-soft dark:text-slate-300">
                   Leave blank for access that doesn&apos;t expire. With a date set, the membership
                   is tracked as ending then, and it feeds the 30- and 7-day heads-up emails.
                   Nothing is ever charged either way — this never auto-renews and there&apos;s no
@@ -245,7 +245,7 @@ const GrantMembershipPage: NextPageWithLayout<Props> = ({ plans }) => {
                   onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
                   className={inputClass}
                 />
-                <p className="mt-1 text-xs text-ink-soft">Saved to the audit log, not shown to the member.</p>
+                <p className="mt-1 text-xs text-ink-soft dark:text-slate-300">Saved to the audit log, not shown to the member.</p>
               </div>
             </div>
 
@@ -257,7 +257,7 @@ const GrantMembershipPage: NextPageWithLayout<Props> = ({ plans }) => {
               >
                 {submitting ? "Creating..." : "Create account and grant membership"}
               </button>
-              {error && <p className="text-sm font-semibold text-red-600">{error}</p>}
+              {error && <p className="text-sm font-semibold text-red-600 dark:text-red-300">{error}</p>}
             </div>
           </form>
         </>

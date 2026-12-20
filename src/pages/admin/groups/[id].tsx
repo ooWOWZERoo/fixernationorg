@@ -27,13 +27,13 @@ const AdminGroupEditPage: NextPageWithLayout<Props> = ({ group, pendingCount }) 
   <div>
     <div className="mb-6 flex items-start justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">{group.name}</h1>
-        <p className="mt-1 text-sm text-slate-500">Edit group details and settings.</p>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{group.name}</h1>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Edit group details and settings.</p>
       </div>
       {pendingCount > 0 && (
         <Link
           href={`/admin/groups/${group.id}/requests`}
-          className="flex-shrink-0 inline-flex items-center gap-1.5 rounded-lg bg-amber/20 px-3 py-2 text-sm font-semibold text-amber-dark no-underline hover:bg-amber/30"
+          className="flex-shrink-0 inline-flex items-center gap-1.5 rounded-lg bg-amber/20 px-3 py-2 text-sm font-semibold text-amber-dark no-underline hover:bg-amber/30 dark:text-amber"
         >
           {pendingCount} join request{pendingCount !== 1 ? "s" : ""} pending
         </Link>

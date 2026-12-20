@@ -33,16 +33,16 @@ const ADMIN_LABEL: Record<string, string> = {
 };
 
 const MEMBERSHIP_BADGE: Record<string, string> = {
-  CONSUMER: "bg-slate-100 text-slate-600",
-  MEMBER: "bg-navy/10 text-navy",
-  PROVIDER: "bg-sky-100 text-sky-700",
+  CONSUMER: "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300",
+  MEMBER: "bg-navy/10 text-navy dark:text-sky-300",
+  PROVIDER: "bg-sky-100 text-sky-700 dark:bg-sky-900 dark:text-sky-300",
   AMBASSADOR: "bg-violet-100 text-violet-700",
 };
 
 const ADMIN_BADGE: Record<string, string> = {
-  NONE: "bg-slate-100 text-slate-500",
-  ADMIN: "bg-amber/15 text-amber-dark border border-amber/30",
-  SUPER_ADMIN: "bg-amber/30 text-amber-dark border border-amber/50 font-bold",
+  NONE: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
+  ADMIN: "bg-amber/15 text-amber-dark border border-amber/30 dark:text-amber",
+  SUPER_ADMIN: "bg-amber/30 text-amber-dark border border-amber/50 font-bold dark:text-amber",
 };
 
 interface UserRow {
@@ -173,34 +173,34 @@ const AdminUsersPage: NextPageWithLayout<Props> = ({ users: initialUsers, myId, 
     <div>
       <div className="mb-6 flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Users</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Users</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             {visibleUsers.length} registered user{visibleUsers.length !== 1 ? "s" : ""}.{" "}
             {iAmSuperAdmin && (
-              <span className="text-slate-400">Membership and staff access can be edited independently.</span>
+              <span className="text-slate-500 dark:text-slate-400">Membership and staff access can be edited independently.</span>
             )}
           </p>
         </div>
         <div className="flex items-center gap-4">
-          <label className="flex items-center gap-2 whitespace-nowrap text-sm text-slate-500">
+          <label className="flex items-center gap-2 whitespace-nowrap text-sm text-slate-500 dark:text-slate-400">
             <input
               type="checkbox"
               checked={showTest}
               onChange={(e) => setShowTest(e.target.checked)}
-              className="rounded border-slate-300"
+              className="rounded border-slate-300 dark:border-slate-600"
             />
             Show test/QA accounts
           </label>
           <Link
             href="/admin/users/grant-membership"
-            className="whitespace-nowrap text-sm font-semibold text-navy hover:underline"
+            className="whitespace-nowrap text-sm font-semibold text-navy hover:underline dark:text-sky-300"
           >
             Grant a membership →
           </Link>
           {iAmSuperAdmin && (
             <Link
               href="/admin/team"
-              className="whitespace-nowrap text-sm font-semibold text-navy hover:underline"
+              className="whitespace-nowrap text-sm font-semibold text-navy hover:underline dark:text-sky-300"
             >
               Invite a new admin →
             </Link>
@@ -208,24 +208,24 @@ const AdminUsersPage: NextPageWithLayout<Props> = ({ users: initialUsers, myId, 
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200">
-            <thead className="bg-slate-50">
+          <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
+            <thead className="bg-slate-50 dark:bg-slate-900">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">User</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">User</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                   Membership role
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                   Staff access
-                  {iAmSuperAdmin && <span className="ml-1.5 text-[10px] font-normal normal-case text-amber-dark">(Super Admin only)</span>}
+                  {iAmSuperAdmin && <span className="ml-1.5 text-[10px] font-normal normal-case text-amber-dark dark:text-amber">(Super Admin only)</span>}
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Joined</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Actions</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Joined</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
               {visibleUsers.map((user) => {
                 const isMe = user.id === myId;
                 const targetIsSuperAdmin = user.adminRole === "SUPER_ADMIN";
@@ -238,15 +238,15 @@ const AdminUsersPage: NextPageWithLayout<Props> = ({ users: initialUsers, myId, 
 
                 return (
                   <Fragment key={user.id}>
-                  <tr className="hover:bg-slate-50">
+                  <tr className="hover:bg-slate-50 dark:hover:bg-slate-700">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
                         <div>
-                          <p className="text-sm font-medium text-slate-900">{user.name ?? "—"}</p>
-                          <p className="text-xs text-slate-400">{user.email}</p>
+                          <p className="text-sm font-medium text-slate-900 dark:text-slate-100">{user.name ?? "—"}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">{user.email}</p>
                         </div>
                         {isMe && (
-                          <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                          <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-600 dark:text-slate-400">
                             you
                           </span>
                         )}
@@ -254,7 +254,7 @@ const AdminUsersPage: NextPageWithLayout<Props> = ({ users: initialUsers, myId, 
                           <Link
                             href="/admin/memberships"
                             title="View membership"
-                            className="rounded-full bg-navy/10 px-2 py-0.5 text-[10px] font-semibold text-navy hover:bg-navy/20"
+                            className="rounded-full bg-navy/10 px-2 py-0.5 text-[10px] font-semibold text-navy hover:bg-navy/20 dark:text-sky-300"
                           >
                             Membership →
                           </Link>
@@ -269,7 +269,7 @@ const AdminUsersPage: NextPageWithLayout<Props> = ({ users: initialUsers, myId, 
                           value={user.role}
                           disabled={saving === user.id}
                           onChange={(e) => updateField(user.id, "role", e.target.value)}
-                          className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 focus:border-navy focus:outline-none disabled:opacity-50"
+                          className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 focus:border-navy focus:outline-none disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-sky-400"
                         >
                           {MEMBERSHIP_ROLES.map((r) => (
                             <option key={r} value={r}>{MEMBERSHIP_LABEL[r]}</option>
@@ -290,7 +290,7 @@ const AdminUsersPage: NextPageWithLayout<Props> = ({ users: initialUsers, myId, 
                             value={user.adminRole}
                             disabled={saving === user.id}
                             onChange={(e) => updateField(user.id, "adminRole", e.target.value)}
-                            className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 focus:border-navy focus:outline-none disabled:opacity-50"
+                            className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 focus:border-navy focus:outline-none disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-sky-400"
                           >
                             {ADMIN_ROLE_OPTIONS.map((r) => (
                               <option key={r} value={r}>{ADMIN_LABEL[r]}</option>
@@ -301,7 +301,7 @@ const AdminUsersPage: NextPageWithLayout<Props> = ({ users: initialUsers, myId, 
                             {ADMIN_LABEL[user.adminRole] ?? user.adminRole}
                           </span>
                         )}
-                        {saving === user.id && <span className="text-xs text-slate-400">Saving…</span>}
+                        {saving === user.id && <span className="text-xs text-slate-500 dark:text-slate-400">Saving…</span>}
                         {fb && (
                           <span className={`text-xs ${fb.ok ? "text-green-600" : "text-red-500"}`}>
                             {fb.msg}
@@ -310,7 +310,7 @@ const AdminUsersPage: NextPageWithLayout<Props> = ({ users: initialUsers, myId, 
                       </div>
                     </td>
 
-                    <td className="px-4 py-3 text-xs text-slate-500">
+                    <td className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
                       {new Date(user.createdAt).toLocaleDateString()}
                     </td>
 
@@ -324,14 +324,14 @@ const AdminUsersPage: NextPageWithLayout<Props> = ({ users: initialUsers, myId, 
                               setPasswordFeedback(null);
                               setPasswordPanelFor(panelOpen ? null : user.id);
                             }}
-                            className="text-xs font-medium text-navy hover:underline"
+                            className="text-xs font-medium text-navy hover:underline dark:text-sky-300"
                           >
                             {panelOpen ? "Cancel" : "Set password"}
                           </button>
                         )}
                         {!user.emailVerified && (
                           <div className="flex items-center gap-1.5">
-                            <span className="rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-700">
+                            <span className="rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-700 dark:bg-red-900 dark:text-red-300">
                               Unverified
                             </span>
                             {canSetPassword && (
@@ -340,7 +340,7 @@ const AdminUsersPage: NextPageWithLayout<Props> = ({ users: initialUsers, myId, 
                                   type="button"
                                   onClick={() => resendVerification(user.id)}
                                   disabled={resendingVerification === user.id}
-                                  className="text-xs font-medium text-navy hover:underline disabled:opacity-50"
+                                  className="text-xs font-medium text-navy hover:underline disabled:opacity-50 dark:text-sky-300"
                                 >
                                   {resendingVerification === user.id ? "Sending…" : "Resend email"}
                                 </button>
@@ -348,7 +348,7 @@ const AdminUsersPage: NextPageWithLayout<Props> = ({ users: initialUsers, myId, 
                                   type="button"
                                   onClick={() => verifyEmail(user.id)}
                                   disabled={verifyingEmail === user.id}
-                                  className="text-xs font-medium text-navy hover:underline disabled:opacity-50"
+                                  className="text-xs font-medium text-navy hover:underline disabled:opacity-50 dark:text-sky-300"
                                 >
                                   {verifyingEmail === user.id ? "Verifying…" : "Verify email"}
                                 </button>
@@ -360,11 +360,11 @@ const AdminUsersPage: NextPageWithLayout<Props> = ({ users: initialUsers, myId, 
                     </td>
                   </tr>
                   {panelOpen && (
-                    <tr className="bg-slate-50">
+                    <tr className="bg-slate-50 dark:bg-slate-900">
                       <td colSpan={5} className="px-4 py-3">
                         <div className="flex items-center gap-2">
-                          <span className="text-xs text-slate-500">
-                            New password for <span className="font-medium text-slate-700">{user.email}</span>:
+                          <span className="text-xs text-slate-500 dark:text-slate-400">
+                            New password for <span className="font-medium text-slate-700 dark:text-slate-200">{user.email}</span>:
                           </span>
                           <input
                             type="text"
@@ -373,13 +373,13 @@ const AdminUsersPage: NextPageWithLayout<Props> = ({ users: initialUsers, myId, 
                             placeholder="At least 8 characters"
                             autoComplete="new-password"
                             disabled={settingPassword === user.id}
-                            className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs focus:border-navy focus:outline-none disabled:opacity-50"
+                            className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs focus:border-navy focus:outline-none disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:focus:border-sky-400"
                           />
                           <button
                             type="button"
                             onClick={() => submitPassword(user.id)}
                             disabled={settingPassword === user.id}
-                            className="rounded-md bg-navy px-3 py-1.5 text-xs font-medium text-white hover:bg-navy/90 disabled:opacity-50"
+                            className="rounded-md bg-navy px-3 py-1.5 text-xs font-medium text-white hover:bg-navy/90 disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800"
                           >
                             {settingPassword === user.id ? "Saving…" : "Save password"}
                           </button>
@@ -389,7 +389,7 @@ const AdminUsersPage: NextPageWithLayout<Props> = ({ users: initialUsers, myId, 
                             </span>
                           )}
                         </div>
-                        <p className="mt-1.5 text-xs text-slate-400">
+                        <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
                           Shown here so you can read it and hand it to the account holder directly (e.g. by phone) — it is not emailed anywhere by this action.
                         </p>
                       </td>

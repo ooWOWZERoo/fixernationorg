@@ -58,32 +58,32 @@ const NewChallengePage: NextPageWithLayout<Props> = () => {
   return (
     <div className="mx-auto max-w-3xl">
       <div className="mb-6 flex items-center gap-3">
-        <Link href="/admin/challenges" className="text-sm text-ink-soft hover:text-navy no-underline">
+        <Link href="/admin/challenges" className="text-sm text-ink-soft hover:text-navy no-underline dark:text-slate-300 dark:hover:text-sky-300">
           ← Challenges
         </Link>
-        <span className="text-ink-soft/40">/</span>
-        <span className="text-sm font-semibold text-navy">New challenge</span>
+        <span className="text-ink-soft/40 dark:text-slate-400">/</span>
+        <span className="text-sm font-semibold text-navy dark:text-sky-300">New challenge</span>
       </div>
 
-      <h1 className="mb-6 text-2xl font-extrabold text-navy">New Fixer Challenge</h1>
+      <h1 className="mb-6 text-2xl font-extrabold text-navy dark:text-sky-300">New Fixer Challenge</h1>
 
       <form onSubmit={handleSubmit} className="space-y-5">
-        <div className="rounded-2xl border border-navy/8 bg-white p-6 space-y-5">
+        <div className="rounded-2xl border border-navy/8 bg-white p-6 space-y-5 dark:border-slate-700 dark:bg-slate-800">
           <div>
-            <label className="mb-1.5 block text-sm font-semibold text-navy">Title</label>
+            <label className="mb-1.5 block text-sm font-semibold text-navy dark:text-sky-300">Title</label>
             <input
               type="text"
               value={form.title}
               onChange={(e) => set("title", e.target.value)}
               required
               placeholder="e.g. 30-Day Business Foundations Challenge"
-              className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+              className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
             />
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-semibold text-navy">
-              Summary <span className="font-normal text-ink-soft">(shown on challenge cards)</span>
+            <label className="mb-1.5 block text-sm font-semibold text-navy dark:text-sky-300">
+              Summary <span className="font-normal text-ink-soft dark:text-slate-300">(shown on challenge cards)</span>
             </label>
             <input
               type="text"
@@ -91,60 +91,60 @@ const NewChallengePage: NextPageWithLayout<Props> = () => {
               onChange={(e) => set("summary", e.target.value)}
               required
               placeholder="A short description of what members will accomplish."
-              className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+              className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
             />
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-semibold text-navy">Description</label>
+            <label className="mb-1.5 block text-sm font-semibold text-navy dark:text-sky-300">Description</label>
             <textarea
               value={form.description}
               onChange={(e) => set("description", e.target.value)}
               required
               rows={5}
               placeholder="Full description of this challenge — what members will do, learn, and achieve."
-              className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+              className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-navy">Duration (days)</label>
+              <label className="mb-1.5 block text-sm font-semibold text-navy dark:text-sky-300">Duration (days)</label>
               <input
                 type="number"
                 value={form.durationDays}
                 onChange={(e) => set("durationDays", parseInt(e.target.value, 10) || 30)}
                 min={1}
-                className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+                className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
               />
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-navy">Loyalty points on completion</label>
+              <label className="mb-1.5 block text-sm font-semibold text-navy dark:text-sky-300">Loyalty points on completion</label>
               <input
                 type="number"
                 value={form.loyaltyPoints}
                 onChange={(e) => set("loyaltyPoints", parseInt(e.target.value, 10) || 0)}
                 min={0}
-                className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+                className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-navy">Start mode</label>
+              <label className="mb-1.5 block text-sm font-semibold text-navy dark:text-sky-300">Start mode</label>
               <select
                 value={form.startMode}
                 onChange={(e) => set("startMode", e.target.value)}
-                className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+                className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
               >
                 <option value="EVERGREEN">Evergreen (join any time)</option>
                 <option value="SCHEDULED">Scheduled (fixed start date)</option>
               </select>
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-navy">
-                Enrollment limit <span className="font-normal text-ink-soft">(optional)</span>
+              <label className="mb-1.5 block text-sm font-semibold text-navy dark:text-sky-300">
+                Enrollment limit <span className="font-normal text-ink-soft dark:text-slate-300">(optional)</span>
               </label>
               <input
                 type="number"
@@ -152,7 +152,7 @@ const NewChallengePage: NextPageWithLayout<Props> = () => {
                 onChange={(e) => set("enrollmentLimit", e.target.value)}
                 min={1}
                 placeholder="No limit"
-                className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+                className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
               />
             </div>
           </div>
@@ -163,16 +163,16 @@ const NewChallengePage: NextPageWithLayout<Props> = () => {
               id="active"
               checked={form.active}
               onChange={(e) => set("active", e.target.checked)}
-              className="h-4 w-4 rounded border-navy/30 accent-navy"
+              className="h-4 w-4 rounded border-navy/30 accent-navy dark:border-slate-700"
             />
-            <label htmlFor="active" className="text-sm font-medium text-navy">
+            <label htmlFor="active" className="text-sm font-medium text-navy dark:text-sky-300">
               Active (visible to members)
             </label>
           </div>
         </div>
 
         {error && (
-          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
             {error}
           </div>
         )}
@@ -187,7 +187,7 @@ const NewChallengePage: NextPageWithLayout<Props> = () => {
           </button>
           <Link
             href="/admin/challenges"
-            className="rounded-xl border border-navy/15 px-5 py-2.5 text-sm font-semibold text-ink-soft no-underline hover:bg-cream-panel"
+            className="rounded-xl border border-navy/15 px-5 py-2.5 text-sm font-semibold text-ink-soft no-underline hover:bg-cream-panel dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
           >
             Cancel
           </Link>

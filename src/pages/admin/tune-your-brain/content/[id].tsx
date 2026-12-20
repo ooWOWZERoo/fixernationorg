@@ -35,10 +35,10 @@ interface Props { item: ContentData }
 interface ValidationResult { passed: boolean; notes: string[] }
 
 const STATUS_STYLES: Record<string, string> = {
-  DRAFT: "bg-navy/8 text-navy",
-  ACTIVE: "bg-green-100 text-green-800",
-  INACTIVE: "bg-slate-100 text-slate-500",
-  REJECTED: "bg-red-100 text-red-700",
+  DRAFT: "bg-navy/8 text-navy dark:text-sky-300",
+  ACTIVE: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
+  INACTIVE: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
+  REJECTED: "bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300",
 };
 
 const EditTuneBrainContentPage: NextPageWithLayout<Props> = ({ item: initial }) => {
@@ -179,13 +179,13 @@ const EditTuneBrainContentPage: NextPageWithLayout<Props> = ({ item: initial }) 
       <Head><title>Edit content — Brain Builder — Admin</title></Head>
 
       <div className="mb-5 flex flex-wrap items-center gap-3">
-        <Link href="/admin/tune-your-brain/content" className="text-sm text-ink-soft hover:text-navy">← Brain Builder</Link>
-        <span className="text-ink-soft/40">/</span>
-        <span className="text-sm text-ink-soft">{gameDef?.label ?? initial.gameKey}</span>
+        <Link href="/admin/tune-your-brain/content" className="text-sm text-ink-soft hover:text-navy dark:text-slate-300 dark:hover:text-sky-300">← Brain Builder</Link>
+        <span className="text-ink-soft/40 dark:text-slate-400">/</span>
+        <span className="text-sm text-ink-soft dark:text-slate-300">{gameDef?.label ?? initial.gameKey}</span>
         <span className={`ml-auto rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS_STYLES[status] ?? STATUS_STYLES.DRAFT}`}>
           {status.charAt(0) + status.slice(1).toLowerCase()}
         </span>
-        <span className="text-xs text-ink-soft">
+        <span className="text-xs text-ink-soft dark:text-slate-300">
           {validationStatus === "PASSED" ? "Validation: Passed" : validationStatus === "FAILED" ? "Not Eligible for Publishing" : "Validation pending"}
         </span>
       </div>
@@ -204,7 +204,7 @@ const EditTuneBrainContentPage: NextPageWithLayout<Props> = ({ item: initial }) 
         )}
         {status === "ACTIVE" && (
           <button type="button" onClick={() => handleStatusChange("INACTIVE")} disabled={saving}
-            className="ml-auto rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-500 hover:bg-slate-50 disabled:opacity-50">
+            className="ml-auto rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-500 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-400 dark:hover:bg-slate-700">
             Deactivate
           </button>
         )}
@@ -216,43 +216,43 @@ const EditTuneBrainContentPage: NextPageWithLayout<Props> = ({ item: initial }) 
         )}
         {status !== "REJECTED" && (
           <button type="button" onClick={() => handleStatusChange("REJECTED")} disabled={saving}
-            className="rounded-xl border border-red-200 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50">
+            className="rounded-xl border border-red-200 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950">
             Reject
           </button>
         )}
       </div>
 
-      {error && <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
-      {saved && <div className="mb-4 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">Changes saved.</div>}
+      {error && <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">{error}</div>}
+      {saved && <div className="mb-4 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700 dark:border-green-900 dark:bg-green-950 dark:text-green-400">Changes saved.</div>}
 
       <div className="space-y-5">
-        <div className="rounded-2xl border border-navy/8 bg-white p-5 space-y-4">
-          <h2 className="text-sm font-bold uppercase tracking-widest text-ink-soft">Content</h2>
+        <div className="rounded-2xl border border-navy/8 bg-white p-5 space-y-4 dark:border-slate-700 dark:bg-slate-800">
+          <h2 className="text-sm font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Content</h2>
           <div>
-            <label className="block text-sm font-semibold text-navy mb-1">Prompt</label>
+            <label className="block text-sm font-semibold text-navy mb-1 dark:text-sky-300">Prompt</label>
             <textarea
               value={prompt}
               onChange={(e) => { setPrompt(e.target.value); setSaved(false); setDryRunResult(null); }}
               rows={3}
-              className="w-full rounded-lg border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+              className="w-full rounded-lg border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
             />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-sm font-semibold text-navy mb-1">Category</label>
+              <label className="block text-sm font-semibold text-navy mb-1 dark:text-sky-300">Category</label>
               <input
                 value={category}
                 onChange={(e) => { setCategory(e.target.value); setSaved(false); }}
-                className="w-full rounded-lg border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+                className="w-full rounded-lg border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
               />
             </div>
             {gameDef?.supportsDifficulty && (
               <div>
-                <label className="block text-sm font-semibold text-navy mb-1">Difficulty</label>
+                <label className="block text-sm font-semibold text-navy mb-1 dark:text-sky-300">Difficulty</label>
                 <select
                   value={difficulty}
                   onChange={(e) => { setDifficulty(Number(e.target.value)); setSaved(false); }}
-                  className="w-full rounded-lg border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+                  className="w-full rounded-lg border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
                 >
                   <option value={1}>1 — Easier</option>
                   <option value={2}>2 — Medium</option>
@@ -264,10 +264,10 @@ const EditTuneBrainContentPage: NextPageWithLayout<Props> = ({ item: initial }) 
 
           {isScenario && (
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-navy">Answer options</label>
+              <label className="mb-1.5 block text-sm font-semibold text-navy dark:text-sky-300">Answer options</label>
               <div className="space-y-3">
                 {options.map((opt, idx) => (
-                  <div key={idx} className="rounded-lg border border-slate-200 p-3">
+                  <div key={idx} className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
                     <div className="flex items-start gap-2">
                       <input
                         type="radio"
@@ -282,7 +282,7 @@ const EditTuneBrainContentPage: NextPageWithLayout<Props> = ({ item: initial }) 
                           value={opt.label}
                           onChange={(e) => updateOption(idx, { label: e.target.value })}
                           placeholder={`Option ${idx + 1} text`}
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                         />
                         {opt.isCorrectOrBest && (
                           <textarea
@@ -290,7 +290,7 @@ const EditTuneBrainContentPage: NextPageWithLayout<Props> = ({ item: initial }) 
                             onChange={(e) => updateOption(idx, { explanation: e.target.value })}
                             rows={2}
                             placeholder="Explanation shown after answering (best option only)"
-                            className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                            className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                           />
                         )}
                       </div>
@@ -303,21 +303,21 @@ const EditTuneBrainContentPage: NextPageWithLayout<Props> = ({ item: initial }) 
 
           {isCalmFocus && (
             <div>
-              <label className="block text-sm font-semibold text-navy mb-1">Mode config (JSON)</label>
+              <label className="block text-sm font-semibold text-navy mb-1 dark:text-sky-300">Mode config (JSON)</label>
               <textarea
                 value={payloadText}
                 onChange={(e) => { setPayloadText(e.target.value); setSaved(false); }}
                 rows={5}
-                className="w-full rounded-lg border border-navy/15 px-3 py-2 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-navy/30"
+                className="w-full rounded-lg border border-navy/15 px-3 py-2 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
               />
             </div>
           )}
 
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900">
             <div className="flex items-center justify-between">
-              <p className="text-sm font-medium text-slate-700">Content safety validation</p>
+              <p className="text-sm font-medium text-slate-700 dark:text-slate-200">Content safety validation</p>
               <button type="button" onClick={handleRunValidation} disabled={checking}
-                className="rounded-lg border border-navy/15 px-3 py-1.5 text-xs font-semibold text-navy hover:bg-white disabled:opacity-50">
+                className="rounded-lg border border-navy/15 px-3 py-1.5 text-xs font-semibold text-navy hover:bg-white disabled:opacity-50 dark:border-slate-700 dark:text-sky-300">
                 {checking ? "Checking…" : "Run validation"}
               </button>
             </div>
@@ -325,26 +325,26 @@ const EditTuneBrainContentPage: NextPageWithLayout<Props> = ({ item: initial }) 
               <p className={`mt-2 text-sm font-semibold ${dryRunResult.passed ? "text-green-700" : "text-red-600"}`}>
                 {dryRunResult.passed ? "Validation: Passed" : "Not Eligible for Publishing"}
                 {!dryRunResult.passed && dryRunResult.notes.length > 0 && (
-                  <span className="mt-1 block text-xs font-normal text-red-500">{dryRunResult.notes.join("; ")}</span>
+                  <span className="mt-1 block text-xs font-normal text-red-500 dark:text-red-300">{dryRunResult.notes.join("; ")}</span>
                 )}
               </p>
             ) : validationNotes ? (
-              <p className="mt-2 text-xs text-ink-soft">Last known issue(s): {validationNotes}</p>
+              <p className="mt-2 text-xs text-ink-soft dark:text-slate-300">Last known issue(s): {validationNotes}</p>
             ) : null}
           </div>
         </div>
 
         {initial.sessionCount === 0 ? (
-          <div className="rounded-2xl border border-red-200 bg-red-50 p-5">
+          <div className="rounded-2xl border border-red-200 bg-red-50 p-5 dark:border-red-900 dark:bg-red-950">
             <h2 className="mb-3 text-sm font-bold uppercase tracking-widest text-red-400">Danger zone</h2>
             <button type="button" onClick={handleDelete}
-              className="rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-100">
+              className="rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-100 dark:bg-slate-800 dark:text-red-300">
               Delete this content item
             </button>
           </div>
         ) : (
-          <div className="rounded-2xl border border-navy/8 bg-white p-5">
-            <p className="text-sm text-ink-soft">This content has {initial.sessionCount} play{initial.sessionCount !== 1 ? "s" : ""} on record and can't be deleted. Set it to Inactive instead.</p>
+          <div className="rounded-2xl border border-navy/8 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
+            <p className="text-sm text-ink-soft dark:text-slate-300">This content has {initial.sessionCount} play{initial.sessionCount !== 1 ? "s" : ""} on record and can't be deleted. Set it to Inactive instead.</p>
           </div>
         )}
       </div>

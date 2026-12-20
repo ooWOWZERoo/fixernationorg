@@ -42,12 +42,12 @@ interface Stats {
 interface Props { campaigns: CampaignRow[]; stats: Stats }
 
 const STATUS_COLORS: Record<string, string> = {
-  DRAFT: "bg-navy/8 text-navy",
-  SCHEDULED: "bg-amber/20 text-amber-dark",
-  SENDING: "bg-blue-100 text-blue-700",
-  SENT: "bg-green-100 text-green-800",
-  PAUSED: "bg-yellow-100 text-yellow-800",
-  CANCELLED: "bg-red-100 text-red-700",
+  DRAFT: "bg-navy/8 text-navy dark:text-sky-300",
+  SCHEDULED: "bg-amber/20 text-amber-dark dark:text-amber",
+  SENDING: "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300",
+  SENT: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
+  PAUSED: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300",
+  CANCELLED: "bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300",
 };
 
 type HealthGroup = "recurring_template" | "attention" | "sending" | "scheduled" | "sent" | "draft" | "paused_cancelled";
@@ -67,7 +67,7 @@ function StatusCell({ c }: { c: CampaignRow }) {
     return (
       <div className="flex items-center gap-2">
         <span className="h-2 w-2 shrink-0 rounded-full bg-red-500" />
-        <span className="text-xs font-bold text-red-600">{c.attentionReason}</span>
+        <span className="text-xs font-bold text-red-600 dark:text-red-300">{c.attentionReason}</span>
       </div>
     );
   }
@@ -80,11 +80,11 @@ function StatusCell({ c }: { c: CampaignRow }) {
 
 function CampaignTable({ campaigns }: { campaigns: CampaignRow[] }) {
   return (
-    <div className="rounded-2xl border border-navy/8 bg-white">
+    <div className="rounded-2xl border border-navy/8 bg-white dark:border-slate-700 dark:bg-slate-800">
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-navy/8 text-left text-xs font-bold uppercase tracking-widest text-ink-soft">
+            <tr className="border-b border-navy/8 text-left text-xs font-bold uppercase tracking-widest text-ink-soft dark:border-slate-700 dark:text-slate-300">
               <th className="px-5 py-3">Campaign</th>
               <th className="px-5 py-3">Status</th>
               <th className="px-5 py-3">List</th>
@@ -95,12 +95,12 @@ function CampaignTable({ campaigns }: { campaigns: CampaignRow[] }) {
           </thead>
           <tbody>
             {campaigns.map((c) => (
-              <tr key={c.id} className="border-b border-navy/5 hover:bg-cream-panel/40">
+              <tr key={c.id} className="border-b border-navy/5 hover:bg-cream-panel/40 dark:border-slate-700">
                 <td className="px-5 py-3">
-                  <Link href={`/admin/campaigns/${c.id}`} className="font-semibold text-navy hover:underline">
+                  <Link href={`/admin/campaigns/${c.id}`} className="font-semibold text-navy hover:underline dark:text-sky-300">
                     {c.name}
                   </Link>
-                  <div className="text-xs text-ink-soft">{c.subject}</div>
+                  <div className="text-xs text-ink-soft dark:text-slate-300">{c.subject}</div>
                   {c.parentCampaignId && (
                     <Link href={`/admin/campaigns/${c.parentCampaignId}`} className="text-xs text-ink-soft/70 hover:underline">
                       🔁 recurring occurrence
@@ -110,14 +110,14 @@ function CampaignTable({ campaigns }: { campaigns: CampaignRow[] }) {
                 <td className="px-5 py-3">
                   <StatusCell c={c} />
                 </td>
-                <td className="px-5 py-3 text-ink-soft">{c.listName ?? "—"}</td>
-                <td className="px-5 py-3 text-center text-ink-soft">{c.sendCount}</td>
+                <td className="px-5 py-3 text-ink-soft dark:text-slate-300">{c.listName ?? "—"}</td>
+                <td className="px-5 py-3 text-center text-ink-soft dark:text-slate-300">{c.sendCount}</td>
                 <td className="px-5 py-3 text-center">
                   {c.openRate != null ? (
                     <span>
-                      <span className="font-semibold text-green-700">{Math.round(c.openRate * 100)}%</span>
-                      <span className="mx-1 text-ink-soft/40">·</span>
-                      <span className={c.bounceRate && c.bounceRate > 0.05 ? "font-semibold text-red-600" : "text-ink-soft"}>
+                      <span className="font-semibold text-green-700 dark:text-green-400">{Math.round(c.openRate * 100)}%</span>
+                      <span className="mx-1 text-ink-soft/40 dark:text-slate-400">·</span>
+                      <span className={c.bounceRate && c.bounceRate > 0.05 ? "font-semibold text-red-600 dark:text-red-300" : "text-ink-soft dark:text-slate-300"}>
                         {Math.round((c.bounceRate ?? 0) * 100)}%
                       </span>
                     </span>
@@ -125,7 +125,7 @@ function CampaignTable({ campaigns }: { campaigns: CampaignRow[] }) {
                     <span className="text-ink-soft/50">—</span>
                   )}
                 </td>
-                <td className="px-5 py-3 text-ink-soft">
+                <td className="px-5 py-3 text-ink-soft dark:text-slate-300">
                   {c.sentAt
                     ? new Date(c.sentAt).toLocaleDateString()
                     : c.scheduledAt
@@ -176,7 +176,7 @@ const AdminCampaignsPage: NextPageWithLayout<Props> = ({ campaigns, stats }) => 
     <>
       <Head><title>Campaigns — Admin</title></Head>
       <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-extrabold text-navy">Campaigns</h1>
+        <h1 className="text-2xl font-extrabold text-navy dark:text-sky-300">Campaigns</h1>
         <Link href="/admin/campaigns/new"
           className="rounded-xl bg-amber px-4 py-2 text-sm font-bold text-navy-dark no-underline hover:bg-amber-dark">
           + New campaign
@@ -192,9 +192,9 @@ const AdminCampaignsPage: NextPageWithLayout<Props> = ({ campaigns, stats }) => 
             { label: "Avg open rate", value: stats.avgOpenRate != null ? `${Math.round(stats.avgOpenRate * 100)}%` : "—" },
             { label: "Avg bounce rate", value: stats.avgBounceRate != null ? `${Math.round(stats.avgBounceRate * 100)}%` : "—" },
           ].map(({ label, value }) => (
-            <div key={label} className="rounded-2xl border border-navy/8 bg-white p-4">
-              <p className="text-xs font-bold uppercase tracking-widest text-ink-soft">{label}</p>
-              <p className="mt-1 text-2xl font-extrabold text-navy">{value}</p>
+            <div key={label} className="rounded-2xl border border-navy/8 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
+              <p className="text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">{label}</p>
+              <p className="mt-1 text-2xl font-extrabold text-navy dark:text-sky-300">{value}</p>
             </div>
           ))}
           <div className={`rounded-2xl border p-4 ${grouped.attention.length > 0 ? "border-red-200 bg-red-50" : "border-navy/8 bg-white"}`}>
@@ -210,14 +210,14 @@ const AdminCampaignsPage: NextPageWithLayout<Props> = ({ campaigns, stats }) => 
 
       {templates.length > 0 && (
         <div className="mb-6">
-          <h2 className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-soft">
+          <h2 className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-soft dark:text-slate-300">
             Recurring campaigns <span className="font-normal text-ink-soft/60">({templates.length})</span>
           </h2>
-          <div className="rounded-2xl border border-navy/8 bg-white">
+          <div className="rounded-2xl border border-navy/8 bg-white dark:border-slate-700 dark:bg-slate-800">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-navy/8 text-left text-xs font-bold uppercase tracking-widest text-ink-soft">
+                  <tr className="border-b border-navy/8 text-left text-xs font-bold uppercase tracking-widest text-ink-soft dark:border-slate-700 dark:text-slate-300">
                     <th className="px-5 py-3">Campaign</th>
                     <th className="px-5 py-3">Time</th>
                     <th className="px-5 py-3">Source</th>
@@ -227,15 +227,15 @@ const AdminCampaignsPage: NextPageWithLayout<Props> = ({ campaigns, stats }) => 
                 </thead>
                 <tbody>
                   {templates.map((t) => (
-                    <tr key={t.id} className="border-b border-navy/5 hover:bg-cream-panel/40">
+                    <tr key={t.id} className="border-b border-navy/5 hover:bg-cream-panel/40 dark:border-slate-700">
                       <td className="px-5 py-3">
-                        <Link href={`/admin/campaigns/${t.id}`} className="font-semibold text-navy hover:underline">
+                        <Link href={`/admin/campaigns/${t.id}`} className="font-semibold text-navy hover:underline dark:text-sky-300">
                           {t.name}
                         </Link>
                       </td>
-                      <td className="px-5 py-3 text-ink-soft">Daily at {formatUtcTimeOfDayLocal(t.recurrenceTime)}</td>
-                      <td className="px-5 py-3 text-ink-soft">{t.recurrenceSource === "MORNING_BOOST" ? "Today's Morning Boost" : "Static content"}</td>
-                      <td className="px-5 py-3 text-ink-soft">{t.occurrenceCount}</td>
+                      <td className="px-5 py-3 text-ink-soft dark:text-slate-300">Daily at {formatUtcTimeOfDayLocal(t.recurrenceTime)}</td>
+                      <td className="px-5 py-3 text-ink-soft dark:text-slate-300">{t.recurrenceSource === "MORNING_BOOST" ? "Today's Morning Boost" : "Static content"}</td>
+                      <td className="px-5 py-3 text-ink-soft dark:text-slate-300">{t.occurrenceCount}</td>
                       <td className="px-5 py-3 text-right">
                         <button
                           onClick={() => togglePause(t)}
@@ -243,8 +243,8 @@ const AdminCampaignsPage: NextPageWithLayout<Props> = ({ campaigns, stats }) => 
                           className={[
                             "rounded-full px-3 py-1 text-xs font-bold transition-colors disabled:opacity-40",
                             t.recurrenceActive
-                              ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-200"
-                              : "bg-slate-100 text-slate-500 hover:bg-slate-200",
+                              ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-900 dark:text-emerald-300"
+                              : "bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-400 dark:hover:bg-slate-600",
                           ].join(" ")}
                         >
                           {togglingId === t.id ? "…" : t.recurrenceActive ? "Active" : "Paused"}
@@ -260,15 +260,15 @@ const AdminCampaignsPage: NextPageWithLayout<Props> = ({ campaigns, stats }) => 
       )}
 
       {campaigns.length === 0 ? (
-        <div className="rounded-2xl border border-navy/8 bg-white p-12 text-center">
-          <p className="text-sm text-ink-soft">No campaigns yet.</p>
+        <div className="rounded-2xl border border-navy/8 bg-white p-12 text-center dark:border-slate-700 dark:bg-slate-800">
+          <p className="text-sm text-ink-soft dark:text-slate-300">No campaigns yet.</p>
         </div>
       ) : (
         <div className="space-y-6">
           {GROUP_ORDER.map(({ key, label }) =>
             grouped[key].length === 0 ? null : (
               <div key={key}>
-                <h2 className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-soft">
+                <h2 className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-soft dark:text-slate-300">
                   {label} <span className="font-normal text-ink-soft/60">({grouped[key].length})</span>
                 </h2>
                 <CampaignTable campaigns={grouped[key]} />
@@ -280,7 +280,7 @@ const AdminCampaignsPage: NextPageWithLayout<Props> = ({ campaigns, stats }) => 
             <div>
               <button
                 onClick={() => setShowPausedCancelled((v) => !v)}
-                className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-ink-soft hover:text-navy"
+                className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-ink-soft hover:text-navy dark:text-slate-300 dark:hover:text-sky-300"
               >
                 <span className={`transition-transform ${showPausedCancelled ? "rotate-90" : ""}`}>&rsaquo;</span>
                 Paused &amp; cancelled <span className="font-normal text-ink-soft/60">({grouped.paused_cancelled.length})</span>

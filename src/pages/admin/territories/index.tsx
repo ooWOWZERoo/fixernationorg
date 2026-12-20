@@ -35,10 +35,10 @@ interface Props {
 // ── constants ─────────────────────────────────────────────────────────────────
 
 const STATUS_BADGE: Record<string, string> = {
-  ACTIVE: "bg-green-100 text-green-700",
-  RESERVED: "bg-amber/20 text-amber-dark",
-  LOCKED: "bg-red-100 text-red-700",
-  INACTIVE: "bg-slate-100 text-slate-400",
+  ACTIVE: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400",
+  RESERVED: "bg-amber/20 text-amber-dark dark:text-amber",
+  LOCKED: "bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300",
+  INACTIVE: "bg-slate-100 text-slate-500 dark:text-slate-400 dark:bg-slate-700",
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -150,14 +150,14 @@ const TerritoriesPage: NextPageWithLayout<Props> = ({ territories: initial }) =>
       {/* Header */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Territories</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Territories</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             {territories.length} total &middot; {territories.filter((t) => t.status === "ACTIVE").length} active
           </p>
         </div>
         <button
           onClick={() => setShowCreate((v) => !v)}
-          className="rounded-lg bg-navy px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy/90 transition-colors"
+          className="rounded-lg bg-navy px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy/90 transition-colors dark:bg-sky-700 dark:hover:bg-sky-800"
         >
           {showCreate ? "Cancel" : "+ New territory"}
         </button>
@@ -167,29 +167,29 @@ const TerritoriesPage: NextPageWithLayout<Props> = ({ territories: initial }) =>
       {showCreate && (
         <form
           onSubmit={handleCreate}
-          className="mb-6 rounded-xl border border-slate-200 bg-white p-6 space-y-5"
+          className="mb-6 rounded-xl border border-slate-200 bg-white p-6 space-y-5 dark:border-slate-700 dark:bg-slate-800"
         >
-          <h2 className="text-base font-bold text-slate-900">New territory</h2>
+          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">New territory</h2>
 
           {formError && (
-            <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{formError}</div>
+            <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{formError}</div>
           )}
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div className="sm:col-span-2 lg:col-span-3">
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Territory name *</label>
+              <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Territory name *</label>
               <input
                 required
                 value={form.name}
                 onChange={(e) => set("name", e.target.value)}
                 placeholder="e.g. Atlanta Metro — North Fulton County"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Type</label>
-              <select value={form.type} onChange={(e) => set("type", e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy">
+              <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Type</label>
+              <select value={form.type} onChange={(e) => set("type", e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400">
                 <option value="GEOGRAPHIC">Geographic</option>
                 <option value="INDUSTRY">Industry</option>
                 <option value="ORGANIZATION">Organization</option>
@@ -198,8 +198,8 @@ const TerritoriesPage: NextPageWithLayout<Props> = ({ territories: initial }) =>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Scope</label>
-              <select value={form.scope} onChange={(e) => set("scope", e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy">
+              <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Scope</label>
+              <select value={form.scope} onChange={(e) => set("scope", e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400">
                 <option value="COUNTY">County</option>
                 <option value="CITY">City</option>
                 <option value="ZIP">ZIP code</option>
@@ -211,8 +211,8 @@ const TerritoriesPage: NextPageWithLayout<Props> = ({ territories: initial }) =>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Status</label>
-              <select value={form.status} onChange={(e) => set("status", e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy">
+              <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Status</label>
+              <select value={form.status} onChange={(e) => set("status", e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400">
                 <option value="ACTIVE">Active</option>
                 <option value="RESERVED">Reserved</option>
                 <option value="LOCKED">Locked</option>
@@ -235,8 +235,8 @@ const TerritoriesPage: NextPageWithLayout<Props> = ({ territories: initial }) =>
                   />
                 ) : (
                   <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">State</label>
-                    <select value={form.state} onChange={(e) => set("state", e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy">
+                    <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">State</label>
+                    <select value={form.state} onChange={(e) => set("state", e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400">
                       <option value="">— select —</option>
                       {US_STATES.map((s) => <option key={s} value={s}>{s}</option>)}
                     </select>
@@ -245,39 +245,39 @@ const TerritoriesPage: NextPageWithLayout<Props> = ({ territories: initial }) =>
 
                 {form.scope === "CITY" && (
                   <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">City</label>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">City</label>
                     <input
                       value={form.city}
                       onChange={(e) => set("city", e.target.value)}
                       placeholder="e.g. Atlanta"
-                      className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                      className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                     />
                   </div>
                 )}
 
                 {form.scope === "ZIP" && (
                   <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">ZIP code</label>
-                    <input value={form.zip} onChange={(e) => set("zip", e.target.value)} placeholder="e.g. 30301" className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy" />
+                    <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">ZIP code</label>
+                    <input value={form.zip} onChange={(e) => set("zip", e.target.value)} placeholder="e.g. 30301" className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400" />
                   </div>
                 )}
 
                 {form.scope === "REGION" && (
                   <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Region name</label>
-                    <input value={form.region} onChange={(e) => set("region", e.target.value)} placeholder="e.g. Southeast" className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy" />
+                    <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Region name</label>
+                    <input value={form.region} onChange={(e) => set("region", e.target.value)} placeholder="e.g. Southeast" className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400" />
                   </div>
                 )}
               </>
             )}
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Description</label>
+              <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Description</label>
               <input
                 value={form.description}
                 onChange={(e) => set("description", e.target.value)}
                 placeholder="Optional — shown to admin on assignment"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400"
               />
             </div>
 
@@ -287,17 +287,17 @@ const TerritoriesPage: NextPageWithLayout<Props> = ({ territories: initial }) =>
                 id="exclusive"
                 checked={form.isExclusive}
                 onChange={(e) => set("isExclusive", e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 text-navy focus:ring-navy"
+                className="h-4 w-4 rounded border-slate-300 text-navy focus:ring-navy dark:border-slate-600 dark:text-sky-300 dark:focus:ring-sky-400"
               />
-              <label htmlFor="exclusive" className="text-sm text-slate-700">Exclusive territory</label>
+              <label htmlFor="exclusive" className="text-sm text-slate-700 dark:text-slate-200">Exclusive territory</label>
             </div>
           </div>
 
           <div className="flex gap-3 pt-2">
-            <button type="submit" disabled={saving} className="rounded-lg bg-navy px-5 py-2.5 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-40">
+            <button type="submit" disabled={saving} className="rounded-lg bg-navy px-5 py-2.5 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-40 dark:bg-sky-700 dark:hover:bg-sky-800">
               {saving ? "Creating…" : "Create territory"}
             </button>
-            <button type="button" onClick={() => { setShowCreate(false); setForm(BLANK_FORM); setFormError(null); }} className="rounded-lg border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50">
+            <button type="button" onClick={() => { setShowCreate(false); setForm(BLANK_FORM); setFormError(null); }} className="rounded-lg border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700">
               Cancel
             </button>
           </div>
@@ -310,10 +310,10 @@ const TerritoriesPage: NextPageWithLayout<Props> = ({ territories: initial }) =>
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search territories…"
-          className="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy w-52"
+          className="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy w-52 dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400"
         />
 
-        <select value={filterType} onChange={(e) => setFilterType(e.target.value)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy">
+        <select value={filterType} onChange={(e) => setFilterType(e.target.value)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400">
           <option value="ALL">All types</option>
           <option value="GEOGRAPHIC">Geographic</option>
           <option value="INDUSTRY">Industry</option>
@@ -321,7 +321,7 @@ const TerritoriesPage: NextPageWithLayout<Props> = ({ territories: initial }) =>
           <option value="CUSTOM">Custom</option>
         </select>
 
-        <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy">
+        <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400">
           <option value="ALL">All statuses</option>
           <option value="ACTIVE">Active</option>
           <option value="RESERVED">Reserved</option>
@@ -329,55 +329,55 @@ const TerritoriesPage: NextPageWithLayout<Props> = ({ territories: initial }) =>
           <option value="INACTIVE">Inactive</option>
         </select>
 
-        <select value={filterState} onChange={(e) => setFilterState(e.target.value)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy">
+        <select value={filterState} onChange={(e) => setFilterState(e.target.value)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400">
           <option value="">All states</option>
           {US_STATES.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
 
         {visible.length !== territories.length && (
-          <span className="text-sm text-slate-500">{visible.length} shown</span>
+          <span className="text-sm text-slate-500 dark:text-slate-400">{visible.length} shown</span>
         )}
       </div>
 
       {/* Table */}
       {visible.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white py-16 text-center">
-          <p className="text-sm font-semibold text-slate-500">No territories found.</p>
-          <p className="mt-1 text-xs text-slate-400">Create one above to get started.</p>
+        <div className="rounded-xl border border-slate-200 bg-white py-16 text-center dark:border-slate-700 dark:bg-slate-800">
+          <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">No territories found.</p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Create one above to get started.</p>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
           <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="border-b border-slate-100 bg-slate-50">
+            <thead className="border-b border-slate-100 bg-slate-50 dark:border-slate-700 dark:bg-slate-900">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500">Name</th>
-                <th className="hidden px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 md:table-cell">Type / Scope</th>
-                <th className="hidden px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 sm:table-cell">State</th>
-                <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500">Status</th>
-                <th className="hidden px-4 py-3 text-right text-xs font-bold uppercase tracking-wide text-slate-500 sm:table-cell">Ambassadors</th>
+                <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Name</th>
+                <th className="hidden px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 md:table-cell dark:text-slate-400">Type / Scope</th>
+                <th className="hidden px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 sm:table-cell dark:text-slate-400">State</th>
+                <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Status</th>
+                <th className="hidden px-4 py-3 text-right text-xs font-bold uppercase tracking-wide text-slate-500 sm:table-cell dark:text-slate-400">Ambassadors</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
               {visible.map((t) => (
-                <tr key={t.id} className="hover:bg-slate-50 transition-colors">
+                <tr key={t.id} className="hover:bg-slate-50 transition-colors dark:hover:bg-slate-700">
                   <td className="px-4 py-3.5">
-                    <div className="font-semibold text-slate-900">{t.name}</div>
+                    <div className="font-semibold text-slate-900 dark:text-slate-100">{t.name}</div>
                     {t.description && (
-                      <div className="mt-0.5 truncate max-w-xs text-xs text-slate-400">{t.description}</div>
+                      <div className="mt-0.5 truncate max-w-xs text-xs text-slate-500 dark:text-slate-400">{t.description}</div>
                     )}
                     {t.isExclusive && (
-                      <span className="mt-0.5 inline-block text-xs font-semibold text-orange-600">Exclusive</span>
+                      <span className="mt-0.5 inline-block text-xs font-semibold text-orange-600 dark:text-orange-300">Exclusive</span>
                     )}
                   </td>
-                  <td className="hidden px-4 py-3.5 text-slate-600 md:table-cell">
+                  <td className="hidden px-4 py-3.5 text-slate-600 md:table-cell dark:text-slate-300">
                     <div>{TYPE_LABEL[t.type] ?? t.type}</div>
-                    <div className="text-xs text-slate-400">{SCOPE_LABEL[t.scope] ?? t.scope}</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">{SCOPE_LABEL[t.scope] ?? t.scope}</div>
                   </td>
-                  <td className="hidden px-4 py-3.5 text-slate-600 sm:table-cell">
+                  <td className="hidden px-4 py-3.5 text-slate-600 sm:table-cell dark:text-slate-300">
                     {t.state ?? <span className="text-slate-300">—</span>}
-                    {t.county && <div className="text-xs text-slate-400">{t.county}</div>}
-                    {t.city && <div className="text-xs text-slate-400">{t.city}</div>}
+                    {t.county && <div className="text-xs text-slate-500 dark:text-slate-400">{t.county}</div>}
+                    {t.city && <div className="text-xs text-slate-500 dark:text-slate-400">{t.city}</div>}
                   </td>
                   <td className="px-4 py-3.5">
                     <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_BADGE[t.status] ?? "bg-slate-100 text-slate-500"}`}>

@@ -45,7 +45,7 @@ export function toReleaseNotePayload(form: ReleaseNoteFormState) {
 }
 
 const inputClass =
-  "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy";
+  "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400";
 
 interface Props {
   form: ReleaseNoteFormState;
@@ -78,13 +78,13 @@ export function ReleaseNoteForm({
     onChange({ ...form, [key]: value });
 
   return (
-    <form onSubmit={onSubmit} className="space-y-5 rounded-xl border border-slate-200 bg-white p-6">
-      {error && <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
-      {notice && <div className="rounded-lg bg-green-50 px-4 py-3 text-sm text-green-700">{notice}</div>}
+    <form onSubmit={onSubmit} className="space-y-5 rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
+      {error && <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{error}</div>}
+      {notice && <div className="rounded-lg bg-green-50 px-4 py-3 text-sm text-green-700 dark:bg-green-950 dark:text-green-400">{notice}</div>}
 
       <fieldset disabled={disabled} className="space-y-5">
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-slate-700" htmlFor="rn-title">Title</label>
+          <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200" htmlFor="rn-title">Title</label>
           <input
             id="rn-title"
             type="text"
@@ -97,7 +97,7 @@ export function ReleaseNoteForm({
         </div>
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-slate-700" htmlFor="rn-slug">Slug</label>
+          <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200" htmlFor="rn-slug">Slug</label>
           <input
             id="rn-slug"
             type="text"
@@ -109,7 +109,7 @@ export function ReleaseNoteForm({
             maxLength={120}
             className={`${inputClass} font-mono ${slugLocked ? "bg-slate-50 text-slate-500" : ""}`}
           />
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             {slugLocked
               ? "This note has been published, so its web address is fixed."
               : "Lowercase letters, numbers, and hyphens. The note will live at /release-notes/your-slug."}
@@ -117,7 +117,7 @@ export function ReleaseNoteForm({
         </div>
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-slate-700" htmlFor="rn-audience">Audience</label>
+          <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200" htmlFor="rn-audience">Audience</label>
           <select
             id="rn-audience"
             value={form.audience}
@@ -133,7 +133,7 @@ export function ReleaseNoteForm({
         </div>
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-slate-700" htmlFor="rn-summary">Overview</label>
+          <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200" htmlFor="rn-summary">Overview</label>
           <textarea
             id="rn-summary"
             value={form.summary}
@@ -145,15 +145,15 @@ export function ReleaseNoteForm({
           />
         </div>
 
-        <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
+        <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:bg-slate-900 dark:text-slate-400">
           Plain text. Start a line with &quot;- &quot; to make it a bullet, and leave a blank line between paragraphs.
           Empty sections are left off the page.
         </p>
 
         {RELEASE_NOTE_SECTIONS.map((section) => (
           <div key={section.key}>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700" htmlFor={`rn-${section.key}`}>
-              {section.label} <span className="font-normal text-slate-400">(optional)</span>
+            <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200" htmlFor={`rn-${section.key}`}>
+              {section.label} <span className="font-normal text-slate-500 dark:text-slate-400">(optional)</span>
             </label>
             <textarea
               id={`rn-${section.key}`}
@@ -167,8 +167,8 @@ export function ReleaseNoteForm({
         ))}
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-slate-700" htmlFor="rn-video">
-            How-to video <span className="font-normal text-slate-400">(optional)</span>
+          <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200" htmlFor="rn-video">
+            How-to video <span className="font-normal text-slate-500 dark:text-slate-400">(optional)</span>
           </label>
           <select
             id="rn-video"
@@ -183,14 +183,14 @@ export function ReleaseNoteForm({
               </option>
             ))}
           </select>
-          <p className="mt-1 text-xs text-slate-400">Shown as a link on the note.</p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Shown as a link on the note.</p>
         </div>
       </fieldset>
 
-      <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
+      <div className="flex justify-end gap-3 border-t border-slate-100 pt-4 dark:border-slate-700">
         <Link
           href="/admin/release-notes"
-          className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 no-underline hover:bg-slate-50"
+          className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 no-underline hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
         >
           Cancel
         </Link>
@@ -198,7 +198,7 @@ export function ReleaseNoteForm({
           <button
             type="submit"
             disabled={saving}
-            className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-navy-dark disabled:opacity-50"
+            className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-navy-dark disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800"
           >
             {saving ? savingLabel : submitLabel}
           </button>

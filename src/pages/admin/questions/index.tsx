@@ -25,10 +25,10 @@ interface Props {
 const STATUS_OPTIONS = ["NEW", "IN_REVIEW", "RESPONDED", "CLOSED"] as const;
 
 const STATUS_BADGE: Record<string, string> = {
-  NEW: "bg-amber/20 text-amber-dark",
-  IN_REVIEW: "bg-blue-100 text-blue-700",
-  RESPONDED: "bg-green-100 text-green-700",
-  CLOSED: "bg-slate-100 text-slate-500",
+  NEW: "bg-amber/20 text-amber-dark dark:text-amber",
+  IN_REVIEW: "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300",
+  RESPONDED: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400",
+  CLOSED: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -97,42 +97,42 @@ const AdminQuestionsPage: NextPageWithLayout<Props> = ({ questions: initial }) =
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-900">Ask The Fixer</h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Ask The Fixer</h1>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           {questions.length} submission{questions.length !== 1 ? "s" : ""}.
         </p>
       </div>
 
       {questions.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-12 text-center">
-          <p className="text-sm font-medium text-slate-500">No submissions yet.</p>
-          <p className="mt-1 text-sm text-slate-400">Member questions submitted via Ask The Fixer will appear here.</p>
+        <div className="rounded-xl border border-slate-200 bg-white p-12 text-center dark:border-slate-700 dark:bg-slate-800">
+          <p className="text-sm font-medium text-slate-500 dark:text-slate-400">No submissions yet.</p>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Member questions submitted via Ask The Fixer will appear here.</p>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
           <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200">
-            <thead className="bg-slate-50">
+          <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
+            <thead className="bg-slate-50 dark:bg-slate-900">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Name</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Email</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Subject</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Status</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Submitted</th>
-                <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">Actions</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Name</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Email</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Subject</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Status</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Submitted</th>
+                <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
               {questions.map((q) => (
                 <Fragment key={q.id}>
-                  <tr className="hover:bg-slate-50">
-                    <td className="px-4 py-3 text-sm font-medium text-slate-900">{q.name}</td>
-                    <td className="px-4 py-3 text-sm text-slate-600">{q.email}</td>
-                    <td className="px-4 py-3 text-sm text-slate-600">
+                  <tr className="hover:bg-slate-50 dark:hover:bg-slate-700">
+                    <td className="px-4 py-3 text-sm font-medium text-slate-900 dark:text-slate-100">{q.name}</td>
+                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-300">{q.email}</td>
+                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-300">
                       {q.subject ? (
                         q.subject.length > 50 ? q.subject.slice(0, 50) + "…" : q.subject
                       ) : (
-                        <span className="text-slate-400">—</span>
+                        <span className="text-slate-500 dark:text-slate-400">—</span>
                       )}
                     </td>
                     <td className="px-4 py-3">
@@ -140,14 +140,14 @@ const AdminQuestionsPage: NextPageWithLayout<Props> = ({ questions: initial }) =
                         {STATUS_LABEL[q.status] ?? q.status}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-500">
+                    <td className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
                       {new Date(q.createdAt).toLocaleDateString()}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-3">
                         <button
                           onClick={() => setExpanded(expanded === q.id ? null : q.id)}
-                          className="text-xs font-medium text-navy hover:text-navy-dark"
+                          className="text-xs font-medium text-navy hover:text-navy-dark dark:text-sky-300 dark:hover:text-sky-200"
                         >
                           {expanded === q.id ? "Hide" : "View"}
                         </button>
@@ -155,7 +155,7 @@ const AdminQuestionsPage: NextPageWithLayout<Props> = ({ questions: initial }) =
                           value={q.status}
                           disabled={saving === q.id}
                           onChange={(e) => updateStatus(q.id, e.target.value)}
-                          className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 focus:border-navy focus:outline-none disabled:opacity-50"
+                          className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 focus:border-navy focus:outline-none disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-sky-400"
                         >
                           {STATUS_OPTIONS.map((s) => (
                             <option key={s} value={s}>{STATUS_LABEL[s]}</option>
@@ -166,21 +166,21 @@ const AdminQuestionsPage: NextPageWithLayout<Props> = ({ questions: initial }) =
                   </tr>
 
                   {expanded === q.id && (
-                    <tr className="bg-slate-50">
+                    <tr className="bg-slate-50 dark:bg-slate-900">
                       <td colSpan={6} className="px-6 py-5">
                         {/* Original question */}
                         <div className="mb-5">
-                          <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">Question</p>
-                          <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{q.body}</p>
+                          <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Question</p>
+                          <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700 dark:text-slate-200">{q.body}</p>
                         </div>
 
                         {/* Previous reply (if any) */}
                         {q.reply && (
-                          <div className="mb-5 rounded-lg border border-green-200 bg-green-50 p-4">
-                            <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-green-600">Reply sent</p>
-                            <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{q.reply}</p>
+                          <div className="mb-5 rounded-lg border border-green-200 bg-green-50 p-4 dark:border-green-900 dark:bg-green-950">
+                            <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-green-600 dark:text-green-400">Reply sent</p>
+                            <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700 dark:text-slate-200">{q.reply}</p>
                             {q.respondedAt && (
-                              <p className="mt-2 text-xs text-slate-400">
+                              <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
                                 Sent {new Date(q.respondedAt).toLocaleString()}
                               </p>
                             )}
@@ -189,7 +189,7 @@ const AdminQuestionsPage: NextPageWithLayout<Props> = ({ questions: initial }) =
 
                         {/* Reply form */}
                         <div>
-                          <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">
+                          <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                             {q.reply ? "Send a follow-up" : "Reply"} — email will go to {q.email}
                           </p>
                           <textarea
@@ -197,18 +197,18 @@ const AdminQuestionsPage: NextPageWithLayout<Props> = ({ questions: initial }) =
                             value={replyText[q.id] ?? ""}
                             onChange={(e) => setReplyText((prev) => ({ ...prev, [q.id]: e.target.value }))}
                             placeholder="Type your reply here..."
-                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                           />
                           <div className="mt-2 flex items-center gap-3">
                             <button
                               onClick={() => sendReply(q)}
                               disabled={sendingReply === q.id || !replyText[q.id]?.trim()}
-                              className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-navy-dark disabled:opacity-40"
+                              className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-navy-dark disabled:opacity-40 dark:bg-sky-700 dark:hover:bg-sky-800"
                             >
                               {sendingReply === q.id ? "Sending…" : "Send Reply"}
                             </button>
                             {replySuccess === q.id && (
-                              <span className="text-sm font-medium text-green-600">Reply sent.</span>
+                              <span className="text-sm font-medium text-green-600 dark:text-green-400">Reply sent.</span>
                             )}
                           </div>
                         </div>

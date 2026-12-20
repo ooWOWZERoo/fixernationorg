@@ -251,32 +251,32 @@ const AdminSettingsPage: NextPageWithLayout<Props> = ({
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-900">Site Settings</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Runtime configuration flags stored in the database — change behavior without a code deploy. Examples: <code className="rounded bg-slate-100 px-1 text-xs">maintenance.mode</code>, <code className="rounded bg-slate-100 px-1 text-xs">banner.message</code>.
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Site Settings</h1>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          Runtime configuration flags stored in the database — change behavior without a code deploy. Examples: <code className="rounded bg-slate-100 px-1 text-xs dark:bg-slate-700">maintenance.mode</code>, <code className="rounded bg-slate-100 px-1 text-xs dark:bg-slate-700">banner.message</code>.
         </p>
       </div>
 
       {/* Branding */}
-      <div className="mb-8 rounded-xl border border-slate-200 bg-white p-5">
-        <h2 className="mb-4 text-sm font-semibold text-slate-700">Branding</h2>
+      <div className="mb-8 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
+        <h2 className="mb-4 text-sm font-semibold text-slate-700 dark:text-slate-200">Branding</h2>
         <div className="flex items-start gap-6">
-          <div className="flex h-16 w-32 shrink-0 items-center justify-center rounded-lg border-2 border-dashed border-slate-200 bg-slate-50">
+          <div className="flex h-16 w-32 shrink-0 items-center justify-center rounded-lg border-2 border-dashed border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900">
             {logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={logoUrl} alt="Site logo" className="max-h-12 max-w-[112px] object-contain" />
             ) : (
-              <span className="text-xs text-slate-400">No logo</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400">No logo</span>
             )}
           </div>
           <div className="flex-1">
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-slate-600 dark:text-slate-300">
               Site logo shown in the website header and admin sidebar.
             </p>
-            <p className="mt-0.5 text-xs text-slate-400">Accepts JPEG, PNG, WebP, or SVG. Max 2 MB.</p>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Accepts JPEG, PNG, WebP, or SVG. Max 2 MB.</p>
             {adminRole === "SUPER_ADMIN" ? (
               <div className="mt-3 flex items-center gap-3">
-                <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50">
+                <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
                   Choose file
                   <input
                     type="file"
@@ -292,25 +292,25 @@ const AdminSettingsPage: NextPageWithLayout<Props> = ({
                   <button
                     onClick={handleLogoRemove}
                     disabled={logoSaving}
-                    className="text-xs font-semibold text-red-500 hover:text-red-700 disabled:opacity-50"
+                    className="text-xs font-semibold text-red-500 hover:text-red-700 disabled:opacity-50 dark:text-red-300 dark:hover:text-red-300"
                   >
                     Remove
                   </button>
                 )}
-                {logoSaving && <span className="text-xs text-slate-400">Uploading…</span>}
-                {logoError && <span className="text-xs text-red-500">{logoError}</span>}
+                {logoSaving && <span className="text-xs text-slate-500 dark:text-slate-400">Uploading…</span>}
+                {logoError && <span className="text-xs text-red-500 dark:text-red-300">{logoError}</span>}
               </div>
             ) : (
-              <p className="mt-2 text-xs text-slate-400">Logo upload requires SUPER_ADMIN role.</p>
+              <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Logo upload requires SUPER_ADMIN role.</p>
             )}
           </div>
         </div>
       </div>
 
       {/* Application agreement content */}
-      <div className="mb-8 rounded-xl border border-slate-200 bg-white p-5">
-        <h2 className="mb-1 text-sm font-semibold text-slate-700">Application Agreement Content</h2>
-        <p className="mb-4 text-xs text-slate-400">
+      <div className="mb-8 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
+        <h2 className="mb-1 text-sm font-semibold text-slate-700 dark:text-slate-200">Application Agreement Content</h2>
+        <p className="mb-4 text-xs text-slate-500 dark:text-slate-400">
           Shown to applicants on the affiliate, ambassador, and provider apply forms as a &quot;Read full text&quot; disclosure next to the matching agreement checkbox. Leave a field blank to hide its disclosure until filled in.
         </p>
         <div className="space-y-5">
@@ -318,18 +318,18 @@ const AdminSettingsPage: NextPageWithLayout<Props> = ({
             const fb = agreementFeedback?.key === key ? agreementFeedback : null;
             return (
               <div key={key}>
-                <label className="mb-1.5 block text-xs font-medium text-slate-500">{label}</label>
+                <label className="mb-1.5 block text-xs font-medium text-slate-500 dark:text-slate-400">{label}</label>
                 <textarea
                   value={agreementValues[key] ?? ""}
                   onChange={(e) => setAgreementValues((prev) => ({ ...prev, [key]: e.target.value }))}
                   rows={4}
-                  className="w-full resize-none rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                  className="w-full resize-none rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                 />
                 <div className="mt-2 flex items-center gap-3">
                   <button
                     onClick={() => saveAgreementText(key)}
                     disabled={agreementSaving === key}
-                    className="rounded-lg bg-navy px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-navy-dark disabled:opacity-50"
+                    className="rounded-lg bg-navy px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-navy-dark disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800"
                   >
                     {agreementSaving === key ? "Saving…" : "Save"}
                   </button>
@@ -342,11 +342,11 @@ const AdminSettingsPage: NextPageWithLayout<Props> = ({
       </div>
 
       {/* Add new */}
-      <div className="mb-8 rounded-xl border border-slate-200 bg-white p-5">
-        <h2 className="mb-4 text-sm font-semibold text-slate-700">Add Setting</h2>
+      <div className="mb-8 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
+        <h2 className="mb-4 text-sm font-semibold text-slate-700 dark:text-slate-200">Add Setting</h2>
         <form onSubmit={addSetting} className="flex flex-wrap items-end gap-3">
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-500">
+            <label className="mb-1.5 block text-xs font-medium text-slate-500 dark:text-slate-400">
               Key
             </label>
             <input
@@ -354,11 +354,11 @@ const AdminSettingsPage: NextPageWithLayout<Props> = ({
               value={newKey}
               onChange={(e) => setNewKey(e.target.value)}
               placeholder="site.maintenance"
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy w-48"
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy w-48 dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-500">
+            <label className="mb-1.5 block text-xs font-medium text-slate-500 dark:text-slate-400">
               Value
             </label>
             <input
@@ -366,30 +366,30 @@ const AdminSettingsPage: NextPageWithLayout<Props> = ({
               value={newValue}
               onChange={(e) => setNewValue(e.target.value)}
               placeholder="false"
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy w-48"
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy w-48 dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
             />
           </div>
           <button
             type="submit"
             disabled={addSaving}
-            className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-navy-dark disabled:opacity-50"
+            className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-navy-dark disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800"
           >
             {addSaving ? "Adding…" : "Add"}
           </button>
           {addError && (
-            <p className="w-full text-xs text-red-500">{addError}</p>
+            <p className="w-full text-xs text-red-500 dark:text-red-300">{addError}</p>
           )}
         </form>
       </div>
 
       {/* Maintenance tasks */}
-      <div className="mb-8 rounded-xl border border-slate-200 bg-white p-5">
-        <h2 className="mb-1 text-sm font-semibold text-slate-700">Maintenance</h2>
-        <p className="mb-4 text-xs text-slate-400">One-off data migrations. All operations are safe to run more than once.</p>
+      <div className="mb-8 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
+        <h2 className="mb-1 text-sm font-semibold text-slate-700 dark:text-slate-200">Maintenance</h2>
+        <p className="mb-4 text-xs text-slate-500 dark:text-slate-400">One-off data migrations. All operations are safe to run more than once.</p>
         <div className="flex flex-wrap items-center gap-4">
           <div>
-            <p className="text-sm font-medium text-slate-700">Morning Boost consent backfill</p>
-            <p className="text-xs text-slate-400">Creates a Contact + MORNING_BOOST consent row for every verified user that doesn&apos;t have one yet.</p>
+            <p className="text-sm font-medium text-slate-700 dark:text-slate-200">Morning Boost consent backfill</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Creates a Contact + MORNING_BOOST consent row for every verified user that doesn&apos;t have one yet.</p>
           </div>
           <button
             onClick={runBackfill}
@@ -400,10 +400,10 @@ const AdminSettingsPage: NextPageWithLayout<Props> = ({
           </button>
         </div>
         {backfillError && (
-          <p className="mt-3 text-xs text-red-500">{backfillError}</p>
+          <p className="mt-3 text-xs text-red-500 dark:text-red-300">{backfillError}</p>
         )}
         {backfillResult && (
-          <div className="mt-3 rounded-lg bg-green-50 border border-green-200 px-4 py-3 text-xs text-green-800 space-y-0.5">
+          <div className="mt-3 rounded-lg bg-green-50 border border-green-200 px-4 py-3 text-xs text-green-800 space-y-0.5 dark:bg-green-950 dark:border-green-900 dark:text-green-200">
             <p>Users processed: {backfillResult.usersProcessed}</p>
             <p>Contacts created: {backfillResult.contactsCreated}</p>
             <p>Contacts linked: {backfillResult.contactsLinked}</p>
@@ -415,30 +415,30 @@ const AdminSettingsPage: NextPageWithLayout<Props> = ({
 
       {/* Settings table */}
       {settings.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-10 text-center">
-          <p className="text-sm text-slate-400">No settings yet. Add one above.</p>
+        <div className="rounded-xl border border-slate-200 bg-white p-10 text-center dark:border-slate-700 dark:bg-slate-800">
+          <p className="text-sm text-slate-500 dark:text-slate-400">No settings yet. Add one above.</p>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
           <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200">
-            <thead className="bg-slate-50">
+          <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
+            <thead className="bg-slate-50 dark:bg-slate-900">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                   Key
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                   Value
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                   Updated
                 </th>
-                <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                   Actions
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
               {settings.map((s) => {
                 const isDirty =
                   s.key in editing
@@ -450,9 +450,9 @@ const AdminSettingsPage: NextPageWithLayout<Props> = ({
                   feedback?.key === s.key ? feedback : null;
 
                 return (
-                  <tr key={s.key} className="hover:bg-slate-50">
+                  <tr key={s.key} className="hover:bg-slate-50 dark:hover:bg-slate-700">
                     <td className="px-4 py-3">
-                      <code className="text-xs font-mono text-slate-700">
+                      <code className="text-xs font-mono text-slate-700 dark:text-slate-200">
                         {s.key}
                       </code>
                     </td>
@@ -466,10 +466,10 @@ const AdminSettingsPage: NextPageWithLayout<Props> = ({
                             [s.key]: e.target.value,
                           }))
                         }
-                        className="w-full min-w-[200px] rounded-md border border-slate-300 px-2.5 py-1.5 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                        className="w-full min-w-[200px] rounded-md border border-slate-300 px-2.5 py-1.5 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                       />
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-400">
+                    <td className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
                       {new Date(s.updatedAt).toLocaleDateString()}
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -484,14 +484,14 @@ const AdminSettingsPage: NextPageWithLayout<Props> = ({
                         <button
                           onClick={() => saveSetting(s.key)}
                           disabled={saving === s.key || !isDirty}
-                          className="rounded-md bg-navy px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-navy-dark disabled:opacity-40"
+                          className="rounded-md bg-navy px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-navy-dark disabled:opacity-40 dark:bg-sky-700 dark:hover:bg-sky-800"
                         >
                           {saving === s.key ? "Saving…" : "Save"}
                         </button>
                         <button
                           onClick={() => deleteSetting(s.key)}
                           disabled={deleting === s.key}
-                          className="rounded-md border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-500 transition-colors hover:bg-red-50 disabled:opacity-40"
+                          className="rounded-md border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-500 transition-colors hover:bg-red-50 disabled:opacity-40 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950"
                         >
                           Delete
                         </button>

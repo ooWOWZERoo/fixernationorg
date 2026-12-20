@@ -45,11 +45,11 @@ type BookOrderDb = {
 };
 
 const STATUS_COLOR: Record<string, string> = {
-  PENDING: "bg-slate-100 text-slate-600",
-  PAID: "bg-emerald-100 text-emerald-800",
-  SHIPPED: "bg-sky-100 text-sky-800",
-  DELIVERED: "bg-emerald-100 text-emerald-800",
-  CANCELED: "bg-red-100 text-red-800",
+  PENDING: "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300",
+  PAID: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-300",
+  SHIPPED: "bg-sky-100 text-sky-800 dark:bg-sky-900 dark:text-sky-300",
+  DELIVERED: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-300",
+  CANCELED: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
 };
 
 const AdminBookOrdersPage: NextPageWithLayout<Props> = ({ orders: initialOrders }) => {
@@ -79,35 +79,35 @@ const AdminBookOrdersPage: NextPageWithLayout<Props> = ({ orders: initialOrders 
     <div>
       <div className="mb-6 flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-navy">Book orders</h1>
-          <p className="mt-1 text-sm text-ink-soft">{orders.length} orders</p>
+          <h1 className="text-2xl font-extrabold text-navy dark:text-sky-300">Book orders</h1>
+          <p className="mt-1 text-sm text-ink-soft dark:text-slate-300">{orders.length} orders</p>
         </div>
         <Link
           href="/admin/book-orders/grant"
-          className="whitespace-nowrap text-sm font-semibold text-navy hover:underline"
+          className="whitespace-nowrap text-sm font-semibold text-navy hover:underline dark:text-sky-300"
         >
           Grant a test order →
         </Link>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-navy/8 bg-white">
+      <div className="overflow-hidden rounded-2xl border border-navy/8 bg-white dark:border-slate-700 dark:bg-slate-800">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-navy/8">
-                <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-ink-soft">Book</th>
-                <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-ink-soft">Buyer</th>
-                <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-ink-soft">Status</th>
-                <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-ink-soft">Amount</th>
-                <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-ink-soft">Shipping</th>
-                <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-ink-soft">Created</th>
+              <tr className="border-b border-navy/8 dark:border-slate-700">
+                <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-ink-soft dark:text-slate-300">Book</th>
+                <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-ink-soft dark:text-slate-300">Buyer</th>
+                <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-ink-soft dark:text-slate-300">Status</th>
+                <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-ink-soft dark:text-slate-300">Amount</th>
+                <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-ink-soft dark:text-slate-300">Shipping</th>
+                <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-ink-soft dark:text-slate-300">Created</th>
                 <th className="px-4 py-3" />
               </tr>
             </thead>
             <tbody>
               {orders.map((o) => (
-                <tr key={o.id} className="border-b border-navy/5 last:border-0 hover:bg-cream-panel/50">
-                  <td className="px-4 py-3 font-semibold text-navy">
+                <tr key={o.id} className="border-b border-navy/5 last:border-0 hover:bg-cream-panel/50 dark:border-slate-700 dark:hover:bg-slate-700/50">
+                  <td className="px-4 py-3 font-semibold text-navy dark:text-sky-300">
                     {o.bookName}
                     {o.source === "ADMIN_GRANT" && (
                       <span className="ml-2 inline-flex items-center rounded-full bg-amber/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
@@ -115,20 +115,20 @@ const AdminBookOrdersPage: NextPageWithLayout<Props> = ({ orders: initialOrders 
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-ink">
+                  <td className="px-4 py-3 text-ink dark:text-slate-100">
                     {o.buyerName ?? "—"}
-                    <div className="text-xs text-ink-soft">{o.buyerEmail}</div>
+                    <div className="text-xs text-ink-soft dark:text-slate-300">{o.buyerEmail}</div>
                   </td>
                   <td className="px-4 py-3">
                     <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold ${STATUS_COLOR[o.status] ?? "bg-slate-100 text-slate-600"}`}>
                       {o.status}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-ink-soft">
+                  <td className="px-4 py-3 text-ink-soft dark:text-slate-300">
                     {o.amountPaid !== null ? `$${(o.amountPaid / 100).toFixed(2)}` : "—"}
                   </td>
-                  <td className="px-4 py-3 text-ink-soft">{o.shippingAddress ?? "—"}</td>
-                  <td className="px-4 py-3 text-ink-soft">
+                  <td className="px-4 py-3 text-ink-soft dark:text-slate-300">{o.shippingAddress ?? "—"}</td>
+                  <td className="px-4 py-3 text-ink-soft dark:text-slate-300">
                     {new Date(o.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                   </td>
                   <td className="px-4 py-3 text-right">
@@ -136,7 +136,7 @@ const AdminBookOrdersPage: NextPageWithLayout<Props> = ({ orders: initialOrders 
                       <button
                         onClick={() => markShipped(o.id)}
                         disabled={updatingId === o.id}
-                        className="rounded-lg border border-navy/15 px-3 py-1.5 text-xs font-bold text-navy hover:bg-navy hover:text-white disabled:opacity-50"
+                        className="rounded-lg border border-navy/15 px-3 py-1.5 text-xs font-bold text-navy hover:bg-navy hover:text-white disabled:opacity-50 dark:border-slate-700 dark:text-sky-300"
                       >
                         {updatingId === o.id ? "Updating…" : "Mark shipped"}
                       </button>
@@ -146,7 +146,7 @@ const AdminBookOrdersPage: NextPageWithLayout<Props> = ({ orders: initialOrders 
               ))}
               {orders.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-sm text-ink-soft">
+                  <td colSpan={7} className="px-4 py-8 text-center text-sm text-ink-soft dark:text-slate-300">
                     No book orders yet.
                   </td>
                 </tr>

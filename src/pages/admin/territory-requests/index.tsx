@@ -50,9 +50,9 @@ interface Props {
 }
 
 const STATUS_BADGE: Record<string, string> = {
-  PENDING: "bg-amber/20 text-amber-dark",
-  APPROVED: "bg-green-100 text-green-700",
-  REJECTED: "bg-red-100 text-red-700",
+  PENDING: "bg-amber/20 text-amber-dark dark:text-amber",
+  APPROVED: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400",
+  REJECTED: "bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300",
 };
 
 const STATUS_FILTERS = ["PENDING", "APPROVED", "REJECTED", "ALL"] as const;
@@ -113,8 +113,8 @@ const TerritoryRequestsPage: NextPageWithLayout<Props> = ({ requests, pendingCou
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-900">Territory requests</h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Territory requests</h1>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           {pendingCount === 0
             ? "Nothing waiting on you right now."
             : `${pendingCount} request${pendingCount === 1 ? "" : "s"} waiting on a decision.`}
@@ -129,8 +129,8 @@ const TerritoryRequestsPage: NextPageWithLayout<Props> = ({ requests, pendingCou
             onClick={() => router.push(s === "PENDING" ? "/admin/territory-requests" : `/admin/territory-requests?status=${s}`)}
             className={`rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors ${
               activeFilter === s
-                ? "bg-navy text-white"
-                : "border border-slate-200 text-slate-600 hover:bg-slate-50"
+                ? "bg-navy text-white dark:bg-sky-700"
+                : "border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
             }`}
           >
             {FILTER_LABEL[s]}
@@ -138,13 +138,13 @@ const TerritoryRequestsPage: NextPageWithLayout<Props> = ({ requests, pendingCou
         ))}
       </div>
 
-      {error && <div className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
-      {done && <div className="mb-4 rounded-lg bg-green-50 px-4 py-3 text-sm text-green-800">{done}</div>}
+      {error && <div className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{error}</div>}
+      {done && <div className="mb-4 rounded-lg bg-green-50 px-4 py-3 text-sm text-green-800 dark:bg-green-950 dark:text-green-200">{done}</div>}
 
       {requests.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white py-16 text-center">
-          <p className="text-sm font-semibold text-slate-500">No territory requests here.</p>
-          <p className="mt-1 text-xs text-slate-400">
+        <div className="rounded-xl border border-slate-200 bg-white py-16 text-center dark:border-slate-700 dark:bg-slate-800">
+          <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">No territory requests here.</p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             Ambassadors, providers and affiliates submit these from their account page.
           </p>
         </div>
@@ -154,23 +154,23 @@ const TerritoryRequestsPage: NextPageWithLayout<Props> = ({ requests, pendingCou
             const reserved = r.matchedTerritoryStatus === "RESERVED";
             const locked = r.matchedTerritoryStatus === "LOCKED";
             return (
-              <div key={r.id} className="rounded-xl border border-slate-200 bg-white p-6">
+              <div key={r.id} className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="text-base font-bold text-slate-900">
+                    <p className="text-base font-bold text-slate-900 dark:text-slate-100">
                       {r.requesterName ?? r.requesterEmail}
                     </p>
-                    <p className="text-xs text-slate-400">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
                       {r.requesterEmail} &middot; {r.requesterRole} &middot; asked {formatDate(r.createdAt)}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
+                    <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
                       {TERRITORY_REQUEST_TYPE_LABEL[r.requestType]}
                     </span>
                     <span
                       className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                        STATUS_BADGE[r.status] ?? "bg-slate-100 text-slate-500"
+                        STATUS_BADGE[r.status] ?? "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400"
                       }`}
                     >
                       {r.status}
@@ -180,16 +180,16 @@ const TerritoryRequestsPage: NextPageWithLayout<Props> = ({ requests, pendingCou
 
                 <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
                   <div>
-                    <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Asking for</p>
-                    <p className="mt-1 text-sm font-semibold text-slate-900">
+                    <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Asking for</p>
+                    <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">
                       {r.requestedCounty}, {r.requestedState}
                     </p>
                     {r.matchedTerritoryStatus === null ? (
-                      <p className="mt-1 text-xs text-slate-400">
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                         No territory exists for this county yet, so approving creates one.
                       </p>
                     ) : (
-                      <p className="mt-1 text-xs text-slate-400">
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                         Matches an existing territory ({r.matchedTerritoryStatus.toLowerCase()}
                         {r.matchedTerritoryExclusive ? ", exclusive" : ""}).
                       </p>
@@ -197,21 +197,21 @@ const TerritoryRequestsPage: NextPageWithLayout<Props> = ({ requests, pendingCou
                   </div>
 
                   <div>
-                    <p className="text-xs font-bold uppercase tracking-wide text-slate-400">
+                    <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                       Holds today
                     </p>
                     {r.currentAssignments.length === 0 ? (
-                      <p className="mt-1 text-sm text-slate-400">Nothing assigned yet.</p>
+                      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Nothing assigned yet.</p>
                     ) : (
                       <ul className="mt-1 space-y-1">
                         {r.currentAssignments.map((a) => (
-                          <li key={a.id} className="text-sm text-slate-700">
+                          <li key={a.id} className="text-sm text-slate-700 dark:text-slate-200">
                             {a.territoryName}
                             {a.isExclusive && (
-                              <span className="ml-1.5 text-xs font-semibold text-orange-600">Exclusive</span>
+                              <span className="ml-1.5 text-xs font-semibold text-orange-600 dark:text-orange-300">Exclusive</span>
                             )}
                             {a.isTheOneBeingChanged && (
-                              <span className="ml-1.5 text-xs font-semibold text-navy">
+                              <span className="ml-1.5 text-xs font-semibold text-navy dark:text-sky-300">
                                 (being replaced by this request)
                               </span>
                             )}
@@ -224,7 +224,7 @@ const TerritoryRequestsPage: NextPageWithLayout<Props> = ({ requests, pendingCou
 
                 {reserved && (
                   <div className="mt-5 rounded-lg border border-amber-dark/30 bg-amber/10 px-4 py-3">
-                    <p className="text-sm font-semibold text-amber-dark">Reserved — requires override</p>
+                    <p className="text-sm font-semibold text-amber-dark dark:text-amber">Reserved — requires override</p>
                     <p className="mt-0.5 text-xs text-amber-dark/80">
                       Someone set this territory aside on purpose. Approving assigns it anyway, so check why
                       it was reserved before you do.
@@ -233,9 +233,9 @@ const TerritoryRequestsPage: NextPageWithLayout<Props> = ({ requests, pendingCou
                 )}
 
                 {locked && (
-                  <div className="mt-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3">
-                    <p className="text-sm font-semibold text-red-700">Locked — approval will fail</p>
-                    <p className="mt-0.5 text-xs text-red-600">
+                  <div className="mt-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 dark:border-red-900 dark:bg-red-950">
+                    <p className="text-sm font-semibold text-red-700 dark:text-red-300">Locked — approval will fail</p>
+                    <p className="mt-0.5 text-xs text-red-600 dark:text-red-300">
                       Locked territories can't take an assignment. Unlock it on the Territories page first, or
                       reject this request.
                     </p>
@@ -243,10 +243,10 @@ const TerritoryRequestsPage: NextPageWithLayout<Props> = ({ requests, pendingCou
                 )}
 
                 {r.status === "PENDING" ? (
-                  <div className="mt-5 border-t border-slate-100 pt-5">
+                  <div className="mt-5 border-t border-slate-100 pt-5 dark:border-slate-700">
                     <label
                       htmlFor={`notes-${r.id}`}
-                      className="block text-xs font-semibold text-slate-600 mb-1"
+                      className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300"
                     >
                       Note to the requester (included in the decision email)
                     </label>
@@ -256,14 +256,14 @@ const TerritoryRequestsPage: NextPageWithLayout<Props> = ({ requests, pendingCou
                       value={notes[r.id] ?? ""}
                       onChange={(e) => setNotes((n) => ({ ...n, [r.id]: e.target.value }))}
                       placeholder="Optional for an approval, worth writing for a rejection."
-                      className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                      className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                     />
                     <div className="mt-3 flex gap-3">
                       <button
                         type="button"
                         disabled={busyId === r.id}
                         onClick={() => review(r.id, "approve")}
-                        className="rounded-lg bg-navy px-5 py-2.5 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-40"
+                        className="rounded-lg bg-navy px-5 py-2.5 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-40 dark:bg-sky-700 dark:hover:bg-sky-800"
                       >
                         {busyId === r.id ? "Working…" : "Approve"}
                       </button>
@@ -271,17 +271,17 @@ const TerritoryRequestsPage: NextPageWithLayout<Props> = ({ requests, pendingCou
                         type="button"
                         disabled={busyId === r.id}
                         onClick={() => review(r.id, "reject")}
-                        className="rounded-lg border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+                        className="rounded-lg border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
                       >
                         Reject
                       </button>
                     </div>
                   </div>
                 ) : (
-                  <div className="mt-5 border-t border-slate-100 pt-4 text-xs text-slate-400">
+                  <div className="mt-5 border-t border-slate-100 pt-4 text-xs text-slate-500 dark:text-slate-400 dark:border-slate-700">
                     {r.status === "APPROVED" ? "Approved" : "Rejected"} by {r.reviewedBy ?? "—"} on{" "}
                     {formatDate(r.reviewedAt)}
-                    {r.adminNotes && <span className="block mt-1 text-slate-500">“{r.adminNotes}”</span>}
+                    {r.adminNotes && <span className="block mt-1 text-slate-500 dark:text-slate-400">“{r.adminNotes}”</span>}
                   </div>
                 )}
               </div>

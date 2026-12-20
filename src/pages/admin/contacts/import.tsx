@@ -341,20 +341,20 @@ const AdminContactImportPage: NextPageWithLayout<Props> = ({ batches }) => {
     <>
       <Head><title>Import Contacts — Admin</title></Head>
 
-      <div className="mb-4 flex items-center gap-2 text-sm text-ink-soft">
+      <div className="mb-4 flex items-center gap-2 text-sm text-ink-soft dark:text-slate-300">
         <a href="/admin/contacts" className="hover:underline">Contacts</a>
         <span>/</span>
         <span>Import CSV</span>
       </div>
 
-      <h1 className="mb-6 text-2xl font-extrabold text-navy">Import contacts</h1>
+      <h1 className="mb-6 text-2xl font-extrabold text-navy dark:text-sky-300">Import contacts</h1>
 
       <div className="mx-auto max-w-3xl space-y-6">
 
         {/* Upload */}
-        <div className="rounded-2xl border border-navy/8 bg-white p-6">
-          <h2 className="mb-1 text-sm font-bold text-navy">Select CSV file</h2>
-          <p className="mb-4 text-sm text-ink-soft">
+        <div className="rounded-2xl border border-navy/8 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
+          <h2 className="mb-1 text-sm font-bold text-navy dark:text-sky-300">Select CSV file</h2>
+          <p className="mb-4 text-sm text-ink-soft dark:text-slate-300">
             Works with Wix contact exports and general CSVs. Required column:{" "}
             <code className="rounded bg-navy/8 px-1.5 py-0.5 text-xs">email</code>.
             Column names are flexible — spaces, underscores, and capitalization are all fine.
@@ -364,44 +364,44 @@ const AdminContactImportPage: NextPageWithLayout<Props> = ({ batches }) => {
             type="file"
             accept=".csv,text/csv"
             onChange={handleFile}
-            className="block w-full text-sm text-ink-soft file:mr-4 file:rounded-xl file:border-0 file:bg-navy/8 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-navy hover:file:bg-navy/15"
+            className="block w-full text-sm text-ink-soft file:mr-4 file:rounded-xl file:border-0 file:bg-navy/8 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-navy hover:file:bg-navy/15 dark:text-slate-300"
           />
           {fileName && !parseResult && (
-            <p className="mt-2 text-xs text-ink-soft">Reading {fileName}…</p>
+            <p className="mt-2 text-xs text-ink-soft dark:text-slate-300">Reading {fileName}…</p>
           )}
         </div>
 
         {/* Parse result / preview */}
         {parseResult && (
           <>
-            <div className="rounded-2xl border border-navy/8 bg-white p-6">
+            <div className="rounded-2xl border border-navy/8 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
               <div className="mb-4">
-                <h2 className="text-sm font-bold text-navy">
+                <h2 className="text-sm font-bold text-navy dark:text-sky-300">
                   {parseResult.contacts.length} contacts ready to import
                 </h2>
                 {parseResult.skippedRows > 0 && (
-                  <p className="text-xs text-amber-dark">
+                  <p className="text-xs text-amber-dark dark:text-amber">
                     {parseResult.skippedRows} row{parseResult.skippedRows !== 1 ? "s" : ""} skipped (no email)
                   </p>
                 )}
                 {parseResult.detectedColumns.length > 0 && (
-                  <p className="mt-1 text-xs text-ink-soft">
+                  <p className="mt-1 text-xs text-ink-soft dark:text-slate-300">
                     Detected: {parseResult.detectedColumns.join(", ")}
                   </p>
                 )}
                 <div className="mt-2 flex flex-wrap gap-2">
                   {parseResult.hasSubscriberStatus && (
-                    <span className="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-800">
+                    <span className="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-800 dark:bg-green-900 dark:text-green-200">
                       Subscriber status detected — consent auto-set
                     </span>
                   )}
                   {parseResult.hasLabels && (
-                    <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-800">
+                    <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-800 dark:bg-blue-900 dark:text-blue-200">
                       Labels detected — will create lists
                     </span>
                   )}
                   {parseResult.hasAddresses && (
-                    <span className="rounded-full bg-navy/8 px-2.5 py-0.5 text-xs font-semibold text-navy">
+                    <span className="rounded-full bg-navy/8 px-2.5 py-0.5 text-xs font-semibold text-navy dark:text-sky-300">
                       Addresses detected
                     </span>
                   )}
@@ -412,7 +412,7 @@ const AdminContactImportPage: NextPageWithLayout<Props> = ({ batches }) => {
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
                     <thead>
-                      <tr className="border-b border-navy/8 text-left font-bold uppercase tracking-widest text-ink-soft">
+                      <tr className="border-b border-navy/8 text-left font-bold uppercase tracking-widest text-ink-soft dark:border-slate-700 dark:text-slate-300">
                         <th className="pb-2 pr-4">Email</th>
                         <th className="pb-2 pr-4">Name</th>
                         <th className="pb-2 pr-4">Status</th>
@@ -422,18 +422,18 @@ const AdminContactImportPage: NextPageWithLayout<Props> = ({ batches }) => {
                     </thead>
                     <tbody>
                       {preview.map((c, i) => (
-                        <tr key={i} className="border-b border-navy/5">
-                          <td className="py-1.5 pr-4 text-ink">{c.email}</td>
-                          <td className="py-1.5 pr-4 text-ink-soft">
+                        <tr key={i} className="border-b border-navy/5 dark:border-slate-700">
+                          <td className="py-1.5 pr-4 text-ink dark:text-slate-100">{c.email}</td>
+                          <td className="py-1.5 pr-4 text-ink-soft dark:text-slate-300">
                             {[c.firstName, c.lastName].filter(Boolean).join(" ") || "—"}
                           </td>
-                          <td className="py-1.5 pr-4 text-ink-soft">
+                          <td className="py-1.5 pr-4 text-ink-soft dark:text-slate-300">
                             {c.emailSubscriberStatus || "—"}
                           </td>
-                          <td className="py-1.5 pr-4 text-ink-soft">
+                          <td className="py-1.5 pr-4 text-ink-soft dark:text-slate-300">
                             {c.labels.length > 0 ? c.labels.length : "—"}
                           </td>
-                          <td className="py-1.5 text-ink-soft">
+                          <td className="py-1.5 text-ink-soft dark:text-slate-300">
                             {c.addresses.length > 0 ? c.addresses.length : "—"}
                           </td>
                         </tr>
@@ -441,7 +441,7 @@ const AdminContactImportPage: NextPageWithLayout<Props> = ({ batches }) => {
                     </tbody>
                   </table>
                   {parseResult.contacts.length > 5 && (
-                    <p className="mt-2 text-xs text-ink-soft">
+                    <p className="mt-2 text-xs text-ink-soft dark:text-slate-300">
                       …and {parseResult.contacts.length - 5} more
                     </p>
                   )}
@@ -451,9 +451,9 @@ const AdminContactImportPage: NextPageWithLayout<Props> = ({ batches }) => {
 
             {/* Consent checkboxes — only relevant if CSV has no subscriber status */}
             {!parseResult.hasSubscriberStatus && (
-              <div className="rounded-2xl border border-navy/8 bg-white p-6">
-                <h2 className="mb-1 text-sm font-bold text-navy">Opt in to email lists (optional)</h2>
-                <p className="mb-4 text-xs text-ink-soft">
+              <div className="rounded-2xl border border-navy/8 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
+                <h2 className="mb-1 text-sm font-bold text-navy dark:text-sky-300">Opt in to email lists (optional)</h2>
+                <p className="mb-4 text-xs text-ink-soft dark:text-slate-300">
                   Check topics to record consent for all imported contacts. Existing consent records won't be changed.
                 </p>
                 <div className="space-y-2">
@@ -465,7 +465,7 @@ const AdminContactImportPage: NextPageWithLayout<Props> = ({ batches }) => {
                         onChange={() => toggleTopic(key)}
                         className="h-4 w-4 cursor-pointer accent-navy"
                       />
-                      <span className="text-sm font-medium text-ink">{label}</span>
+                      <span className="text-sm font-medium text-ink dark:text-slate-100">{label}</span>
                     </label>
                   ))}
                 </div>
@@ -473,14 +473,14 @@ const AdminContactImportPage: NextPageWithLayout<Props> = ({ batches }) => {
             )}
 
             {error && (
-              <div className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
+              <div className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{error}</div>
             )}
 
             <div className="flex gap-3">
               <button
                 onClick={handleImport}
                 disabled={submitting || parseResult.contacts.length === 0}
-                className="rounded-xl bg-navy px-6 py-2.5 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-60"
+                className="rounded-xl bg-navy px-6 py-2.5 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800"
               >
                 {submitting
                   ? "Importing…"
@@ -488,7 +488,7 @@ const AdminContactImportPage: NextPageWithLayout<Props> = ({ batches }) => {
               </button>
               <a
                 href="/admin/contacts"
-                className="rounded-xl border border-navy/15 px-5 py-2.5 text-sm font-bold text-ink-soft hover:bg-cream-panel no-underline"
+                className="rounded-xl border border-navy/15 px-5 py-2.5 text-sm font-bold text-ink-soft hover:bg-cream-panel no-underline dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
               >
                 Cancel
               </a>
@@ -498,9 +498,9 @@ const AdminContactImportPage: NextPageWithLayout<Props> = ({ batches }) => {
 
         {/* Result */}
         {result && (
-          <div className="rounded-2xl border border-green-200 bg-green-50 p-6">
-            <h2 className="mb-3 text-sm font-bold text-green-800">Import complete</h2>
-            <div className="space-y-1 text-sm text-green-700">
+          <div className="rounded-2xl border border-green-200 bg-green-50 p-6 dark:border-green-900 dark:bg-green-950">
+            <h2 className="mb-3 text-sm font-bold text-green-800 dark:text-green-200">Import complete</h2>
+            <div className="space-y-1 text-sm text-green-700 dark:text-green-400">
               <p>{result.created} contact{result.created !== 1 ? "s" : ""} added</p>
               {result.existing > 0 && (
                 <p>{result.existing} skipped — email already in contacts</p>
@@ -517,7 +517,7 @@ const AdminContactImportPage: NextPageWithLayout<Props> = ({ batches }) => {
             </div>
             <a
               href="/admin/contacts"
-              className="mt-4 inline-block rounded-xl bg-navy px-5 py-2 text-sm font-bold text-white hover:bg-navy-dark no-underline"
+              className="mt-4 inline-block rounded-xl bg-navy px-5 py-2 text-sm font-bold text-white hover:bg-navy-dark no-underline dark:bg-sky-700 dark:hover:bg-sky-800"
             >
               View contacts
             </a>
@@ -526,29 +526,29 @@ const AdminContactImportPage: NextPageWithLayout<Props> = ({ batches }) => {
 
         {/* Import history */}
         {batches.length > 0 && (
-          <div className="rounded-2xl border border-navy/8 bg-white p-6">
-            <h2 className="mb-4 text-sm font-bold text-navy">Import history</h2>
-            <div className="overflow-hidden rounded-xl border border-slate-100">
-              <table className="min-w-full divide-y divide-slate-100 text-sm">
-                <thead className="bg-slate-50">
+          <div className="rounded-2xl border border-navy/8 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
+            <h2 className="mb-4 text-sm font-bold text-navy dark:text-sky-300">Import history</h2>
+            <div className="overflow-hidden rounded-xl border border-slate-100 dark:border-slate-700">
+              <table className="min-w-full divide-y divide-slate-100 text-sm dark:divide-slate-700">
+                <thead className="bg-slate-50 dark:bg-slate-900">
                   <tr>
-                    <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">File</th>
-                    <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Rows</th>
-                    <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Added</th>
-                    <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Skipped</th>
-                    <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Date</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">File</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Rows</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Added</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Skipped</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Date</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
                   {batches.map((b) => (
-                    <tr key={b.id} className="hover:bg-slate-50">
-                      <td className="px-4 py-2 text-slate-700 max-w-[180px] truncate" title={b.filename ?? undefined}>
+                    <tr key={b.id} className="hover:bg-slate-50 dark:hover:bg-slate-700">
+                      <td className="px-4 py-2 text-slate-700 max-w-[180px] truncate dark:text-slate-200" title={b.filename ?? undefined}>
                         {b.filename ?? <span className="text-ink-soft/60 italic">unnamed</span>}
                       </td>
-                      <td className="px-4 py-2 text-slate-700">{b.totalRows}</td>
-                      <td className="px-4 py-2 font-semibold text-green-700">{b.created}</td>
-                      <td className="px-4 py-2 text-slate-500">{b.existing}</td>
-                      <td className="px-4 py-2 text-slate-500 whitespace-nowrap">
+                      <td className="px-4 py-2 text-slate-700 dark:text-slate-200">{b.totalRows}</td>
+                      <td className="px-4 py-2 font-semibold text-green-700 dark:text-green-400">{b.created}</td>
+                      <td className="px-4 py-2 text-slate-500 dark:text-slate-400">{b.existing}</td>
+                      <td className="px-4 py-2 text-slate-500 whitespace-nowrap dark:text-slate-400">
                         {new Date(b.importedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                       </td>
                     </tr>

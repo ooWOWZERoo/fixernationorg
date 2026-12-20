@@ -86,23 +86,23 @@ const AdminProductsNew: NextPageWithLayout = () => {
   return (
     <div className="mx-auto max-w-3xl">
       <div className="mb-6">
-        <Link href="/admin/products" className="text-sm text-slate-500 no-underline hover:text-navy">
+        <Link href="/admin/products" className="text-sm text-slate-500 no-underline hover:text-navy dark:text-slate-400 dark:hover:text-sky-300">
           ← Products
         </Link>
-        <h1 className="mt-2 text-2xl font-bold text-slate-900">New Product</h1>
+        <h1 className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">New Product</h1>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-5 rounded-xl border border-slate-200 bg-white p-6">
+      <form onSubmit={handleSubmit} className="space-y-5 rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
         {error && (
-          <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
+          <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{error}</div>
         )}
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-slate-700">Type</label>
+          <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Type</label>
           <select
             value={form.type}
             onChange={(e) => setForm((f) => ({ ...f, type: e.target.value }))}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
           >
             {PRODUCT_TYPES.map((t) => (
               <option key={t.value} value={t.value}>{t.label}</option>
@@ -111,19 +111,19 @@ const AdminProductsNew: NextPageWithLayout = () => {
         </div>
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-slate-700">Name</label>
+          <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Name</label>
           <input
             type="text"
             value={form.name}
             onChange={(e) => handleNameChange(e.target.value)}
             placeholder="Consumer Membership"
             required
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
           />
         </div>
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-slate-700">Slug</label>
+          <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Slug</label>
           <input
             type="text"
             value={form.slug}
@@ -131,35 +131,35 @@ const AdminProductsNew: NextPageWithLayout = () => {
             placeholder="consumer-membership"
             required
             pattern="[a-z0-9-]+"
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
           />
-          <p className="mt-1 text-xs text-slate-400">Lowercase letters, numbers, and hyphens only.</p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Lowercase letters, numbers, and hyphens only.</p>
         </div>
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-slate-700">
-            Description <span className="font-normal text-slate-400">(optional)</span>
+          <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">
+            Description <span className="font-normal text-slate-500 dark:text-slate-400">(optional)</span>
           </label>
           <textarea
             value={form.description}
             onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
             rows={3}
             placeholder="Brief description shown on the pricing page."
-            className="w-full resize-none rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+            className="w-full resize-none rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
           />
         </div>
 
         {form.type === "MEMBERSHIP" && (
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">
-              Features <span className="font-normal text-slate-400">(one per line)</span>
+            <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">
+              Features <span className="font-normal text-slate-500 dark:text-slate-400">(one per line)</span>
             </label>
             <textarea
               value={form.features}
               onChange={(e) => setForm((f) => ({ ...f, features: e.target.value }))}
               rows={5}
               placeholder={"Access to Morning Boost Blog\nAsk The Fixer email support\nFN Network community"}
-              className="w-full resize-none rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+              className="w-full resize-none rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
             />
           </div>
         )}
@@ -178,34 +178,34 @@ const AdminProductsNew: NextPageWithLayout = () => {
               type="checkbox"
               checked={form.active}
               onChange={(e) => setForm((f) => ({ ...f, active: e.target.checked }))}
-              className="h-4 w-4 rounded border-slate-300 text-navy focus:ring-navy"
+              className="h-4 w-4 rounded border-slate-300 text-navy focus:ring-navy dark:border-slate-600 dark:text-sky-300 dark:focus:ring-sky-400"
             />
-            <label htmlFor="active" className="text-sm font-medium text-slate-700">Active</label>
+            <label htmlFor="active" className="text-sm font-medium text-slate-700 dark:text-slate-200">Active</label>
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700">Sort Order</label>
+            <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">Sort Order</label>
             <input
               type="number"
               value={form.sortOrder}
               onChange={(e) => setForm((f) => ({ ...f, sortOrder: e.target.value }))}
               min="0"
-              className="w-24 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+              className="w-24 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
             />
           </div>
         </div>
 
-        <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
+        <div className="flex justify-end gap-3 border-t border-slate-100 pt-4 dark:border-slate-700">
           <Link
             href="/admin/products"
-            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 no-underline hover:bg-slate-50"
+            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 no-underline hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
           >
             Cancel
           </Link>
           <button
             type="submit"
             disabled={saving}
-            className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy-dark disabled:opacity-50 transition-colors"
+            className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy-dark disabled:opacity-50 transition-colors dark:bg-sky-700 dark:hover:bg-sky-800"
           >
             {saving ? "Creating…" : "Create Product"}
           </button>

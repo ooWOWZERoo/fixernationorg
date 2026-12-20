@@ -170,22 +170,22 @@ const AdminMorningBoostEdit: NextPageWithLayout<Props> = ({ entry, sendTemplateI
   return (
     <div className="mx-auto max-w-3xl">
       <div className="mb-6">
-        <Link href="/admin/morning-boost" className="text-sm text-slate-500 no-underline hover:text-navy">
+        <Link href="/admin/morning-boost" className="text-sm text-slate-500 no-underline hover:text-navy dark:text-slate-400 dark:hover:text-sky-300">
           ← Morning Boost
         </Link>
         <div className="mt-2 flex items-start justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">{entry.title}</h1>
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{entry.title}</h1>
             {status === "PUBLISHED" ? (
-              <span className="mt-1 inline-flex rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-700">
+              <span className="mt-1 inline-flex rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-700 dark:bg-green-900 dark:text-green-400">
                 Published
               </span>
             ) : status === "SCHEDULED" ? (
-              <span className="mt-1 inline-flex rounded-full bg-amber/20 px-2.5 py-0.5 text-xs font-medium text-amber-dark">
+              <span className="mt-1 inline-flex rounded-full bg-amber/20 px-2.5 py-0.5 text-xs font-medium text-amber-dark dark:text-amber">
                 Scheduled
               </span>
             ) : (
-              <span className="mt-1 inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-500">
+              <span className="mt-1 inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-500 dark:bg-slate-700 dark:text-slate-400">
                 Draft
               </span>
             )}
@@ -194,14 +194,14 @@ const AdminMorningBoostEdit: NextPageWithLayout<Props> = ({ entry, sendTemplateI
             <button
               onClick={handleDuplicate}
               disabled={duplicating}
-              className="text-sm font-medium text-slate-600 hover:text-navy disabled:opacity-50"
+              className="text-sm font-medium text-slate-600 hover:text-navy disabled:opacity-50 dark:text-slate-300 dark:hover:text-sky-300"
             >
               {duplicating ? "Duplicating…" : "Duplicate"}
             </button>
             <button
               onClick={handleDelete}
               disabled={deleting}
-              className="text-sm font-medium text-red-500 hover:text-red-700 disabled:opacity-50"
+              className="text-sm font-medium text-red-500 hover:text-red-700 disabled:opacity-50 dark:text-red-300 dark:hover:text-red-300"
             >
               {deleting ? "Deleting…" : "Delete"}
             </button>
@@ -209,13 +209,13 @@ const AdminMorningBoostEdit: NextPageWithLayout<Props> = ({ entry, sendTemplateI
         </div>
       </div>
 
-      <form onSubmit={handleSave} className="space-y-5 rounded-xl border border-slate-200 bg-white p-6">
+      <form onSubmit={handleSave} className="space-y-5 rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
         {saveError && (
-          <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{saveError}</div>
+          <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{saveError}</div>
         )}
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-slate-700" htmlFor="title">Title</label>
+          <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200" htmlFor="title">Title</label>
           <input
             id="title"
             type="text"
@@ -225,12 +225,12 @@ const AdminMorningBoostEdit: NextPageWithLayout<Props> = ({ entry, sendTemplateI
               setForm((f) => (slugTouched ? { ...f, title } : { ...f, title, slug: toSlug(title) }));
             }}
             required
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
           />
         </div>
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-slate-700" htmlFor="slug">Slug</label>
+          <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200" htmlFor="slug">Slug</label>
           <input
             id="slug"
             type="text"
@@ -241,21 +241,21 @@ const AdminMorningBoostEdit: NextPageWithLayout<Props> = ({ entry, sendTemplateI
             }}
             required
             pattern="[a-z0-9-]+"
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
           />
-          <p className="mt-1 text-xs text-slate-400">Lowercase letters, numbers, and hyphens only.</p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Lowercase letters, numbers, and hyphens only.</p>
         </div>
 
         <div>
           <div className="mb-1.5 flex items-center justify-between">
-            <label className="block text-sm font-medium text-slate-700" htmlFor="excerpt">
-              Excerpt <span className="font-normal text-slate-400">(optional)</span>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200" htmlFor="excerpt">
+              Excerpt <span className="font-normal text-slate-500 dark:text-slate-400">(optional)</span>
             </label>
             <button
               type="button"
               onClick={handleCopyExcerptToBody}
               disabled={!form.excerpt.trim()}
-              className="text-xs font-medium text-navy hover:underline disabled:pointer-events-none disabled:text-slate-300"
+              className="text-xs font-medium text-navy hover:underline disabled:pointer-events-none disabled:text-slate-300 dark:text-sky-300"
             >
               Copy excerpt into body
             </button>
@@ -266,12 +266,12 @@ const AdminMorningBoostEdit: NextPageWithLayout<Props> = ({ entry, sendTemplateI
             onChange={(e) => setForm((f) => ({ ...f, excerpt: e.target.value }))}
             rows={2}
             placeholder="One or two lines shown on the Morning Boost index."
-            className="w-full resize-none rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+            className="w-full resize-none rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
           />
         </div>
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-slate-700">Body</label>
+          <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Body</label>
           <RichTextEditor
             value={form.body}
             onChange={(html) => setForm((f) => ({ ...f, body: html }))}
@@ -289,43 +289,43 @@ const AdminMorningBoostEdit: NextPageWithLayout<Props> = ({ entry, sendTemplateI
         />
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-slate-700" htmlFor="authorName">Author Name</label>
+          <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200" htmlFor="authorName">Author Name</label>
           <input
             id="authorName"
             type="text"
             value={form.authorName}
             onChange={(e) => setForm((f) => ({ ...f, authorName: e.target.value }))}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
           />
         </div>
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-slate-700" htmlFor="publishedAt">
-            Publish Date <span className="font-normal text-slate-400">(leave blank to save as draft)</span>
+          <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200" htmlFor="publishedAt">
+            Publish Date <span className="font-normal text-slate-500 dark:text-slate-400">(leave blank to save as draft)</span>
           </label>
           <input
             id="publishedAt"
             type="date"
             value={form.publishedAt}
             onChange={(e) => setForm((f) => ({ ...f, publishedAt: e.target.value }))}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
           />
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             Controls which day this entry is used for — not the send time.
             {sendTemplateId && (
               <>
                 {" "}The actual send time is set on the{" "}
-                <Link href={`/admin/campaigns/${sendTemplateId}`} className="text-navy hover:underline">Daily Morning Boost campaign</Link>.
+                <Link href={`/admin/campaigns/${sendTemplateId}`} className="text-navy hover:underline dark:text-sky-300">Daily Morning Boost campaign</Link>.
               </>
             )}
           </p>
         </div>
 
-        <div className="flex justify-end border-t border-slate-100 pt-4">
+        <div className="flex justify-end border-t border-slate-100 pt-4 dark:border-slate-700">
           <button
             type="submit"
             disabled={saving}
-            className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy-dark disabled:opacity-50 transition-colors"
+            className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy-dark disabled:opacity-50 transition-colors dark:bg-sky-700 dark:hover:bg-sky-800"
           >
             {saving ? "Saving…" : "Save Changes"}
           </button>

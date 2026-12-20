@@ -40,16 +40,16 @@ const AdminTuneBrainBadgesPage: NextPageWithLayout<Props> = ({ badges }) => {
       <Head><title>Badges — Brain Builder — Admin</title></Head>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Link href="/admin/tune-your-brain/content" className="text-sm text-slate-500 no-underline hover:text-navy">
+          <Link href="/admin/tune-your-brain/content" className="text-sm text-slate-500 no-underline hover:text-navy dark:text-slate-400 dark:hover:text-sky-300">
             ← Brain Builder
           </Link>
-          <h1 className="mt-2 text-2xl font-extrabold text-navy">Badges</h1>
-          <p className="mt-1 text-sm text-ink-soft">{badges.length} badge{badges.length !== 1 ? "s" : ""} configured.</p>
+          <h1 className="mt-2 text-2xl font-extrabold text-navy dark:text-sky-300">Badges</h1>
+          <p className="mt-1 text-sm text-ink-soft dark:text-slate-300">{badges.length} badge{badges.length !== 1 ? "s" : ""} configured.</p>
         </div>
         <div className="flex items-center gap-2">
           <Link
             href="/admin/tune-your-brain/users"
-            className="rounded-xl border border-navy/15 px-4 py-2 text-sm font-medium text-navy no-underline hover:bg-cream-panel"
+            className="rounded-xl border border-navy/15 px-4 py-2 text-sm font-medium text-navy no-underline hover:bg-cream-panel dark:border-slate-700 dark:text-sky-300 dark:hover:bg-slate-700"
           >
             Member progress &amp; resets
           </Link>
@@ -67,7 +67,7 @@ const AdminTuneBrainBadgesPage: NextPageWithLayout<Props> = ({ badges }) => {
           type="button"
           onClick={() => setGameFilter("ALL")}
           className={`rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition-colors ${
-            gameFilter === "ALL" ? "bg-navy text-white" : "border border-navy/15 text-ink-soft hover:bg-cream-panel"
+            gameFilter === "ALL" ? "bg-navy text-white dark:bg-sky-700" : "border border-navy/15 text-ink-soft hover:bg-cream-panel dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
           }`}
         >
           All
@@ -76,7 +76,7 @@ const AdminTuneBrainBadgesPage: NextPageWithLayout<Props> = ({ badges }) => {
           type="button"
           onClick={() => setGameFilter("CROSS_GAME")}
           className={`rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition-colors ${
-            gameFilter === "CROSS_GAME" ? "bg-navy text-white" : "border border-navy/15 text-ink-soft hover:bg-cream-panel"
+            gameFilter === "CROSS_GAME" ? "bg-navy text-white dark:bg-sky-700" : "border border-navy/15 text-ink-soft hover:bg-cream-panel dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
           }`}
         >
           Cross-game
@@ -87,7 +87,7 @@ const AdminTuneBrainBadgesPage: NextPageWithLayout<Props> = ({ badges }) => {
             type="button"
             onClick={() => setGameFilter(g)}
             className={`rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition-colors ${
-              gameFilter === g ? "bg-navy text-white" : "border border-navy/15 text-ink-soft hover:bg-cream-panel"
+              gameFilter === g ? "bg-navy text-white dark:bg-sky-700" : "border border-navy/15 text-ink-soft hover:bg-cream-panel dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
             }`}
           >
             {TB_GAME_REGISTRY[g]?.label ?? g}
@@ -96,43 +96,43 @@ const AdminTuneBrainBadgesPage: NextPageWithLayout<Props> = ({ badges }) => {
       </div>
 
       {visible.length === 0 ? (
-        <div className="rounded-2xl border border-navy/8 bg-white p-12 text-center">
-          <p className="text-sm text-ink-soft">No badges match this filter.</p>
+        <div className="rounded-2xl border border-navy/8 bg-white p-12 text-center dark:border-slate-700 dark:bg-slate-800">
+          <p className="text-sm text-ink-soft dark:text-slate-300">No badges match this filter.</p>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200">
-              <thead className="bg-slate-50">
+            <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
+              <thead className="bg-slate-50 dark:bg-slate-900">
                 <tr>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Badge</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Key</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Game</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Tier</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Points</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Earned</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Active</th>
-                  <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">Actions</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Badge</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Key</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Game</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Tier</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Points</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Earned</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Active</th>
+                  <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
                 {visible.map((b) => (
-                  <tr key={b.id} className="hover:bg-slate-50">
+                  <tr key={b.id} className="hover:bg-slate-50 dark:hover:bg-slate-700">
                     <td className="px-4 py-3">
                       <BadgeFrame iconKey={b.iconKey} name={b.name} tier={b.tier} state={b.isActive ? "earned" : "locked"} />
                     </td>
-                    <td className="px-4 py-3 text-sm text-slate-500">{b.key}</td>
-                    <td className="px-4 py-3 text-sm text-slate-500">{b.gameKey ? (TB_GAME_REGISTRY[b.gameKey]?.label ?? b.gameKey) : "Cross-game"}</td>
-                    <td className="px-4 py-3 text-sm text-slate-500">{b.tier ?? "—"}</td>
-                    <td className="px-4 py-3 text-sm text-slate-500">{b.pointsReward}</td>
-                    <td className="px-4 py-3 text-sm text-slate-500">{b.earnedCount}</td>
+                    <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">{b.key}</td>
+                    <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">{b.gameKey ? (TB_GAME_REGISTRY[b.gameKey]?.label ?? b.gameKey) : "Cross-game"}</td>
+                    <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">{b.tier ?? "—"}</td>
+                    <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">{b.pointsReward}</td>
+                    <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">{b.earnedCount}</td>
                     <td className="px-4 py-3">
                       <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${b.isActive ? "bg-green-100 text-green-800" : "bg-slate-100 text-slate-500"}`}>
                         {b.isActive ? "Active" : "Inactive"}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <Link href={`/admin/tune-your-brain/badges/${b.id}`} className="text-sm font-medium text-navy no-underline hover:text-navy-dark">
+                      <Link href={`/admin/tune-your-brain/badges/${b.id}`} className="text-sm font-medium text-navy no-underline hover:text-navy-dark dark:text-sky-300 dark:hover:text-sky-200">
                         Edit
                       </Link>
                     </td>

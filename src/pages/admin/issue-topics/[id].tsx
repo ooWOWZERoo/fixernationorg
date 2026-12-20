@@ -138,46 +138,46 @@ const AdminIssueTopicDetailPage: NextPageWithLayout<Props> = ({ topic: initial }
   return (
     <div className="mx-auto max-w-3xl space-y-8">
       <div className="flex items-center gap-3">
-        <Link href="/admin/issue-topics" className="text-sm text-ink-soft hover:text-navy no-underline">
+        <Link href="/admin/issue-topics" className="text-sm text-ink-soft hover:text-navy no-underline dark:text-slate-300 dark:hover:text-sky-300">
           ← Issue Topics
         </Link>
-        <span className="text-ink-soft/40">/</span>
-        <span className="text-sm font-semibold text-navy">{topic.title}</span>
+        <span className="text-ink-soft/40 dark:text-slate-400">/</span>
+        <span className="text-sm font-semibold text-navy dark:text-sky-300">{topic.title}</span>
       </div>
 
       {/* Edit topic */}
       <section>
-        <h1 className="mb-4 text-2xl font-extrabold text-navy">Edit Topic</h1>
-        <form onSubmit={handleSave} className="rounded-2xl border border-navy/8 bg-white p-6 space-y-5">
+        <h1 className="mb-4 text-2xl font-extrabold text-navy dark:text-sky-300">Edit Topic</h1>
+        <form onSubmit={handleSave} className="rounded-2xl border border-navy/8 bg-white p-6 space-y-5 dark:border-slate-700 dark:bg-slate-800">
           <div>
-            <label className="mb-1.5 block text-sm font-semibold text-navy">Title</label>
+            <label className="mb-1.5 block text-sm font-semibold text-navy dark:text-sky-300">Title</label>
             <input
               type="text"
               value={form.title}
               onChange={(e) => setField("title", e.target.value)}
               required
-              className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+              className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-sm font-semibold text-navy">
-              Description <span className="font-normal text-ink-soft">(optional)</span>
+            <label className="mb-1.5 block text-sm font-semibold text-navy dark:text-sky-300">
+              Description <span className="font-normal text-ink-soft dark:text-slate-300">(optional)</span>
             </label>
             <textarea
               value={form.description}
               onChange={(e) => setField("description", e.target.value)}
               rows={4}
-              className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+              className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-sm font-semibold text-navy">Display order</label>
+            <label className="mb-1.5 block text-sm font-semibold text-navy dark:text-sky-300">Display order</label>
             <input
               type="number"
               value={form.order}
               onChange={(e) => setField("order", parseInt(e.target.value, 10) || 0)}
               min={0}
-              className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+              className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
             />
           </div>
           <div className="flex items-center gap-3">
@@ -186,20 +186,20 @@ const AdminIssueTopicDetailPage: NextPageWithLayout<Props> = ({ topic: initial }
               id="active"
               checked={form.active}
               onChange={(e) => setField("active", e.target.checked)}
-              className="h-4 w-4 rounded border-navy/30 accent-navy"
+              className="h-4 w-4 rounded border-navy/30 accent-navy dark:border-slate-700"
             />
-            <label htmlFor="active" className="text-sm font-medium text-navy">
+            <label htmlFor="active" className="text-sm font-medium text-navy dark:text-sky-300">
               Active (visible to members)
             </label>
           </div>
 
           {saveError && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
               {saveError}
             </div>
           )}
           {saveMsg && (
-            <div className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+            <div className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700 dark:border-green-900 dark:bg-green-950 dark:text-green-400">
               {saveMsg}
             </div>
           )}
@@ -218,18 +218,18 @@ const AdminIssueTopicDetailPage: NextPageWithLayout<Props> = ({ topic: initial }
 
       {/* Manage recommendations */}
       <section>
-        <h2 className="mb-4 text-xl font-bold text-navy">Recommendations</h2>
+        <h2 className="mb-4 text-xl font-bold text-navy dark:text-sky-300">Recommendations</h2>
 
-        <div className="mb-4 rounded-2xl border border-navy/8 bg-white p-6 space-y-4">
-          <p className="text-sm font-semibold text-navy">Add recommendation</p>
+        <div className="mb-4 rounded-2xl border border-navy/8 bg-white p-6 space-y-4 dark:border-slate-700 dark:bg-slate-800">
+          <p className="text-sm font-semibold text-navy dark:text-sky-300">Add recommendation</p>
           <form onSubmit={handleAddRec} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-ink-soft uppercase tracking-wide">Type</label>
+                <label className="mb-1.5 block text-xs font-semibold text-ink-soft uppercase tracking-wide dark:text-slate-300">Type</label>
                 <select
                   value={recForm.recommendationType}
                   onChange={(e) => setRecForm((p) => ({ ...p, recommendationType: e.target.value }))}
-                  className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+                  className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
                 >
                   <option value="PATHWAY">Pathway</option>
                   <option value="CHALLENGE">Challenge</option>
@@ -238,40 +238,40 @@ const AdminIssueTopicDetailPage: NextPageWithLayout<Props> = ({ topic: initial }
                 </select>
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-ink-soft uppercase tracking-wide">Priority</label>
+                <label className="mb-1.5 block text-xs font-semibold text-ink-soft uppercase tracking-wide dark:text-slate-300">Priority</label>
                 <input
                   type="number"
                   value={recForm.priority}
                   onChange={(e) => setRecForm((p) => ({ ...p, priority: parseInt(e.target.value, 10) || 0 }))}
-                  className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+                  className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
                 />
               </div>
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-ink-soft uppercase tracking-wide">Resource ID</label>
+              <label className="mb-1.5 block text-xs font-semibold text-ink-soft uppercase tracking-wide dark:text-slate-300">Resource ID</label>
               <input
                 type="text"
                 value={recForm.resourceId}
                 onChange={(e) => setRecForm((p) => ({ ...p, resourceId: e.target.value }))}
                 required
                 placeholder="ID of the pathway, challenge, resource, or post"
-                className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+                className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
               />
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-ink-soft uppercase tracking-wide">Resource title</label>
+              <label className="mb-1.5 block text-xs font-semibold text-ink-soft uppercase tracking-wide dark:text-slate-300">Resource title</label>
               <input
                 type="text"
                 value={recForm.resourceTitle}
                 onChange={(e) => setRecForm((p) => ({ ...p, resourceTitle: e.target.value }))}
                 required
                 placeholder="Display title for this recommendation"
-                className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+                className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
               />
             </div>
 
             {recError && (
-              <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
                 {recError}
               </div>
             )}
@@ -279,7 +279,7 @@ const AdminIssueTopicDetailPage: NextPageWithLayout<Props> = ({ topic: initial }
             <button
               type="submit"
               disabled={recSaving}
-              className="rounded-xl bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy/80 disabled:opacity-50"
+              className="rounded-xl bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy/80 disabled:opacity-50 dark:bg-sky-700"
             >
               {recSaving ? "Adding…" : "Add recommendation"}
             </button>
@@ -287,34 +287,34 @@ const AdminIssueTopicDetailPage: NextPageWithLayout<Props> = ({ topic: initial }
         </div>
 
         {topic.recommendationMaps.length === 0 ? (
-          <p className="text-sm text-ink-soft">No recommendations yet.</p>
+          <p className="text-sm text-ink-soft dark:text-slate-300">No recommendations yet.</p>
         ) : (
-          <div className="overflow-x-auto rounded-xl bg-white shadow">
-            <table className="min-w-full divide-y divide-slate-200">
-              <thead className="bg-slate-50">
+          <div className="overflow-x-auto rounded-xl bg-white shadow dark:bg-slate-800">
+            <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
+              <thead className="bg-slate-50 dark:bg-slate-900">
                 <tr>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Type</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Title</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Resource ID</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Priority</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Type</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Title</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Resource ID</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Priority</th>
                   <th />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
                 {topic.recommendationMaps.map((r) => (
-                  <tr key={r.id} className="hover:bg-slate-50">
+                  <tr key={r.id} className="hover:bg-slate-50 dark:hover:bg-slate-700">
                     <td className="px-4 py-3">
-                      <span className="rounded-full bg-navy/8 px-2 py-0.5 text-xs font-semibold text-navy">
+                      <span className="rounded-full bg-navy/8 px-2 py-0.5 text-xs font-semibold text-navy dark:text-sky-300">
                         {REC_TYPE_LABELS[r.recommendationType] ?? r.recommendationType}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-sm font-medium text-navy">{r.resourceTitle}</td>
-                    <td className="px-4 py-3 text-xs text-slate-400 font-mono">{r.resourceId}</td>
-                    <td className="px-4 py-3 text-sm text-slate-600">{r.priority}</td>
+                    <td className="px-4 py-3 text-sm font-medium text-navy dark:text-sky-300">{r.resourceTitle}</td>
+                    <td className="px-4 py-3 text-xs text-slate-500 font-mono dark:text-slate-400">{r.resourceId}</td>
+                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-300">{r.priority}</td>
                     <td className="px-4 py-3 text-right">
                       <button
                         onClick={() => handleDeleteRec(r.id)}
-                        className="text-sm font-semibold text-red-500 hover:text-red-700"
+                        className="text-sm font-semibold text-red-500 hover:text-red-700 dark:text-red-300 dark:hover:text-red-300"
                       >
                         Remove
                       </button>

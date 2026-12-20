@@ -230,13 +230,13 @@ const AdminNewCampaignPage: NextPageWithLayout<Props> = ({ lists, templates, exi
     <>
       <Head><title>New Campaign — Admin</title></Head>
       <div className="mx-auto max-w-3xl">
-        <div className="mb-4 flex items-center gap-2 text-sm text-ink-soft">
+        <div className="mb-4 flex items-center gap-2 text-sm text-ink-soft dark:text-slate-300">
           <a href="/admin/campaigns" className="hover:underline">Campaigns</a>
           <span>/</span>
           <span>New campaign</span>
         </div>
 
-        <h1 className="mb-6 text-2xl font-extrabold text-navy">New campaign</h1>
+        <h1 className="mb-6 text-2xl font-extrabold text-navy dark:text-sky-300">New campaign</h1>
 
         {/* Step indicator — scrollable on mobile */}
         <div className="mb-8 overflow-x-auto">
@@ -246,11 +246,11 @@ const AdminNewCampaignPage: NextPageWithLayout<Props> = ({ lists, templates, exi
                 <div className="flex items-center gap-1.5">
                   <div className={[
                     "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold",
-                    i < step ? "bg-green-600 text-white" : i === step ? "bg-navy text-white" : "bg-gray-100 text-gray-400",
+                    i < step ? "bg-green-600 text-white" : i === step ? "bg-navy text-white dark:bg-sky-700" : "bg-gray-100 text-gray-400",
                   ].join(" ")}>
                     {i < step ? "✓" : i + 1}
                   </div>
-                  <span className={["text-xs font-semibold whitespace-nowrap", i === step ? "text-navy" : "text-gray-400"].join(" ")}>
+                  <span className={["text-xs font-semibold whitespace-nowrap", i === step ? "text-navy dark:text-sky-300" : "text-gray-400"].join(" ")}>
                     {label}
                   </span>
                 </div>
@@ -262,18 +262,18 @@ const AdminNewCampaignPage: NextPageWithLayout<Props> = ({ lists, templates, exi
           </div>
         </div>
 
-        {error && <div className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+        {error && <div className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{error}</div>}
 
         {/* ── Step 0: Details ── */}
         {step === 0 && (
-          <div className="space-y-5 rounded-2xl border border-navy/8 bg-white p-6">
+          <div className="space-y-5 rounded-2xl border border-navy/8 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
             <div>
-              <label className="mb-2 block text-xs font-bold uppercase tracking-widest text-ink-soft">Channel</label>
+              <label className="mb-2 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Channel</label>
               <div className="flex gap-3">
                 {(["EMAIL", "PUSH"] as const).map(ch => (
                   <button key={ch} type="button" onClick={() => setChannelType(ch)}
                     className={["flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors",
-                      channelType === ch ? "border-navy bg-navy text-white" : "border-navy/15 text-ink-soft hover:bg-cream-panel"].join(" ")}>
+                      channelType === ch ? "border-navy bg-navy text-white dark:bg-sky-700" : "border-navy/15 text-ink-soft hover:bg-cream-panel dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"].join(" ")}>
                     {ch === "EMAIL" ? (
                       <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
                     ) : (
@@ -286,24 +286,24 @@ const AdminNewCampaignPage: NextPageWithLayout<Props> = ({ lists, templates, exi
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">Campaign name *</label>
+              <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Campaign name *</label>
               <input autoFocus type="text" value={name} onChange={e => setName(e.target.value)}
                 placeholder={channelType === "PUSH" ? "New content alert" : "August newsletter"}
-                className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30" />
-              <p className="mt-1 text-xs text-ink-soft">Internal name — not shown to recipients</p>
+                className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
+              <p className="mt-1 text-xs text-ink-soft dark:text-slate-300">Internal name — not shown to recipients</p>
             </div>
 
             {isEmailCampaign && (
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">From name</label>
+                  <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">From name</label>
                   <input type="text" value={fromName} onChange={e => setFromName(e.target.value)}
-                    className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30" />
+                    className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">From email</label>
+                  <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">From email</label>
                   <input type="email" value={fromEmail} onChange={e => setFromEmail(e.target.value)}
-                    className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30" />
+                    className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
                 </div>
               </div>
             )}
@@ -312,45 +312,45 @@ const AdminNewCampaignPage: NextPageWithLayout<Props> = ({ lists, templates, exi
 
         {/* ── Step 1: Content (push) ── */}
         {step === 1 && !isEmailCampaign && (
-          <div className="space-y-5 rounded-2xl border border-navy/8 bg-white p-6">
+          <div className="space-y-5 rounded-2xl border border-navy/8 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
             <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800">
               Recipients must have granted notification permission in their browser.
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">Notification title *</label>
+              <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Notification title *</label>
               <input autoFocus type="text" value={subject} onChange={e => setSubject(e.target.value)} maxLength={80}
                 placeholder="New content just dropped"
-                className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30" />
-              <p className="mt-1 text-xs text-ink-soft">{subject.length}/80 characters</p>
+                className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
+              <p className="mt-1 text-xs text-ink-soft dark:text-slate-300">{subject.length}/80 characters</p>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">Message *</label>
+              <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Message *</label>
               <textarea value={textBody} onChange={e => setTextBody(e.target.value)} rows={3} maxLength={150}
                 placeholder="Short message shown under the title…"
-                className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30" />
-              <p className="mt-1 text-xs text-ink-soft">{textBody.length}/150 characters</p>
+                className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
+              <p className="mt-1 text-xs text-ink-soft dark:text-slate-300">{textBody.length}/150 characters</p>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">Click URL <span className="font-normal normal-case">(optional)</span></label>
+              <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Click URL <span className="font-normal normal-case">(optional)</span></label>
               <input type="url" value={pushUrl} onChange={e => setPushUrl(e.target.value)} placeholder="https://fixernation.org/…"
-                className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30" />
+                className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">Icon URL <span className="font-normal normal-case">(optional)</span></label>
+              <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Icon URL <span className="font-normal normal-case">(optional)</span></label>
               <input type="url" value={pushIcon} onChange={e => setPushIcon(e.target.value)} placeholder="https://fixernation.org/icons/icon-192.png"
-                className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30" />
+                className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
             </div>
           </div>
         )}
 
         {/* ── Step 1: Content (email) ── */}
         {step === 1 && isEmailCampaign && (
-          <div className="space-y-5 rounded-2xl border border-navy/8 bg-white p-6">
+          <div className="space-y-5 rounded-2xl border border-navy/8 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
             {templates.length > 0 && (
               <div>
-                <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">Start from a template <span className="font-normal normal-case">(optional)</span></label>
+                <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Start from a template <span className="font-normal normal-case">(optional)</span></label>
                 <select value={selectedTemplateId} onChange={e => applyTemplate(e.target.value)}
-                  className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30">
+                  className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40">
                   <option value="">— Start from scratch —</option>
                   {templates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
                 </select>
@@ -358,15 +358,15 @@ const AdminNewCampaignPage: NextPageWithLayout<Props> = ({ lists, templates, exi
             )}
 
             <div>
-              <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">Subject line *</label>
+              <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Subject line *</label>
               <input type="text" value={subject} onChange={e => setSubject(e.target.value)}
                 placeholder="Your monthly update from Fixer Nation"
-                className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30" />
+                className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
               {morningBoosts.length > 0 && (
                 <select
                   value=""
                   onChange={e => { if (e.target.value) insertMorningBoostTitle(e.target.value); e.target.value = ""; }}
-                  className="mt-1.5 rounded-lg border border-navy/15 px-2 py-1 text-xs text-ink-soft focus:outline-none focus:ring-2 focus:ring-navy/30"
+                  className="mt-1.5 rounded-lg border border-navy/15 px-2 py-1 text-xs text-ink-soft focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:text-slate-300 dark:focus:ring-sky-400/40"
                 >
                   <option value="">+ Insert Morning Boost title…</option>
                   {morningBoosts.map(b => <option key={b.id} value={b.id}>{b.title}</option>)}
@@ -376,8 +376,8 @@ const AdminNewCampaignPage: NextPageWithLayout<Props> = ({ lists, templates, exi
 
             <div>
               <div className="mb-2 flex items-center justify-between">
-                <label className="text-xs font-bold uppercase tracking-widest text-ink-soft">Email body *</label>
-                <div className="flex overflow-hidden rounded-lg border border-navy/15 text-xs font-medium">
+                <label className="text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Email body *</label>
+                <div className="flex overflow-hidden rounded-lg border border-navy/15 text-xs font-medium dark:border-slate-700">
                   <button type="button" onClick={() => setUseComposer(true)}
                     className={`px-3 py-1 ${useComposer ? "bg-navy text-white" : "text-ink-soft hover:bg-cream-panel"}`}>Visual</button>
                   <button type="button" onClick={() => setUseComposer(false)}
@@ -392,68 +392,68 @@ const AdminNewCampaignPage: NextPageWithLayout<Props> = ({ lists, templates, exi
               ) : (
                 <textarea value={htmlBody} onChange={e => setHtmlBody(e.target.value)} rows={12}
                   placeholder="Paste your HTML email body here…"
-                  className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-navy/30" />
+                  className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
               )}
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">Plain text <span className="font-normal normal-case">(optional)</span></label>
+              <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Plain text <span className="font-normal normal-case">(optional)</span></label>
               <textarea value={textBody} onChange={e => setTextBody(e.target.value)} rows={4}
                 placeholder="Plain text fallback…"
-                className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-navy/30" />
+                className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
             </div>
           </div>
         )}
 
         {/* ── Step 2: UTM & Tracking ── */}
         {step === 2 && (
-          <div className="space-y-6 rounded-2xl border border-navy/8 bg-white p-6">
+          <div className="space-y-6 rounded-2xl border border-navy/8 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
             {!isEmailCampaign ? (
-              <p className="text-sm text-ink-soft">UTM tracking is not applicable to browser notifications. Continue to the next step.</p>
+              <p className="text-sm text-ink-soft dark:text-slate-300">UTM tracking is not applicable to browser notifications. Continue to the next step.</p>
             ) : (
               <>
                 <div>
-                  <h2 className="mb-1 text-sm font-bold text-navy">UTM parameters</h2>
-                  <p className="mb-4 text-xs text-ink-soft">
+                  <h2 className="mb-1 text-sm font-bold text-navy dark:text-sky-300">UTM parameters</h2>
+                  <p className="mb-4 text-xs text-ink-soft dark:text-slate-300">
                     These values will be appended to button links in your email that don't already have UTM parameters set.
                   </p>
                   <div className="space-y-3">
                     <div>
-                      <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">utm_source</label>
+                      <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">utm_source</label>
                       <input type="text" value={utmSource} onChange={e => setUtmSource(e.target.value)} placeholder="email"
-                        className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30" />
+                        className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">utm_medium</label>
+                      <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">utm_medium</label>
                       <input type="text" value={utmMedium} onChange={e => setUtmMedium(e.target.value)} placeholder="campaign"
-                        className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30" />
+                        className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">utm_campaign</label>
+                      <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">utm_campaign</label>
                       <input type="text" value={utmCampaign} onChange={e => setUtmCampaign(e.target.value)}
                         placeholder={name || "campaign-name"}
-                        className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30" />
+                        className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
                     </div>
                   </div>
                 </div>
 
-                <div className="border-t border-navy/8 pt-5">
-                  <h2 className="mb-3 text-sm font-bold text-navy">Tracking options</h2>
+                <div className="border-t border-navy/8 pt-5 dark:border-slate-700">
+                  <h2 className="mb-3 text-sm font-bold text-navy dark:text-sky-300">Tracking options</h2>
                   <div className="space-y-3">
                     <label className="flex cursor-pointer items-start gap-3">
                       <input type="checkbox" checked={openTracking} onChange={e => setOpenTracking(e.target.checked)}
                         className="mt-0.5 h-4 w-4 cursor-pointer accent-navy" />
                       <span>
-                        <span className="block text-sm font-semibold text-ink">Open tracking</span>
-                        <span className="block text-xs text-ink-soft">Injects a 1×1 tracking pixel to measure email opens.</span>
+                        <span className="block text-sm font-semibold text-ink dark:text-slate-100">Open tracking</span>
+                        <span className="block text-xs text-ink-soft dark:text-slate-300">Injects a 1×1 tracking pixel to measure email opens.</span>
                       </span>
                     </label>
                     <label className="flex cursor-pointer items-start gap-3">
                       <input type="checkbox" checked={clickTracking} onChange={e => setClickTracking(e.target.checked)}
                         className="mt-0.5 h-4 w-4 cursor-pointer accent-navy" />
                       <span>
-                        <span className="block text-sm font-semibold text-ink">Click tracking</span>
-                        <span className="block text-xs text-ink-soft">Wraps links with a tracking redirect to measure click-throughs.</span>
+                        <span className="block text-sm font-semibold text-ink dark:text-slate-100">Click tracking</span>
+                        <span className="block text-xs text-ink-soft dark:text-slate-300">Wraps links with a tracking redirect to measure click-throughs.</span>
                       </span>
                     </label>
                   </div>
@@ -465,9 +465,9 @@ const AdminNewCampaignPage: NextPageWithLayout<Props> = ({ lists, templates, exi
 
         {/* ── Step 3: Test Send ── */}
         {step === 3 && (
-          <div className="space-y-6 rounded-2xl border border-navy/8 bg-white p-6">
+          <div className="space-y-6 rounded-2xl border border-navy/8 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
             {!isEmailCampaign ? (
-              <p className="text-sm text-ink-soft">Test sends are only available for email campaigns. Continue to the next step.</p>
+              <p className="text-sm text-ink-soft dark:text-slate-300">Test sends are only available for email campaigns. Continue to the next step.</p>
             ) : !subject || !htmlBody ? (
               <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800">
                 Go back to step 2 and complete your subject line and email body before sending a test.
@@ -475,18 +475,18 @@ const AdminNewCampaignPage: NextPageWithLayout<Props> = ({ lists, templates, exi
             ) : (
               <>
                 <div>
-                  <h2 className="mb-1 text-sm font-bold text-navy">Send a test email</h2>
-                  <p className="mb-4 text-xs text-ink-soft">
+                  <h2 className="mb-1 text-sm font-bold text-navy dark:text-sky-300">Send a test email</h2>
+                  <p className="mb-4 text-xs text-ink-soft dark:text-slate-300">
                     The test email is sent immediately with a banner showing it's a test. UTM parameters from step 3 are included.
                   </p>
-                  <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">Send test to</label>
+                  <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Send test to</label>
                   <div className="flex gap-3">
                     <input type="email" value={testEmail} onChange={e => setTestEmail(e.target.value)}
                       placeholder="you@example.com"
-                      className="flex-1 rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30" />
+                      className="flex-1 rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
                     <button type="button" onClick={sendTest}
                       disabled={testSending || !testEmail.trim()}
-                      className="rounded-xl bg-navy px-5 py-2 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-40">
+                      className="rounded-xl bg-navy px-5 py-2 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-40 dark:bg-sky-700 dark:hover:bg-sky-800">
                       {testSending ? "Sending…" : "Send test"}
                     </button>
                   </div>
@@ -497,13 +497,13 @@ const AdminNewCampaignPage: NextPageWithLayout<Props> = ({ lists, templates, exi
                   )}
                 </div>
 
-                <div className="border-t border-navy/8 pt-5">
-                  <h2 className="mb-3 text-sm font-bold text-navy">Campaign details so far</h2>
+                <div className="border-t border-navy/8 pt-5 dark:border-slate-700">
+                  <h2 className="mb-3 text-sm font-bold text-navy dark:text-sky-300">Campaign details so far</h2>
                   <dl className="space-y-1.5 text-sm">
-                    <div className="flex gap-2"><dt className="w-24 shrink-0 font-semibold text-ink">Name:</dt><dd className="text-ink-soft">{name}</dd></div>
-                    <div className="flex gap-2"><dt className="w-24 shrink-0 font-semibold text-ink">Subject:</dt><dd className="text-ink-soft">{subject}</dd></div>
-                    <div className="flex gap-2"><dt className="w-24 shrink-0 font-semibold text-ink">From:</dt><dd className="text-ink-soft">{fromName} &lt;{fromEmail}&gt;</dd></div>
-                    {utmCampaign && <div className="flex gap-2"><dt className="w-24 shrink-0 font-semibold text-ink">UTM:</dt><dd className="text-ink-soft font-mono text-xs">{utmSource}/{utmMedium}/{utmCampaign}</dd></div>}
+                    <div className="flex gap-2"><dt className="w-24 shrink-0 font-semibold text-ink dark:text-slate-100">Name:</dt><dd className="text-ink-soft dark:text-slate-300">{name}</dd></div>
+                    <div className="flex gap-2"><dt className="w-24 shrink-0 font-semibold text-ink dark:text-slate-100">Subject:</dt><dd className="text-ink-soft dark:text-slate-300">{subject}</dd></div>
+                    <div className="flex gap-2"><dt className="w-24 shrink-0 font-semibold text-ink dark:text-slate-100">From:</dt><dd className="text-ink-soft dark:text-slate-300">{fromName} &lt;{fromEmail}&gt;</dd></div>
+                    {utmCampaign && <div className="flex gap-2"><dt className="w-24 shrink-0 font-semibold text-ink dark:text-slate-100">UTM:</dt><dd className="text-ink-soft font-mono text-xs dark:text-slate-300">{utmSource}/{utmMedium}/{utmCampaign}</dd></div>}
                   </dl>
                 </div>
               </>
@@ -513,23 +513,23 @@ const AdminNewCampaignPage: NextPageWithLayout<Props> = ({ lists, templates, exi
 
         {/* ── Step 4: Audience ── */}
         {step === 4 && (
-          <div className="rounded-2xl border border-navy/8 bg-white p-6">
-            <h2 className="mb-4 text-sm font-bold uppercase tracking-widest text-ink-soft">Audience</h2>
+          <div className="rounded-2xl border border-navy/8 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
+            <h2 className="mb-4 text-sm font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Audience</h2>
             <AudienceBuilder
               value={audienceRules}
               onChange={v => { setAudienceRules(v); setAudiencePreview(null); }}
               lists={lists.map(l => ({ id: l.id, name: `${l.name} (${l._count.members.toLocaleString()})` }))}
             />
             {audienceRules.include.length === 0 ? (
-              <p className="mt-3 text-xs text-ink-soft">No audience defined — you can configure this after saving.</p>
+              <p className="mt-3 text-xs text-ink-soft dark:text-slate-300">No audience defined — you can configure this after saving.</p>
             ) : (
               <div className="mt-4">
                 <button type="button" onClick={previewAudience} disabled={previewingAudience}
-                  className="rounded-lg border border-navy/15 px-4 py-1.5 text-xs font-semibold text-navy hover:bg-cream-panel disabled:opacity-40">
+                  className="rounded-lg border border-navy/15 px-4 py-1.5 text-xs font-semibold text-navy hover:bg-cream-panel disabled:opacity-40 dark:border-slate-700 dark:text-sky-300 dark:hover:bg-slate-700">
                   {previewingAudience ? "Counting…" : "Preview audience size"}
                 </button>
                 {audiencePreview && (
-                  <p className="mt-2 text-sm font-semibold text-green-700">
+                  <p className="mt-2 text-sm font-semibold text-green-700 dark:text-green-400">
                     Estimated audience: {audiencePreview.count.toLocaleString()} contact{audiencePreview.count !== 1 ? "s" : ""}
                   </p>
                 )}
@@ -540,11 +540,11 @@ const AdminNewCampaignPage: NextPageWithLayout<Props> = ({ lists, templates, exi
 
         {/* ── Step 5: Schedule ── */}
         {step === 5 && (
-          <div className="rounded-2xl border border-navy/8 bg-white p-6">
-            <h2 className="mb-4 text-sm font-bold uppercase tracking-widest text-ink-soft">Schedule</h2>
+          <div className="rounded-2xl border border-navy/8 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
+            <h2 className="mb-4 text-sm font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Schedule</h2>
 
             {channelType === "EMAIL" && (
-              <div className="mb-5 flex overflow-hidden rounded-lg border border-navy/15 text-xs font-medium w-fit">
+              <div className="mb-5 flex overflow-hidden rounded-lg border border-navy/15 text-xs font-medium w-fit dark:border-slate-700">
                 <button type="button" onClick={() => setIsRecurring(false)}
                   className={`px-3 py-1.5 ${!isRecurring ? "bg-navy text-white" : "text-ink-soft hover:bg-cream-panel"}`}>One-time</button>
                 <button type="button" onClick={() => setIsRecurring(true)}
@@ -555,48 +555,48 @@ const AdminNewCampaignPage: NextPageWithLayout<Props> = ({ lists, templates, exi
             {isRecurring && channelType === "EMAIL" ? (
               <div className="space-y-4">
                 <div>
-                  <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">Frequency</label>
-                  <div className="rounded-xl border border-navy/15 bg-cream-panel px-4 py-2 text-sm text-ink-soft">Daily</div>
+                  <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Frequency</label>
+                  <div className="rounded-xl border border-navy/15 bg-cream-panel px-4 py-2 text-sm text-ink-soft dark:border-slate-700 dark:bg-slate-700 dark:text-slate-300">Daily</div>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">Time</label>
+                  <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Time</label>
                   <input type="time" value={recurrenceTimeLocal} onChange={e => setRecurrenceTimeLocal(e.target.value)}
-                    className="rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30" />
-                  <p className="mt-1 text-xs text-ink-soft">This campaign fires at this time each day, in your local time zone.</p>
+                    className="rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
+                  <p className="mt-1 text-xs text-ink-soft dark:text-slate-300">This campaign fires at this time each day, in your local time zone.</p>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">Content source</label>
+                  <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Content source</label>
                   <select value={recurrenceSource} onChange={e => setRecurrenceSource(e.target.value as "" | "MORNING_BOOST")}
-                    className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30">
+                    className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40">
                     <option value="MORNING_BOOST" disabled={!!existingMorningBoostTemplate}>
                       Today's Morning Boost — subject and body generated automatically each day{existingMorningBoostTemplate ? " (already exists)" : ""}
                     </option>
                     <option value="">Static content — reuses the Subject/Body from Step 2 every time</option>
                   </select>
                   {existingMorningBoostTemplate ? (
-                    <p className="mt-1 text-xs text-ink-soft">
+                    <p className="mt-1 text-xs text-ink-soft dark:text-slate-300">
                       Only one Morning Boost template can exist at a time (two would each independently send the same content). One already exists —{" "}
-                      <Link href={`/admin/campaigns/${existingMorningBoostTemplate.id}`} className="text-navy hover:underline">
+                      <Link href={`/admin/campaigns/${existingMorningBoostTemplate.id}`} className="text-navy hover:underline dark:text-sky-300">
                         edit &quot;{existingMorningBoostTemplate.name}&quot; →
                       </Link>
                     </p>
                   ) : recurrenceSource === "MORNING_BOOST" && (
-                    <p className="mt-1 text-xs text-ink-soft">
-                      The Subject and Body from Step 2 are ignored — each day's email is generated fresh from that day's published Morning Boost entry. If no new entry is published on a given day, or it's the same one already used last time, that day's send is skipped rather than repeating it. Content is managed at <Link href="/admin/morning-boost" className="text-navy hover:underline">/admin/morning-boost</Link>.
+                    <p className="mt-1 text-xs text-ink-soft dark:text-slate-300">
+                      The Subject and Body from Step 2 are ignored — each day's email is generated fresh from that day's published Morning Boost entry. If no new entry is published on a given day, or it's the same one already used last time, that day's send is skipped rather than repeating it. Content is managed at <Link href="/admin/morning-boost" className="text-navy hover:underline dark:text-sky-300">/admin/morning-boost</Link>.
                     </p>
                   )}
                 </div>
               </div>
             ) : (
               <div>
-                <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">Send time (optional)</label>
+                <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Send time (optional)</label>
                 <input type="datetime-local" value={scheduledAt} onChange={e => setScheduledAt(e.target.value)}
-                  className="rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30" />
-                <p className="mt-1 text-xs text-ink-soft">Leave blank to save as a draft and send manually from the campaign detail page.</p>
+                  className="rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
+                <p className="mt-1 text-xs text-ink-soft dark:text-slate-300">Leave blank to save as a draft and send manually from the campaign detail page.</p>
               </div>
             )}
             {!isRecurring && scheduledAt && (
-              <div className="mt-4 rounded-xl bg-green-50 border border-green-200 px-4 py-3 text-sm text-green-800">
+              <div className="mt-4 rounded-xl bg-green-50 border border-green-200 px-4 py-3 text-sm text-green-800 dark:bg-green-950 dark:border-green-900 dark:text-green-200">
                 Scheduled for {new Date(scheduledAt).toLocaleString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" })}
               </div>
             )}
@@ -606,31 +606,31 @@ const AdminNewCampaignPage: NextPageWithLayout<Props> = ({ lists, templates, exi
         {/* ── Step 6: Review & Launch ── */}
         {step === 6 && (
           <div className="space-y-5">
-            <div className="rounded-2xl border border-navy/8 bg-white p-6">
-              <h2 className="mb-4 text-sm font-bold uppercase tracking-widest text-ink-soft">Campaign summary</h2>
+            <div className="rounded-2xl border border-navy/8 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
+              <h2 className="mb-4 text-sm font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Campaign summary</h2>
               <dl className="space-y-2 text-sm">
-                <div className="flex gap-3"><dt className="w-28 shrink-0 font-semibold text-ink">Channel</dt><dd className="text-ink-soft">{channelType === "PUSH" ? "Browser notification" : "Email"}</dd></div>
-                <div className="flex gap-3"><dt className="w-28 shrink-0 font-semibold text-ink">Name</dt><dd className="text-ink-soft">{name}</dd></div>
-                <div className="flex gap-3"><dt className="w-28 shrink-0 font-semibold text-ink">Subject</dt><dd className="text-ink-soft">{subject}</dd></div>
+                <div className="flex gap-3"><dt className="w-28 shrink-0 font-semibold text-ink dark:text-slate-100">Channel</dt><dd className="text-ink-soft dark:text-slate-300">{channelType === "PUSH" ? "Browser notification" : "Email"}</dd></div>
+                <div className="flex gap-3"><dt className="w-28 shrink-0 font-semibold text-ink dark:text-slate-100">Name</dt><dd className="text-ink-soft dark:text-slate-300">{name}</dd></div>
+                <div className="flex gap-3"><dt className="w-28 shrink-0 font-semibold text-ink dark:text-slate-100">Subject</dt><dd className="text-ink-soft dark:text-slate-300">{subject}</dd></div>
                 {isEmailCampaign && (
-                  <div className="flex gap-3"><dt className="w-28 shrink-0 font-semibold text-ink">From</dt><dd className="text-ink-soft">{fromName} &lt;{fromEmail}&gt;</dd></div>
+                  <div className="flex gap-3"><dt className="w-28 shrink-0 font-semibold text-ink dark:text-slate-100">From</dt><dd className="text-ink-soft dark:text-slate-300">{fromName} &lt;{fromEmail}&gt;</dd></div>
                 )}
                 {isEmailCampaign && (utmSource || utmMedium || utmCampaign) && (
-                  <div className="flex gap-3"><dt className="w-28 shrink-0 font-semibold text-ink">UTM</dt>
-                    <dd className="text-ink-soft font-mono text-xs">{[utmSource, utmMedium, utmCampaign].filter(Boolean).join(" / ")}</dd>
+                  <div className="flex gap-3"><dt className="w-28 shrink-0 font-semibold text-ink dark:text-slate-100">UTM</dt>
+                    <dd className="text-ink-soft font-mono text-xs dark:text-slate-300">{[utmSource, utmMedium, utmCampaign].filter(Boolean).join(" / ")}</dd>
                   </div>
                 )}
                 <div className="flex gap-3">
-                  <dt className="w-28 shrink-0 font-semibold text-ink">Audience</dt>
-                  <dd className="text-ink-soft">
+                  <dt className="w-28 shrink-0 font-semibold text-ink dark:text-slate-100">Audience</dt>
+                  <dd className="text-ink-soft dark:text-slate-300">
                     {audienceRules.include.length > 0
                       ? `${audienceRules.include.length} include rule${audienceRules.include.length !== 1 ? "s" : ""}${audienceRules.exclude.length > 0 ? ` + ${audienceRules.exclude.length} exclusion${audienceRules.exclude.length !== 1 ? "s" : ""}` : ""}${audiencePreview ? ` (~${audiencePreview.count.toLocaleString()} contacts)` : ""}`
                       : "Not defined — configure after saving"}
                   </dd>
                 </div>
                 <div className="flex gap-3">
-                  <dt className="w-28 shrink-0 font-semibold text-ink">Schedule</dt>
-                  <dd className="text-ink-soft">
+                  <dt className="w-28 shrink-0 font-semibold text-ink dark:text-slate-100">Schedule</dt>
+                  <dd className="text-ink-soft dark:text-slate-300">
                     {isRecurring
                       ? `Daily at ${formatHHMM(recurrenceTimeLocal)}${recurrenceSource === "MORNING_BOOST" ? " — Today's Morning Boost" : " — static content"}`
                       : scheduledAt ? new Date(scheduledAt).toLocaleString() : "Manual send (save as draft)"}
@@ -645,24 +645,24 @@ const AdminNewCampaignPage: NextPageWithLayout<Props> = ({ lists, templates, exi
         <div className="mt-6 flex gap-3">
           {step > 0 && (
             <button type="button" onClick={() => setStep(s => s - 1)}
-              className="rounded-xl border border-navy/15 px-5 py-2.5 text-sm font-bold text-ink-soft hover:bg-cream-panel">
+              className="rounded-xl border border-navy/15 px-5 py-2.5 text-sm font-bold text-ink-soft hover:bg-cream-panel dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700">
               Back
             </button>
           )}
 
           {step < STEPS.length - 1 ? (
             <button type="button" disabled={!canAdvance()} onClick={() => setStep(s => s + 1)}
-              className="rounded-xl bg-navy px-5 py-2.5 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-40">
+              className="rounded-xl bg-navy px-5 py-2.5 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-40 dark:bg-sky-700 dark:hover:bg-sky-800">
               Next: {STEPS[step + 1]}
             </button>
           ) : (
             <button type="button" disabled={saving || !canAdvance()} onClick={handleSubmit}
-              className="rounded-xl bg-navy px-5 py-2.5 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-60">
+              className="rounded-xl bg-navy px-5 py-2.5 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
               {saving ? "Saving…" : isRecurring ? "Save recurring campaign" : scheduledAt ? "Save and schedule" : "Save as draft"}
             </button>
           )}
 
-          <a href="/admin/campaigns" className="rounded-xl border border-navy/15 px-5 py-2.5 text-sm font-bold text-ink-soft hover:bg-cream-panel no-underline">
+          <a href="/admin/campaigns" className="rounded-xl border border-navy/15 px-5 py-2.5 text-sm font-bold text-ink-soft hover:bg-cream-panel no-underline dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700">
             Cancel
           </a>
         </div>

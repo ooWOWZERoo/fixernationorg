@@ -114,19 +114,19 @@ const EditEventPage: NextPageWithLayout<Props> = ({ event, attendees }) => {
     <div>
       <div className="mb-6 flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <Link href="/admin/events" className="text-sm font-semibold text-ink-soft no-underline hover:text-navy">
+          <Link href="/admin/events" className="text-sm font-semibold text-ink-soft no-underline hover:text-navy dark:text-slate-300 dark:hover:text-sky-300">
             ← Events
           </Link>
-          <h1 className="text-2xl font-extrabold text-navy">{event.title}</h1>
+          <h1 className="text-2xl font-extrabold text-navy dark:text-sky-300">{event.title}</h1>
           {form.publishedAt ? (
-            <span className="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-bold text-green-700">Published</span>
+            <span className="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-bold text-green-700 dark:bg-green-900 dark:text-green-400">Published</span>
           ) : (
-            <span className="rounded-full bg-navy/8 px-2.5 py-0.5 text-xs font-bold text-ink-soft">Draft</span>
+            <span className="rounded-full bg-navy/8 px-2.5 py-0.5 text-xs font-bold text-ink-soft dark:text-slate-300">Draft</span>
           )}
         </div>
         <button
           onClick={togglePublish}
-          className="rounded-xl border border-navy/20 px-4 py-2 text-sm font-semibold text-navy hover:bg-cream-panel"
+          className="rounded-xl border border-navy/20 px-4 py-2 text-sm font-semibold text-navy hover:bg-cream-panel dark:border-slate-700 dark:text-sky-300 dark:hover:bg-slate-700"
         >
           {form.publishedAt ? "Unpublish" : "Publish"}
         </button>
@@ -134,85 +134,85 @@ const EditEventPage: NextPageWithLayout<Props> = ({ event, attendees }) => {
 
       <div className="grid gap-8 lg:grid-cols-3">
         <form onSubmit={handleSave} className="lg:col-span-2 space-y-5">
-          <div className="rounded-2xl border border-navy/8 bg-white p-6 space-y-4">
+          <div className="rounded-2xl border border-navy/8 bg-white p-6 space-y-4 dark:border-slate-700 dark:bg-slate-800">
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wide text-ink-soft mb-1">Title</label>
+              <label className="block text-xs font-bold uppercase tracking-wide text-ink-soft mb-1 dark:text-slate-300">Title</label>
               <input type="text" required value={form.title} onChange={(e) => set("title", e.target.value)}
-                className="w-full rounded-xl border border-navy/15 bg-cream px-4 py-2.5 text-sm text-navy focus:border-amber focus:outline-none" />
+                className="w-full rounded-xl border border-navy/15 bg-cream px-4 py-2.5 text-sm text-navy focus:border-amber focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-sky-300" />
             </div>
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wide text-ink-soft mb-1">Slug</label>
+              <label className="block text-xs font-bold uppercase tracking-wide text-ink-soft mb-1 dark:text-slate-300">Slug</label>
               <input type="text" required value={form.slug}
                 onChange={(e) => set("slug", e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
-                className="w-full rounded-xl border border-navy/15 bg-cream px-4 py-2.5 font-mono text-sm text-navy focus:border-amber focus:outline-none" />
+                className="w-full rounded-xl border border-navy/15 bg-cream px-4 py-2.5 font-mono text-sm text-navy focus:border-amber focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-sky-300" />
             </div>
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wide text-ink-soft mb-1">Description</label>
+              <label className="block text-xs font-bold uppercase tracking-wide text-ink-soft mb-1 dark:text-slate-300">Description</label>
               <textarea rows={5} value={form.description} onChange={(e) => set("description", e.target.value)}
-                className="w-full rounded-xl border border-navy/15 bg-cream px-4 py-2.5 text-sm text-navy focus:border-amber focus:outline-none" />
+                className="w-full rounded-xl border border-navy/15 bg-cream px-4 py-2.5 text-sm text-navy focus:border-amber focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-sky-300" />
             </div>
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wide text-ink-soft mb-1">Cover image URL</label>
+              <label className="block text-xs font-bold uppercase tracking-wide text-ink-soft mb-1 dark:text-slate-300">Cover image URL</label>
               <input type="url" value={form.coverUrl} onChange={(e) => set("coverUrl", e.target.value)}
                 placeholder="https://..."
-                className="w-full rounded-xl border border-navy/15 bg-cream px-4 py-2.5 text-sm text-navy focus:border-amber focus:outline-none" />
+                className="w-full rounded-xl border border-navy/15 bg-cream px-4 py-2.5 text-sm text-navy focus:border-amber focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-sky-300" />
             </div>
           </div>
 
-          <div className="rounded-2xl border border-navy/8 bg-white p-6 space-y-4">
+          <div className="rounded-2xl border border-navy/8 bg-white p-6 space-y-4 dark:border-slate-700 dark:bg-slate-800">
             <div className="flex items-center gap-3">
               <input type="checkbox" id="isVirtual" checked={form.isVirtual}
                 onChange={(e) => set("isVirtual", e.target.checked)} className="h-4 w-4 rounded" />
-              <label htmlFor="isVirtual" className="text-sm font-semibold text-navy">Online event</label>
+              <label htmlFor="isVirtual" className="text-sm font-semibold text-navy dark:text-sky-300">Online event</label>
             </div>
             {!form.isVirtual && (
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wide text-ink-soft mb-1">Location</label>
+                <label className="block text-xs font-bold uppercase tracking-wide text-ink-soft mb-1 dark:text-slate-300">Location</label>
                 <input type="text" value={form.location} onChange={(e) => set("location", e.target.value)}
-                  className="w-full rounded-xl border border-navy/15 bg-cream px-4 py-2.5 text-sm text-navy focus:border-amber focus:outline-none" />
+                  className="w-full rounded-xl border border-navy/15 bg-cream px-4 py-2.5 text-sm text-navy focus:border-amber focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-sky-300" />
               </div>
             )}
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wide text-ink-soft mb-1">Starts</label>
+                <label className="block text-xs font-bold uppercase tracking-wide text-ink-soft mb-1 dark:text-slate-300">Starts</label>
                 <input type="datetime-local" required value={form.startsAt} onChange={(e) => set("startsAt", e.target.value)}
-                  className="w-full rounded-xl border border-navy/15 bg-cream px-4 py-2.5 text-sm text-navy focus:border-amber focus:outline-none" />
+                  className="w-full rounded-xl border border-navy/15 bg-cream px-4 py-2.5 text-sm text-navy focus:border-amber focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-sky-300" />
               </div>
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wide text-ink-soft mb-1">Ends</label>
+                <label className="block text-xs font-bold uppercase tracking-wide text-ink-soft mb-1 dark:text-slate-300">Ends</label>
                 <input type="datetime-local" value={form.endsAt} onChange={(e) => set("endsAt", e.target.value)}
-                  className="w-full rounded-xl border border-navy/15 bg-cream px-4 py-2.5 text-sm text-navy focus:border-amber focus:outline-none" />
+                  className="w-full rounded-xl border border-navy/15 bg-cream px-4 py-2.5 text-sm text-navy focus:border-amber focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-sky-300" />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wide text-ink-soft mb-1">Price ($)</label>
+                <label className="block text-xs font-bold uppercase tracking-wide text-ink-soft mb-1 dark:text-slate-300">Price ($)</label>
                 <input type="number" min="0" step="0.01" value={form.priceCents} onChange={(e) => set("priceCents", e.target.value)}
-                  className="w-full rounded-xl border border-navy/15 bg-cream px-4 py-2.5 text-sm text-navy focus:border-amber focus:outline-none" />
+                  className="w-full rounded-xl border border-navy/15 bg-cream px-4 py-2.5 text-sm text-navy focus:border-amber focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-sky-300" />
               </div>
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wide text-ink-soft mb-1">Capacity</label>
+                <label className="block text-xs font-bold uppercase tracking-wide text-ink-soft mb-1 dark:text-slate-300">Capacity</label>
                 <input type="number" min="1" value={form.capacity} onChange={(e) => set("capacity", e.target.value)}
                   placeholder="Unlimited"
-                  className="w-full rounded-xl border border-navy/15 bg-cream px-4 py-2.5 text-sm text-navy focus:border-amber focus:outline-none" />
+                  className="w-full rounded-xl border border-navy/15 bg-cream px-4 py-2.5 text-sm text-navy focus:border-amber focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-sky-300" />
               </div>
             </div>
           </div>
 
-          {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3"><p className="text-sm font-semibold text-red-700">{error}</p></div>}
-          {saved && <div className="rounded-xl border border-green-200 bg-green-50 px-4 py-3"><p className="text-sm font-semibold text-green-700">Saved.</p></div>}
+          {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 dark:border-red-900 dark:bg-red-950"><p className="text-sm font-semibold text-red-700 dark:text-red-300">{error}</p></div>}
+          {saved && <div className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 dark:border-green-900 dark:bg-green-950"><p className="text-sm font-semibold text-green-700 dark:text-green-400">Saved.</p></div>}
 
           <div className="flex items-center justify-between">
             <div className="flex gap-3">
               <button type="submit" disabled={saving} className="rounded-xl bg-amber px-6 py-2.5 text-sm font-bold text-navy-dark hover:bg-amber-dark disabled:opacity-50">
                 {saving ? "Saving..." : "Save changes"}
               </button>
-              <Link href="/admin/events" className="rounded-xl border border-navy/15 px-6 py-2.5 text-sm font-semibold text-navy no-underline hover:bg-cream-panel">
+              <Link href="/admin/events" className="rounded-xl border border-navy/15 px-6 py-2.5 text-sm font-semibold text-navy no-underline hover:bg-cream-panel dark:border-slate-700 dark:text-sky-300 dark:hover:bg-slate-700">
                 Cancel
               </Link>
             </div>
             <button type="button" onClick={handleDelete} disabled={deleting}
-              className="text-sm font-semibold text-red-500 hover:text-red-700 disabled:opacity-50">
+              className="text-sm font-semibold text-red-500 hover:text-red-700 disabled:opacity-50 dark:text-red-300 dark:hover:text-red-300">
               {deleting ? "Deleting..." : "Delete event"}
             </button>
           </div>
@@ -220,20 +220,20 @@ const EditEventPage: NextPageWithLayout<Props> = ({ event, attendees }) => {
 
         {/* Attendees */}
         <div>
-          <h2 className="mb-3 text-sm font-extrabold uppercase tracking-widest text-ink-soft">
+          <h2 className="mb-3 text-sm font-extrabold uppercase tracking-widest text-ink-soft dark:text-slate-300">
             Attendees ({attendees.filter((a) => a.status === "REGISTERED").length})
           </h2>
           {attendees.length === 0 ? (
-            <div className="rounded-2xl border border-navy/8 bg-white p-6 text-center">
-              <p className="text-sm text-ink-soft">No RSVPs yet.</p>
+            <div className="rounded-2xl border border-navy/8 bg-white p-6 text-center dark:border-slate-700 dark:bg-slate-800">
+              <p className="text-sm text-ink-soft dark:text-slate-300">No RSVPs yet.</p>
             </div>
           ) : (
             <div className="space-y-2">
               {attendees.map((a) => (
-                <div key={a.userId} className="flex items-center justify-between rounded-xl border border-navy/8 bg-white px-4 py-3">
+                <div key={a.userId} className="flex items-center justify-between rounded-xl border border-navy/8 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-800">
                   <div>
-                    <p className="text-sm font-semibold text-navy">{a.name ?? a.email}</p>
-                    {a.name && <p className="text-xs text-ink-soft">{a.email}</p>}
+                    <p className="text-sm font-semibold text-navy dark:text-sky-300">{a.name ?? a.email}</p>
+                    {a.name && <p className="text-xs text-ink-soft dark:text-slate-300">{a.email}</p>}
                   </div>
                   <span className={`text-xs font-bold ${a.status === "REGISTERED" ? "text-green-600" : a.status === "WAITLISTED" ? "text-amber-dark" : "text-ink-soft"}`}>
                     {a.status}

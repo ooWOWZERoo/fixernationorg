@@ -119,12 +119,12 @@ export function ProductMediaSection({
   }
 
   const btn =
-    "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition-colors";
+    "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition-colors dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700";
 
   return (
-    <div className="mt-8 rounded-xl border border-slate-200 bg-white p-5">
-      <h2 className="text-sm font-semibold text-slate-900">More pictures and videos</h2>
-      <p className="mt-0.5 text-xs text-slate-400">
+    <div className="mt-8 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
+      <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">More pictures and videos</h2>
+      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
         These show in a gallery on the product page, in the order below. The main image above still
         appears on cards and lists.
       </p>
@@ -132,7 +132,7 @@ export function ProductMediaSection({
       {items.length > 0 && (
         <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {items.map((m, i) => (
-            <li key={m.id} className="rounded-lg border border-slate-200 p-2">
+            <li key={m.id} className="rounded-lg border border-slate-200 p-2 dark:border-slate-700">
               {m.kind === "IMAGE" ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={m.url} alt="" className="h-24 w-full rounded object-cover" />
@@ -140,11 +140,11 @@ export function ProductMediaSection({
                 <video src={m.url} className="h-24 w-full rounded bg-black object-cover" muted preload="metadata" />
               )}
               <div className="mt-2 flex items-center justify-between text-xs">
-                <span className="font-semibold text-slate-500">{m.kind === "VIDEO" ? "Video" : "Picture"}</span>
+                <span className="font-semibold text-slate-500 dark:text-slate-400">{m.kind === "VIDEO" ? "Video" : "Picture"}</span>
                 <span className="flex items-center gap-2">
-                  <button type="button" disabled={i === 0} onClick={() => move(m.id, "up")} className="text-slate-500 hover:text-navy disabled:opacity-30" aria-label="Move earlier">←</button>
-                  <button type="button" disabled={i === items.length - 1} onClick={() => move(m.id, "down")} className="text-slate-500 hover:text-navy disabled:opacity-30" aria-label="Move later">→</button>
-                  <button type="button" onClick={() => remove(m.id)} className="text-slate-400 hover:text-red-600">Remove</button>
+                  <button type="button" disabled={i === 0} onClick={() => move(m.id, "up")} className="text-slate-500 hover:text-navy disabled:opacity-30 dark:text-slate-400 dark:hover:text-sky-300" aria-label="Move earlier">←</button>
+                  <button type="button" disabled={i === items.length - 1} onClick={() => move(m.id, "down")} className="text-slate-500 hover:text-navy disabled:opacity-30 dark:text-slate-400 dark:hover:text-sky-300" aria-label="Move later">→</button>
+                  <button type="button" onClick={() => remove(m.id)} className="text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-300">Remove</button>
                 </span>
               </div>
             </li>
@@ -159,13 +159,13 @@ export function ProductMediaSection({
         <button type="button" className={btn} disabled={busy !== null} onClick={() => videoRef.current?.click()}>
           {busy === "video" ? `Uploading video… ${progress}%` : "Add a video"}
         </button>
-        <span className="text-xs text-slate-400">
+        <span className="text-xs text-slate-500 dark:text-slate-400">
           Pictures: JPEG, PNG, GIF or WebP, up to 10 MB each (pick several at once). Video: MP4, WebM or MOV, up to 500 MB.
         </span>
         <input ref={imageRef} type="file" multiple accept="image/jpeg,image/png,image/gif,image/webp" className="hidden" onChange={onImages} />
         <input ref={videoRef} type="file" accept="video/mp4,video/webm,video/quicktime" className="hidden" onChange={onVideo} />
       </div>
-      {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
+      {error && <p className="mt-2 text-xs text-red-600 dark:text-red-300">{error}</p>}
     </div>
   );
 }

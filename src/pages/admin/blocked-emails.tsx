@@ -62,43 +62,43 @@ const BlockedEmailsPage: NextPageWithLayout<Props> = ({ initial }) => {
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-900">Blocked emails</h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Blocked emails</h1>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           {rows.length} blocked &mdash; applications from these addresses are rejected at submission.
         </p>
       </div>
 
       {/* Add form */}
-      <div className="mb-6 rounded-xl border border-slate-200 bg-white p-5">
-        <h2 className="mb-4 text-sm font-bold text-slate-800">Block an email address</h2>
+      <div className="mb-6 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
+        <h2 className="mb-4 text-sm font-bold text-slate-800 dark:text-slate-100">Block an email address</h2>
         {addError && (
-          <div className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{addError}</div>
+          <div className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{addError}</div>
         )}
         <form onSubmit={handleAdd} className="flex flex-wrap items-end gap-3">
           <div className="flex-1 min-w-[200px]">
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Email address *</label>
+            <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Email address *</label>
             <input
               required
               type="email"
               value={addEmail}
               onChange={(e) => setAddEmail(e.target.value)}
               placeholder="someone@example.com"
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400"
             />
           </div>
           <div className="flex-1 min-w-[200px]">
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Reason</label>
+            <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Reason</label>
             <input
               value={addReason}
               onChange={(e) => setAddReason(e.target.value)}
               placeholder="Optional"
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400"
             />
           </div>
           <button
             type="submit"
             disabled={adding || !addEmail.trim()}
-            className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-40"
+            className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-40 dark:bg-sky-700 dark:hover:bg-sky-800"
           >
             {adding ? "Blocking…" : "Block email"}
           </button>
@@ -106,36 +106,36 @@ const BlockedEmailsPage: NextPageWithLayout<Props> = ({ initial }) => {
       </div>
 
       {rows.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white py-14 text-center">
-          <p className="text-sm font-semibold text-slate-500">No blocked emails yet.</p>
+        <div className="rounded-xl border border-slate-200 bg-white py-14 text-center dark:border-slate-700 dark:bg-slate-800">
+          <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">No blocked emails yet.</p>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
           <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="border-b border-slate-100 bg-slate-50">
+            <thead className="border-b border-slate-100 bg-slate-50 dark:border-slate-700 dark:bg-slate-900">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500">Email</th>
-                <th className="hidden px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 sm:table-cell">Reason</th>
-                <th className="hidden px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 md:table-cell">Blocked by</th>
-                <th className="hidden px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 lg:table-cell">Date</th>
-                <th className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wide text-slate-500">Actions</th>
+                <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Email</th>
+                <th className="hidden px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 sm:table-cell dark:text-slate-400">Reason</th>
+                <th className="hidden px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 md:table-cell dark:text-slate-400">Blocked by</th>
+                <th className="hidden px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 lg:table-cell dark:text-slate-400">Date</th>
+                <th className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
               {rows.map((r) => (
-                <tr key={r.id} className="hover:bg-slate-50 transition-colors">
-                  <td className="px-4 py-3 font-mono text-sm text-slate-900">{r.email}</td>
-                  <td className="hidden px-4 py-3 text-slate-600 sm:table-cell">{r.reason ?? "—"}</td>
-                  <td className="hidden px-4 py-3 text-xs text-slate-500 md:table-cell truncate max-w-[180px]">{r.blockedBy}</td>
-                  <td className="hidden px-4 py-3 text-xs text-slate-500 lg:table-cell">
+                <tr key={r.id} className="hover:bg-slate-50 transition-colors dark:hover:bg-slate-700">
+                  <td className="px-4 py-3 font-mono text-sm text-slate-900 dark:text-slate-100">{r.email}</td>
+                  <td className="hidden px-4 py-3 text-slate-600 sm:table-cell dark:text-slate-300">{r.reason ?? "—"}</td>
+                  <td className="hidden px-4 py-3 text-xs text-slate-500 md:table-cell truncate max-w-[180px] dark:text-slate-400">{r.blockedBy}</td>
+                  <td className="hidden px-4 py-3 text-xs text-slate-500 lg:table-cell dark:text-slate-400">
                     {new Date(r.createdAt).toLocaleDateString()}
                   </td>
                   <td className="px-4 py-3 text-right">
                     <button
                       onClick={() => handleRemove(r.id)}
                       disabled={removing.has(r.id)}
-                      className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-red-300 hover:text-red-600 disabled:opacity-40 transition-colors"
+                      className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-red-300 hover:text-red-600 disabled:opacity-40 transition-colors dark:border-slate-700 dark:text-slate-300 dark:hover:text-red-300"
                     >
                       {removing.has(r.id) ? "…" : "Unblock"}
                     </button>

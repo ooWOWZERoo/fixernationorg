@@ -14,8 +14,8 @@ const JourneyCanvas = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-[620px] items-center justify-center rounded-xl border border-slate-200 bg-slate-50">
-        <span className="text-sm text-slate-400">Loading canvas…</span>
+      <div className="flex h-[620px] items-center justify-center rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900">
+        <span className="text-sm text-slate-500 dark:text-slate-400">Loading canvas…</span>
       </div>
     ),
   }
@@ -34,11 +34,11 @@ const TRIGGER_LABELS: Record<string, string> = {
 };
 
 const STATUS_COLORS: Record<string, string> = {
-  ACTIVE: "bg-emerald-100 text-emerald-700",
-  COMPLETED: "bg-slate-100 text-slate-600",
+  ACTIVE: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300",
+  COMPLETED: "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300",
   PAUSED: "bg-amber-100 text-amber-700",
-  CANCELLED: "bg-red-100 text-red-600",
-  FAILED: "bg-red-100 text-red-700",
+  CANCELLED: "bg-red-100 text-red-600 dark:bg-red-900 dark:text-red-300",
+  FAILED: "bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300",
 };
 
 type Step = {
@@ -221,7 +221,7 @@ const AutomationDetailPage: NextPageWithLayout<Props> = ({ journey: initial, tem
     <div>
       {/* Header */}
       <div className="mb-6">
-        <Link href="/admin/automations" className="text-xs font-semibold text-slate-400 hover:text-slate-600">
+        <Link href="/admin/automations" className="text-xs font-semibold text-slate-500 hover:text-slate-600 dark:text-slate-400">
           ← Automations
         </Link>
         <div className="mt-2 flex items-start gap-3">
@@ -232,27 +232,27 @@ const AutomationDetailPage: NextPageWithLayout<Props> = ({ journey: initial, tem
                   autoFocus
                   value={metaName}
                   onChange={(e) => setMetaName(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xl font-bold text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xl font-bold text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                 />
                 <textarea
                   rows={2}
                   value={metaDesc}
                   onChange={(e) => setMetaDesc(e.target.value)}
                   placeholder="Description (optional)"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:text-slate-300 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                 />
                 <div className="flex gap-2">
                   <button
                     type="submit"
                     disabled={savingMeta || !metaName.trim()}
-                    className="rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white hover:bg-navy/90 disabled:opacity-40"
+                    className="rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white hover:bg-navy/90 disabled:opacity-40 dark:bg-sky-700 dark:hover:bg-sky-800"
                   >
                     {savingMeta ? "Saving…" : "Save"}
                   </button>
                   <button
                     type="button"
                     onClick={() => { setEditingMeta(false); setMetaName(journey.name); setMetaDesc(journey.description ?? ""); }}
-                    className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                    className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
                   >
                     Cancel
                   </button>
@@ -261,16 +261,16 @@ const AutomationDetailPage: NextPageWithLayout<Props> = ({ journey: initial, tem
             ) : (
               <div>
                 <div className="flex items-center gap-3">
-                  <h1 className="text-2xl font-bold text-slate-900">{journey.name}</h1>
+                  <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{journey.name}</h1>
                   <button
                     onClick={() => setEditingMeta(true)}
-                    className="text-xs font-semibold text-slate-400 hover:text-slate-700"
+                    className="text-xs font-semibold text-slate-500 hover:text-slate-700 dark:text-slate-400"
                   >
                     Edit
                   </button>
                 </div>
-                <div className="mt-1 flex items-center gap-3 text-sm text-slate-500">
-                  <span>Trigger: <strong className="text-slate-700">{TRIGGER_LABELS[journey.trigger] ?? journey.trigger}</strong></span>
+                <div className="mt-1 flex items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
+                  <span>Trigger: <strong className="text-slate-700 dark:text-slate-200">{TRIGGER_LABELS[journey.trigger] ?? journey.trigger}</strong></span>
                   {journey.description && (
                     <>
                       <span>&bull;</span>
@@ -279,14 +279,14 @@ const AutomationDetailPage: NextPageWithLayout<Props> = ({ journey: initial, tem
                   )}
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                  <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
                     {statusCounts.ACTIVE} active
                   </span>
-                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
+                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
                     {statusCounts.COMPLETED} completed
                   </span>
                   {statusCounts.FAILED > 0 && (
-                    <span className="rounded-full bg-red-100 px-2.5 py-1 text-xs font-bold text-red-700">
+                    <span className="rounded-full bg-red-100 px-2.5 py-1 text-xs font-bold text-red-700 dark:bg-red-900 dark:text-red-300">
                       {statusCounts.FAILED} failed
                     </span>
                   )}
@@ -296,7 +296,7 @@ const AutomationDetailPage: NextPageWithLayout<Props> = ({ journey: initial, tem
                     </span>
                   )}
                   {statusCounts.CANCELLED > 0 && (
-                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-500">
+                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-500 dark:bg-slate-700 dark:text-slate-400">
                       {statusCounts.CANCELLED} cancelled
                     </span>
                   )}
@@ -311,8 +311,8 @@ const AutomationDetailPage: NextPageWithLayout<Props> = ({ journey: initial, tem
             className={[
               "shrink-0 rounded-full px-4 py-1.5 text-sm font-bold transition-colors disabled:opacity-40",
               journey.active
-                ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-200"
-                : "bg-slate-100 text-slate-500 hover:bg-slate-200",
+                ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-900 dark:text-emerald-300"
+                : "bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-400 dark:hover:bg-slate-600",
             ].join(" ")}
           >
             {togglingActive ? "…" : journey.active ? "Active" : "Inactive"}
@@ -321,7 +321,7 @@ const AutomationDetailPage: NextPageWithLayout<Props> = ({ journey: initial, tem
       </div>
 
       {/* Tabs */}
-      <div className="mb-5 flex gap-1 border-b border-slate-200">
+      <div className="mb-5 flex gap-1 border-b border-slate-200 dark:border-slate-700">
         {(["steps", "enrollments"] as const).map((tab) => (
           <button
             key={tab}
@@ -329,8 +329,8 @@ const AutomationDetailPage: NextPageWithLayout<Props> = ({ journey: initial, tem
             className={[
               "px-4 py-2 text-sm font-semibold capitalize transition-colors",
               activeTab === tab
-                ? "border-b-2 border-navy text-navy"
-                : "text-slate-500 hover:text-slate-700",
+                ? "border-b-2 border-navy text-navy dark:text-sky-300"
+                : "text-slate-500 hover:text-slate-700 dark:text-slate-400",
             ].join(" ")}
           >
             {tab}
@@ -343,11 +343,11 @@ const AutomationDetailPage: NextPageWithLayout<Props> = ({ journey: initial, tem
         <div>
           {/* Trigger config (configurable triggers only) */}
           {(journey.trigger === "ROLE_CHANGE" || journey.trigger === "TAG_ADDED" || journey.trigger === "GROUP_JOIN" || journey.trigger === "EVENT_RSVP") && (
-            <div className="mb-4 rounded-xl border border-navy/20 bg-navy/5 px-4 py-3">
+            <div className="mb-4 rounded-xl border border-navy/20 bg-navy/5 px-4 py-3 dark:border-slate-700">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <span className="text-xs font-bold uppercase tracking-widest text-slate-500">Trigger filter</span>
-                  <div className="mt-0.5 text-sm text-slate-700">
+                  <span className="text-xs font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">Trigger filter</span>
+                  <div className="mt-0.5 text-sm text-slate-700 dark:text-slate-200">
                     {journey.trigger === "ROLE_CHANGE" && (
                       journey.triggerConfig?.role
                         ? <>When role changes to <strong>{journey.triggerConfig.role}</strong></>
@@ -373,7 +373,7 @@ const AutomationDetailPage: NextPageWithLayout<Props> = ({ journey: initial, tem
                 {!editingTriggerConfig && (
                   <button
                     onClick={() => setEditingTriggerConfig(true)}
-                    className="shrink-0 text-xs font-semibold text-navy hover:underline"
+                    className="shrink-0 text-xs font-semibold text-navy hover:underline dark:text-sky-300"
                   >
                     Configure
                   </button>
@@ -381,14 +381,14 @@ const AutomationDetailPage: NextPageWithLayout<Props> = ({ journey: initial, tem
               </div>
 
               {editingTriggerConfig && (
-                <div className="mt-3 border-t border-navy/10 pt-3 space-y-2">
+                <div className="mt-3 border-t border-navy/10 pt-3 space-y-2 dark:border-slate-700">
                   {journey.trigger === "ROLE_CHANGE" ? (
                     <div>
-                      <label className="block text-xs font-semibold text-slate-600 mb-1">Trigger when role changes to</label>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Trigger when role changes to</label>
                       <select
                         value={triggerConfigValue}
                         onChange={(e) => setTriggerConfigValue(e.target.value)}
-                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                       >
                         <option value="">Any role change</option>
                         <option value="CONSUMER">Consumer</option>
@@ -400,21 +400,21 @@ const AutomationDetailPage: NextPageWithLayout<Props> = ({ journey: initial, tem
                     </div>
                   ) : journey.trigger === "TAG_ADDED" ? (
                     <div>
-                      <label className="block text-xs font-semibold text-slate-600 mb-1">Trigger when this tag is added</label>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Trigger when this tag is added</label>
                       <input
                         value={triggerConfigValue}
                         onChange={(e) => setTriggerConfigValue(e.target.value)}
                         placeholder="e.g. ambassador-prospect"
-                        className="w-full max-w-xs rounded-lg border border-slate-200 px-3 py-1.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                        className="w-full max-w-xs rounded-lg border border-slate-200 px-3 py-1.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                       />
                     </div>
                   ) : journey.trigger === "GROUP_JOIN" ? (
                     <div>
-                      <label className="block text-xs font-semibold text-slate-600 mb-1">Trigger when a user joins</label>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Trigger when a user joins</label>
                       <select
                         value={triggerConfigValue}
                         onChange={(e) => setTriggerConfigValue(e.target.value)}
-                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                       >
                         <option value="">Any group</option>
                         {groupOptions.map((g) => (
@@ -424,11 +424,11 @@ const AutomationDetailPage: NextPageWithLayout<Props> = ({ journey: initial, tem
                     </div>
                   ) : (
                     <div>
-                      <label className="block text-xs font-semibold text-slate-600 mb-1">Trigger when a user RSVPs to</label>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Trigger when a user RSVPs to</label>
                       <select
                         value={triggerConfigValue}
                         onChange={(e) => setTriggerConfigValue(e.target.value)}
-                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                       >
                         <option value="">Any event</option>
                         {eventOptions.map((e) => (
@@ -441,7 +441,7 @@ const AutomationDetailPage: NextPageWithLayout<Props> = ({ journey: initial, tem
                     <button
                       onClick={saveTriggerConfig}
                       disabled={savingTriggerConfig}
-                      className="rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white hover:bg-navy/90 disabled:opacity-40"
+                      className="rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white hover:bg-navy/90 disabled:opacity-40 dark:bg-sky-700 dark:hover:bg-sky-800"
                     >
                       {savingTriggerConfig ? "Saving…" : "Save"}
                     </button>
@@ -450,7 +450,7 @@ const AutomationDetailPage: NextPageWithLayout<Props> = ({ journey: initial, tem
                         setEditingTriggerConfig(false);
                         setTriggerConfigValue(journey.triggerConfig?.role ?? journey.triggerConfig?.tag ?? journey.triggerConfig?.groupId ?? journey.triggerConfig?.eventId ?? "");
                       }}
-                      className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                      className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
                     >
                       Cancel
                     </button>
@@ -486,10 +486,10 @@ const AutomationDetailPage: NextPageWithLayout<Props> = ({ journey: initial, tem
                     statusFilter === key
                       ? key === "FAILED"
                         ? "bg-red-600 text-white"
-                        : "bg-navy text-white"
+                        : "bg-navy text-white dark:bg-sky-700"
                       : key === "FAILED" && statusCounts.FAILED > 0
-                        ? "bg-red-100 text-red-700 hover:bg-red-200"
-                        : "bg-slate-100 text-slate-600 hover:bg-slate-200",
+                        ? "bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-900 dark:text-red-300"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600",
                   ].join(" ")}
                 >
                   {label}
@@ -499,47 +499,47 @@ const AutomationDetailPage: NextPageWithLayout<Props> = ({ journey: initial, tem
             </div>
             <button
               onClick={loadEnrollments}
-              className="text-xs font-semibold text-navy hover:underline"
+              className="text-xs font-semibold text-navy hover:underline dark:text-sky-300"
             >
               Refresh
             </button>
           </div>
-          <p className="mb-3 text-xs text-slate-400">
+          <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
             {loadingEnrollments
               ? "Loading…"
               : `Showing ${enrollments.length} ${statusFilter === "ALL" ? "most recent" : statusFilter.toLowerCase()} enrollment${enrollments.length !== 1 ? "s" : ""}${enrollments.length === 50 ? " (limit reached — narrow the filter to see more)" : ""}`}
           </p>
 
           {enrollments.length === 0 && !loadingEnrollments ? (
-            <div className="rounded-xl border border-slate-200 bg-white py-12 text-center">
-              <p className="text-sm font-semibold text-slate-500">No enrollments yet.</p>
+            <div className="rounded-xl border border-slate-200 bg-white py-12 text-center dark:border-slate-700 dark:bg-slate-800">
+              <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">No enrollments yet.</p>
             </div>
           ) : (
-            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
               <table className="w-full text-sm">
-                <thead className="border-b border-slate-100 bg-slate-50">
+                <thead className="border-b border-slate-100 bg-slate-50 dark:border-slate-700 dark:bg-slate-900">
                   <tr>
-                    <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500">Person</th>
-                    <th className="hidden px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 sm:table-cell">Progress</th>
-                    <th className="hidden px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 md:table-cell">Next run</th>
-                    <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500">Status</th>
-                    <th className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wide text-slate-500">Actions</th>
+                    <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Person</th>
+                    <th className="hidden px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 sm:table-cell dark:text-slate-400">Progress</th>
+                    <th className="hidden px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 md:table-cell dark:text-slate-400">Next run</th>
+                    <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Status</th>
+                    <th className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
                   {enrollments.map((e) => {
                     const email = e.user?.email ?? e.contact?.email ?? "—";
                     const name = e.user?.name ?? [e.contact?.firstName, e.contact?.lastName].filter(Boolean).join(" ") ?? null;
                     return (
-                      <tr key={e.id} className="hover:bg-slate-50 transition-colors">
+                      <tr key={e.id} className="hover:bg-slate-50 transition-colors dark:hover:bg-slate-700">
                         <td className="px-4 py-3">
-                          <div className="font-mono text-xs text-slate-700">{email}</div>
-                          {name && <div className="text-xs text-slate-500">{name}</div>}
+                          <div className="font-mono text-xs text-slate-700 dark:text-slate-200">{email}</div>
+                          {name && <div className="text-xs text-slate-500 dark:text-slate-400">{name}</div>}
                         </td>
-                        <td className="hidden px-4 py-3 text-slate-600 sm:table-cell">
+                        <td className="hidden px-4 py-3 text-slate-600 sm:table-cell dark:text-slate-300">
                           {e.currentStep} / {e.totalSteps} step{e.totalSteps !== 1 ? "s" : ""}
                         </td>
-                        <td className="hidden px-4 py-3 text-xs text-slate-500 md:table-cell">
+                        <td className="hidden px-4 py-3 text-xs text-slate-500 md:table-cell dark:text-slate-400">
                           {e.nextRunAt ? new Date(e.nextRunAt).toLocaleDateString() : "—"}
                         </td>
                         <td className="px-4 py-3">
@@ -552,7 +552,7 @@ const AutomationDetailPage: NextPageWithLayout<Props> = ({ journey: initial, tem
                             <button
                               onClick={() => cancelEnrollment(e.id)}
                               disabled={cancellingId === e.id}
-                              className="text-xs font-semibold text-red-500 hover:underline disabled:opacity-40"
+                              className="text-xs font-semibold text-red-500 hover:underline disabled:opacity-40 dark:text-red-300"
                             >
                               {cancellingId === e.id ? "…" : "Cancel"}
                             </button>

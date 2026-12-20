@@ -43,8 +43,8 @@ export function ImageField({
 
   return (
     <div>
-      <label className="mb-1.5 block text-sm font-medium text-slate-700">
-        {label} <span className="font-normal text-slate-400">(optional)</span>
+      <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">
+        {label} <span className="font-normal text-slate-500 dark:text-slate-400">(optional)</span>
       </label>
 
       {/* File picker */}
@@ -53,11 +53,11 @@ export function ImageField({
           type="button"
           onClick={() => fileRef.current?.click()}
           disabled={uploading}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition-colors"
+          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition-colors dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
         >
           {uploading ? "Uploading…" : "Choose file"}
         </button>
-        <span className="text-xs text-slate-400">JPEG, PNG, GIF or WebP · max 5 MB</span>
+        <span className="text-xs text-slate-500 dark:text-slate-400">JPEG, PNG, GIF or WebP · max 5 MB</span>
         <input
           ref={fileRef}
           type="file"
@@ -66,7 +66,7 @@ export function ImageField({
           onChange={handleFile}
         />
       </div>
-      {uploadError && <p className="mb-2 text-xs text-red-600">{uploadError}</p>}
+      {uploadError && <p className="mb-2 text-xs text-red-600 dark:text-red-300">{uploadError}</p>}
 
       {/* URL fallback */}
       <input
@@ -75,18 +75,18 @@ export function ImageField({
         onChange={(e) => onChange(e.target.value)}
         onBlur={(e) => onChange(normalizeUrlInput(e.target.value))}
         placeholder="or paste an image URL…"
-        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
       />
 
       {/* Preview */}
       {value && (
         <div className="mt-2 flex items-start gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={value} alt="Preview" className="h-20 w-28 rounded-lg object-cover border border-slate-200" />
+          <img src={value} alt="Preview" className="h-20 w-28 rounded-lg object-cover border border-slate-200 dark:border-slate-700" />
           <button
             type="button"
             onClick={() => onChange("")}
-            className="text-xs text-slate-400 hover:text-red-600"
+            className="text-xs text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-300"
           >
             Remove
           </button>

@@ -101,7 +101,7 @@ const MediaLibraryPage: NextPageWithLayout<Props> = ({ assets: initial }) => {
       <Head><title>Media library — Admin</title></Head>
 
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-extrabold text-navy">Media library</h1>
+        <h1 className="text-2xl font-extrabold text-navy dark:text-sky-300">Media library</h1>
         <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading}
           className="rounded-xl bg-amber px-4 py-2 text-sm font-bold text-navy-dark hover:bg-amber-dark disabled:opacity-50">
           {uploading ? "Uploading…" : "+ Upload image"}
@@ -111,20 +111,20 @@ const MediaLibraryPage: NextPageWithLayout<Props> = ({ assets: initial }) => {
       </div>
 
       {uploadError && (
-        <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{uploadError}</div>
+        <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">{uploadError}</div>
       )}
 
       <div className="mb-5">
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search by name, alt text, or tags…"
-          className="w-full max-w-sm rounded-lg border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30" />
+          className="w-full max-w-sm rounded-lg border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
       </div>
 
       <div className="flex gap-6">
         {/* Grid */}
         <div className="flex-1">
           {filtered.length === 0 ? (
-            <div className="rounded-2xl border border-navy/8 bg-white p-12 text-center">
-              <p className="text-sm text-ink-soft">
+            <div className="rounded-2xl border border-navy/8 bg-white p-12 text-center dark:border-slate-700 dark:bg-slate-800">
+              <p className="text-sm text-ink-soft dark:text-slate-300">
                 {assets.length === 0
                   ? "No images uploaded yet. Click \"+ Upload image\" to get started."
                   : "No images match your search."}
@@ -137,12 +137,12 @@ const MediaLibraryPage: NextPageWithLayout<Props> = ({ assets: initial }) => {
                   className={`group relative overflow-hidden rounded-xl border-2 transition-colors ${
                     selected?.id === a.id ? "border-navy" : "border-transparent hover:border-navy/30"
                   }`}>
-                  <div className="aspect-square bg-slate-100 overflow-hidden">
+                  <div className="aspect-square bg-slate-100 overflow-hidden dark:bg-slate-700">
                     <img src={a.url} alt={a.alt ?? a.name} className="h-full w-full object-cover" />
                   </div>
                   <div className="px-2 py-1.5 text-left">
-                    <p className="truncate text-xs font-medium text-navy">{a.name}</p>
-                    <p className="text-xs text-ink-soft">{fmtBytes(a.bytes)}</p>
+                    <p className="truncate text-xs font-medium text-navy dark:text-sky-300">{a.name}</p>
+                    <p className="text-xs text-ink-soft dark:text-slate-300">{fmtBytes(a.bytes)}</p>
                   </div>
                   <div className="absolute inset-0 flex items-start justify-end p-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
                     <button type="button"
@@ -164,32 +164,32 @@ const MediaLibraryPage: NextPageWithLayout<Props> = ({ assets: initial }) => {
         {/* Detail panel */}
         {selected && (
           <div className="w-72 shrink-0">
-            <div className="sticky top-4 rounded-2xl border border-navy/8 bg-white p-4">
-              <div className="mb-3 aspect-video overflow-hidden rounded-lg bg-slate-100">
+            <div className="sticky top-4 rounded-2xl border border-navy/8 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
+              <div className="mb-3 aspect-video overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-700">
                 <img src={selected.url} alt={selected.alt ?? selected.name} className="h-full w-full object-contain" />
               </div>
-              <h3 className="mb-3 text-sm font-bold text-navy break-all">{selected.name}</h3>
+              <h3 className="mb-3 text-sm font-bold text-navy break-all dark:text-sky-300">{selected.name}</h3>
 
               <dl className="space-y-1.5 text-xs">
                 <div className="flex justify-between">
-                  <dt className="text-ink-soft">Size</dt>
-                  <dd className="font-medium text-navy">{fmtBytes(selected.bytes)}</dd>
+                  <dt className="text-ink-soft dark:text-slate-300">Size</dt>
+                  <dd className="font-medium text-navy dark:text-sky-300">{fmtBytes(selected.bytes)}</dd>
                 </div>
                 {selected.width && selected.height && (
                   <div className="flex justify-between">
-                    <dt className="text-ink-soft">Dimensions</dt>
-                    <dd className="font-medium text-navy">{selected.width} × {selected.height}</dd>
+                    <dt className="text-ink-soft dark:text-slate-300">Dimensions</dt>
+                    <dd className="font-medium text-navy dark:text-sky-300">{selected.width} × {selected.height}</dd>
                   </div>
                 )}
                 <div className="flex justify-between">
-                  <dt className="text-ink-soft">Type</dt>
-                  <dd className="font-medium text-navy">{selected.mimeType.split("/")[1]?.toUpperCase() ?? selected.mimeType}</dd>
+                  <dt className="text-ink-soft dark:text-slate-300">Type</dt>
+                  <dd className="font-medium text-navy dark:text-sky-300">{selected.mimeType.split("/")[1]?.toUpperCase() ?? selected.mimeType}</dd>
                 </div>
               </dl>
 
               {/* Alt text editor */}
               <div className="mt-4">
-                <p className="mb-1 text-xs font-semibold text-ink-soft">Alt text</p>
+                <p className="mb-1 text-xs font-semibold text-ink-soft dark:text-slate-300">Alt text</p>
                 {editingAlt === selected.id ? (
                   <div className="space-y-2">
                     <textarea
@@ -197,7 +197,7 @@ const MediaLibraryPage: NextPageWithLayout<Props> = ({ assets: initial }) => {
                       defaultValue={selected.alt ?? ""}
                       id="alt-textarea"
                       rows={2}
-                      className="w-full rounded-lg border border-navy/15 px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-navy/30"
+                      className="w-full rounded-lg border border-navy/15 px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
                     />
                     <div className="flex gap-2">
                       <button type="button"
@@ -205,18 +205,18 @@ const MediaLibraryPage: NextPageWithLayout<Props> = ({ assets: initial }) => {
                           const el = document.getElementById("alt-textarea") as HTMLTextAreaElement;
                           saveAlt(selected.id, el.value);
                         }}
-                        className="flex-1 rounded-lg bg-navy px-2 py-1 text-xs font-bold text-white hover:bg-navy-dark">
+                        className="flex-1 rounded-lg bg-navy px-2 py-1 text-xs font-bold text-white hover:bg-navy-dark dark:bg-sky-700 dark:hover:bg-sky-800">
                         Save
                       </button>
                       <button type="button" onClick={() => setEditingAlt(null)}
-                        className="flex-1 rounded-lg border border-navy/15 px-2 py-1 text-xs text-ink-soft hover:bg-cream-panel">
+                        className="flex-1 rounded-lg border border-navy/15 px-2 py-1 text-xs text-ink-soft hover:bg-cream-panel dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700">
                         Cancel
                       </button>
                     </div>
                   </div>
                 ) : (
                   <button type="button" onClick={() => setEditingAlt(selected.id)}
-                    className="w-full rounded-lg border border-navy/8 bg-slate-50 px-2 py-1.5 text-left text-xs text-ink-soft hover:bg-cream-panel">
+                    className="w-full rounded-lg border border-navy/8 bg-slate-50 px-2 py-1.5 text-left text-xs text-ink-soft hover:bg-cream-panel dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-700">
                     {selected.alt || <em>Click to add alt text</em>}
                   </button>
                 )}
@@ -225,12 +225,12 @@ const MediaLibraryPage: NextPageWithLayout<Props> = ({ assets: initial }) => {
               {/* Copy URL */}
               <button type="button"
                 onClick={() => navigator.clipboard.writeText(selected.url)}
-                className="mt-4 w-full rounded-xl border border-navy/15 py-2 text-xs font-medium text-navy hover:bg-cream-panel">
+                className="mt-4 w-full rounded-xl border border-navy/15 py-2 text-xs font-medium text-navy hover:bg-cream-panel dark:border-slate-700 dark:text-sky-300 dark:hover:bg-slate-700">
                 Copy URL
               </button>
 
               <button type="button" onClick={() => handleDelete(selected.id)} disabled={deleting === selected.id}
-                className="mt-2 w-full rounded-xl border border-red-200 py-2 text-xs font-medium text-red-500 hover:bg-red-50 disabled:opacity-50">
+                className="mt-2 w-full rounded-xl border border-red-200 py-2 text-xs font-medium text-red-500 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950">
                 {deleting === selected.id ? "Deleting…" : "Delete image"}
               </button>
             </div>

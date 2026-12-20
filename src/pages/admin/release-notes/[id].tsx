@@ -138,18 +138,18 @@ const AdminReleaseNoteEdit: NextPageWithLayout<Props> = ({ note: initial, isSupe
   return (
     <div className="mx-auto max-w-3xl">
       <div className="mb-6">
-        <Link href="/admin/release-notes" className="text-sm text-slate-500 no-underline hover:text-navy">
+        <Link href="/admin/release-notes" className="text-sm text-slate-500 no-underline hover:text-navy dark:text-slate-400 dark:hover:text-sky-300">
           ← Release notes
         </Link>
         <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">{initial.title}</h1>
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{initial.title}</h1>
             {published ? (
-              <span className="mt-1 inline-flex rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-700">
+              <span className="mt-1 inline-flex rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-700 dark:bg-green-900 dark:text-green-400">
                 Published {note.publishedAt ? formatNoteDate(note.publishedAt) : ""}
               </span>
             ) : (
-              <span className="mt-1 inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-500">
+              <span className="mt-1 inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-500 dark:bg-slate-700 dark:text-slate-400">
                 Draft
               </span>
             )}
@@ -159,7 +159,7 @@ const AdminReleaseNoteEdit: NextPageWithLayout<Props> = ({ note: initial, isSupe
               href={`/release-notes/${note.slug}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-sm font-medium text-navy no-underline hover:text-navy-dark"
+              className="text-sm font-medium text-navy no-underline hover:text-navy-dark dark:text-sky-300 dark:hover:text-sky-200"
             >
               {published ? "View live" : "Preview draft"} ↗
             </a>
@@ -170,7 +170,7 @@ const AdminReleaseNoteEdit: NextPageWithLayout<Props> = ({ note: initial, isSupe
                 disabled={publishing}
                 className={
                   published
-                    ? "rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                    ? "rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
                     : "rounded-lg bg-green-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50"
                 }
               >
@@ -182,7 +182,7 @@ const AdminReleaseNoteEdit: NextPageWithLayout<Props> = ({ note: initial, isSupe
                 type="button"
                 onClick={handleDelete}
                 disabled={deleting}
-                className="text-sm font-medium text-red-500 hover:text-red-700 disabled:opacity-50"
+                className="text-sm font-medium text-red-500 hover:text-red-700 disabled:opacity-50 dark:text-red-300 dark:hover:text-red-300"
               >
                 {deleting ? "Deleting…" : "Delete"}
               </button>
@@ -190,7 +190,7 @@ const AdminReleaseNoteEdit: NextPageWithLayout<Props> = ({ note: initial, isSupe
           </div>
         </div>
         {!isSuperAdmin && (
-          <p className="mt-3 text-xs text-slate-500">
+          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
             {published
               ? "This note is published. Only a super admin can change, unpublish, or delete it."
               : "When the draft is ready, ask a super admin to publish it."}

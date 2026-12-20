@@ -26,8 +26,8 @@ const ROLE_LABEL: Record<string, string> = {
 };
 
 const ROLE_BADGE: Record<string, string> = {
-  SUPER_ADMIN: "bg-amber/20 text-amber-dark border border-amber/30",
-  ADMIN: "bg-navy/10 text-navy border border-navy/20",
+  SUPER_ADMIN: "bg-amber/20 text-amber-dark border border-amber/30 dark:text-amber",
+  ADMIN: "bg-navy/10 text-navy border border-navy/20 dark:text-sky-300 dark:border-slate-700",
 };
 
 const AdminTeamPage: NextPageWithLayout<Props> = ({
@@ -87,35 +87,35 @@ const AdminTeamPage: NextPageWithLayout<Props> = ({
     <div>
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Admin Team</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Admin Team</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Invite new admins and manage pending invitations.
           </p>
         </div>
         <button
           onClick={() => { setShowForm((v) => !v); setSendError(null); setSendSuccess(null); }}
-          className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-navy-dark"
+          className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-navy-dark dark:bg-sky-700 dark:hover:bg-sky-800"
         >
           {showForm ? "Cancel" : "Invite admin"}
         </button>
       </div>
 
       {sendSuccess && (
-        <div className="mb-6 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-green-700">
+        <div className="mb-6 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-green-700 dark:border-green-900 dark:bg-green-950 dark:text-green-400">
           {sendSuccess}
         </div>
       )}
 
       {/* Invite form */}
       {showForm && (
-        <div className="mb-8 rounded-xl border border-slate-200 bg-white p-5">
-          <h2 className="mb-1 text-sm font-semibold text-slate-700">Send admin invitation</h2>
-          <p className="mb-4 text-xs text-slate-400">
+        <div className="mb-8 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
+          <h2 className="mb-1 text-sm font-semibold text-slate-700 dark:text-slate-200">Send admin invitation</h2>
+          <p className="mb-4 text-xs text-slate-500 dark:text-slate-400">
             The recipient will receive an email with a unique setup link. They must not already have an account — use the Users page to promote an existing member.
           </p>
           <form onSubmit={handleSendInvite} className="flex flex-wrap items-end gap-3">
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-500">
+              <label className="mb-1.5 block text-xs font-medium text-slate-500 dark:text-slate-400">
                 Email address
               </label>
               <input
@@ -124,17 +124,17 @@ const AdminTeamPage: NextPageWithLayout<Props> = ({
                 value={inviteEmail}
                 onChange={(e) => setInviteEmail(e.target.value)}
                 placeholder="admin@example.com"
-                className="w-full max-w-xs rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                className="w-full max-w-xs rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
               />
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-500">
+              <label className="mb-1.5 block text-xs font-medium text-slate-500 dark:text-slate-400">
                 Role
               </label>
               <select
                 value={inviteRole}
                 onChange={(e) => setInviteRole(e.target.value as "ADMIN" | "SUPER_ADMIN")}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
               >
                 <option value="ADMIN">Admin</option>
                 <option value="SUPER_ADMIN">Super Admin</option>
@@ -143,22 +143,22 @@ const AdminTeamPage: NextPageWithLayout<Props> = ({
             <button
               type="submit"
               disabled={sending}
-              className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-navy-dark disabled:opacity-50"
+              className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-navy-dark disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800"
             >
               {sending ? "Sending…" : "Send invite"}
             </button>
           </form>
           {sendError && (
-            <p className="mt-3 text-xs text-red-500">{sendError}</p>
+            <p className="mt-3 text-xs text-red-500 dark:text-red-300">{sendError}</p>
           )}
         </div>
       )}
 
       {/* Current staff lives on the Users page, not duplicated here */}
-      <div className="mb-8 rounded-xl border border-slate-200 bg-white px-5 py-4">
-        <p className="text-sm text-slate-600">
+      <div className="mb-8 rounded-xl border border-slate-200 bg-white px-5 py-4 dark:border-slate-700 dark:bg-slate-800">
+        <p className="text-sm text-slate-600 dark:text-slate-300">
           Need to change someone&apos;s existing access?{" "}
-          <Link href="/admin/users" className="font-semibold text-navy hover:underline">
+          <Link href="/admin/users" className="font-semibold text-navy hover:underline dark:text-sky-300">
             Head to the Users page →
           </Link>
         </p>
@@ -166,41 +166,41 @@ const AdminTeamPage: NextPageWithLayout<Props> = ({
 
       {/* Pending invites */}
       {invites.length > 0 && (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <div className="border-b border-slate-100 px-5 py-3.5">
-            <h2 className="text-sm font-semibold text-slate-700">Pending invitations</h2>
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+          <div className="border-b border-slate-100 px-5 py-3.5 dark:border-slate-700">
+            <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-200">Pending invitations</h2>
           </div>
           <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-100">
-            <thead className="bg-slate-50">
+          <table className="min-w-full divide-y divide-slate-100 dark:divide-slate-700">
+            <thead className="bg-slate-50 dark:bg-slate-900">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Email</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Role</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Sent</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Expires</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Email</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Role</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Sent</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Expires</th>
                 <th className="px-4 py-3" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
               {invites.map((inv) => (
-                <tr key={inv.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-3 text-sm text-slate-700">{inv.email}</td>
+                <tr key={inv.id} className="hover:bg-slate-50 dark:hover:bg-slate-700">
+                  <td className="px-4 py-3 text-sm text-slate-700 dark:text-slate-200">{inv.email}</td>
                   <td className="px-4 py-3">
                     <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold ${ROLE_BADGE[inv.role] ?? "bg-slate-100 text-slate-600"}`}>
                       {ROLE_LABEL[inv.role] ?? inv.role}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-400">
+                  <td className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
                     {new Date(inv.createdAt).toLocaleDateString()}
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-400">
+                  <td className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
                     {new Date(inv.expiresAt).toLocaleDateString()}
                   </td>
                   <td className="px-4 py-3 text-right">
                     <button
                       onClick={() => handleRevoke(inv.id)}
                       disabled={revoking === inv.id}
-                      className="text-xs font-semibold text-red-500 hover:text-red-700 disabled:opacity-40"
+                      className="text-xs font-semibold text-red-500 hover:text-red-700 disabled:opacity-40 dark:text-red-300 dark:hover:text-red-300"
                     >
                       {revoking === inv.id ? "Revoking…" : "Revoke"}
                     </button>
@@ -214,8 +214,8 @@ const AdminTeamPage: NextPageWithLayout<Props> = ({
       )}
 
       {invites.length === 0 && (
-        <div className="rounded-xl border border-slate-200 bg-white px-5 py-8 text-center">
-          <p className="text-sm text-slate-400">No pending invitations.</p>
+        <div className="rounded-xl border border-slate-200 bg-white px-5 py-8 text-center dark:border-slate-700 dark:bg-slate-800">
+          <p className="text-sm text-slate-500 dark:text-slate-400">No pending invitations.</p>
         </div>
       )}
     </div>

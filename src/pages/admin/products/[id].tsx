@@ -201,20 +201,20 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats, med
   return (
     <div className="mx-auto max-w-3xl">
       <div className="mb-6">
-        <Link href="/admin/products" className="text-sm text-slate-500 no-underline hover:text-navy">
+        <Link href="/admin/products" className="text-sm text-slate-500 no-underline hover:text-navy dark:text-slate-400 dark:hover:text-sky-300">
           ← Products
         </Link>
         <div className="mt-2 flex items-start justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">{product.name}</h1>
-            <span className="mt-1 inline-flex rounded-full bg-navy/10 px-2.5 py-0.5 text-xs font-medium text-navy">
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{product.name}</h1>
+            <span className="mt-1 inline-flex rounded-full bg-navy/10 px-2.5 py-0.5 text-xs font-medium text-navy dark:text-sky-300">
               {TYPE_LABEL[product.type] ?? product.type}
             </span>
           </div>
           <button
             onClick={handleDelete}
             disabled={deleting}
-            className="text-sm font-medium text-red-500 hover:text-red-700 disabled:opacity-50"
+            className="text-sm font-medium text-red-500 hover:text-red-700 disabled:opacity-50 dark:text-red-300 dark:hover:text-red-300"
           >
             {deleting ? "Deleting…" : "Delete"}
           </button>
@@ -222,59 +222,59 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats, med
       </div>
 
       {/* Product form */}
-      <form onSubmit={handleSave} className="space-y-5 rounded-xl border border-slate-200 bg-white p-6">
+      <form onSubmit={handleSave} className="space-y-5 rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
         {saveError && (
-          <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{saveError}</div>
+          <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{saveError}</div>
         )}
         {saved && (
-          <div className="rounded-lg bg-green-50 px-4 py-3 text-sm text-green-700">Saved.</div>
+          <div className="rounded-lg bg-green-50 px-4 py-3 text-sm text-green-700 dark:bg-green-950 dark:text-green-400">Saved.</div>
         )}
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-slate-700">Name</label>
+          <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Name</label>
           <input
             type="text"
             value={form.name}
             onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
             required
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
           />
         </div>
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-slate-700">Slug</label>
+          <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Slug</label>
           <input
             type="text"
             value={form.slug}
             onChange={(e) => setForm((f) => ({ ...f, slug: e.target.value }))}
             required
             pattern="[a-z0-9-]+"
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
           />
         </div>
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-slate-700">
-            Description <span className="font-normal text-slate-400">(optional)</span>
+          <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">
+            Description <span className="font-normal text-slate-500 dark:text-slate-400">(optional)</span>
           </label>
           <textarea
             value={form.description}
             onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
             rows={3}
-            className="w-full resize-none rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+            className="w-full resize-none rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
           />
         </div>
 
         {product.type === "MEMBERSHIP" && (
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-slate-700">
-              Features <span className="font-normal text-slate-400">(one per line)</span>
+            <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">
+              Features <span className="font-normal text-slate-500 dark:text-slate-400">(one per line)</span>
             </label>
             <textarea
               value={form.features}
               onChange={(e) => setForm((f) => ({ ...f, features: e.target.value }))}
               rows={5}
-              className="w-full resize-none rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+              className="w-full resize-none rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
             />
           </div>
         )}
@@ -293,28 +293,28 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats, med
               type="checkbox"
               checked={form.active}
               onChange={(e) => setForm((f) => ({ ...f, active: e.target.checked }))}
-              className="h-4 w-4 rounded border-slate-300 text-navy focus:ring-navy"
+              className="h-4 w-4 rounded border-slate-300 text-navy focus:ring-navy dark:border-slate-600 dark:text-sky-300 dark:focus:ring-sky-400"
             />
-            <label htmlFor="active" className="text-sm font-medium text-slate-700">Active</label>
+            <label htmlFor="active" className="text-sm font-medium text-slate-700 dark:text-slate-200">Active</label>
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700">Sort Order</label>
+            <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">Sort Order</label>
             <input
               type="number"
               value={form.sortOrder}
               onChange={(e) => setForm((f) => ({ ...f, sortOrder: e.target.value }))}
               min="0"
-              className="w-24 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+              className="w-24 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
             />
           </div>
         </div>
 
-        <div className="flex justify-end border-t border-slate-100 pt-4">
+        <div className="flex justify-end border-t border-slate-100 pt-4 dark:border-slate-700">
           <button
             type="submit"
             disabled={saving}
-            className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy-dark disabled:opacity-50 transition-colors"
+            className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy-dark disabled:opacity-50 transition-colors dark:bg-sky-700 dark:hover:bg-sky-800"
           >
             {saving ? "Saving…" : "Save Changes"}
           </button>
@@ -325,10 +325,10 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats, med
 
       {/* Prices section */}
       <div className="mt-8">
-        <h2 className="mb-1 text-lg font-semibold text-slate-900">
+        <h2 className="mb-1 text-lg font-semibold text-slate-900 dark:text-slate-100">
           {product.type === "BOOK" ? "Prices on file" : "Prices"}
         </h2>
-        <p className="mb-4 text-xs text-slate-400">
+        <p className="mb-4 text-xs text-slate-500 dark:text-slate-400">
           {product.type === "BOOK"
             ? "Every price saved for this book. Add or change book prices in Formats below, one per paperback or hardcover; the manual form here is only for special cases."
             : product.type === "MEMBERSHIP"
@@ -337,31 +337,31 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats, med
         </p>
 
         {product.prices.length > 0 ? (
-          <div className="mb-4 overflow-hidden rounded-xl border border-slate-200 bg-white">
-            <table className="min-w-full divide-y divide-slate-100">
-              <thead className="bg-slate-50">
+          <div className="mb-4 overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+            <table className="min-w-full divide-y divide-slate-100 dark:divide-slate-700">
+              <thead className="bg-slate-50 dark:bg-slate-900">
                 <tr>
-                  <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Interval</th>
-                  <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Amount</th>
-                  <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Role</th>
-                  <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Active</th>
-                  <th className="px-4 py-2.5 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">Actions</th>
+                  <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Interval</th>
+                  <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Amount</th>
+                  <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Role</th>
+                  <th className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Active</th>
+                  <th className="px-4 py-2.5 text-right text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
                 {product.prices.map((price) => (
-                  <tr key={price.id} className="hover:bg-slate-50">
-                    <td className="px-4 py-2.5 text-sm text-slate-700">
+                  <tr key={price.id} className="hover:bg-slate-50 dark:hover:bg-slate-700">
+                    <td className="px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200">
                       {INTERVAL_LABEL[price.interval] ?? price.interval}
                       {price.trialDays ? ` (${price.trialDays}d)` : ""}
                     </td>
-                    <td className="px-4 py-2.5 text-sm text-slate-700">
+                    <td className="px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200">
                       {price.amount === 0 ? "Free" : `$${(price.amount / 100).toFixed(2)}`}
                       {product.type === "BOOK" && price.active && !bookFormats.some((f) => f.priceId === price.id) && (
                         <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Not used by a format</span>
                       )}
                     </td>
-                    <td className="px-4 py-2.5 text-sm text-slate-700">{price.membershipRole ?? "—"}</td>
+                    <td className="px-4 py-2.5 text-sm text-slate-700 dark:text-slate-200">{price.membershipRole ?? "—"}</td>
                     <td className="px-4 py-2.5">
                       <span className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-xs ${price.active ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-400"}`}>
                         {price.active ? "✓" : "—"}
@@ -370,13 +370,13 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats, med
                     <td className="px-4 py-2.5 text-right">
                       <button
                         onClick={() => handleTogglePrice(price.id, !price.active)}
-                        className="mr-4 text-sm font-medium text-slate-500 hover:text-navy"
+                        className="mr-4 text-sm font-medium text-slate-500 hover:text-navy dark:text-slate-400 dark:hover:text-sky-300"
                       >
                         {price.active ? "Turn off" : "Turn on"}
                       </button>
                       <button
                         onClick={() => handleRemovePrice(price.id)}
-                        className="text-sm font-medium text-red-500 hover:text-red-700"
+                        className="text-sm font-medium text-red-500 hover:text-red-700 dark:text-red-300 dark:hover:text-red-300"
                       >
                         Remove
                       </button>
@@ -387,7 +387,7 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats, med
             </table>
           </div>
         ) : (
-          <p className="mb-4 text-sm text-slate-400">No prices configured yet.</p>
+          <p className="mb-4 text-sm text-slate-500 dark:text-slate-400">No prices configured yet.</p>
         )}
 
         {/* Add price form. Books add prices through Formats below, so it starts collapsed there. */}
@@ -395,28 +395,28 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats, med
           <summary
             className={
               product.type === "BOOK"
-                ? "mb-3 cursor-pointer text-sm font-medium text-slate-500 hover:text-navy"
+                ? "mb-3 cursor-pointer text-sm font-medium text-slate-500 hover:text-navy dark:text-slate-400 dark:hover:text-sky-300"
                 : "sr-only"
             }
           >
             {product.type === "BOOK" ? "Add a price manually (special cases only)" : "Add price"}
           </summary>
-        <form onSubmit={handleAddPrice} className="rounded-xl border border-slate-200 bg-white p-5">
-          <h3 className="mb-4 text-sm font-semibold text-slate-700">
+        <form onSubmit={handleAddPrice} className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
+          <h3 className="mb-4 text-sm font-semibold text-slate-700 dark:text-slate-200">
             {product.type === "MEMBERSHIP" ? "Add membership price" : "Add Price"}
           </h3>
 
           {priceError && (
-            <div className="mb-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{priceError}</div>
+            <div className="mb-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{priceError}</div>
           )}
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-600">Interval</label>
+              <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300">Interval</label>
               <select
                 value={priceForm.interval}
                 onChange={(e) => setPriceForm((f) => ({ ...f, interval: e.target.value }))}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
               >
                 <option value="MONTHLY">Monthly</option>
                 <option value="ANNUAL">Annual</option>
@@ -425,7 +425,7 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats, med
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-600">
+              <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300">
                 Amount (USD)
               </label>
               <input
@@ -436,16 +436,16 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats, med
                 onChange={(e) => setPriceForm((f) => ({ ...f, amountDollars: e.target.value }))}
                 placeholder="0.00"
                 required
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-600">Membership Role</label>
+              <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300">Membership Role</label>
               <select
                 value={priceForm.membershipRole}
                 onChange={(e) => setPriceForm((f) => ({ ...f, membershipRole: e.target.value }))}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
               >
                 {ROLE_OPTIONS.map((r) => (
                   <option key={r.value} value={r.value}>{r.label}</option>
@@ -455,33 +455,33 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats, med
 
             {(priceForm.interval === "MONTHLY" || priceForm.interval === "ANNUAL") && (
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-600">Trial Days (optional)</label>
+                <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300">Trial Days (optional)</label>
                 <input
                   type="number"
                   min="1"
                   value={priceForm.trialDays}
                   onChange={(e) => setPriceForm((f) => ({ ...f, trialDays: e.target.value }))}
                   placeholder="30"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                 />
               </div>
             )}
           </div>
 
           <div className="mt-4 flex items-center justify-between">
-            <label className="flex items-center gap-2 text-sm text-slate-600">
+            <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
               <input
                 type="checkbox"
                 checked={priceForm.active}
                 onChange={(e) => setPriceForm((f) => ({ ...f, active: e.target.checked }))}
-                className="h-4 w-4 rounded border-slate-300 text-navy focus:ring-navy"
+                className="h-4 w-4 rounded border-slate-300 text-navy focus:ring-navy dark:border-slate-600 dark:text-sky-300 dark:focus:ring-sky-400"
               />
               Active
             </label>
             <button
               type="submit"
               disabled={addingPrice}
-              className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy-dark disabled:opacity-50 transition-colors"
+              className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy-dark disabled:opacity-50 transition-colors dark:bg-sky-700 dark:hover:bg-sky-800"
             >
               {addingPrice ? "Adding…" : "+ Add Price"}
             </button>
@@ -499,11 +499,11 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats, med
       )}
 
       {/* Stripe sync: last, because it pushes the prices and formats above */}
-      <div className="mt-8 rounded-xl border border-slate-200 bg-white p-5">
+      <div className="mt-8 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <h2 className="text-sm font-semibold text-slate-900">Stripe</h2>
-            <p className="mt-0.5 text-xs text-slate-400">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Stripe</h2>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               Creates or updates the Stripe product and syncs any prices that haven't been pushed yet.
             </p>
           </div>
@@ -511,7 +511,7 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats, med
             type="button"
             onClick={handleStripeSync}
             disabled={syncLoading}
-            className="shrink-0 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-navy hover:text-navy disabled:opacity-50 transition-colors"
+            className="shrink-0 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-navy hover:text-navy disabled:opacity-50 transition-colors dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:text-sky-300"
           >
             {syncLoading ? "Syncing…" : "Sync to Stripe"}
           </button>

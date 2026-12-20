@@ -42,12 +42,12 @@ interface Props {
 }
 
 const LEDGER_BADGE: Record<string, string> = {
-  PENDING: "bg-amber/20 text-amber-dark",
-  APPROVED: "bg-blue-100 text-blue-700",
-  PAID: "bg-green-100 text-green-700",
-  REVERSED: "bg-red-100 text-red-600",
-  ON_HOLD: "bg-slate-100 text-slate-500",
-  CANCELLED: "bg-slate-100 text-slate-400",
+  PENDING: "bg-amber/20 text-amber-dark dark:text-amber",
+  APPROVED: "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300",
+  PAID: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400",
+  REVERSED: "bg-red-100 text-red-600 dark:bg-red-900 dark:text-red-300",
+  ON_HOLD: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
+  CANCELLED: "bg-slate-100 text-slate-500 dark:text-slate-400 dark:bg-slate-700",
 };
 
 function fmt(n: number) {
@@ -114,8 +114,8 @@ const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, sum
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-900">Commission payout queue</h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Commission payout queue</h1>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           {approvedCount} entries ready &middot; {fmt(totalApproved)} total approved
         </p>
       </div>
@@ -124,13 +124,13 @@ const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, sum
       {summary.length > 0 && (
         <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {summary.map((s) => (
-            <div key={s.status} className="rounded-xl border border-slate-200 bg-white px-4 py-3">
-              <p className="text-lg font-extrabold text-slate-900">{fmt(s.total)}</p>
+            <div key={s.status} className="rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-800">
+              <p className="text-lg font-extrabold text-slate-900 dark:text-slate-100">{fmt(s.total)}</p>
               <div className="mt-0.5 flex items-center gap-1.5">
                 <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${LEDGER_BADGE[s.status] ?? "bg-slate-100 text-slate-500"}`}>
                   {s.status}
                 </span>
-                <span className="text-xs text-slate-400">{s.count} entries</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400">{s.count} entries</span>
               </div>
             </div>
           ))}
@@ -139,23 +139,23 @@ const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, sum
 
       {/* Batch ID input */}
       <div className="mb-5 flex items-center gap-3">
-        <label className="text-sm font-semibold text-slate-700 shrink-0">Payout batch ID</label>
+        <label className="text-sm font-semibold text-slate-700 shrink-0 dark:text-slate-200">Payout batch ID</label>
         <input
           value={batchId}
           onChange={(e) => setBatchId(e.target.value)}
           placeholder="Optional — e.g. AUG-2026"
-          className="max-w-xs rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+          className="max-w-xs rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400"
         />
-        <p className="text-xs text-slate-400">Applied to all "Mark paid" actions below</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400">Applied to all "Mark paid" actions below</p>
       </div>
 
       {groups.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white py-16 text-center">
-          <p className="text-sm font-semibold text-slate-500">No approved commissions to pay out.</p>
-          <p className="mt-1 text-xs text-slate-400">Entries appear here once they reach Approved status.</p>
+        <div className="rounded-xl border border-slate-200 bg-white py-16 text-center dark:border-slate-700 dark:bg-slate-800">
+          <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">No approved commissions to pay out.</p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Entries appear here once they reach Approved status.</p>
           <Link
             href="/admin/affiliates"
-            className="mt-4 inline-block text-sm font-semibold text-navy underline underline-offset-2"
+            className="mt-4 inline-block text-sm font-semibold text-navy underline underline-offset-2 dark:text-sky-300"
           >
             Go to Affiliates →
           </Link>
@@ -166,32 +166,32 @@ const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, sum
             const approvedEntries = g.entries.filter((e) => e.status === "APPROVED");
             if (approvedEntries.length === 0) return null;
             return (
-              <div key={g.affiliateId} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+              <div key={g.affiliateId} className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
                 {/* Affiliate header */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50 px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50 px-4 py-3 dark:border-slate-700 dark:bg-slate-900">
                   <div className="flex items-center gap-3">
                     <div>
-                      <p className="font-semibold text-slate-900">{g.userName ?? g.userEmail}</p>
-                      <p className="text-xs text-slate-400">{g.userEmail}</p>
+                      <p className="font-semibold text-slate-900 dark:text-slate-100">{g.userName ?? g.userEmail}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">{g.userEmail}</p>
                     </div>
                     <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${g.affiliateType === "AMBASSADOR" ? "bg-purple-100 text-purple-700" : "bg-navy/10 text-navy"}`}>
                       {g.affiliateType}
                     </span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <p className="text-sm font-bold text-slate-800">
+                    <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
                       {fmt(g.totalApproved)} ready
                     </p>
                     <button
                       onClick={() => payAll(g.affiliateId)}
                       disabled={approvedEntries.some((e) => transitioning.has(e.id))}
-                      className="rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white hover:bg-navy/90 disabled:opacity-40 transition-colors"
+                      className="rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white hover:bg-navy/90 disabled:opacity-40 transition-colors dark:bg-sky-700 dark:hover:bg-sky-800"
                     >
                       Pay all
                     </button>
                     <Link
                       href={`/admin/affiliates/${g.affiliateId}`}
-                      className="text-xs font-semibold text-slate-500 underline underline-offset-2 hover:text-navy"
+                      className="text-xs font-semibold text-slate-500 underline underline-offset-2 hover:text-navy dark:text-slate-400 dark:hover:text-sky-300"
                     >
                       View affiliate
                     </Link>
@@ -200,29 +200,29 @@ const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, sum
 
                 {/* Entries */}
                 <table className="w-full text-sm">
-                  <thead className="border-b border-slate-100">
+                  <thead className="border-b border-slate-100 dark:border-slate-700">
                     <tr>
-                      <th className="px-4 py-2.5 text-left text-xs font-bold uppercase tracking-wide text-slate-500">Description</th>
-                      <th className="hidden px-4 py-2.5 text-right text-xs font-bold uppercase tracking-wide text-slate-500 sm:table-cell">Transaction</th>
-                      <th className="px-4 py-2.5 text-right text-xs font-bold uppercase tracking-wide text-slate-500">Commission</th>
-                      <th className="hidden px-4 py-2.5 text-left text-xs font-bold uppercase tracking-wide text-slate-500 md:table-cell">Approved</th>
-                      <th className="px-4 py-2.5 text-right text-xs font-bold uppercase tracking-wide text-slate-500">Actions</th>
+                      <th className="px-4 py-2.5 text-left text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Description</th>
+                      <th className="hidden px-4 py-2.5 text-right text-xs font-bold uppercase tracking-wide text-slate-500 sm:table-cell dark:text-slate-400">Transaction</th>
+                      <th className="px-4 py-2.5 text-right text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Commission</th>
+                      <th className="hidden px-4 py-2.5 text-left text-xs font-bold uppercase tracking-wide text-slate-500 md:table-cell dark:text-slate-400">Approved</th>
+                      <th className="px-4 py-2.5 text-right text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
                     {approvedEntries.map((e) => (
-                      <tr key={e.id} className="hover:bg-slate-50 transition-colors">
+                      <tr key={e.id} className="hover:bg-slate-50 transition-colors dark:hover:bg-slate-700">
                         <td className="px-4 py-3">
-                          <p className="font-medium text-slate-900">{e.description ?? e.sourceType}</p>
-                          <p className="text-xs text-slate-400">{e.sourceType}</p>
+                          <p className="font-medium text-slate-900 dark:text-slate-100">{e.description ?? e.sourceType}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">{e.sourceType}</p>
                         </td>
-                        <td className="hidden px-4 py-3 text-right text-slate-600 sm:table-cell">
+                        <td className="hidden px-4 py-3 text-right text-slate-600 sm:table-cell dark:text-slate-300">
                           {fmt(parseFloat(e.grossAmount))}
                         </td>
-                        <td className="px-4 py-3 text-right font-semibold text-slate-900">
+                        <td className="px-4 py-3 text-right font-semibold text-slate-900 dark:text-slate-100">
                           {fmt(parseFloat(e.commissionAmount))}
                         </td>
-                        <td className="hidden px-4 py-3 text-xs text-slate-500 md:table-cell">
+                        <td className="hidden px-4 py-3 text-xs text-slate-500 md:table-cell dark:text-slate-400">
                           {e.approvedAt ? new Date(e.approvedAt).toLocaleDateString() : "—"}
                         </td>
                         <td className="px-4 py-3 text-right">
@@ -237,7 +237,7 @@ const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, sum
                             <button
                               onClick={() => transition(e.id, "hold")}
                               disabled={transitioning.has(e.id)}
-                              className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 transition-colors"
+                              className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 transition-colors dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
                             >
                               Hold
                             </button>

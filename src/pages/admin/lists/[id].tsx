@@ -103,7 +103,7 @@ const AdminListDetailPage: NextPageWithLayout<Props> = ({ list, members: initial
   return (
     <>
       <Head><title>{listInfo.name} — Lists Admin</title></Head>
-      <div className="mb-4 flex items-center gap-2 text-sm text-ink-soft">
+      <div className="mb-4 flex items-center gap-2 text-sm text-ink-soft dark:text-slate-300">
         <a href="/admin/lists" className="hover:underline">Lists</a>
         <span>/</span>
         <span>{listInfo.name}</span>
@@ -116,34 +116,34 @@ const AdminListDetailPage: NextPageWithLayout<Props> = ({ list, members: initial
               type="text"
               value={editName}
               onChange={(e) => setEditName(e.target.value)}
-              className="w-full max-w-sm rounded-xl border border-navy/15 px-4 py-2 text-lg font-extrabold text-navy focus:outline-none focus:ring-2 focus:ring-navy/30"
+              className="w-full max-w-sm rounded-xl border border-navy/15 px-4 py-2 text-lg font-extrabold text-navy focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:text-sky-300 dark:focus:ring-sky-400/40"
             />
             <input
               type="text"
               value={editDesc}
               onChange={(e) => setEditDesc(e.target.value)}
               placeholder="Description (optional)"
-              className="w-full max-w-sm rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+              className="w-full max-w-sm rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
             />
             <div className="flex gap-2">
               <button onClick={saveHeader} disabled={saving || !editName.trim()}
-                className="rounded-xl bg-navy px-4 py-1.5 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-60">
+                className="rounded-xl bg-navy px-4 py-1.5 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
                 {saving ? "Saving…" : "Save"}
               </button>
               <button onClick={() => { setEditName(listInfo.name); setEditDesc(listInfo.description ?? ""); setEditingHeader(false); }}
-                className="rounded-xl border border-navy/15 px-4 py-1.5 text-sm font-semibold text-ink-soft hover:bg-cream-panel">
+                className="rounded-xl border border-navy/15 px-4 py-1.5 text-sm font-semibold text-ink-soft hover:bg-cream-panel dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700">
                 Cancel
               </button>
             </div>
           </div>
         ) : (
           <div>
-            <h1 className="text-2xl font-extrabold text-navy">{listInfo.name}</h1>
-            {listInfo.description && <p className="mt-0.5 text-sm text-ink-soft">{listInfo.description}</p>}
+            <h1 className="text-2xl font-extrabold text-navy dark:text-sky-300">{listInfo.name}</h1>
+            {listInfo.description && <p className="mt-0.5 text-sm text-ink-soft dark:text-slate-300">{listInfo.description}</p>}
             <div className="mt-1 flex items-center gap-3">
-              <p className="text-xs text-ink-soft">{members.length} contact{members.length !== 1 ? "s" : ""}</p>
+              <p className="text-xs text-ink-soft dark:text-slate-300">{members.length} contact{members.length !== 1 ? "s" : ""}</p>
               <button onClick={() => setEditingHeader(true)}
-                className="text-xs font-semibold text-navy/60 hover:text-navy">
+                className="text-xs font-semibold text-navy/60 hover:text-navy dark:hover:text-sky-300">
                 Edit name
               </button>
             </div>
@@ -151,13 +151,13 @@ const AdminListDetailPage: NextPageWithLayout<Props> = ({ list, members: initial
         )}
         {!editingHeader && (
           <button onClick={deleteList}
-            className="rounded-xl border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50">
+            className="rounded-xl border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950">
             Delete list
           </button>
         )}
       </div>
 
-      {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
+      {error && <p className="mb-3 text-sm text-red-600 dark:text-red-300">{error}</p>}
 
       {/* Add by name or email */}
       <div className="relative mb-5 max-w-sm">
@@ -166,14 +166,14 @@ const AdminListDetailPage: NextPageWithLayout<Props> = ({ list, members: initial
           placeholder="Search by name or email…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+          className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
         />
         {query.trim() && (
-          <div className="absolute z-10 mt-1 w-full overflow-hidden rounded-xl border border-navy/15 bg-white shadow-lg">
+          <div className="absolute z-10 mt-1 w-full overflow-hidden rounded-xl border border-navy/15 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
             {searching ? (
-              <p className="px-4 py-3 text-sm text-ink-soft">Searching…</p>
+              <p className="px-4 py-3 text-sm text-ink-soft dark:text-slate-300">Searching…</p>
             ) : results.length === 0 ? (
-              <p className="px-4 py-3 text-sm text-ink-soft">No contacts found.</p>
+              <p className="px-4 py-3 text-sm text-ink-soft dark:text-slate-300">No contacts found.</p>
             ) : (
               results.map((r) => {
                 const alreadyMember = memberIds.has(r.id);
@@ -187,10 +187,10 @@ const AdminListDetailPage: NextPageWithLayout<Props> = ({ list, members: initial
                     className="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm hover:bg-cream-panel/60 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <span>
-                      <span className="font-semibold text-navy">{name ?? r.email}</span>
-                      {name && <span className="ml-2 text-xs text-ink-soft">{r.email}</span>}
+                      <span className="font-semibold text-navy dark:text-sky-300">{name ?? r.email}</span>
+                      {name && <span className="ml-2 text-xs text-ink-soft dark:text-slate-300">{r.email}</span>}
                     </span>
-                    {alreadyMember && <span className="text-xs text-ink-soft">Already added</span>}
+                    {alreadyMember && <span className="text-xs text-ink-soft dark:text-slate-300">Already added</span>}
                   </button>
                 );
               })
@@ -200,33 +200,33 @@ const AdminListDetailPage: NextPageWithLayout<Props> = ({ list, members: initial
       </div>
 
       {members.length === 0 ? (
-        <div className="rounded-2xl border border-navy/8 bg-white p-12 text-center">
-          <p className="text-sm text-ink-soft">No contacts on this list yet.</p>
+        <div className="rounded-2xl border border-navy/8 bg-white p-12 text-center dark:border-slate-700 dark:bg-slate-800">
+          <p className="text-sm text-ink-soft dark:text-slate-300">No contacts on this list yet.</p>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-navy/8 bg-white">
+        <div className="overflow-hidden rounded-2xl border border-navy/8 bg-white dark:border-slate-700 dark:bg-slate-800">
           <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-navy/8 text-left text-xs font-bold uppercase tracking-widest text-ink-soft">
+              <tr className="border-b border-navy/8 text-left text-xs font-bold uppercase tracking-widest text-ink-soft dark:border-slate-700 dark:text-slate-300">
                 <th className="px-5 py-3">Contact</th>
                 <th className="px-5 py-3"></th>
               </tr>
             </thead>
             <tbody>
               {members.map((m) => (
-                <tr key={m.contactId} className="border-b border-navy/5 hover:bg-cream-panel/40">
+                <tr key={m.contactId} className="border-b border-navy/5 hover:bg-cream-panel/40 dark:border-slate-700">
                   <td className="px-5 py-3">
-                    <a href={`/admin/contacts/${m.contactId}`} className="font-semibold text-navy hover:underline">
+                    <a href={`/admin/contacts/${m.contactId}`} className="font-semibold text-navy hover:underline dark:text-sky-300">
                       {m.firstName || m.lastName ? `${m.firstName ?? ""} ${m.lastName ?? ""}`.trim() : m.email}
                     </a>
                     {(m.firstName || m.lastName) && (
-                      <div className="text-xs text-ink-soft">{m.email}</div>
+                      <div className="text-xs text-ink-soft dark:text-slate-300">{m.email}</div>
                     )}
                   </td>
                   <td className="px-5 py-3 text-right">
                     <button onClick={() => remove(m.contactId)}
-                      className="text-xs text-red-500 hover:text-red-700">Remove</button>
+                      className="text-xs text-red-500 hover:text-red-700 dark:text-red-300 dark:hover:text-red-300">Remove</button>
                   </td>
                 </tr>
               ))}

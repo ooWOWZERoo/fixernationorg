@@ -38,29 +38,29 @@ const CATEGORIES: Record<string, string[]> = {
 };
 
 const ACTION_LABELS: Record<string, { label: string; color: string }> = {
-  "application.approved":      { label: "Application approved",   color: "bg-green-100 text-green-800" },
-  "application.rejected":      { label: "Application rejected",   color: "bg-red-100 text-red-800" },
-  "user.role_changed":         { label: "Role changed",           color: "bg-navy/10 text-navy" },
-  "mfa.enabled":               { label: "MFA enabled",            color: "bg-green-100 text-green-800" },
+  "application.approved":      { label: "Application approved",   color: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200" },
+  "application.rejected":      { label: "Application rejected",   color: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200" },
+  "user.role_changed":         { label: "Role changed",           color: "bg-navy/10 text-navy dark:text-sky-300" },
+  "mfa.enabled":               { label: "MFA enabled",            color: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200" },
   "mfa.disabled":              { label: "MFA disabled",           color: "bg-amber-100 text-amber-800" },
-  "blog.created":              { label: "Blog post created",      color: "bg-slate-100 text-slate-700" },
-  "blog.deleted":              { label: "Blog post deleted",      color: "bg-red-100 text-red-800" },
-  "resource.created":          { label: "Resource created",       color: "bg-slate-100 text-slate-700" },
-  "resource.deleted":          { label: "Resource deleted",       color: "bg-red-100 text-red-800" },
-  "morning_boost.created":     { label: "Morning Boost created",  color: "bg-slate-100 text-slate-700" },
-  "morning_boost.deleted":     { label: "Morning Boost deleted",  color: "bg-red-100 text-red-800" },
-  "group.created":             { label: "Group created",          color: "bg-slate-100 text-slate-700" },
-  "group.deleted":             { label: "Group deleted",          color: "bg-red-100 text-red-800" },
-  "group_request.approved":    { label: "Join request approved",  color: "bg-green-100 text-green-800" },
-  "group_request.rejected":    { label: "Join request rejected",  color: "bg-red-100 text-red-800" },
-  "tunebrain.single_game_reset": { label: "Brain Builder: single-game reset", color: "bg-red-100 text-red-800" },
-  "tunebrain.full_reset":        { label: "Brain Builder: full reset",        color: "bg-red-100 text-red-800" },
+  "blog.created":              { label: "Blog post created",      color: "bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200" },
+  "blog.deleted":              { label: "Blog post deleted",      color: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200" },
+  "resource.created":          { label: "Resource created",       color: "bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200" },
+  "resource.deleted":          { label: "Resource deleted",       color: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200" },
+  "morning_boost.created":     { label: "Morning Boost created",  color: "bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200" },
+  "morning_boost.deleted":     { label: "Morning Boost deleted",  color: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200" },
+  "group.created":             { label: "Group created",          color: "bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200" },
+  "group.deleted":             { label: "Group deleted",          color: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200" },
+  "group_request.approved":    { label: "Join request approved",  color: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200" },
+  "group_request.rejected":    { label: "Join request rejected",  color: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200" },
+  "tunebrain.single_game_reset": { label: "Brain Builder: single-game reset", color: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200" },
+  "tunebrain.full_reset":        { label: "Brain Builder: full reset",        color: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200" },
   "tunebrain.badge_reset":       { label: "Brain Builder: badge removed",     color: "bg-amber-100 text-amber-800" },
   "tunebrain.goal_reset":        { label: "Brain Builder: goal reset",        color: "bg-amber-100 text-amber-800" },
 };
 
 function actionDisplay(action: string) {
-  return ACTION_LABELS[action] ?? { label: action, color: "bg-slate-100 text-slate-700" };
+  return ACTION_LABELS[action] ?? { label: action, color: "bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200" };
 }
 
 function metaSummary(metadata: unknown): string {
@@ -87,18 +87,18 @@ const AdminAuditPage: NextPageWithLayout<Props> = ({ entries, total, category, r
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-900">Audit log</h1>
-        <p className="mt-1 text-sm text-slate-500">Admin actions and security events, logged.</p>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Audit log</h1>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Admin actions and security events, logged.</p>
       </div>
 
       {/* Filters */}
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div>
-          <label className="mr-1.5 text-xs font-semibold text-slate-500 uppercase tracking-wide">Category</label>
+          <label className="mr-1.5 text-xs font-semibold text-slate-500 uppercase tracking-wide dark:text-slate-400">Category</label>
           <select
             value={category}
             onChange={(e) => applyFilter("category", e.target.value)}
-            className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-navy"
+            className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:ring-sky-400"
           >
             <option value="all">All</option>
             <option value="applications">Applications</option>
@@ -110,11 +110,11 @@ const AdminAuditPage: NextPageWithLayout<Props> = ({ entries, total, category, r
           </select>
         </div>
         <div>
-          <label className="mr-1.5 text-xs font-semibold text-slate-500 uppercase tracking-wide">Range</label>
+          <label className="mr-1.5 text-xs font-semibold text-slate-500 uppercase tracking-wide dark:text-slate-400">Range</label>
           <select
             value={range}
             onChange={(e) => applyFilter("range", e.target.value)}
-            className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-navy"
+            className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:ring-sky-400"
           >
             <option value="7">Last 7 days</option>
             <option value="30">Last 30 days</option>
@@ -122,49 +122,49 @@ const AdminAuditPage: NextPageWithLayout<Props> = ({ entries, total, category, r
             <option value="all">All time</option>
           </select>
         </div>
-        <span className="ml-auto text-xs text-slate-400">{total} {total === 1 ? "entry" : "entries"}</span>
+        <span className="ml-auto text-xs text-slate-500 dark:text-slate-400">{total} {total === 1 ? "entry" : "entries"}</span>
       </div>
 
       {/* Table */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
         {entries.length === 0 ? (
-          <div className="px-6 py-12 text-center text-sm text-slate-400">
+          <div className="px-6 py-12 text-center text-sm text-slate-500 dark:text-slate-400">
             No entries match these filters.
           </div>
         ) : (
           <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-slate-100 bg-slate-50">
-                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">When</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Actor</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Action</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide hidden lg:table-cell">Details</th>
+              <tr className="border-b border-slate-100 bg-slate-50 dark:border-slate-700 dark:bg-slate-900">
+                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide dark:text-slate-400">When</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide dark:text-slate-400">Actor</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide dark:text-slate-400">Action</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide hidden lg:table-cell dark:text-slate-400">Details</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
               {entries.map((entry) => {
                 const { label, color } = actionDisplay(entry.action);
                 const summary = metaSummary(entry.metadata);
                 const ts = new Date(entry.createdAt);
                 return (
-                  <tr key={entry.id} className="hover:bg-slate-50">
-                    <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">
+                  <tr key={entry.id} className="hover:bg-slate-50 dark:hover:bg-slate-700">
+                    <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap dark:text-slate-400">
                       <span title={ts.toISOString()}>
                         {ts.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
                         {" "}
                         {ts.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true })}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-700 max-w-[180px] truncate">
-                      {entry.actorEmail ?? <span className="text-slate-400 italic">system</span>}
+                    <td className="px-4 py-3 text-xs text-slate-700 max-w-[180px] truncate dark:text-slate-200">
+                      {entry.actorEmail ?? <span className="text-slate-500 italic dark:text-slate-400">system</span>}
                     </td>
                     <td className="px-4 py-3">
                       <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${color}`}>
                         {label}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-500 hidden lg:table-cell max-w-xs truncate">
+                    <td className="px-4 py-3 text-xs text-slate-500 hidden lg:table-cell max-w-xs truncate dark:text-slate-400">
                       {summary || (
                         <span className="text-slate-300">
                           {entry.resource}{entry.resourceId ? ` · ${entry.resourceId.slice(0, 8)}` : ""}

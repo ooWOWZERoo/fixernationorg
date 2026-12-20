@@ -28,9 +28,9 @@ interface TemplateData {
 interface Props { template: TemplateData }
 
 const STATUS_STYLES: Record<string, string> = {
-  DRAFT:    "bg-navy/8 text-navy",
-  APPROVED: "bg-green-100 text-green-800",
-  RETIRED:  "bg-slate-100 text-slate-500",
+  DRAFT:    "bg-navy/8 text-navy dark:text-sky-300",
+  APPROVED: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
+  RETIRED:  "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
 };
 
 const EditEmailTemplatePage: NextPageWithLayout<Props> = ({ template: initial }) => {
@@ -154,9 +154,9 @@ const EditEmailTemplatePage: NextPageWithLayout<Props> = ({ template: initial })
 
       {/* Header */}
       <div className="mb-5 flex flex-wrap items-center gap-3">
-        <Link href="/admin/email-templates" className="text-sm text-ink-soft hover:text-navy">← Templates</Link>
-        <span className="text-ink-soft/40">/</span>
-        <span className="text-sm font-medium text-navy truncate max-w-xs">{initial.name}</span>
+        <Link href="/admin/email-templates" className="text-sm text-ink-soft hover:text-navy dark:text-slate-300 dark:hover:text-sky-300">← Templates</Link>
+        <span className="text-ink-soft/40 dark:text-slate-400">/</span>
+        <span className="text-sm font-medium text-navy truncate max-w-xs dark:text-sky-300">{initial.name}</span>
         <span className={`ml-auto rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS_STYLES[status] ?? STATUS_STYLES.DRAFT}`}>
           {status.charAt(0) + status.slice(1).toLowerCase()}
         </span>
@@ -169,15 +169,15 @@ const EditEmailTemplatePage: NextPageWithLayout<Props> = ({ template: initial })
           {saving ? "Saving…" : "Save changes"}
         </button>
         <button type="button" onClick={() => setShowPreview(true)}
-          className="rounded-xl border border-navy/15 px-4 py-2 text-sm font-medium text-navy hover:bg-cream-panel">
+          className="rounded-xl border border-navy/15 px-4 py-2 text-sm font-medium text-navy hover:bg-cream-panel dark:border-slate-700 dark:text-sky-300 dark:hover:bg-slate-700">
           Preview
         </button>
         <button type="button" onClick={handleTestSend} disabled={sendingTest}
-          className="rounded-xl border border-navy/15 px-4 py-2 text-sm font-medium text-navy hover:bg-cream-panel disabled:opacity-50">
+          className="rounded-xl border border-navy/15 px-4 py-2 text-sm font-medium text-navy hover:bg-cream-panel disabled:opacity-50 dark:border-slate-700 dark:text-sky-300 dark:hover:bg-slate-700">
           {sendingTest ? "Sending…" : "Send test"}
         </button>
         <button type="button" onClick={handleClone} disabled={cloning}
-          className="rounded-xl border border-navy/15 px-4 py-2 text-sm font-medium text-ink-soft hover:bg-cream-panel disabled:opacity-50">
+          className="rounded-xl border border-navy/15 px-4 py-2 text-sm font-medium text-ink-soft hover:bg-cream-panel disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700">
           {cloning ? "Cloning…" : "Clone"}
         </button>
 
@@ -189,64 +189,64 @@ const EditEmailTemplatePage: NextPageWithLayout<Props> = ({ template: initial })
         )}
         {status === "APPROVED" && (
           <button type="button" onClick={() => handleStatusChange("RETIRED")} disabled={saving}
-            className="ml-auto rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-500 hover:bg-slate-50 disabled:opacity-50">
+            className="ml-auto rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-500 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-400 dark:hover:bg-slate-700">
             Retire
           </button>
         )}
         {status === "RETIRED" && (
           <button type="button" onClick={() => handleStatusChange("DRAFT")} disabled={saving}
-            className="ml-auto rounded-xl border border-navy/15 px-4 py-2 text-sm font-medium text-navy hover:bg-cream-panel disabled:opacity-50">
+            className="ml-auto rounded-xl border border-navy/15 px-4 py-2 text-sm font-medium text-navy hover:bg-cream-panel disabled:opacity-50 dark:border-slate-700 dark:text-sky-300 dark:hover:bg-slate-700">
             Restore to draft
           </button>
         )}
       </div>
 
       {error && (
-        <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
+        <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">{error}</div>
       )}
       {saved && (
-        <div className="mb-4 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">Changes saved.</div>
+        <div className="mb-4 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700 dark:border-green-900 dark:bg-green-950 dark:text-green-400">Changes saved.</div>
       )}
 
       <div className="space-y-5">
         {/* Details */}
-        <div className="rounded-2xl border border-navy/8 bg-white p-5 space-y-4">
-          <h2 className="text-sm font-bold uppercase tracking-widest text-ink-soft">Details</h2>
+        <div className="rounded-2xl border border-navy/8 bg-white p-5 space-y-4 dark:border-slate-700 dark:bg-slate-800">
+          <h2 className="text-sm font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Details</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-sm font-semibold text-navy mb-1">Template name</label>
+              <label className="block text-sm font-semibold text-navy mb-1 dark:text-sky-300">Template name</label>
               <input type="text" value={name} onChange={e => { setName(e.target.value); setSaved(false); }}
-                className="w-full rounded-lg border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30" />
+                className="w-full rounded-lg border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-navy mb-1">Default subject line</label>
+              <label className="block text-sm font-semibold text-navy mb-1 dark:text-sky-300">Default subject line</label>
               <input type="text" value={subject} onChange={e => { setSubject(e.target.value); setSaved(false); }}
-                className="w-full rounded-lg border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30" />
+                className="w-full rounded-lg border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-navy mb-1">Category</label>
+              <label className="block text-sm font-semibold text-navy mb-1 dark:text-sky-300">Category</label>
               <input type="text" value={category} onChange={e => { setCategory(e.target.value); setSaved(false); }}
                 placeholder="e.g. Newsletter"
-                className="w-full rounded-lg border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30" />
+                className="w-full rounded-lg border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-navy mb-1">Tags</label>
+              <label className="block text-sm font-semibold text-navy mb-1 dark:text-sky-300">Tags</label>
               <input type="text" value={tags} onChange={e => { setTags(e.target.value); setSaved(false); }}
                 placeholder="Comma-separated"
-                className="w-full rounded-lg border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30" />
+                className="w-full rounded-lg border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
             </div>
           </div>
           <div>
-            <label className="block text-sm font-semibold text-navy mb-2">Plain text fallback</label>
+            <label className="block text-sm font-semibold text-navy mb-2 dark:text-sky-300">Plain text fallback</label>
             <textarea value={textBody} onChange={e => { setTextBody(e.target.value); setSaved(false); }} rows={4}
               placeholder="Optional — plain text for email clients that don't render HTML"
-              className="w-full rounded-lg border border-navy/15 px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-navy/30" />
+              className="w-full rounded-lg border border-navy/15 px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
           </div>
         </div>
 
         {/* Composer */}
-        <div className="rounded-2xl border border-navy/8 bg-white p-5">
-          <h2 className="mb-4 text-sm font-bold uppercase tracking-widest text-ink-soft">Email content</h2>
+        <div className="rounded-2xl border border-navy/8 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
+          <h2 className="mb-4 text-sm font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Email content</h2>
           <BlockComposer
             initialBlocks={initial.blocks ?? []}
             onChange={onComposerChange}
@@ -256,7 +256,7 @@ const EditEmailTemplatePage: NextPageWithLayout<Props> = ({ template: initial })
 
         {/* Danger zone */}
         {initial.campaignCount === 0 && (
-          <div className="rounded-2xl border border-red-200 bg-red-50 p-5">
+          <div className="rounded-2xl border border-red-200 bg-red-50 p-5 dark:border-red-900 dark:bg-red-950">
             <h2 className="mb-3 text-sm font-bold uppercase tracking-widest text-red-400">Danger zone</h2>
             <button type="button"
               onClick={async () => {
@@ -265,7 +265,7 @@ const EditEmailTemplatePage: NextPageWithLayout<Props> = ({ template: initial })
                 if (r.ok) router.push("/admin/email-templates");
                 else alert("Delete failed.");
               }}
-              className="rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-100">
+              className="rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-100 dark:bg-slate-800 dark:text-red-300">
               Delete this template
             </button>
           </div>
@@ -275,23 +275,23 @@ const EditEmailTemplatePage: NextPageWithLayout<Props> = ({ template: initial })
       {/* Preview modal */}
       {showPreview && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setShowPreview(false)}>
-          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl border border-navy/8 bg-white shadow-2xl"
+          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl border border-navy/8 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-800"
             onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between border-b border-navy/8 px-5 py-4">
+            <div className="flex items-center justify-between border-b border-navy/8 px-5 py-4 dark:border-slate-700">
               <div>
-                <h3 className="text-sm font-bold text-navy">Email preview</h3>
-                <p className="text-xs text-ink-soft mt-0.5">Subject: {subject}</p>
+                <h3 className="text-sm font-bold text-navy dark:text-sky-300">Email preview</h3>
+                <p className="text-xs text-ink-soft mt-0.5 dark:text-slate-300">Subject: {subject}</p>
               </div>
               <button type="button" onClick={() => setShowPreview(false)}
-                className="rounded-lg border border-navy/15 px-3 py-1 text-xs text-ink-soft hover:bg-cream-panel">
+                className="rounded-lg border border-navy/15 px-3 py-1 text-xs text-ink-soft hover:bg-cream-panel dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700">
                 Close
               </button>
             </div>
-            <div className="flex-1 overflow-auto bg-slate-100 p-4">
+            <div className="flex-1 overflow-auto bg-slate-100 p-4 dark:bg-slate-700">
               <iframe
                 srcDoc={htmlRef.current}
                 title="Email preview"
-                className="mx-auto w-full max-w-xl rounded-lg border border-navy/8 bg-white"
+                className="mx-auto w-full max-w-xl rounded-lg border border-navy/8 bg-white dark:border-slate-700 dark:bg-slate-800"
                 style={{ minHeight: 500 }}
                 sandbox="allow-same-origin"
               />
@@ -332,32 +332,32 @@ function MediaPickerModal({ onSelect, onClose }: { onSelect: (url: string) => vo
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
-      <div className="w-full max-w-2xl rounded-2xl border border-navy/8 bg-white shadow-xl" onClick={e => e.stopPropagation()}>
-        <div className="flex items-center justify-between border-b border-navy/8 px-5 py-4">
-          <h3 className="text-base font-bold text-navy">Choose an image</h3>
-          <button type="button" onClick={onClose} className="text-ink-soft hover:text-navy">✕</button>
+      <div className="w-full max-w-2xl rounded-2xl border border-navy/8 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-800" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between border-b border-navy/8 px-5 py-4 dark:border-slate-700">
+          <h3 className="text-base font-bold text-navy dark:text-sky-300">Choose an image</h3>
+          <button type="button" onClick={onClose} className="text-ink-soft hover:text-navy dark:text-slate-300 dark:hover:text-sky-300">✕</button>
         </div>
         <div className="p-5">
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search images…"
-            className="mb-4 w-full rounded-lg border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30" />
+            className="mb-4 w-full rounded-lg border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
           {loading ? (
-            <p className="py-8 text-center text-sm text-ink-soft">Loading…</p>
+            <p className="py-8 text-center text-sm text-ink-soft dark:text-slate-300">Loading…</p>
           ) : filtered.length === 0 ? (
-            <p className="py-8 text-center text-sm text-ink-soft">No images found.</p>
+            <p className="py-8 text-center text-sm text-ink-soft dark:text-slate-300">No images found.</p>
           ) : (
             <div className="grid max-h-80 grid-cols-3 gap-2 overflow-y-auto">
               {filtered.map(a => (
                 <button key={a.id} type="button" onClick={() => onSelect(a.url)}
-                  className="group overflow-hidden rounded-lg border border-navy/8 hover:border-navy/30">
+                  className="group overflow-hidden rounded-lg border border-navy/8 hover:border-navy/30 dark:border-slate-700">
                   <img src={a.url} alt={a.name} className="h-24 w-full object-cover" />
-                  <p className="truncate px-1.5 py-1 text-xs text-ink-soft group-hover:text-navy">{a.name}</p>
+                  <p className="truncate px-1.5 py-1 text-xs text-ink-soft group-hover:text-navy dark:text-slate-300">{a.name}</p>
                 </button>
               ))}
             </div>
           )}
         </div>
-        <div className="border-t border-navy/8 px-5 py-3 text-right">
-          <Link href="/admin/media" target="_blank" className="text-xs text-navy underline hover:no-underline">
+        <div className="border-t border-navy/8 px-5 py-3 text-right dark:border-slate-700">
+          <Link href="/admin/media" target="_blank" className="text-xs text-navy underline hover:no-underline dark:text-sky-300">
             Manage media library
           </Link>
         </div>

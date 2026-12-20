@@ -40,11 +40,11 @@ interface Props {
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  ACTIVE: "bg-green-100 text-green-700",
+  ACTIVE: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400",
   TRIALING: "bg-amber-100 text-amber-700",
-  PAST_DUE: "bg-red-100 text-red-600",
-  CANCELED: "bg-slate-100 text-slate-500",
-  INCOMPLETE: "bg-orange-100 text-orange-600",
+  PAST_DUE: "bg-red-100 text-red-600 dark:bg-red-900 dark:text-red-300",
+  CANCELED: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
+  INCOMPLETE: "bg-orange-100 text-orange-600 dark:bg-orange-900 dark:text-orange-300",
 };
 
 const STATUS_TABS = [
@@ -104,7 +104,7 @@ const AdminMembershipsPage: NextPageWithLayout<Props> = ({ memberships, counts }
         <h1 className="text-2xl font-semibold text-gray-900">Memberships</h1>
         <Link
           href="/admin/users/grant-membership"
-          className="whitespace-nowrap text-sm font-semibold text-navy hover:underline"
+          className="whitespace-nowrap text-sm font-semibold text-navy hover:underline dark:text-sky-300"
         >
           Grant a membership →
         </Link>
@@ -113,11 +113,11 @@ const AdminMembershipsPage: NextPageWithLayout<Props> = ({ memberships, counts }
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
         {[
           { label: "Total", value: total, color: "text-gray-900" },
-          { label: "Active", value: counts.ACTIVE ?? 0, color: "text-green-700" },
+          { label: "Active", value: counts.ACTIVE ?? 0, color: "text-green-700 dark:text-green-400" },
           { label: "Trialing", value: counts.TRIALING ?? 0, color: "text-amber-700" },
-          { label: "Past due", value: counts.PAST_DUE ?? 0, color: "text-red-600" },
+          { label: "Past due", value: counts.PAST_DUE ?? 0, color: "text-red-600 dark:text-red-300" },
         ].map(({ label, value, color }) => (
-          <div key={label} className="bg-white border border-gray-200 rounded-lg p-4">
+          <div key={label} className="bg-white border border-gray-200 rounded-lg p-4 dark:bg-slate-800">
             <p className="text-sm text-gray-500">{label}</p>
             <p className={`text-2xl font-semibold ${color}`}>{value}</p>
           </div>
@@ -125,15 +125,15 @@ const AdminMembershipsPage: NextPageWithLayout<Props> = ({ memberships, counts }
       </div>
 
       <div className="flex gap-4 flex-wrap mb-6">
-        <div className="bg-white border border-gray-200 rounded-lg p-4">
+        <div className="bg-white border border-gray-200 rounded-lg p-4 dark:bg-slate-800">
           <p className="text-sm text-gray-500">Estimated MRR</p>
           <p className="text-2xl font-semibold text-gray-900">{fmt(Math.round(mrr))}</p>
         </div>
-        <div className="bg-white border border-gray-200 rounded-lg p-4">
+        <div className="bg-white border border-gray-200 rounded-lg p-4 dark:bg-slate-800">
           <p className="text-sm text-gray-500">Total LTV {statusFilter ? `(${statusFilter.toLowerCase()})` : "(all)"}</p>
           <p className="text-2xl font-semibold text-gray-900">{fmt(totalLtv)}</p>
         </div>
-        <div className="bg-white border border-gray-200 rounded-lg p-4">
+        <div className="bg-white border border-gray-200 rounded-lg p-4 dark:bg-slate-800">
           <p className="text-sm text-gray-500">Avg LTV per member</p>
           <p className="text-2xl font-semibold text-gray-900">{fmt(avgLtv)}</p>
         </div>
@@ -155,7 +155,7 @@ const AdminMembershipsPage: NextPageWithLayout<Props> = ({ memberships, counts }
         ))}
       </div>
 
-      <div className="bg-white border border-gray-200 rounded-lg overflow-hidden">
+      <div className="bg-white border border-gray-200 rounded-lg overflow-hidden dark:bg-slate-800">
         {filtered.length === 0 ? (
           <p className="text-sm text-gray-500 p-6">No memberships found.</p>
         ) : (
@@ -204,7 +204,7 @@ const AdminMembershipsPage: NextPageWithLayout<Props> = ({ memberships, counts }
                           href={`https://dashboard.stripe.com/subscriptions/${m.stripeSubscriptionId}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-blue-600 hover:underline text-xs font-mono"
+                          className="text-blue-600 hover:underline text-xs font-mono dark:text-blue-300"
                         >
                           {m.stripeSubscriptionId}
                         </a>

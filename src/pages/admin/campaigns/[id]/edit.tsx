@@ -88,7 +88,7 @@ const AdminEditCampaignPage: NextPageWithLayout<Props> = ({ campaign, lists }) =
     <>
       <Head><title>Edit {campaign.name} — Admin</title></Head>
       <div className="mx-auto max-w-3xl">
-        <div className="mb-4 flex items-center gap-2 text-sm text-ink-soft">
+        <div className="mb-4 flex items-center gap-2 text-sm text-ink-soft dark:text-slate-300">
           <a href="/admin/campaigns" className="hover:underline">Campaigns</a>
           <span>/</span>
           <a href={`/admin/campaigns/${campaign.id}`} className="hover:underline">{campaign.name}</a>
@@ -96,40 +96,40 @@ const AdminEditCampaignPage: NextPageWithLayout<Props> = ({ campaign, lists }) =
           <span>Edit</span>
         </div>
 
-        <h1 className="mb-6 text-2xl font-extrabold text-navy">Edit campaign</h1>
+        <h1 className="mb-6 text-2xl font-extrabold text-navy dark:text-sky-300">Edit campaign</h1>
 
         {error && (
-          <div className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
+          <div className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{error}</div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-5 rounded-2xl border border-navy/8 bg-white p-6">
+        <form onSubmit={handleSubmit} className="space-y-5 rounded-2xl border border-navy/8 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
           <div>
-            <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">Campaign name *</label>
+            <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Campaign name *</label>
             <input required type="text" value={form.name} onChange={set("name")}
-              className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30" />
+              className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">Subject line *</label>
+            <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Subject line *</label>
             <input required type="text" value={form.subject} onChange={set("subject")}
-              className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30" />
+              className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">From name</label>
+              <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">From name</label>
               <input type="text" value={form.fromName} onChange={set("fromName")}
-                className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30" />
+                className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">From email</label>
+              <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">From email</label>
               <input type="email" value={form.fromEmail} onChange={set("fromEmail")}
-                className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30" />
+                className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
             </div>
           </div>
 
           <div>
-            <label className="mb-2 block text-xs font-bold uppercase tracking-widest text-ink-soft">Audience</label>
+            <label className="mb-2 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Audience</label>
             <AudienceBuilder
               value={audienceRules}
               onChange={setAudienceRules}
@@ -139,8 +139,8 @@ const AdminEditCampaignPage: NextPageWithLayout<Props> = ({ campaign, lists }) =
 
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <label className="text-xs font-bold uppercase tracking-widest text-ink-soft">HTML body *</label>
-              <div className="flex rounded-lg border border-navy/15 overflow-hidden text-xs font-medium">
+              <label className="text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">HTML body *</label>
+              <div className="flex rounded-lg border border-navy/15 overflow-hidden text-xs font-medium dark:border-slate-700">
                 <button type="button" onClick={() => setUseComposer(false)}
                   className={`px-3 py-1 ${!useComposer ? "bg-navy text-white" : "text-ink-soft hover:bg-cream-panel"}`}>
                   HTML
@@ -155,31 +155,31 @@ const AdminEditCampaignPage: NextPageWithLayout<Props> = ({ campaign, lists }) =
               <BlockComposer onChange={v => setForm(f => ({ ...f, htmlBody: v }))} />
             ) : (
               <textarea required value={form.htmlBody} onChange={set("htmlBody")} rows={10}
-                className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-navy/30" />
+                className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
             )}
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">Plain text (optional)</label>
+            <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Plain text (optional)</label>
             <textarea value={form.textBody} onChange={set("textBody")} rows={4}
               placeholder="Plain text fallback for email clients that don't render HTML…"
-              className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30" />
+              className="w-full rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">Schedule (optional)</label>
+            <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Schedule (optional)</label>
             <input type="datetime-local" value={form.scheduledAt} onChange={set("scheduledAt")}
-              className="rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30" />
-            <p className="mt-1 text-xs text-ink-soft">Clear this to keep as draft.</p>
+              className="rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
+            <p className="mt-1 text-xs text-ink-soft dark:text-slate-300">Clear this to keep as draft.</p>
           </div>
 
           <div className="flex gap-3 pt-2">
             <button type="submit" disabled={saving}
-              className="rounded-xl bg-navy px-5 py-2.5 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-60">
+              className="rounded-xl bg-navy px-5 py-2.5 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
               {saving ? "Saving…" : "Save changes"}
             </button>
             <a href={`/admin/campaigns/${campaign.id}`}
-              className="rounded-xl border border-navy/15 px-5 py-2.5 text-sm font-bold text-ink-soft hover:bg-cream-panel no-underline">
+              className="rounded-xl border border-navy/15 px-5 py-2.5 text-sm font-bold text-ink-soft hover:bg-cream-panel no-underline dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700">
               Cancel
             </a>
           </div>

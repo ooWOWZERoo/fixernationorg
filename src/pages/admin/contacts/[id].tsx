@@ -38,11 +38,11 @@ interface MembershipInfo {
 
 // Mirrors the badge styling in /admin/memberships/index.tsx for visual consistency.
 const MEMBERSHIP_STATUS_COLORS: Record<string, string> = {
-  ACTIVE: "bg-green-100 text-green-700",
+  ACTIVE: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400",
   TRIALING: "bg-amber-100 text-amber-700",
-  PAST_DUE: "bg-red-100 text-red-600",
-  CANCELED: "bg-slate-100 text-slate-500",
-  INCOMPLETE: "bg-orange-100 text-orange-600",
+  PAST_DUE: "bg-red-100 text-red-600 dark:bg-red-900 dark:text-red-300",
+  CANCELED: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
+  INCOMPLETE: "bg-orange-100 text-orange-600 dark:bg-orange-900 dark:text-orange-300",
 };
 
 function fmtMoney(cents: number): string {
@@ -55,13 +55,13 @@ function fmtMembershipDate(iso: string | null): string {
 }
 
 const ATTR_COLORS: Record<string, string> = {
-  ORGANIC: "bg-green-100 text-green-800",
-  REFERRAL: "bg-blue-100 text-blue-800",
-  IMPORT: "bg-navy/8 text-navy",
-  MANUAL: "bg-navy/8 text-navy",
-  INVITE: "bg-purple-100 text-purple-800",
-  SUBSCRIBE_FORM: "bg-amber/20 text-amber-dark",
-  CAMPAIGN: "bg-teal-100 text-teal-800",
+  ORGANIC: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
+  REFERRAL: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
+  IMPORT: "bg-navy/8 text-navy dark:text-sky-300",
+  MANUAL: "bg-navy/8 text-navy dark:text-sky-300",
+  INVITE: "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-300",
+  SUBSCRIBE_FORM: "bg-amber/20 text-amber-dark dark:text-amber",
+  CAMPAIGN: "bg-teal-100 text-teal-800 dark:bg-teal-900 dark:text-teal-300",
 };
 interface CustomFieldDef { id: string; slug: string; label: string; type: string; options: string[] | null; required: boolean }
 interface CustomFieldVal { fieldId: string; value: string }
@@ -90,7 +90,7 @@ const blankAddr: AddrFormState = {
   type: "", street: "", street2: "", city: "", state: "", zip: "", country: "", isPrimary: false,
 };
 
-const inputCls = "w-full rounded-xl border border-navy/15 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30";
+const inputCls = "w-full rounded-xl border border-navy/15 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40";
 
 function AddressForm({ initial, saving, onSave, onCancel }: {
   initial?: Partial<AddrFormState>; saving: boolean;
@@ -100,7 +100,7 @@ function AddressForm({ initial, saving, onSave, onCancel }: {
   const f = (k: keyof AddrFormState) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setForm((p) => ({ ...p, [k]: e.target.value }));
   return (
-    <div className="space-y-2 rounded-xl border border-navy/15 bg-cream-panel/40 p-3">
+    <div className="space-y-2 rounded-xl border border-navy/15 bg-cream-panel/40 p-3 dark:border-slate-700">
       <select value={form.type} onChange={f("type")} className={inputCls}>
         <option value="">— Address type —</option>
         {ADDRESS_TYPES.map((t) => <option key={t} value={t}>{t.charAt(0) + t.slice(1).toLowerCase()}</option>)}
@@ -115,18 +115,18 @@ function AddressForm({ initial, saving, onSave, onCancel }: {
         <input type="text" placeholder="Zip" value={form.zip} onChange={f("zip")} className={inputCls} />
         <input type="text" placeholder="Country" value={form.country} onChange={f("country")} className={inputCls} />
       </div>
-      <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-soft">
+      <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-soft dark:text-slate-300">
         <input type="checkbox" checked={form.isPrimary}
           onChange={(e) => setForm((p) => ({ ...p, isPrimary: e.target.checked }))} className="accent-navy" />
         Set as primary address
       </label>
       <div className="flex gap-2 pt-1">
         <button onClick={() => onSave(form)} disabled={saving}
-          className="rounded-xl bg-navy px-4 py-1.5 text-xs font-bold text-white hover:bg-navy-dark disabled:opacity-60">
+          className="rounded-xl bg-navy px-4 py-1.5 text-xs font-bold text-white hover:bg-navy-dark disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
           {saving ? "Saving…" : "Save address"}
         </button>
         <button onClick={onCancel}
-          className="rounded-xl border border-navy/15 px-3 py-1.5 text-xs font-semibold text-ink-soft hover:bg-cream-panel">
+          className="rounded-xl border border-navy/15 px-3 py-1.5 text-xs font-semibold text-ink-soft hover:bg-cream-panel dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700">
           Cancel
         </button>
       </div>
@@ -499,63 +499,63 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
       <Head><title>{displayName} — Contacts Admin</title></Head>
 
       {/* Breadcrumb */}
-      <div className="mb-4 flex items-center gap-2 text-sm text-ink-soft">
+      <div className="mb-4 flex items-center gap-2 text-sm text-ink-soft dark:text-slate-300">
         <Link href="/admin/contacts" className="hover:underline">Contacts</Link>
         <span>/</span>
         <span>{displayName}</span>
       </div>
 
       {/* Profile header */}
-      <div className="mb-6 rounded-2xl border border-navy/8 bg-white p-6">
+      <div className="mb-6 rounded-2xl border border-navy/8 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
         {editing ? (
           <>
             {editError && (
-              <div className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">{editError}</div>
+              <div className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-950 dark:text-red-300">{editError}</div>
             )}
             <div className="mb-4 grid grid-cols-2 gap-3">
               <div className="col-span-2">
-                <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">Email *</label>
+                <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Email *</label>
                 <input type="email" value={editForm.email}
                   onChange={(e) => setEditForm((f) => ({ ...f, email: e.target.value }))} className={inputCls} />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">First name</label>
+                <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">First name</label>
                 <input type="text" value={editForm.firstName}
                   onChange={(e) => setEditForm((f) => ({ ...f, firstName: e.target.value }))} className={inputCls} />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">Last name</label>
+                <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Last name</label>
                 <input type="text" value={editForm.lastName}
                   onChange={(e) => setEditForm((f) => ({ ...f, lastName: e.target.value }))} className={inputCls} />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">Phone</label>
+                <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Phone</label>
                 <input type="text" value={editForm.phone}
                   onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))} className={inputCls} />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">Phone 2</label>
+                <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Phone 2</label>
                 <input type="text" value={editForm.phone2}
                   onChange={(e) => setEditForm((f) => ({ ...f, phone2: e.target.value }))} className={inputCls} />
               </div>
               <div className="col-span-2">
-                <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">Email 2</label>
+                <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Email 2</label>
                 <input type="email" value={editForm.email2}
                   onChange={(e) => setEditForm((f) => ({ ...f, email2: e.target.value }))} className={inputCls} />
               </div>
               <div className="col-span-2">
-                <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">Company</label>
+                <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Company</label>
                 <input type="text" value={editForm.company}
                   onChange={(e) => setEditForm((f) => ({ ...f, company: e.target.value }))} className={inputCls} />
               </div>
             </div>
             <div className="flex gap-2">
               <button onClick={saveEdit} disabled={editSaving}
-                className="rounded-xl bg-navy px-4 py-1.5 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-60">
+                className="rounded-xl bg-navy px-4 py-1.5 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
                 {editSaving ? "Saving…" : "Save"}
               </button>
               <button onClick={() => { setEditing(false); setEditError(null); }}
-                className="rounded-xl border border-navy/15 px-4 py-1.5 text-sm font-semibold text-ink-soft hover:bg-cream-panel">
+                className="rounded-xl border border-navy/15 px-4 py-1.5 text-sm font-semibold text-ink-soft hover:bg-cream-panel dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700">
                 Cancel
               </button>
             </div>
@@ -563,12 +563,12 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
         ) : (
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <h1 className="text-xl font-extrabold text-navy">{displayName}</h1>
-              <p className="text-sm text-ink-soft">{contact.email}</p>
-              {contact.email2 && <p className="text-sm text-ink-soft">{contact.email2}</p>}
-              {contact.company && <p className="text-sm text-ink-soft">{contact.company}</p>}
+              <h1 className="text-xl font-extrabold text-navy dark:text-sky-300">{displayName}</h1>
+              <p className="text-sm text-ink-soft dark:text-slate-300">{contact.email}</p>
+              {contact.email2 && <p className="text-sm text-ink-soft dark:text-slate-300">{contact.email2}</p>}
+              {contact.company && <p className="text-sm text-ink-soft dark:text-slate-300">{contact.company}</p>}
               {(contact.phone || contact.phone2) && (
-                <p className="text-sm text-ink-soft">
+                <p className="text-sm text-ink-soft dark:text-slate-300">
                   {[contact.phone, contact.phone2].filter(Boolean).join(" · ")}
                 </p>
               )}
@@ -578,16 +578,16 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {contact.tags.map((t) => (
                     <span key={t}
-                      className="flex items-center gap-1 rounded-full bg-navy/8 px-2.5 py-0.5 text-xs font-medium text-navy">
+                      className="flex items-center gap-1 rounded-full bg-navy/8 px-2.5 py-0.5 text-xs font-medium text-navy dark:text-sky-300">
                       {t}
-                      <button onClick={() => removeTag(t)} className="ml-0.5 text-navy/50 hover:text-red-600">×</button>
+                      <button onClick={() => removeTag(t)} className="ml-0.5 text-navy/50 hover:text-red-600 dark:hover:text-red-300">×</button>
                     </span>
                   ))}
                 </div>
               )}
 
               {/* Meta row */}
-              <div className="mt-3 flex flex-wrap gap-3 text-xs text-ink-soft">
+              <div className="mt-3 flex flex-wrap gap-3 text-xs text-ink-soft dark:text-slate-300">
                 <span>Source: {contact.source ?? "—"}</span>
                 <span>Added: {new Date(contact.createdAt).toLocaleDateString()}</span>
                 {contact.lastActivity && (
@@ -596,7 +596,7 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
                     {contact.lastActivityAt ? ` · ${new Date(contact.lastActivityAt).toLocaleDateString()}` : ""}
                   </span>
                 )}
-                {contact.userId && <span className="font-semibold text-green-700">Has account</span>}
+                {contact.userId && <span className="font-semibold text-green-700 dark:text-green-400">Has account</span>}
               </div>
 
               {/* Attribution */}
@@ -608,19 +608,19 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
                         <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${ATTR_COLORS[contact.attribution.source] ?? "bg-navy/8 text-navy"}`}>
                           {contact.attribution.source.toLowerCase().replace(/_/g, " ")}
                         </span>
-                        <span className="text-xs text-ink-soft">
+                        <span className="text-xs text-ink-soft dark:text-slate-300">
                           {new Date(contact.attribution.attributedAt).toLocaleDateString()}
                         </span>
                         <button
                           onClick={() => { setAttrSource(contact.attribution!.source); setEditingAttribution(true); }}
-                          className="text-xs text-ink-soft hover:text-navy">
+                          className="text-xs text-ink-soft hover:text-navy dark:text-slate-300 dark:hover:text-sky-300">
                           Edit
                         </button>
                       </>
                     ) : (
                       <button
                         onClick={() => { setAttrSource("ORGANIC"); setEditingAttribution(true); }}
-                        className="text-xs text-ink-soft hover:text-navy">
+                        className="text-xs text-ink-soft hover:text-navy dark:text-slate-300 dark:hover:text-sky-300">
                         + Set attribution
                       </button>
                     )}
@@ -630,7 +630,7 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
                     <select
                       value={attrSource}
                       onChange={(e) => setAttrSource(e.target.value)}
-                      className="rounded-lg border border-navy/15 px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-navy/30">
+                      className="rounded-lg border border-navy/15 px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40">
                       {["ORGANIC", "REFERRAL", "IMPORT", "MANUAL", "INVITE", "SUBSCRIBE_FORM", "CAMPAIGN"].map((s) => (
                         <option key={s} value={s}>{s.toLowerCase().replace(/_/g, " ")}</option>
                       ))}
@@ -638,12 +638,12 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
                     <button
                       onClick={saveAttribution}
                       disabled={attrSaving}
-                      className="rounded-lg bg-navy px-3 py-1 text-xs font-bold text-white hover:bg-navy-dark disabled:opacity-60">
+                      className="rounded-lg bg-navy px-3 py-1 text-xs font-bold text-white hover:bg-navy-dark disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
                       {attrSaving ? "…" : "Save"}
                     </button>
                     <button
                       onClick={() => setEditingAttribution(false)}
-                      className="rounded-lg border border-navy/15 px-2 py-1 text-xs text-ink-soft hover:bg-cream-panel">
+                      className="rounded-lg border border-navy/15 px-2 py-1 text-xs text-ink-soft hover:bg-cream-panel dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700">
                       Cancel
                     </button>
                   </>
@@ -655,24 +655,24 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
                 <input type="text" value={newTag} onChange={(e) => setNewTag(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addTag())}
                   placeholder="Add tag…"
-                  className="rounded-xl border border-navy/15 px-3 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-navy/30" />
+                  className="rounded-xl border border-navy/15 px-3 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
                 <button onClick={addTag}
-                  className="rounded-xl bg-navy/8 px-3 py-1 text-xs font-semibold text-navy hover:bg-navy/15">
+                  className="rounded-xl bg-navy/8 px-3 py-1 text-xs font-semibold text-navy hover:bg-navy/15 dark:text-sky-300">
                   Add tag
                 </button>
               </div>
             </div>
             <div className="flex shrink-0 gap-2">
               <button onClick={() => setEditing(true)}
-                className="rounded-lg border border-navy/15 px-3 py-1.5 text-xs font-semibold text-ink-soft hover:bg-cream-panel">
+                className="rounded-lg border border-navy/15 px-3 py-1.5 text-xs font-semibold text-ink-soft hover:bg-cream-panel dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700">
                 Edit
               </button>
               <button onClick={() => { setMergeOpen(true); setMergeSearch(""); setMergeTarget(null); setMergeResults([]); }}
-                className="rounded-lg border border-navy/15 px-3 py-1.5 text-xs font-semibold text-ink-soft hover:bg-cream-panel">
+                className="rounded-lg border border-navy/15 px-3 py-1.5 text-xs font-semibold text-ink-soft hover:bg-cream-panel dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700">
                 Merge
               </button>
               <button onClick={deleteContact}
-                className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50">
+                className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950">
                 Delete
               </button>
             </div>
@@ -682,29 +682,29 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
 
       {/* Membership */}
       {contact.userId && (
-        <div className="mb-6 rounded-2xl border border-navy/8 bg-white p-6">
+        <div className="mb-6 rounded-2xl border border-navy/8 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-xs font-bold uppercase tracking-widest text-ink-soft">Membership</h2>
+            <h2 className="text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Membership</h2>
             {membership && (
-              <Link href="/admin/memberships" className="text-xs font-semibold text-navy hover:underline">
+              <Link href="/admin/memberships" className="text-xs font-semibold text-navy hover:underline dark:text-sky-300">
                 View in Memberships →
               </Link>
             )}
           </div>
           {!membership ? (
-            <p className="text-sm text-ink-soft">No membership on file for this account.</p>
+            <p className="text-sm text-ink-soft dark:text-slate-300">No membership on file for this account.</p>
           ) : (
             <div className="space-y-2 text-sm">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-semibold text-navy">{membership.planName}</span>
-                <span className="text-ink-soft">
+                <span className="font-semibold text-navy dark:text-sky-300">{membership.planName}</span>
+                <span className="text-ink-soft dark:text-slate-300">
                   {fmtMoney(membership.priceAmount)} / {membership.priceInterval.toLowerCase()}
                 </span>
                 <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${MEMBERSHIP_STATUS_COLORS[membership.status] ?? "bg-navy/8 text-navy"}`}>
                   {membership.status.replace("_", " ")}
                   {membership.cancelAtPeriodEnd ? " · cancels at period end" : ""}
                 </span>
-                <span className="rounded-full bg-navy/8 px-2 py-0.5 text-xs font-semibold text-navy">
+                <span className="rounded-full bg-navy/8 px-2 py-0.5 text-xs font-semibold text-navy dark:text-sky-300">
                   {membership.source === "GIFT_CODE"
                     ? "Gift membership"
                     : membership.source === "MANUAL_GRANT"
@@ -712,24 +712,24 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
                       : "Paid subscription"}
                 </span>
               </div>
-              <p className="text-ink-soft">
+              <p className="text-ink-soft dark:text-slate-300">
                 {membership.status === "CANCELED" ? "Ended" : "Renews / expires"}: {fmtMembershipDate(membership.currentPeriodEnd)}
               </p>
               {membership.trialEnd && (
-                <p className="text-ink-soft">Trial ends: {fmtMembershipDate(membership.trialEnd)}</p>
+                <p className="text-ink-soft dark:text-slate-300">Trial ends: {fmtMembershipDate(membership.trialEnd)}</p>
               )}
               {membership.renewal30ReminderSentAt && (
-                <p className="text-xs text-ink-soft">30-day reminder sent {fmtMembershipDate(membership.renewal30ReminderSentAt)}</p>
+                <p className="text-xs text-ink-soft dark:text-slate-300">30-day reminder sent {fmtMembershipDate(membership.renewal30ReminderSentAt)}</p>
               )}
               {membership.renewal7ReminderSentAt && (
-                <p className="text-xs text-ink-soft">7-day reminder sent {fmtMembershipDate(membership.renewal7ReminderSentAt)}</p>
+                <p className="text-xs text-ink-soft dark:text-slate-300">7-day reminder sent {fmtMembershipDate(membership.renewal7ReminderSentAt)}</p>
               )}
               {membership.source === "STRIPE" && membership.stripeSubscriptionId && (
                 <a
                   href={`https://dashboard.stripe.com/subscriptions/${membership.stripeSubscriptionId}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-block text-xs font-mono text-blue-600 hover:underline"
+                  className="inline-block text-xs font-mono text-blue-600 hover:underline dark:text-blue-300"
                 >
                   {membership.stripeSubscriptionId} ↗
                 </a>
@@ -740,7 +740,7 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
       )}
 
       {/* Tab bar */}
-      <div className="mb-6 border-b border-navy/8">
+      <div className="mb-6 border-b border-navy/8 dark:border-slate-700">
         <nav className="-mb-px flex gap-1 overflow-x-auto">
           {TABS.map((tab) => (
             <button
@@ -749,14 +749,14 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
               className={[
                 "flex shrink-0 items-center gap-1.5 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors",
                 activeTab === tab.key
-                  ? "border-navy text-navy"
-                  : "border-transparent text-ink-soft hover:border-navy/30 hover:text-navy",
+                  ? "border-navy text-navy dark:text-sky-300"
+                  : "border-transparent text-ink-soft hover:border-navy/30 hover:text-navy dark:text-slate-300 dark:hover:text-sky-300",
               ].join(" ")}
             >
               {tab.label}
               {tab.count !== undefined && (
                 <span className={`rounded-full px-1.5 py-0.5 text-xs ${
-                  activeTab === tab.key ? "bg-navy/10 text-navy" : "bg-navy/6 text-ink-soft"
+                  activeTab === tab.key ? "bg-navy/10 text-navy dark:text-sky-300" : "bg-navy/6 text-ink-soft dark:text-slate-300"
                 }`}>
                   {tab.count}
                 </span>
@@ -767,28 +767,28 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
       </div>
 
       {/* Tab panels */}
-      <div className="rounded-2xl border border-navy/8 bg-white p-6">
+      <div className="rounded-2xl border border-navy/8 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
 
         {/* ── Activity ── */}
         {activeTab === "activity" && (
           <div>
-            <h2 className="mb-4 text-xs font-bold uppercase tracking-widest text-ink-soft">Activity timeline</h2>
+            <h2 className="mb-4 text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Activity timeline</h2>
             {activityLoading ? (
-              <p className="py-8 text-center text-sm text-ink-soft">Loading…</p>
+              <p className="py-8 text-center text-sm text-ink-soft dark:text-slate-300">Loading…</p>
             ) : activity.length === 0 ? (
-              <p className="py-8 text-center text-sm text-ink-soft">
+              <p className="py-8 text-center text-sm text-ink-soft dark:text-slate-300">
                 No activity recorded yet. Actions like adding notes, tags, and updating consent will appear here.
               </p>
             ) : (
-              <ol className="relative border-l border-navy/10 pl-6 space-y-4">
+              <ol className="relative border-l border-navy/10 pl-6 space-y-4 dark:border-slate-700">
                 {activity.map((a) => (
                   <li key={a.id} className="relative">
-                    <span className="absolute -left-3 flex h-6 w-6 items-center justify-center rounded-full bg-cream-panel text-xs ring-2 ring-white">
+                    <span className="absolute -left-3 flex h-6 w-6 items-center justify-center rounded-full bg-cream-panel text-xs ring-2 ring-white dark:bg-slate-700">
                       {ACTIVITY_ICONS[a.type] ?? "•"}
                     </span>
                     <div className="ml-5">
-                      <p className="text-sm text-ink">{a.summary}</p>
-                      <p className="mt-0.5 text-xs text-ink-soft">
+                      <p className="text-sm text-ink dark:text-slate-100">{a.summary}</p>
+                      <p className="mt-0.5 text-xs text-ink-soft dark:text-slate-300">
                         {new Date(a.occurredAt).toLocaleDateString(undefined, {
                           year: "numeric", month: "short", day: "numeric",
                           hour: "2-digit", minute: "2-digit",
@@ -805,22 +805,22 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
         {/* ── Notes ── */}
         {activeTab === "notes" && (
           <div>
-            <h2 className="mb-4 text-xs font-bold uppercase tracking-widest text-ink-soft">Notes</h2>
+            <h2 className="mb-4 text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Notes</h2>
             <div className="mb-4 space-y-3">
-              {contact.notes.length === 0 && <p className="text-sm text-ink-soft">No notes yet.</p>}
+              {contact.notes.length === 0 && <p className="text-sm text-ink-soft dark:text-slate-300">No notes yet.</p>}
               {contact.notes.map((n) => (
-                <div key={n.id} className="rounded-xl bg-cream-panel p-3">
-                  <p className="text-sm text-ink">{n.body}</p>
-                  <p className="mt-1 text-xs text-ink-soft">{new Date(n.createdAt).toLocaleDateString()}</p>
+                <div key={n.id} className="rounded-xl bg-cream-panel p-3 dark:bg-slate-700">
+                  <p className="text-sm text-ink dark:text-slate-100">{n.body}</p>
+                  <p className="mt-1 text-xs text-ink-soft dark:text-slate-300">{new Date(n.createdAt).toLocaleDateString()}</p>
                 </div>
               ))}
             </div>
             <textarea value={newNote} onChange={(e) => setNewNote(e.target.value)}
               placeholder="Write a note…" rows={3}
-              className="mb-2 w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+              className="mb-2 w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
             />
             <button onClick={addNote} disabled={noteSaving || !newNote.trim()}
-              className="rounded-xl bg-navy px-4 py-1.5 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-60">
+              className="rounded-xl bg-navy px-4 py-1.5 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
               {noteSaving ? "Saving…" : "Save note"}
             </button>
           </div>
@@ -829,14 +829,14 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
         {/* ── Lists ── */}
         {activeTab === "lists" && (
           <div>
-            <h2 className="mb-4 text-xs font-bold uppercase tracking-widest text-ink-soft">List memberships</h2>
+            <h2 className="mb-4 text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">List memberships</h2>
             {contact.lists.length === 0 ? (
-              <p className="mb-4 text-sm text-ink-soft">Not on any lists.</p>
+              <p className="mb-4 text-sm text-ink-soft dark:text-slate-300">Not on any lists.</p>
             ) : (
               <div className="mb-4 space-y-2">
                 {contact.lists.map((l) => (
-                  <div key={l.id} className="flex items-center justify-between rounded-xl border border-navy/8 px-4 py-2.5">
-                    <Link href={`/admin/lists/${l.id}`} className="text-sm font-medium text-navy hover:underline">
+                  <div key={l.id} className="flex items-center justify-between rounded-xl border border-navy/8 px-4 py-2.5 dark:border-slate-700">
+                    <Link href={`/admin/lists/${l.id}`} className="text-sm font-medium text-navy hover:underline dark:text-sky-300">
                       {l.name}
                     </Link>
                   </div>
@@ -844,16 +844,16 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
               </div>
             )}
             {availableLists.length > 0 && (
-              <div className="border-t border-navy/8 pt-4">
-                <p className="mb-2 text-xs font-bold uppercase tracking-widest text-ink-soft">Add to list</p>
+              <div className="border-t border-navy/8 pt-4 dark:border-slate-700">
+                <p className="mb-2 text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Add to list</p>
                 <div className="flex gap-2">
                   <select value={addToListId} onChange={(e) => setAddToListId(e.target.value)}
-                    className="flex-1 rounded-xl border border-navy/15 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30">
+                    className="flex-1 rounded-xl border border-navy/15 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40">
                     <option value="">— Select a list —</option>
                     {availableLists.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
                   </select>
                   <button onClick={addToList} disabled={!addToListId || addingToList}
-                    className="rounded-xl bg-navy/8 px-4 py-1.5 text-sm font-semibold text-navy hover:bg-navy/15 disabled:opacity-60">
+                    className="rounded-xl bg-navy/8 px-4 py-1.5 text-sm font-semibold text-navy hover:bg-navy/15 disabled:opacity-60 dark:text-sky-300">
                     {addingToList ? "Adding…" : "Add"}
                   </button>
                 </div>
@@ -869,16 +869,16 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
             {/* Implied consent banner */}
             <div className={`rounded-xl border px-4 py-3 ${
               contact.userId
-                ? "border-green-200 bg-green-50"
-                : "border-navy/8 bg-cream-panel/40"
+                ? "border-green-200 bg-green-50 dark:border-green-900 dark:bg-green-950"
+                : "border-navy/8 bg-cream-panel/40 dark:border-slate-700"
             }`}>
               <div className="flex items-start gap-3">
                 <span className="text-lg">{contact.userId ? "✅" : "ℹ️"}</span>
                 <div>
-                  <p className="text-sm font-semibold text-navy">
+                  <p className="text-sm font-semibold text-navy dark:text-sky-300">
                     {contact.userId ? "Implied consent — has account" : "No platform account"}
                   </p>
-                  <p className="mt-0.5 text-xs text-ink-soft">
+                  <p className="mt-0.5 text-xs text-ink-soft dark:text-slate-300">
                     {contact.userId
                       ? "This contact signed up for a Fixer Nation account, which implies consent to receive transactional communications."
                       : "This contact does not have a linked platform account. Explicit opt-in is required before sending campaigns."}
@@ -889,13 +889,13 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
 
             {/* Active suppression warning */}
             {suppression && (
-              <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3">
+              <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 dark:border-red-900 dark:bg-red-950">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3">
                     <span className="text-lg">🚫</span>
                     <div>
-                      <p className="text-sm font-semibold text-red-800">Suppressed — will not receive campaigns</p>
-                      <p className="mt-0.5 text-xs text-red-700">
+                      <p className="text-sm font-semibold text-red-800 dark:text-red-200">Suppressed — will not receive campaigns</p>
+                      <p className="mt-0.5 text-xs text-red-700 dark:text-red-300">
                         Type: {suppression.type.toLowerCase()} · Suppressed {new Date(suppression.suppressedAt).toLocaleDateString()}
                         {suppression.reason ? ` · ${suppression.reason}` : ""}
                       </p>
@@ -912,7 +912,7 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
                           if (r.ok) setSuppression(null);
                         } finally { setLiftingSupp(false); }
                       }}
-                      className="shrink-0 rounded-lg border border-red-300 px-3 py-1 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50">
+                      className="shrink-0 rounded-lg border border-red-300 px-3 py-1 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50 dark:text-red-300">
                       {liftingSupp ? "…" : "Lift"}
                     </button>
                   )}
@@ -922,25 +922,25 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
 
             {/* Consent topic toggles */}
             <div>
-              <h2 className="mb-3 text-xs font-bold uppercase tracking-widest text-ink-soft">Topic preferences</h2>
+              <h2 className="mb-3 text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Topic preferences</h2>
               <div className="space-y-3">
                 {TOPICS.map((topic) => {
                   const opted = consentMap[topic] ?? null;
                   return (
-                    <div key={topic} className="flex items-center justify-between rounded-xl border border-navy/8 px-4 py-3">
-                      <span className="text-sm font-medium text-ink">
+                    <div key={topic} className="flex items-center justify-between rounded-xl border border-navy/8 px-4 py-3 dark:border-slate-700">
+                      <span className="text-sm font-medium text-ink dark:text-slate-100">
                         {topic.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())}
                       </span>
                       <div className="flex gap-1.5">
                         <button onClick={() => setConsent(topic, true)}
                           className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
-                            opted === true ? "bg-green-600 text-white" : "bg-navy/8 text-ink-soft hover:bg-green-100"
+                            opted === true ? "bg-green-600 text-white" : "bg-navy/8 text-ink-soft hover:bg-green-100 dark:text-slate-300"
                           }`}>
                           In
                         </button>
                         <button onClick={() => setConsent(topic, false)}
                           className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
-                            opted === false ? "bg-red-600 text-white" : "bg-navy/8 text-ink-soft hover:bg-red-100"
+                            opted === false ? "bg-red-600 text-white" : "bg-navy/8 text-ink-soft hover:bg-red-100 dark:text-slate-300"
                           }`}>
                           Out
                         </button>
@@ -959,13 +959,13 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
         {/* ── Campaigns ── */}
         {activeTab === "campaigns" && (
           <div>
-            <h2 className="mb-4 text-xs font-bold uppercase tracking-widest text-ink-soft">Campaign history</h2>
+            <h2 className="mb-4 text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Campaign history</h2>
             {contact.sends.length === 0 ? (
-              <p className="text-sm text-ink-soft">No campaigns sent to this contact yet.</p>
+              <p className="text-sm text-ink-soft dark:text-slate-300">No campaigns sent to this contact yet.</p>
             ) : (
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-navy/8 text-left text-xs font-bold uppercase tracking-widest text-ink-soft">
+                  <tr className="border-b border-navy/8 text-left text-xs font-bold uppercase tracking-widest text-ink-soft dark:border-slate-700 dark:text-slate-300">
                     <th className="pb-2 pr-4">Campaign</th>
                     <th className="pb-2 pr-4">Status</th>
                     <th className="pb-2">Sent</th>
@@ -973,18 +973,18 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
                 </thead>
                 <tbody>
                   {contact.sends.map((s) => (
-                    <tr key={s.id} className="border-b border-navy/5">
+                    <tr key={s.id} className="border-b border-navy/5 dark:border-slate-700">
                       <td className="py-2 pr-4">{s.campaignName}</td>
                       <td className="py-2 pr-4">
                         <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                          s.status === "OPENED" || s.status === "CLICKED"  ? "bg-green-100 text-green-800" :
-                          s.status === "BOUNCED" || s.status === "UNSUBSCRIBED" ? "bg-red-100 text-red-700" :
-                          "bg-navy/8 text-navy"
+                          s.status === "OPENED" || s.status === "CLICKED"  ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200" :
+                          s.status === "BOUNCED" || s.status === "UNSUBSCRIBED" ? "bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300" :
+                          "bg-navy/8 text-navy dark:text-sky-300"
                         }`}>
                           {s.status.toLowerCase()}
                         </span>
                       </td>
-                      <td className="py-2 text-ink-soft">
+                      <td className="py-2 text-ink-soft dark:text-slate-300">
                         {s.sentAt ? new Date(s.sentAt).toLocaleDateString() : "—"}
                       </td>
                     </tr>
@@ -999,17 +999,17 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
         {activeTab === "addresses" && (
           <div>
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-xs font-bold uppercase tracking-widest text-ink-soft">Addresses</h2>
+              <h2 className="text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Addresses</h2>
               {!addingAddress && editingAddressId === null && (
                 <button onClick={() => setAddingAddress(true)}
-                  className="text-xs font-semibold text-navy hover:underline">
+                  className="text-xs font-semibold text-navy hover:underline dark:text-sky-300">
                   + Add address
                 </button>
               )}
             </div>
 
             {contact.addresses.length === 0 && !addingAddress && (
-              <p className="mb-4 text-sm text-ink-soft">No addresses on file.</p>
+              <p className="mb-4 text-sm text-ink-soft dark:text-slate-300">No addresses on file.</p>
             )}
 
             <div className="space-y-3">
@@ -1024,11 +1024,11 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
                     onCancel={() => setEditingAddressId(null)}
                   />
                 ) : (
-                  <div key={a.id} className="rounded-xl border border-navy/8 p-4 text-sm">
+                  <div key={a.id} className="rounded-xl border border-navy/8 p-4 text-sm dark:border-slate-700">
                     <div className="mb-2 flex items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
                         {a.type && (
-                          <span className="rounded-full bg-navy/8 px-2 py-0.5 text-xs font-semibold uppercase tracking-widest text-navy">
+                          <span className="rounded-full bg-navy/8 px-2 py-0.5 text-xs font-semibold uppercase tracking-widest text-navy dark:text-sky-300">
                             {a.type}
                           </span>
                         )}
@@ -1039,11 +1039,11 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
                         )}
                       </div>
                       <div className="flex gap-3 text-xs">
-                        <button onClick={() => setEditingAddressId(a.id)} className="text-ink-soft hover:text-navy">Edit</button>
-                        <button onClick={() => deleteAddress(a.id)} className="text-ink-soft hover:text-red-600">Remove</button>
+                        <button onClick={() => setEditingAddressId(a.id)} className="text-ink-soft hover:text-navy dark:text-slate-300 dark:hover:text-sky-300">Edit</button>
+                        <button onClick={() => deleteAddress(a.id)} className="text-ink-soft hover:text-red-600 dark:text-slate-300 dark:hover:text-red-300">Remove</button>
                       </div>
                     </div>
-                    <div className="space-y-0.5 text-ink-soft">
+                    <div className="space-y-0.5 text-ink-soft dark:text-slate-300">
                       {a.street && <p>{a.street}</p>}
                       {a.street2 && <p>{a.street2}</p>}
                       {(a.city || a.state || a.zip) && (
@@ -1071,36 +1071,36 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
         {activeTab === "identities" && (
           <div>
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-xs font-bold uppercase tracking-widest text-ink-soft">Identity records</h2>
+              <h2 className="text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Identity records</h2>
               {!addingIdentity && (
                 <button onClick={() => setAddingIdentity(true)}
-                  className="text-xs font-semibold text-navy hover:underline">
+                  className="text-xs font-semibold text-navy hover:underline dark:text-sky-300">
                   + Add identity
                 </button>
               )}
             </div>
 
             {identities.length === 0 && !addingIdentity && (
-              <p className="mb-4 text-sm text-ink-soft">No additional identities on file. Add alternate emails, phone numbers, or external IDs.</p>
+              <p className="mb-4 text-sm text-ink-soft dark:text-slate-300">No additional identities on file. Add alternate emails, phone numbers, or external IDs.</p>
             )}
 
             <div className="space-y-2 mb-4">
               {identities.map((i) => (
-                <div key={i.id} className="flex items-center justify-between rounded-xl border border-navy/8 px-4 py-2.5">
+                <div key={i.id} className="flex items-center justify-between rounded-xl border border-navy/8 px-4 py-2.5 dark:border-slate-700">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold uppercase tracking-widest text-ink-soft w-20 shrink-0">
+                      <span className="text-xs font-bold uppercase tracking-widest text-ink-soft w-20 shrink-0 dark:text-slate-300">
                         {i.type.replace("_", " ").toLowerCase()}
                       </span>
-                      <span className="text-sm font-medium text-ink truncate">{i.value}</span>
+                      <span className="text-sm font-medium text-ink truncate dark:text-slate-100">{i.value}</span>
                       {i.isPrimary && (
                         <span className="rounded-full bg-amber/30 px-2 py-0.5 text-xs font-semibold text-navy-dark">Primary</span>
                       )}
                     </div>
-                    {i.label && <p className="mt-0.5 text-xs text-ink-soft ml-[5.5rem]">{i.label}</p>}
+                    {i.label && <p className="mt-0.5 text-xs text-ink-soft ml-[5.5rem] dark:text-slate-300">{i.label}</p>}
                   </div>
                   <button onClick={() => deleteIdentity(i.id)}
-                    className="ml-3 shrink-0 text-xs text-ink-soft hover:text-red-600">
+                    className="ml-3 shrink-0 text-xs text-ink-soft hover:text-red-600 dark:text-slate-300 dark:hover:text-red-300">
                     Remove
                   </button>
                 </div>
@@ -1108,10 +1108,10 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
             </div>
 
             {addingIdentity && (
-              <div className="rounded-xl border border-navy/15 bg-cream-panel/40 p-4 space-y-3">
+              <div className="rounded-xl border border-navy/15 bg-cream-panel/40 p-4 space-y-3 dark:border-slate-700">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">Type</label>
+                    <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Type</label>
                     <select value={idForm.type} onChange={(e) => setIdForm((f) => ({ ...f, type: e.target.value }))}
                       className={inputCls}>
                       <option value="EMAIL">Email</option>
@@ -1120,17 +1120,17 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">Value</label>
+                    <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Value</label>
                     <input type="text" value={idForm.value} onChange={(e) => setIdForm((f) => ({ ...f, value: e.target.value }))}
                       placeholder="e.g. jane@other.com" className={inputCls} />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft">Label (optional)</label>
+                    <label className="mb-1 block text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Label (optional)</label>
                     <input type="text" value={idForm.label} onChange={(e) => setIdForm((f) => ({ ...f, label: e.target.value }))}
                       placeholder="e.g. Work email" className={inputCls} />
                   </div>
                   <div className="flex items-end pb-1">
-                    <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-soft">
+                    <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-soft dark:text-slate-300">
                       <input type="checkbox" checked={idForm.isPrimary}
                         onChange={(e) => setIdForm((f) => ({ ...f, isPrimary: e.target.checked }))}
                         className="accent-navy" />
@@ -1140,11 +1140,11 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
                 </div>
                 <div className="flex gap-2 pt-1">
                   <button onClick={addIdentity} disabled={idSaving || !idForm.value.trim()}
-                    className="rounded-xl bg-navy px-4 py-1.5 text-xs font-bold text-white hover:bg-navy-dark disabled:opacity-60">
+                    className="rounded-xl bg-navy px-4 py-1.5 text-xs font-bold text-white hover:bg-navy-dark disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
                     {idSaving ? "Saving…" : "Save"}
                   </button>
                   <button onClick={() => { setAddingIdentity(false); setIdForm({ type: "EMAIL", value: "", label: "", isPrimary: false }); }}
-                    className="rounded-xl border border-navy/15 px-3 py-1.5 text-xs font-semibold text-ink-soft hover:bg-cream-panel">
+                    className="rounded-xl border border-navy/15 px-3 py-1.5 text-xs font-semibold text-ink-soft hover:bg-cream-panel dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700">
                     Cancel
                   </button>
                 </div>
@@ -1157,10 +1157,10 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
         {activeTab === "custom-fields" && customFieldDefs.length > 0 && (
           <div>
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-xs font-bold uppercase tracking-widest text-ink-soft">Custom fields</h2>
+              <h2 className="text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Custom fields</h2>
               {!cfEditing ? (
                 <button onClick={() => { setCfDraft({ ...cfValues }); setCfEditing(true); }}
-                  className="text-xs font-semibold text-navy hover:underline">
+                  className="text-xs font-semibold text-navy hover:underline dark:text-sky-300">
                   Edit
                 </button>
               ) : (
@@ -1178,10 +1178,10 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
                         if (r.ok) { setCfValues({ ...cfDraft }); setCfEditing(false); }
                       } finally { setCfSaving(false); }
                     }}
-                    className="text-xs font-semibold text-navy hover:underline disabled:opacity-50">
+                    className="text-xs font-semibold text-navy hover:underline disabled:opacity-50 dark:text-sky-300">
                     {cfSaving ? "Saving…" : "Save"}
                   </button>
-                  <button onClick={() => setCfEditing(false)} className="text-xs text-ink-soft hover:underline">
+                  <button onClick={() => setCfEditing(false)} className="text-xs text-ink-soft hover:underline dark:text-slate-300">
                     Cancel
                   </button>
                 </div>
@@ -1190,7 +1190,7 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
             <div className="space-y-4">
               {customFieldDefs.map((d) => (
                 <div key={d.id}>
-                  <p className="mb-1 text-xs font-semibold text-ink-soft">
+                  <p className="mb-1 text-xs font-semibold text-ink-soft dark:text-slate-300">
                     {d.label}{d.required && <span className="ml-1 text-red-400">*</span>}
                   </p>
                   {cfEditing ? (
@@ -1218,10 +1218,10 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
                         className={inputCls} />
                     )
                   ) : (
-                    <p className="text-sm text-ink">
+                    <p className="text-sm text-ink dark:text-slate-100">
                       {cfValues[d.id]
                         ? (d.type === "CHECKBOX" ? (cfValues[d.id] === "true" ? "Yes" : "No") : cfValues[d.id])
-                        : <span className="italic text-ink-soft">—</span>}
+                        : <span className="italic text-ink-soft dark:text-slate-300">—</span>}
                     </p>
                   )}
                 </div>
@@ -1235,34 +1235,34 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
       {/* Merge modal */}
       {mergeOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/40 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-800">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-base font-extrabold text-navy">Merge another contact into this one</h2>
-              <button onClick={() => setMergeOpen(false)} className="text-ink-soft hover:text-navy text-lg leading-none">×</button>
+              <h2 className="text-base font-extrabold text-navy dark:text-sky-300">Merge another contact into this one</h2>
+              <button onClick={() => setMergeOpen(false)} className="text-ink-soft hover:text-navy text-lg leading-none dark:text-slate-300 dark:hover:text-sky-300">×</button>
             </div>
-            <p className="mb-4 text-sm text-ink-soft">
+            <p className="mb-4 text-sm text-ink-soft dark:text-slate-300">
               Search for the contact to absorb. Their data will be merged here and their record deleted. This cannot be undone.
             </p>
 
             <input type="search" value={mergeSearch} onChange={(e) => { setMergeSearch(e.target.value); setMergeTarget(null); }}
               placeholder="Search by name or email…"
-              className="mb-3 w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30" />
+              className="mb-3 w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
 
-            {mergeSearching && <p className="py-2 text-center text-sm text-ink-soft">Searching…</p>}
+            {mergeSearching && <p className="py-2 text-center text-sm text-ink-soft dark:text-slate-300">Searching…</p>}
 
             {!mergeSearching && mergeSearch.length >= 2 && mergeResults.length === 0 && (
-              <p className="py-2 text-center text-sm text-ink-soft">No contacts found.</p>
+              <p className="py-2 text-center text-sm text-ink-soft dark:text-slate-300">No contacts found.</p>
             )}
 
             {mergeResults.length > 0 && !mergeTarget && (
-              <div className="mb-4 max-h-48 overflow-y-auto rounded-xl border border-navy/8 divide-y divide-navy/5">
+              <div className="mb-4 max-h-48 overflow-y-auto rounded-xl border border-navy/8 divide-y divide-navy/5 dark:border-slate-700">
                 {mergeResults.map((c) => {
                   const name = [c.firstName, c.lastName].filter(Boolean).join(" ");
                   return (
                     <button key={c.id} onClick={() => setMergeTarget(c)}
-                      className="w-full px-4 py-2.5 text-left text-sm hover:bg-cream-panel transition-colors">
-                      <span className="font-medium text-navy">{name || c.email}</span>
-                      {name && <span className="ml-2 text-ink-soft text-xs">{c.email}</span>}
+                      className="w-full px-4 py-2.5 text-left text-sm hover:bg-cream-panel transition-colors dark:hover:bg-slate-700">
+                      <span className="font-medium text-navy dark:text-sky-300">{name || c.email}</span>
+                      {name && <span className="ml-2 text-ink-soft text-xs dark:text-slate-300">{c.email}</span>}
                     </button>
                   );
                 })}
@@ -1274,11 +1274,11 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
                 <p className="text-sm font-semibold text-navy-dark">
                   Absorb: {[mergeTarget.firstName, mergeTarget.lastName].filter(Boolean).join(" ") || mergeTarget.email}
                 </p>
-                <p className="text-xs text-ink-soft mt-0.5">{mergeTarget.email}</p>
-                <p className="mt-2 text-xs text-ink-soft">
+                <p className="text-xs text-ink-soft mt-0.5 dark:text-slate-300">{mergeTarget.email}</p>
+                <p className="mt-2 text-xs text-ink-soft dark:text-slate-300">
                   All their tags, lists, consents, campaign history, notes, and addresses will be moved here. Duplicate entries will be dropped. Their contact record will be deleted.
                 </p>
-                <button onClick={() => setMergeTarget(null)} className="mt-2 text-xs text-ink-soft hover:underline">
+                <button onClick={() => setMergeTarget(null)} className="mt-2 text-xs text-ink-soft hover:underline dark:text-slate-300">
                   Choose a different contact
                 </button>
               </div>
@@ -1286,11 +1286,11 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
 
             <div className="flex gap-3">
               <button onClick={doMerge} disabled={!mergeTarget || merging}
-                className="rounded-xl bg-navy px-5 py-2 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-50">
+                className="rounded-xl bg-navy px-5 py-2 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800">
                 {merging ? "Merging…" : "Confirm merge"}
               </button>
               <button onClick={() => setMergeOpen(false)}
-                className="rounded-xl border border-navy/15 px-4 py-2 text-sm font-semibold text-ink-soft hover:bg-cream-panel">
+                className="rounded-xl border border-navy/15 px-4 py-2 text-sm font-semibold text-ink-soft hover:bg-cream-panel dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700">
                 Cancel
               </button>
             </div>

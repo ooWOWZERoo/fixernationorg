@@ -8,12 +8,12 @@ import { TEST_CONTACT_EMAIL_OR } from "@/lib/testContacts";
 import type { NextPageWithLayout } from "@/types/next";
 
 const ROLE_BADGE: Record<string, string> = {
-  CONSUMER: "bg-slate-100 text-slate-600",
-  MEMBER: "bg-navy/10 text-navy",
-  PROVIDER: "bg-sky-100 text-sky-700",
+  CONSUMER: "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300",
+  MEMBER: "bg-navy/10 text-navy dark:text-sky-300",
+  PROVIDER: "bg-sky-100 text-sky-700 dark:bg-sky-900 dark:text-sky-300",
   AMBASSADOR: "bg-violet-100 text-violet-700",
-  ADMIN: "bg-amber/15 text-amber-dark",
-  SUPER_ADMIN: "bg-amber/30 text-amber-dark font-bold",
+  ADMIN: "bg-amber/15 text-amber-dark dark:text-amber",
+  SUPER_ADMIN: "bg-amber/30 text-amber-dark font-bold dark:text-amber",
 };
 
 interface UserRow {
@@ -113,8 +113,8 @@ const AdminLoyaltyPage: NextPageWithLayout<Props> = ({ users: initialUsers, tota
     <div className="mx-auto max-w-3xl px-4 py-8">
       <div className="mb-6 flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-navy">Loyalty points</h1>
-          <p className="mt-0.5 text-sm text-ink-soft">{totalUsers.toLocaleString()} members &middot; {grandTotal.toLocaleString()} pts awarded total</p>
+          <h1 className="text-2xl font-extrabold text-navy dark:text-sky-300">Loyalty points</h1>
+          <p className="mt-0.5 text-sm text-ink-soft dark:text-slate-300">{totalUsers.toLocaleString()} members &middot; {grandTotal.toLocaleString()} pts awarded total</p>
         </div>
       </div>
 
@@ -124,34 +124,34 @@ const AdminLoyaltyPage: NextPageWithLayout<Props> = ({ users: initialUsers, tota
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search by name or email"
-          className="flex-1 rounded-lg border border-navy/20 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+          className="flex-1 rounded-lg border border-navy/20 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
         />
         <button
           type="submit"
-          className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy-dark"
+          className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy-dark dark:bg-sky-700 dark:hover:bg-sky-800"
         >
           Search
         </button>
-        <label className="flex items-center gap-2 rounded-lg border border-navy/20 px-4 py-2 text-sm text-ink-soft">
+        <label className="flex items-center gap-2 rounded-lg border border-navy/20 px-4 py-2 text-sm text-ink-soft dark:border-slate-700 dark:text-slate-300">
           <input
             type="checkbox"
             checked={showTest}
             onChange={(e) => handleShowTestChange(e.target.checked)}
-            className="rounded border-navy/30"
+            className="rounded border-navy/30 dark:border-slate-700"
           />
           Show test/QA
         </label>
       </form>
 
       {loading ? (
-        <p className="text-sm text-ink-soft">Loading...</p>
+        <p className="text-sm text-ink-soft dark:text-slate-300">Loading...</p>
       ) : users.length === 0 ? (
-        <p className="text-sm text-ink-soft">No users found.</p>
+        <p className="text-sm text-ink-soft dark:text-slate-300">No users found.</p>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-navy/10 bg-white">
+        <div className="overflow-x-auto rounded-2xl border border-navy/10 bg-white dark:border-slate-700 dark:bg-slate-800">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-navy/8 text-left text-xs font-bold uppercase tracking-widest text-ink-soft">
+              <tr className="border-b border-navy/8 text-left text-xs font-bold uppercase tracking-widest text-ink-soft dark:border-slate-700 dark:text-slate-300">
                 <th className="px-4 py-3">Member</th>
                 <th className="px-4 py-3">Role</th>
                 <th className="px-4 py-3 text-right">Points</th>
@@ -164,18 +164,18 @@ const AdminLoyaltyPage: NextPageWithLayout<Props> = ({ users: initialUsers, tota
                 <>
                   <tr key={u.id} className="hover:bg-navy/2">
                     <td className="px-4 py-3">
-                      <p className="font-semibold text-navy">{u.name ?? "—"}</p>
-                      <p className="text-xs text-ink-soft">{u.email}</p>
+                      <p className="font-semibold text-navy dark:text-sky-300">{u.name ?? "—"}</p>
+                      <p className="text-xs text-ink-soft dark:text-slate-300">{u.email}</p>
                     </td>
                     <td className="px-4 py-3">
                       <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${ROLE_BADGE[u.role] ?? "bg-slate-100 text-slate-600"}`}>
                         {u.role}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right font-bold text-navy">
+                    <td className="px-4 py-3 text-right font-bold text-navy dark:text-sky-300">
                       {u.total.toLocaleString()}
                     </td>
-                    <td className="px-4 py-3 text-xs text-ink-soft">
+                    <td className="px-4 py-3 text-xs text-ink-soft dark:text-slate-300">
                       {u.lastAt
                         ? new Date(u.lastAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
                         : "Never"}
@@ -187,7 +187,7 @@ const AdminLoyaltyPage: NextPageWithLayout<Props> = ({ users: initialUsers, tota
                           setAwardForm({ points: "", note: "" });
                           setAwardMsg(null);
                         }}
-                        className="rounded-lg border border-navy/20 px-3 py-1.5 text-xs font-semibold text-navy hover:bg-navy/5"
+                        className="rounded-lg border border-navy/20 px-3 py-1.5 text-xs font-semibold text-navy hover:bg-navy/5 dark:border-slate-700 dark:text-sky-300"
                       >
                         {awardingId === u.id ? "Cancel" : "Award points"}
                       </button>
@@ -198,7 +198,7 @@ const AdminLoyaltyPage: NextPageWithLayout<Props> = ({ users: initialUsers, tota
                       <td colSpan={5} className="bg-navy/2 px-4 py-4">
                         <form onSubmit={(e) => handleAward(e, u.id)} className="flex flex-wrap items-end gap-3">
                           <div>
-                            <label className="mb-1 block text-xs font-semibold text-navy">Points</label>
+                            <label className="mb-1 block text-xs font-semibold text-navy dark:text-sky-300">Points</label>
                             <input
                               type="number"
                               min={1}
@@ -206,26 +206,26 @@ const AdminLoyaltyPage: NextPageWithLayout<Props> = ({ users: initialUsers, tota
                               value={awardForm.points}
                               onChange={(e) => setAwardForm((f) => ({ ...f, points: e.target.value }))}
                               placeholder="e.g. 25"
-                              className="w-24 rounded-lg border border-navy/20 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+                              className="w-24 rounded-lg border border-navy/20 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
                               required
                             />
                           </div>
                           <div className="flex-1 min-w-[180px]">
-                            <label className="mb-1 block text-xs font-semibold text-navy">Note</label>
+                            <label className="mb-1 block text-xs font-semibold text-navy dark:text-sky-300">Note</label>
                             <input
                               type="text"
                               maxLength={200}
                               value={awardForm.note}
                               onChange={(e) => setAwardForm((f) => ({ ...f, note: e.target.value }))}
                               placeholder="Reason for the award"
-                              className="w-full rounded-lg border border-navy/20 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+                              className="w-full rounded-lg border border-navy/20 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
                               required
                             />
                           </div>
                           <button
                             type="submit"
                             disabled={awardSaving}
-                            className="rounded-lg bg-navy px-4 py-1.5 text-sm font-semibold text-white hover:bg-navy-dark disabled:opacity-50"
+                            className="rounded-lg bg-navy px-4 py-1.5 text-sm font-semibold text-white hover:bg-navy-dark disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800"
                           >
                             {awardSaving ? "Saving..." : "Award"}
                           </button>
@@ -250,15 +250,15 @@ const AdminLoyaltyPage: NextPageWithLayout<Props> = ({ users: initialUsers, tota
           <button
             onClick={() => fetchUsers(search, currentPage - 1, showTest)}
             disabled={currentPage <= 1 || loading}
-            className="rounded-lg border border-navy/20 px-3 py-1.5 text-sm font-semibold text-navy hover:bg-navy/5 disabled:opacity-40"
+            className="rounded-lg border border-navy/20 px-3 py-1.5 text-sm font-semibold text-navy hover:bg-navy/5 disabled:opacity-40 dark:border-slate-700 dark:text-sky-300"
           >
             Previous
           </button>
-          <span className="text-sm text-ink-soft">Page {currentPage} of {totalPages}</span>
+          <span className="text-sm text-ink-soft dark:text-slate-300">Page {currentPage} of {totalPages}</span>
           <button
             onClick={() => fetchUsers(search, currentPage + 1, showTest)}
             disabled={currentPage >= totalPages || loading}
-            className="rounded-lg border border-navy/20 px-3 py-1.5 text-sm font-semibold text-navy hover:bg-navy/5 disabled:opacity-40"
+            className="rounded-lg border border-navy/20 px-3 py-1.5 text-sm font-semibold text-navy hover:bg-navy/5 disabled:opacity-40 dark:border-slate-700 dark:text-sky-300"
           >
             Next
           </button>

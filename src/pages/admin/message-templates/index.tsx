@@ -47,47 +47,47 @@ const MessageTemplatesPage: NextPageWithLayout<Props> = ({ templates }) => {
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-900">Email Templates</h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Email Templates</h1>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           Transactional emails sent during the application lifecycle. Edit subject and body
           text here; changes take effect on the next send.
         </p>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
         <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-slate-100">
+        <table className="min-w-full divide-y divide-slate-100 dark:divide-slate-700">
           <thead>
             <tr>
-              <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">
+              <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 Template
               </th>
-              <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-400 hidden sm:table-cell">
+              <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 hidden sm:table-cell dark:text-slate-400">
                 Subject line
               </th>
-              <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-400 hidden md:table-cell">
+              <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 hidden md:table-cell dark:text-slate-400">
                 Last edited
               </th>
               <th className="px-5 py-3" />
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-50">
+          <tbody className="divide-y divide-slate-50 dark:divide-slate-700">
             {ORDERED_KEYS.map((key) => {
               const row = byKey[key];
               return (
-                <tr key={key} className="hover:bg-slate-50">
+                <tr key={key} className="hover:bg-slate-50 dark:hover:bg-slate-700">
                   <td className="px-5 py-4">
-                    <p className="text-sm font-medium text-slate-900">
+                    <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
                       {KEY_LABELS[key] ?? key}
                     </p>
-                    <p className="text-xs text-slate-400 font-mono mt-0.5">{key}</p>
+                    <p className="text-xs text-slate-500 font-mono mt-0.5 dark:text-slate-400">{key}</p>
                   </td>
                   <td className="px-5 py-4 hidden sm:table-cell">
-                    <p className="text-sm text-slate-600 truncate max-w-xs">
+                    <p className="text-sm text-slate-600 truncate max-w-xs dark:text-slate-300">
                       {row?.subject ?? <span className="text-amber-500">Not seeded</span>}
                     </p>
                   </td>
-                  <td className="px-5 py-4 text-xs text-slate-400 hidden md:table-cell">
+                  <td className="px-5 py-4 text-xs text-slate-500 hidden md:table-cell dark:text-slate-400">
                     {row?.updatedBy
                       ? <>
                           {new Date(row.updatedAt).toLocaleDateString()}{" "}
@@ -99,7 +99,7 @@ const MessageTemplatesPage: NextPageWithLayout<Props> = ({ templates }) => {
                   <td className="px-5 py-4 text-right">
                     <Link
                       href={`/admin/message-templates/${key}`}
-                      className="text-xs font-semibold text-navy no-underline hover:text-navy-dark"
+                      className="text-xs font-semibold text-navy no-underline hover:text-navy-dark dark:text-sky-300 dark:hover:text-sky-200"
                     >
                       Edit →
                     </Link>
@@ -112,8 +112,8 @@ const MessageTemplatesPage: NextPageWithLayout<Props> = ({ templates }) => {
         </div>
       </div>
 
-      <p className="mt-4 text-xs text-slate-400">
-        Templates use <code className="rounded bg-slate-100 px-1">{"{{variable}}"}</code> placeholders.
+      <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
+        Templates use <code className="rounded bg-slate-100 px-1 dark:bg-slate-700">{"{{variable}}"}</code> placeholders.
         Available variables are shown on each template&apos;s edit page.
       </p>
     </div>

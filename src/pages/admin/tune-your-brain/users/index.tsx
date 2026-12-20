@@ -47,11 +47,11 @@ const AdminTuneBrainUsersPage: NextPageWithLayout<Props> = ({ users, total, q: i
     <>
       <Head><title>Member Progress — Brain Builder — Admin</title></Head>
       <div className="mb-6">
-        <Link href="/admin/tune-your-brain/content" className="text-sm text-slate-500 no-underline hover:text-navy">
+        <Link href="/admin/tune-your-brain/content" className="text-sm text-slate-500 no-underline hover:text-navy dark:text-slate-400 dark:hover:text-sky-300">
           ← Brain Builder
         </Link>
-        <h1 className="mt-2 text-2xl font-extrabold text-navy">Member progress &amp; resets</h1>
-        <p className="mt-1 text-sm text-ink-soft">
+        <h1 className="mt-2 text-2xl font-extrabold text-navy dark:text-sky-300">Member progress &amp; resets</h1>
+        <p className="mt-1 text-sm text-ink-soft dark:text-slate-300">
           Look up a member&apos;s Brain Builder record, and reset their progress if needed.
         </p>
       </div>
@@ -66,38 +66,38 @@ const AdminTuneBrainUsersPage: NextPageWithLayout<Props> = ({ users, total, q: i
           value={q}
           onChange={(e) => handleSearchChange(e.target.value)}
           placeholder="Search by name, email, or user ID..."
-          className="w-full max-w-md rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-navy"
+          className="w-full max-w-md rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:ring-sky-400"
         />
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200">
-            <thead className="bg-slate-50">
+          <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
+            <thead className="bg-slate-50 dark:bg-slate-900">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Name</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Email</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Role</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">TYB Sessions</th>
-                <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">Actions</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Name</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Email</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Role</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">TYB Sessions</th>
+                <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
               {users.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-12 text-center text-sm text-slate-400">
+                  <td colSpan={5} className="px-4 py-12 text-center text-sm text-slate-500 dark:text-slate-400">
                     {q ? "No members match that search." : "Search for a member by name, email, or ID."}
                   </td>
                 </tr>
               ) : (
                 users.map((u) => (
-                  <tr key={u.id} className="hover:bg-slate-50">
-                    <td className="px-4 py-3 text-sm text-slate-700">{u.name ?? "—"}</td>
-                    <td className="px-4 py-3 text-sm text-slate-500">{u.email}</td>
-                    <td className="px-4 py-3 text-sm text-slate-500">{u.role}</td>
-                    <td className="px-4 py-3 text-sm text-slate-500">{u.sessionCount}</td>
+                  <tr key={u.id} className="hover:bg-slate-50 dark:hover:bg-slate-700">
+                    <td className="px-4 py-3 text-sm text-slate-700 dark:text-slate-200">{u.name ?? "—"}</td>
+                    <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">{u.email}</td>
+                    <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">{u.role}</td>
+                    <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">{u.sessionCount}</td>
                     <td className="px-4 py-3 text-right">
-                      <Link href={`/admin/tune-your-brain/users/${u.id}`} className="text-sm font-medium text-navy no-underline hover:text-navy-dark">
+                      <Link href={`/admin/tune-your-brain/users/${u.id}`} className="text-sm font-medium text-navy no-underline hover:text-navy-dark dark:text-sky-300 dark:hover:text-sky-200">
                         View record
                       </Link>
                     </td>
@@ -109,7 +109,7 @@ const AdminTuneBrainUsersPage: NextPageWithLayout<Props> = ({ users, total, q: i
         </div>
       </div>
       {q && total > PAGE_SIZE && (
-        <p className="mt-3 text-xs text-slate-400">Showing the first {PAGE_SIZE} of {total} matches. Refine your search to narrow this down.</p>
+        <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">Showing the first {PAGE_SIZE} of {total} matches. Refine your search to narrow this down.</p>
       )}
     </>
   );

@@ -163,34 +163,34 @@ const AdminTuneBrainUserDetailPage: NextPageWithLayout<Props> = ({
       <Head><title>{user.name ?? user.email} — Brain Builder — Admin</title></Head>
 
       <div className="mb-6">
-        <Link href="/admin/tune-your-brain/users" className="text-sm text-slate-500 no-underline hover:text-navy">
+        <Link href="/admin/tune-your-brain/users" className="text-sm text-slate-500 no-underline hover:text-navy dark:text-slate-400 dark:hover:text-sky-300">
           ← Member search
         </Link>
-        <h1 className="mt-2 text-2xl font-extrabold text-navy">{user.name ?? "(no name)"}</h1>
-        <p className="mt-1 text-sm text-ink-soft">{user.email} · {user.role} · Last TYB activity: {fmt(lastActivityAt)}</p>
+        <h1 className="mt-2 text-2xl font-extrabold text-navy dark:text-sky-300">{user.name ?? "(no name)"}</h1>
+        <p className="mt-1 text-sm text-ink-soft dark:text-slate-300">{user.email} · {user.role} · Last TYB activity: {fmt(lastActivityAt)}</p>
       </div>
 
       {/* Per-game progress */}
-      <section className="mb-8 overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <section className="mb-8 overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200">
-            <thead className="bg-slate-50">
+          <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
+            <thead className="bg-slate-50 dark:bg-slate-900">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Game</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Tier</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">XP</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Sessions played</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Last played</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Game</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Tier</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">XP</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Sessions played</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Last played</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
               {perGame.map((g) => (
                 <tr key={g.gameKey}>
-                  <td className="px-4 py-3 text-sm text-slate-700">{g.label}</td>
-                  <td className="px-4 py-3 text-sm text-slate-500">{g.tier}</td>
-                  <td className="px-4 py-3 text-sm text-slate-500">{g.xp}</td>
-                  <td className="px-4 py-3 text-sm text-slate-500">{g.sessionsPlayed}</td>
-                  <td className="px-4 py-3 text-sm text-slate-500">{fmt(g.lastSessionAt)}</td>
+                  <td className="px-4 py-3 text-sm text-slate-700 dark:text-slate-200">{g.label}</td>
+                  <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">{g.tier}</td>
+                  <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">{g.xp}</td>
+                  <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">{g.sessionsPlayed}</td>
+                  <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">{fmt(g.lastSessionAt)}</td>
                 </tr>
               ))}
             </tbody>
@@ -199,24 +199,24 @@ const AdminTuneBrainUserDetailPage: NextPageWithLayout<Props> = ({
       </section>
 
       <div className="mb-8 grid gap-6 md:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Community Points (Brain Builder)</p>
-          <p className="mt-1 text-2xl font-bold text-navy">{tybPoints}</p>
+        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Community Points (Brain Builder)</p>
+          <p className="mt-1 text-2xl font-bold text-navy dark:text-sky-300">{tybPoints}</p>
         </div>
         {streaks.map((s) => (
-          <div key={s.scope} className="rounded-xl border border-slate-200 bg-white p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{streakLabel(s.scope)} streak</p>
-            <p className="mt-1 text-2xl font-bold text-navy">{s.current} <span className="text-sm font-normal text-slate-400">current</span></p>
-            <p className="text-xs text-slate-400">Longest: {s.longest} · Last active {fmt(s.lastActiveDate)}</p>
+          <div key={s.scope} className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{streakLabel(s.scope)} streak</p>
+            <p className="mt-1 text-2xl font-bold text-navy dark:text-sky-300">{s.current} <span className="text-sm font-normal text-slate-500 dark:text-slate-400">current</span></p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Longest: {s.longest} · Last active {fmt(s.lastActiveDate)}</p>
           </div>
         ))}
       </div>
 
       {/* Badges */}
       <section className="mb-8">
-        <h2 className="mb-3 text-lg font-bold text-navy">Badges earned ({badges.length})</h2>
+        <h2 className="mb-3 text-lg font-bold text-navy dark:text-sky-300">Badges earned ({badges.length})</h2>
         {badges.length === 0 ? (
-          <p className="text-sm text-ink-soft">No badges earned yet.</p>
+          <p className="text-sm text-ink-soft dark:text-slate-300">No badges earned yet.</p>
         ) : (
           <div className="flex flex-wrap gap-4">
             {badges.map((b) => (
@@ -225,7 +225,7 @@ const AdminTuneBrainUserDetailPage: NextPageWithLayout<Props> = ({
                 <button
                   type="button"
                   onClick={() => { setScope("BADGE"); setBadgeId(b.id); resetPanelState(); }}
-                  className="text-[11px] font-medium text-red-600 hover:underline"
+                  className="text-[11px] font-medium text-red-600 hover:underline dark:text-red-300"
                 >
                   Remove badge
                 </button>
@@ -238,31 +238,31 @@ const AdminTuneBrainUserDetailPage: NextPageWithLayout<Props> = ({
       {/* Goals */}
       <section className="mb-8">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-navy">Active goals ({goals.length})</h2>
+          <h2 className="text-lg font-bold text-navy dark:text-sky-300">Active goals ({goals.length})</h2>
           {goals.length > 0 && (
             <button
               type="button"
               onClick={() => { setScope("GOAL"); setGoalId(""); resetPanelState(); }}
-              className="text-xs font-medium text-red-600 hover:underline"
+              className="text-xs font-medium text-red-600 hover:underline dark:text-red-300"
             >
               Reset all active goals
             </button>
           )}
         </div>
         {goals.length === 0 ? (
-          <p className="text-sm text-ink-soft">No active goals.</p>
+          <p className="text-sm text-ink-soft dark:text-slate-300">No active goals.</p>
         ) : (
-          <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+          <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-800">
             {goals.map((g) => (
               <li key={g.id} className="flex items-center justify-between px-4 py-3">
                 <div>
-                  <p className="text-sm text-slate-700">{GOAL_LABELS[g.key] ?? g.key}</p>
-                  <p className="text-xs text-slate-400">{g.period} · progress {g.progress}/{g.target}</p>
+                  <p className="text-sm text-slate-700 dark:text-slate-200">{GOAL_LABELS[g.key] ?? g.key}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{g.period} · progress {g.progress}/{g.target}</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => { setScope("GOAL"); setGoalId(g.id); resetPanelState(); }}
-                  className="text-xs font-medium text-red-600 hover:underline"
+                  className="text-xs font-medium text-red-600 hover:underline dark:text-red-300"
                 >
                   Reset this goal
                 </button>
@@ -274,26 +274,26 @@ const AdminTuneBrainUserDetailPage: NextPageWithLayout<Props> = ({
 
       {/* Recent sessions */}
       <section className="mb-8">
-        <h2 className="mb-3 text-lg font-bold text-navy">Recent session activity</h2>
+        <h2 className="mb-3 text-lg font-bold text-navy dark:text-sky-300">Recent session activity</h2>
         {recentSessions.length === 0 ? (
-          <p className="text-sm text-ink-soft">No sessions yet.</p>
+          <p className="text-sm text-ink-soft dark:text-slate-300">No sessions yet.</p>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
             <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-slate-200 text-sm">
-                <thead className="bg-slate-50">
+              <table className="min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-700">
+                <thead className="bg-slate-50 dark:bg-slate-900">
                   <tr>
-                    <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Game</th>
-                    <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Started</th>
-                    <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Completed</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Game</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Started</th>
+                    <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Completed</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
                   {recentSessions.map((s) => (
                     <tr key={s.id}>
-                      <td className="px-4 py-2 text-slate-700">{TB_GAME_REGISTRY[s.gameKey]?.label ?? s.gameKey}</td>
-                      <td className="px-4 py-2 text-slate-500">{fmt(s.startedAt)}</td>
-                      <td className="px-4 py-2 text-slate-500">{s.completedAt ? fmt(s.completedAt) : <span className="italic text-slate-300">in progress</span>}</td>
+                      <td className="px-4 py-2 text-slate-700 dark:text-slate-200">{TB_GAME_REGISTRY[s.gameKey]?.label ?? s.gameKey}</td>
+                      <td className="px-4 py-2 text-slate-500 dark:text-slate-400">{fmt(s.startedAt)}</td>
+                      <td className="px-4 py-2 text-slate-500 dark:text-slate-400">{s.completedAt ? fmt(s.completedAt) : <span className="italic text-slate-300">in progress</span>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -304,9 +304,9 @@ const AdminTuneBrainUserDetailPage: NextPageWithLayout<Props> = ({
       </section>
 
       {/* Reset panel */}
-      <section className="mb-8 rounded-2xl border-2 border-red-200 bg-red-50/40 p-5">
-        <h2 className="text-lg font-bold text-red-800">Reset progress</h2>
-        <p className="mt-1 text-sm text-red-700">
+      <section className="mb-8 rounded-2xl border-2 border-red-200 bg-red-50/40 p-5 dark:border-red-900">
+        <h2 className="text-lg font-bold text-red-800 dark:text-red-200">Reset progress</h2>
+        <p className="mt-1 text-sm text-red-700 dark:text-red-300">
           Resets are permanent and cannot be undone. Choose a scope, review exactly what will and won&apos;t be affected, then confirm.
         </p>
 
@@ -317,7 +317,7 @@ const AdminTuneBrainUserDetailPage: NextPageWithLayout<Props> = ({
               type="button"
               onClick={() => chooseScope(s)}
               className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${
-                scope === s ? "bg-red-600 text-white" : "border border-red-300 text-red-700 hover:bg-red-100"
+                scope === s ? "bg-red-600 text-white" : "border border-red-300 text-red-700 hover:bg-red-100 dark:text-red-300"
               }`}
             >
               {RESET_SCOPE_LABELS[s]}
@@ -329,48 +329,48 @@ const AdminTuneBrainUserDetailPage: NextPageWithLayout<Props> = ({
           <div className="mt-4 space-y-4">
             {scope === "SINGLE_GAME" && (
               <div>
-                <label htmlFor="reset-game" className="mb-1 block text-xs font-semibold uppercase text-slate-500">Game</label>
-                <select id="reset-game" value={gameKey} onChange={(e) => { setGameKey(e.target.value); resetPanelState(); }} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+                <label htmlFor="reset-game" className="mb-1 block text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Game</label>
+                <select id="reset-game" value={gameKey} onChange={(e) => { setGameKey(e.target.value); resetPanelState(); }} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm dark:border-slate-600">
                   {CORE_GAME_KEYS.map((k) => <option key={k} value={k}>{TB_GAME_REGISTRY[k]?.label ?? k}</option>)}
                 </select>
               </div>
             )}
             {scope === "BADGE" && (
               <div>
-                <label htmlFor="reset-badge" className="mb-1 block text-xs font-semibold uppercase text-slate-500">Badge</label>
+                <label htmlFor="reset-badge" className="mb-1 block text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Badge</label>
                 {badges.length === 0 ? (
-                  <p className="text-sm text-slate-500">This member has no badges to remove.</p>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">This member has no badges to remove.</p>
                 ) : (
-                  <select id="reset-badge" value={badgeId} onChange={(e) => { setBadgeId(e.target.value); resetPanelState(); }} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+                  <select id="reset-badge" value={badgeId} onChange={(e) => { setBadgeId(e.target.value); resetPanelState(); }} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm dark:border-slate-600">
                     {badges.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
                   </select>
                 )}
               </div>
             )}
             {scope === "GOAL" && (
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-slate-600 dark:text-slate-300">
                 {goalId ? `Targeting: ${GOAL_LABELS[goals.find((g) => g.id === goalId)?.key ?? ""] ?? "selected goal"}` : "Targeting: all of this member's active goals"}
               </p>
             )}
             {scope === "FULL" && (
-              <p className="text-sm font-semibold text-red-700">This wipes every Brain Builder record for this member -- all games, all badges, all goals, all streaks.</p>
+              <p className="text-sm font-semibold text-red-700 dark:text-red-300">This wipes every Brain Builder record for this member -- all games, all badges, all goals, all streaks.</p>
             )}
 
             <button
               type="button"
               onClick={fetchPreview}
               disabled={previewLoading || (scope === "BADGE" && badges.length === 0)}
-              className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy-dark disabled:opacity-50"
+              className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy-dark disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800"
             >
               {previewLoading ? "Loading preview..." : "Preview impact"}
             </button>
 
-            {error && <p role="alert" className="text-sm font-medium text-red-700">{error}</p>}
+            {error && <p role="alert" className="text-sm font-medium text-red-700 dark:text-red-300">{error}</p>}
 
             {preview && (
-              <div className="rounded-xl border border-slate-200 bg-white p-4">
-                <h3 className="text-sm font-bold text-slate-800">This WILL affect:</h3>
-                <ul className="mt-1 list-inside list-disc text-sm text-slate-600">
+              <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
+                <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">This WILL affect:</h3>
+                <ul className="mt-1 list-inside list-disc text-sm text-slate-600 dark:text-slate-300">
                   <li>{preview.preview.sessionsAffected} game session{preview.preview.sessionsAffected === 1 ? "" : "s"}</li>
                   <li>{preview.preview.badgesAffected.length} badge{preview.preview.badgesAffected.length === 1 ? "" : "s"}{preview.preview.badgesAffected.length > 0 ? `: ${preview.preview.badgesAffected.map((b) => b.name).join(", ")}` : ""}</li>
                   <li>{preview.preview.goalsAffected} goal{preview.preview.goalsAffected === 1 ? "" : "s"}</li>
@@ -378,36 +378,36 @@ const AdminTuneBrainUserDetailPage: NextPageWithLayout<Props> = ({
                   {preview.preview.streaksAffected.map((s) => <li key={s}>{s}</li>)}
                 </ul>
 
-                <h3 className="mt-3 text-sm font-bold text-slate-800">This will NOT affect:</h3>
-                <ul className="mt-1 list-inside list-disc text-sm text-slate-500">
+                <h3 className="mt-3 text-sm font-bold text-slate-800 dark:text-slate-100">This will NOT affect:</h3>
+                <ul className="mt-1 list-inside list-disc text-sm text-slate-500 dark:text-slate-400">
                   {preview.neverTouched.map((n) => <li key={n}>{n}</li>)}
                 </ul>
 
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   <div>
-                    <label htmlFor="reset-reason" className="mb-1 block text-xs font-semibold uppercase text-slate-500">Reason</label>
-                    <select id="reset-reason" value={reasonCode} onChange={(e) => setReasonCode(e.target.value as ResetReasonCode)} className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+                    <label htmlFor="reset-reason" className="mb-1 block text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Reason</label>
+                    <select id="reset-reason" value={reasonCode} onChange={(e) => setReasonCode(e.target.value as ResetReasonCode)} className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm dark:border-slate-600">
                       {RESET_REASONS.map((r) => <option key={r} value={r}>{RESET_REASON_LABELS[r]}</option>)}
                     </select>
                   </div>
                   {reasonCode === "OTHER" && (
                     <div>
-                      <label htmlFor="reset-note" className="mb-1 block text-xs font-semibold uppercase text-slate-500">Note (required)</label>
-                      <input id="reset-note" type="text" value={note} onChange={(e) => setNote(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+                      <label htmlFor="reset-note" className="mb-1 block text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Note (required)</label>
+                      <input id="reset-note" type="text" value={note} onChange={(e) => setNote(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm dark:border-slate-600" />
                     </div>
                   )}
                 </div>
 
                 <div className="mt-4">
-                  <label htmlFor="reset-confirm" className="mb-1 block text-xs font-semibold uppercase text-slate-500">
-                    Type {scope === "FULL" ? <code className="rounded bg-slate-100 px-1">{user.email}</code> : <code className="rounded bg-slate-100 px-1">{RESET_CONFIRMATION_WORD}</code>} to confirm
+                  <label htmlFor="reset-confirm" className="mb-1 block text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">
+                    Type {scope === "FULL" ? <code className="rounded bg-slate-100 px-1 dark:bg-slate-700">{user.email}</code> : <code className="rounded bg-slate-100 px-1 dark:bg-slate-700">{RESET_CONFIRMATION_WORD}</code>} to confirm
                   </label>
                   <input
                     id="reset-confirm"
                     type="text"
                     value={confirmText}
                     onChange={(e) => setConfirmText(e.target.value)}
-                    className="w-full max-w-sm rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                    className="w-full max-w-sm rounded-lg border border-slate-300 px-3 py-1.5 text-sm dark:border-slate-600"
                   />
                 </div>
 
@@ -423,10 +423,10 @@ const AdminTuneBrainUserDetailPage: NextPageWithLayout<Props> = ({
             )}
 
             {successSummary && (
-              <div role="status" aria-live="polite" className="rounded-xl border border-green-300 bg-green-50 p-4 text-sm font-medium text-green-800">
+              <div role="status" aria-live="polite" className="rounded-xl border border-green-300 bg-green-50 p-4 text-sm font-medium text-green-800 dark:bg-green-950 dark:text-green-200">
                 {successSummary}
                 <div className="mt-2">
-                  <button type="button" onClick={() => window.location.reload()} className="text-xs font-semibold text-green-700 underline">
+                  <button type="button" onClick={() => window.location.reload()} className="text-xs font-semibold text-green-700 underline dark:text-green-400">
                     Reload this member&apos;s record
                   </button>
                 </div>
@@ -438,16 +438,16 @@ const AdminTuneBrainUserDetailPage: NextPageWithLayout<Props> = ({
 
       {/* Reset history */}
       <section>
-        <h2 className="mb-3 text-lg font-bold text-navy">Reset history for this member</h2>
+        <h2 className="mb-3 text-lg font-bold text-navy dark:text-sky-300">Reset history for this member</h2>
         {resetHistory.length === 0 ? (
-          <p className="text-sm text-ink-soft">No resets have been performed for this member.</p>
+          <p className="text-sm text-ink-soft dark:text-slate-300">No resets have been performed for this member.</p>
         ) : (
-          <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+          <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-800">
             {resetHistory.map((h) => (
               <li key={h.id} className="px-4 py-3 text-sm">
-                <span className="font-semibold text-slate-700">{h.action}</span>
-                <span className="ml-2 text-slate-400">{fmt(h.createdAt)}</span>
-                <span className="ml-2 text-slate-400">by {h.actorEmail ?? "system"}</span>
+                <span className="font-semibold text-slate-700 dark:text-slate-200">{h.action}</span>
+                <span className="ml-2 text-slate-500 dark:text-slate-400">{fmt(h.createdAt)}</span>
+                <span className="ml-2 text-slate-500 dark:text-slate-400">by {h.actorEmail ?? "system"}</span>
               </li>
             ))}
           </ul>

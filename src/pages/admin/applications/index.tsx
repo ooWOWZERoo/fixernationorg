@@ -63,24 +63,24 @@ const QUEUE_STATUSES = new Set(["PENDING", "SUBMITTED", "RESUBMITTED"]);
 const ACTIVE_STATUSES = new Set(["UNDER_REVIEW", "ADDITIONAL_INFO_REQUIRED", "CONDITIONALLY_ACCEPTED"]);
 
 const STATUS_BADGE: Record<string, string> = {
-  DRAFT: "bg-slate-100 text-slate-500",
-  PENDING: "bg-amber/20 text-amber-dark",
-  SUBMITTED: "bg-amber/20 text-amber-dark",
-  RESUBMITTED: "bg-orange-100 text-orange-700",
-  UNDER_REVIEW: "bg-blue-100 text-blue-700",
-  ADDITIONAL_INFO_REQUIRED: "bg-purple-100 text-purple-700",
-  CONDITIONALLY_ACCEPTED: "bg-teal-100 text-teal-700",
-  ACCEPTED_ONBOARDING_REQUIRED: "bg-green-100 text-green-700",
-  APPROVED: "bg-green-100 text-green-700",
-  ONBOARDING_IN_PROGRESS: "bg-teal-100 text-teal-700",
-  TERRITORY_PENDING: "bg-sky-100 text-sky-700",
-  PAYMENT_PENDING: "bg-sky-100 text-sky-700",
-  PAYMENT_FAILED: "bg-red-100 text-red-600",
-  ACTIVE: "bg-green-100 text-green-800",
-  DECLINED: "bg-slate-100 text-slate-500",
-  REJECTED: "bg-slate-100 text-slate-500",
-  WITHDRAWN: "bg-slate-100 text-slate-500",
-  EXPIRED: "bg-slate-100 text-slate-400",
+  DRAFT: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
+  PENDING: "bg-amber/20 text-amber-dark dark:text-amber",
+  SUBMITTED: "bg-amber/20 text-amber-dark dark:text-amber",
+  RESUBMITTED: "bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300",
+  UNDER_REVIEW: "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300",
+  ADDITIONAL_INFO_REQUIRED: "bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300",
+  CONDITIONALLY_ACCEPTED: "bg-teal-100 text-teal-700 dark:bg-teal-900 dark:text-teal-300",
+  ACCEPTED_ONBOARDING_REQUIRED: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400",
+  APPROVED: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400",
+  ONBOARDING_IN_PROGRESS: "bg-teal-100 text-teal-700 dark:bg-teal-900 dark:text-teal-300",
+  TERRITORY_PENDING: "bg-sky-100 text-sky-700 dark:bg-sky-900 dark:text-sky-300",
+  PAYMENT_PENDING: "bg-sky-100 text-sky-700 dark:bg-sky-900 dark:text-sky-300",
+  PAYMENT_FAILED: "bg-red-100 text-red-600 dark:bg-red-900 dark:text-red-300",
+  ACTIVE: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
+  DECLINED: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
+  REJECTED: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
+  WITHDRAWN: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
+  EXPIRED: "bg-slate-100 text-slate-500 dark:text-slate-400 dark:bg-slate-700",
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -105,23 +105,23 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 const REVIEW_ACTIONS: { label: string; status: string; style: string }[] = [
-  { label: "Mark under review", status: "UNDER_REVIEW", style: "text-blue-600 border-blue-200 hover:bg-blue-50" },
-  { label: "Request more info", status: "ADDITIONAL_INFO_REQUIRED", style: "text-purple-600 border-purple-200 hover:bg-purple-50" },
-  { label: "Conditionally accept", status: "CONDITIONALLY_ACCEPTED", style: "text-teal-600 border-teal-200 hover:bg-teal-50" },
-  { label: "Accept", status: "ACCEPTED_ONBOARDING_REQUIRED", style: "text-green-700 border-green-200 hover:bg-green-50" },
-  { label: "Decline", status: "DECLINED", style: "text-red-600 border-red-200 hover:bg-red-50" },
+  { label: "Mark under review", status: "UNDER_REVIEW", style: "text-blue-600 border-blue-200 hover:bg-blue-50 dark:text-blue-300" },
+  { label: "Request more info", status: "ADDITIONAL_INFO_REQUIRED", style: "text-purple-600 border-purple-200 hover:bg-purple-50 dark:text-purple-300" },
+  { label: "Conditionally accept", status: "CONDITIONALLY_ACCEPTED", style: "text-teal-600 border-teal-200 hover:bg-teal-50 dark:text-teal-300" },
+  { label: "Accept", status: "ACCEPTED_ONBOARDING_REQUIRED", style: "text-green-700 border-green-200 hover:bg-green-50 dark:text-green-400 dark:border-green-900" },
+  { label: "Decline", status: "DECLINED", style: "text-red-600 border-red-200 hover:bg-red-50 dark:text-red-300 dark:border-red-900 dark:hover:bg-red-950" },
 ];
 
 type FilterTab = "QUEUE" | "ACTIVE" | "ACCEPTED" | "CLOSED" | "ALL";
 
 const TYPE_BADGE: Record<string, string> = {
-  PROVIDER: "bg-navy/10 text-navy",
-  AMBASSADOR: "bg-purple-100 text-purple-700",
-  AFFILIATE: "bg-teal-100 text-teal-700",
+  PROVIDER: "bg-navy/10 text-navy dark:text-sky-300",
+  AMBASSADOR: "bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300",
+  AFFILIATE: "bg-teal-100 text-teal-700 dark:bg-teal-900 dark:text-teal-300",
 };
 
 const TYPE_FILTER_ACTIVE: Record<string, string> = {
-  ALL: "bg-slate-200 text-slate-700",
+  ALL: "bg-slate-200 text-slate-700 dark:bg-slate-600 dark:text-slate-200",
   ...TYPE_BADGE,
 };
 
@@ -281,7 +281,7 @@ const AdminApplicationsPage: NextPageWithLayout<Props> = ({
       {/* Header */}
       <div className="mb-6 flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
             Applications
             {localQueueCount > 0 && (
               <span className="ml-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-amber text-xs font-bold text-navy-dark">
@@ -289,11 +289,11 @@ const AdminApplicationsPage: NextPageWithLayout<Props> = ({
               </span>
             )}
           </h1>
-          <p className="mt-1 text-sm text-slate-500">Provider and ambassador applications.</p>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Provider and ambassador applications.</p>
         </div>
         <a
           href={exportUrl}
-          className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-slate-300 hover:text-slate-800 transition-colors"
+          className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-slate-300 hover:text-slate-800 transition-colors dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
         >
           Export CSV
         </a>
@@ -306,15 +306,15 @@ const AdminApplicationsPage: NextPageWithLayout<Props> = ({
           value={searchInput}
           onChange={(e) => handleSearchChange(e.target.value)}
           placeholder="Search by name, email, phone, business, or category…"
-          className="flex-1 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+          className="flex-1 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:bg-slate-800 dark:focus:border-sky-400 dark:focus:ring-sky-400"
         />
         <button
           onClick={() => setShowAdvanced((v) => !v)}
           className={[
             "shrink-0 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors",
             showAdvanced || advancedActive > 0
-              ? "border-navy bg-navy text-white"
-              : "border-slate-200 bg-white text-slate-600 hover:border-slate-300",
+              ? "border-navy bg-navy text-white dark:bg-sky-700"
+              : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300",
           ].join(" ")}
         >
           Filters{advancedActive > 0 ? ` (${advancedActive})` : ""}
@@ -323,42 +323,42 @@ const AdminApplicationsPage: NextPageWithLayout<Props> = ({
 
       {/* Advanced filter panel */}
       {showAdvanced && (
-        <div className="mb-4 rounded-xl border border-slate-200 bg-white p-4">
+        <div className="mb-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-500">Submitted from</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">Submitted from</label>
               <input
                 type="date"
                 value={submittedFrom}
                 onChange={(e) => pushFilter({ submittedFrom: e.target.value || undefined })}
-                className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs focus:border-navy focus:outline-none"
+                className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs focus:border-navy focus:outline-none dark:border-slate-700 dark:focus:border-sky-400"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-500">Submitted to</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">Submitted to</label>
               <input
                 type="date"
                 value={submittedTo}
                 onChange={(e) => pushFilter({ submittedTo: e.target.value || undefined })}
-                className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs focus:border-navy focus:outline-none"
+                className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs focus:border-navy focus:outline-none dark:border-slate-700 dark:focus:border-sky-400"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-500">Territory</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">Territory</label>
               <input
                 type="text"
                 value={territoryInput}
                 onChange={(e) => handleAdvancedText("territory", e.target.value, setTerritoryInput)}
                 placeholder="e.g. Columbus"
-                className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs focus:border-navy focus:outline-none"
+                className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs focus:border-navy focus:outline-none dark:border-slate-700 dark:focus:border-sky-400"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-500">Affiliate status</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">Affiliate status</label>
               <select
                 value={affiliateStatus}
                 onChange={(e) => pushFilter({ affiliateStatus: e.target.value })}
-                className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs focus:border-navy focus:outline-none"
+                className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs focus:border-navy focus:outline-none dark:border-slate-700 dark:focus:border-sky-400"
               >
                 <option value="ALL">All</option>
                 <option value="PENDING">Pending</option>
@@ -370,30 +370,30 @@ const AdminApplicationsPage: NextPageWithLayout<Props> = ({
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-500">Referral code</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">Referral code</label>
               <input
                 type="text"
                 value={referralInput}
                 onChange={(e) => handleAdvancedText("referralCode", e.target.value, setReferralInput)}
                 placeholder="e.g. JOHN2024"
-                className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs focus:border-navy focus:outline-none"
+                className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs focus:border-navy focus:outline-none dark:border-slate-700 dark:focus:border-sky-400"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-500">Campaign source</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">Campaign source</label>
               <input
                 type="text"
                 value={campaignInput}
                 onChange={(e) => handleAdvancedText("campaignSource", e.target.value, setCampaignInput)}
                 placeholder="e.g. facebook"
-                className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs focus:border-navy focus:outline-none"
+                className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs focus:border-navy focus:outline-none dark:border-slate-700 dark:focus:border-sky-400"
               />
             </div>
           </div>
           {advancedActive > 0 && (
             <button
               onClick={clearAdvanced}
-              className="mt-3 text-xs font-semibold text-slate-400 hover:text-slate-600"
+              className="mt-3 text-xs font-semibold text-slate-500 hover:text-slate-600 dark:text-slate-400"
             >
               Clear all filters
             </button>
@@ -410,8 +410,8 @@ const AdminApplicationsPage: NextPageWithLayout<Props> = ({
             className={[
               "rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors",
               tab === t.key
-                ? "bg-navy text-white"
-                : "bg-white border border-slate-200 text-slate-600 hover:text-navy",
+                ? "bg-navy text-white dark:bg-sky-700"
+                : "bg-white border border-slate-200 text-slate-600 hover:text-navy dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300 dark:hover:text-sky-300",
             ].join(" ")}
           >
             {t.label}
@@ -431,7 +431,7 @@ const AdminApplicationsPage: NextPageWithLayout<Props> = ({
                 "rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
                 type === t
                   ? TYPE_FILTER_ACTIVE[t]
-                  : "bg-white border border-slate-200 text-slate-500 hover:text-slate-700",
+                  : "bg-white border border-slate-200 text-slate-500 hover:text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400",
               ].join(" ")}
             >
               {TYPE_FILTER_LABEL[t]}
@@ -442,15 +442,15 @@ const AdminApplicationsPage: NextPageWithLayout<Props> = ({
 
       {/* Results count */}
       {localTotal > 0 && (
-        <p className="mb-3 text-xs text-slate-400">
+        <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
           Showing {startItem}–{endItem} of {localTotal} result{localTotal !== 1 ? "s" : ""}
         </p>
       )}
 
       {/* List */}
       {localApps.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-12 text-center">
-          <p className="text-sm font-medium text-slate-500">No applications here.</p>
+        <div className="rounded-xl border border-slate-200 bg-white p-12 text-center dark:border-slate-700 dark:bg-slate-800">
+          <p className="text-sm font-medium text-slate-500 dark:text-slate-400">No applications here.</p>
         </div>
       ) : (
         <div className="space-y-2">
@@ -465,18 +465,18 @@ const AdminApplicationsPage: NextPageWithLayout<Props> = ({
             const isReviewable = QUEUE_STATUSES.has(app.status) || ACTIVE_STATUSES.has(app.status);
 
             return (
-              <div key={app.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+              <div key={app.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
                 <button
                   type="button"
                   onClick={() => setExpanded(isOpen ? null : app.id)}
-                  className="flex w-full items-center gap-4 px-5 py-4 text-left hover:bg-slate-50"
+                  className="flex w-full items-center gap-4 px-5 py-4 text-left hover:bg-slate-50 dark:hover:bg-slate-700"
                 >
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <p className="font-semibold text-slate-900 truncate">{displayName}</p>
+                      <p className="font-semibold text-slate-900 truncate dark:text-slate-100">{displayName}</p>
                       <span
                         className={`shrink-0 inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${
-                          TYPE_BADGE[app.type] ?? "bg-slate-100 text-slate-600"
+                          TYPE_BADGE[app.type] ?? "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300"
                         }`}
                       >
                         {app.type}
@@ -493,7 +493,7 @@ const AdminApplicationsPage: NextPageWithLayout<Props> = ({
                         </span>
                       )}
                     </div>
-                    <p className="text-sm text-slate-500 truncate">
+                    <p className="text-sm text-slate-500 truncate dark:text-slate-400">
                       {app.email}
                       {app.businessName ? ` · ${app.businessName}` : ""}
                       {app.providerDetail?.serviceCategory
@@ -504,49 +504,49 @@ const AdminApplicationsPage: NextPageWithLayout<Props> = ({
                   <div className="flex shrink-0 items-center gap-3">
                     <span
                       className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                        STATUS_BADGE[app.status] ?? "bg-slate-100 text-slate-500"
+                        STATUS_BADGE[app.status] ?? "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400"
                       }`}
                     >
                       {STATUS_LABEL[app.status] ?? app.status}
                     </span>
-                    <span className="text-xs text-slate-400">{date}</span>
-                    <span className="text-slate-400">{isOpen ? "▲" : "▼"}</span>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">{date}</span>
+                    <span className="text-slate-500 dark:text-slate-400">{isOpen ? "▲" : "▼"}</span>
                   </div>
                 </button>
 
                 {isOpen && (
-                  <div className="border-t border-slate-100 px-5 py-5 space-y-5">
+                  <div className="border-t border-slate-100 px-5 py-5 space-y-5 dark:border-slate-700">
                     {/* Basic info */}
                     <div className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
                       <div>
-                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                           Email
                         </p>
-                        <p className="mt-0.5 text-slate-700 break-all">{app.email}</p>
+                        <p className="mt-0.5 text-slate-700 break-all dark:text-slate-200">{app.email}</p>
                       </div>
                       {app.phone && (
                         <div>
-                          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                             Phone
                           </p>
-                          <p className="mt-0.5 text-slate-700">{app.phone}</p>
+                          <p className="mt-0.5 text-slate-700 dark:text-slate-200">{app.phone}</p>
                         </div>
                       )}
                       {app.submittedAt && (
                         <div>
-                          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                             Submitted
                           </p>
-                          <p className="mt-0.5 text-slate-700">
+                          <p className="mt-0.5 text-slate-700 dark:text-slate-200">
                             {new Date(app.submittedAt).toLocaleDateString()}
                           </p>
                         </div>
                       )}
                       <div>
-                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                           Email verified
                         </p>
-                        <p className="mt-0.5 text-slate-700">
+                        <p className="mt-0.5 text-slate-700 dark:text-slate-200">
                           {app.emailVerifiedAt
                             ? new Date(app.emailVerifiedAt).toLocaleDateString()
                             : "No"}
@@ -558,7 +558,7 @@ const AdminApplicationsPage: NextPageWithLayout<Props> = ({
                     <div className="flex justify-end">
                       <Link
                         href={`/admin/applications/${app.id}`}
-                        className="text-xs font-semibold text-navy hover:underline underline-offset-2"
+                        className="text-xs font-semibold text-navy hover:underline underline-offset-2 dark:text-sky-300"
                       >
                         View full application →
                       </Link>
@@ -569,30 +569,30 @@ const AdminApplicationsPage: NextPageWithLayout<Props> = ({
                       <div className="space-y-3">
                         {app.providerDetail.serviceCategory && (
                           <div>
-                            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                               Category
                             </p>
-                            <p className="mt-0.5 text-sm text-slate-700">
+                            <p className="mt-0.5 text-sm text-slate-700 dark:text-slate-200">
                               {app.providerDetail.serviceCategory}
                             </p>
                           </div>
                         )}
                         {app.providerDetail.serviceAreas.length > 0 && (
                           <div>
-                            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                               Service areas
                             </p>
-                            <p className="mt-0.5 text-sm text-slate-700">
+                            <p className="mt-0.5 text-sm text-slate-700 dark:text-slate-200">
                               {app.providerDetail.serviceAreas.join(", ")}
                             </p>
                           </div>
                         )}
                         {app.providerDetail.whyJoining && (
                           <div>
-                            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                               Why joining
                             </p>
-                            <p className="mt-0.5 whitespace-pre-wrap text-sm text-slate-700">
+                            <p className="mt-0.5 whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-200">
                               {app.providerDetail.whyJoining}
                             </p>
                           </div>
@@ -605,10 +605,10 @@ const AdminApplicationsPage: NextPageWithLayout<Props> = ({
                       <div className="space-y-3">
                         {(app.ambassadorDetail.city || app.ambassadorDetail.state) && (
                           <div>
-                            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                               Location
                             </p>
-                            <p className="mt-0.5 text-sm text-slate-700">
+                            <p className="mt-0.5 text-sm text-slate-700 dark:text-slate-200">
                               {[app.ambassadorDetail.city, app.ambassadorDetail.state]
                                 .filter(Boolean)
                                 .join(", ")}
@@ -617,20 +617,20 @@ const AdminApplicationsPage: NextPageWithLayout<Props> = ({
                         )}
                         {app.ambassadorDetail.platformsUsed.length > 0 && (
                           <div>
-                            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                               Platforms
                             </p>
-                            <p className="mt-0.5 text-sm text-slate-700">
+                            <p className="mt-0.5 text-sm text-slate-700 dark:text-slate-200">
                               {app.ambassadorDetail.platformsUsed.join(", ")}
                             </p>
                           </div>
                         )}
                         {app.ambassadorDetail.whyJoining && (
                           <div>
-                            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                               Why ambassador
                             </p>
-                            <p className="mt-0.5 whitespace-pre-wrap text-sm text-slate-700">
+                            <p className="mt-0.5 whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-200">
                               {app.ambassadorDetail.whyJoining}
                             </p>
                           </div>
@@ -641,10 +641,10 @@ const AdminApplicationsPage: NextPageWithLayout<Props> = ({
                     {/* Legacy message field */}
                     {!app.providerDetail && !app.ambassadorDetail && app.message && (
                       <div>
-                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                           Message
                         </p>
-                        <p className="mt-0.5 whitespace-pre-wrap text-sm text-slate-700">
+                        <p className="mt-0.5 whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-200">
                           {app.message}
                         </p>
                       </div>
@@ -652,7 +652,7 @@ const AdminApplicationsPage: NextPageWithLayout<Props> = ({
 
                     {/* Previous review info */}
                     {app.reviewedBy && (
-                      <div className="rounded-lg bg-slate-50 px-4 py-3 text-xs text-slate-500">
+                      <div className="rounded-lg bg-slate-50 px-4 py-3 text-xs text-slate-500 dark:bg-slate-900 dark:text-slate-400">
                         Last action by {app.reviewedBy} on{" "}
                         {app.reviewedAt ? new Date(app.reviewedAt).toLocaleDateString() : "—"}
                         {app.reviewNotes && <p className="mt-1 italic">{app.reviewNotes}</p>}
@@ -666,9 +666,9 @@ const AdminApplicationsPage: NextPageWithLayout<Props> = ({
 
                     {/* Review actions */}
                     {isReviewable && (
-                      <div className="space-y-3 rounded-xl border border-slate-100 bg-slate-50 p-4">
+                      <div className="space-y-3 rounded-xl border border-slate-100 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900">
                         <div>
-                          <label className="mb-1 block text-xs font-semibold text-slate-500">
+                          <label className="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">
                             Review notes{" "}
                             <span className="font-normal">(internal only)</span>
                           </label>
@@ -678,7 +678,7 @@ const AdminApplicationsPage: NextPageWithLayout<Props> = ({
                               setReviewNotes((p) => ({ ...p, [app.id]: e.target.value }))
                             }
                             rows={2}
-                            className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+                            className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
                           />
                         </div>
                         <div className="flex flex-wrap gap-2">
@@ -693,7 +693,7 @@ const AdminApplicationsPage: NextPageWithLayout<Props> = ({
                             </button>
                           ))}
                         </div>
-                        <p className="text-xs text-slate-400">
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
                           Accepting will upgrade their account to <strong>{app.type}</strong>
                           {app.userId ? "." : " once they create an account."}
                         </p>
@@ -713,17 +713,17 @@ const AdminApplicationsPage: NextPageWithLayout<Props> = ({
           <button
             onClick={() => pushFilter({ page: page - 1 })}
             disabled={page <= 1}
-            className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
           >
             ← Previous
           </button>
-          <span className="text-sm text-slate-500">
+          <span className="text-sm text-slate-500 dark:text-slate-400">
             Page {page} of {totalPages}
           </span>
           <button
             onClick={() => pushFilter({ page: page + 1 })}
             disabled={page >= totalPages}
-            className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
           >
             Next →
           </button>

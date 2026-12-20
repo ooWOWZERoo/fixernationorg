@@ -50,15 +50,15 @@ const AdminGroupRequestsPage: NextPageWithLayout<Props> = ({ groupId, groupName,
   return (
     <div>
       <div className="mb-6">
-        <div className="flex items-center gap-2 text-sm text-slate-500">
-          <Link href="/admin/groups" className="no-underline hover:text-navy">Groups</Link>
+        <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+          <Link href="/admin/groups" className="no-underline hover:text-navy dark:hover:text-sky-300">Groups</Link>
           <span>/</span>
-          <Link href={`/admin/groups/${groupId}`} className="no-underline hover:text-navy">{groupName}</Link>
+          <Link href={`/admin/groups/${groupId}`} className="no-underline hover:text-navy dark:hover:text-sky-300">{groupName}</Link>
           <span>/</span>
           <span>Join Requests</span>
         </div>
-        <h1 className="mt-2 text-2xl font-bold text-slate-900">Join Requests</h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <h1 className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">Join Requests</h1>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           {requests.length > 0
             ? `${requests.length} pending request${requests.length !== 1 ? "s" : ""} for ${groupName}.`
             : `No pending requests for ${groupName}.`}
@@ -66,35 +66,35 @@ const AdminGroupRequestsPage: NextPageWithLayout<Props> = ({ groupId, groupName,
       </div>
 
       {error && (
-        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
+        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">{error}</div>
       )}
 
       {requests.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-12 text-center">
-          <p className="text-sm text-slate-400">No pending requests.</p>
+        <div className="rounded-xl border border-slate-200 bg-white p-12 text-center dark:border-slate-700 dark:bg-slate-800">
+          <p className="text-sm text-slate-500 dark:text-slate-400">No pending requests.</p>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <table className="min-w-full divide-y divide-slate-200">
-            <thead className="bg-slate-50">
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+          <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
+            <thead className="bg-slate-50 dark:bg-slate-900">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Member</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Message</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Requested</th>
-                <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">Actions</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Member</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Message</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Requested</th>
+                <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
               {requests.map((r) => (
-                <tr key={r.id} className="hover:bg-slate-50">
+                <tr key={r.id} className="hover:bg-slate-50 dark:hover:bg-slate-700">
                   <td className="px-4 py-3">
-                    <p className="text-sm font-medium text-slate-900">{r.user.name ?? "—"}</p>
-                    <p className="text-xs text-slate-400">{r.user.email}</p>
+                    <p className="text-sm font-medium text-slate-900 dark:text-slate-100">{r.user.name ?? "—"}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">{r.user.email}</p>
                   </td>
-                  <td className="px-4 py-3 text-sm text-slate-600 max-w-xs">
-                    {r.message ?? <span className="text-slate-400 italic">No message</span>}
+                  <td className="px-4 py-3 text-sm text-slate-600 max-w-xs dark:text-slate-300">
+                    {r.message ?? <span className="text-slate-500 italic dark:text-slate-400">No message</span>}
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-400">
+                  <td className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
                     {new Date(r.createdAt).toLocaleDateString()}
                   </td>
                   <td className="px-4 py-3 text-right">
@@ -102,14 +102,14 @@ const AdminGroupRequestsPage: NextPageWithLayout<Props> = ({ groupId, groupName,
                       <button
                         onClick={() => review(r.id, "APPROVE")}
                         disabled={busy === r.id}
-                        className="rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-navy-dark disabled:opacity-40"
+                        className="rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-navy-dark disabled:opacity-40 dark:bg-sky-700 dark:hover:bg-sky-800"
                       >
                         {busy === r.id ? "…" : "Approve"}
                       </button>
                       <button
                         onClick={() => review(r.id, "REJECT")}
                         disabled={busy === r.id}
-                        className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100 disabled:opacity-40"
+                        className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100 disabled:opacity-40 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
                       >
                         Reject
                       </button>

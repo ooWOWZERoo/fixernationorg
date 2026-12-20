@@ -189,93 +189,93 @@ const AdminChallengeDetailPage: NextPageWithLayout<Props> = ({ challenge: initia
   return (
     <div className="mx-auto max-w-3xl">
       <div className="mb-6 flex items-center gap-3">
-        <Link href="/admin/challenges" className="text-sm text-ink-soft hover:text-navy no-underline">
+        <Link href="/admin/challenges" className="text-sm text-ink-soft hover:text-navy no-underline dark:text-slate-300 dark:hover:text-sky-300">
           ← Challenges
         </Link>
-        <span className="text-ink-soft/40">/</span>
-        <span className="text-sm font-semibold text-navy">{initialChallenge.title}</span>
+        <span className="text-ink-soft/40 dark:text-slate-400">/</span>
+        <span className="text-sm font-semibold text-navy dark:text-sky-300">{initialChallenge.title}</span>
       </div>
 
       <div className="mb-6 flex items-start justify-between">
-        <h1 className="text-2xl font-extrabold text-navy">{challenge.title}</h1>
-        <span className="mt-1 text-xs text-ink-soft">{challenge._count.enrollments} enrolled</span>
+        <h1 className="text-2xl font-extrabold text-navy dark:text-sky-300">{challenge.title}</h1>
+        <span className="mt-1 text-xs text-ink-soft dark:text-slate-300">{challenge._count.enrollments} enrolled</span>
       </div>
 
       <form onSubmit={handleSave} className="space-y-5 mb-8">
-        <div className="rounded-2xl border border-navy/8 bg-white p-6 space-y-5">
-          <h2 className="text-base font-bold text-navy">Challenge settings</h2>
+        <div className="rounded-2xl border border-navy/8 bg-white p-6 space-y-5 dark:border-slate-700 dark:bg-slate-800">
+          <h2 className="text-base font-bold text-navy dark:text-sky-300">Challenge settings</h2>
 
           <div>
-            <label className="mb-1.5 block text-sm font-semibold text-navy">Title</label>
+            <label className="mb-1.5 block text-sm font-semibold text-navy dark:text-sky-300">Title</label>
             <input
               type="text"
               value={challenge.title}
               onChange={(e) => setField("title", e.target.value)}
               required
-              className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+              className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
             />
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-semibold text-navy">Summary</label>
+            <label className="mb-1.5 block text-sm font-semibold text-navy dark:text-sky-300">Summary</label>
             <input
               type="text"
               value={challenge.summary}
               onChange={(e) => setField("summary", e.target.value)}
               required
-              className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+              className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
             />
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-semibold text-navy">Description</label>
+            <label className="mb-1.5 block text-sm font-semibold text-navy dark:text-sky-300">Description</label>
             <textarea
               value={challenge.description}
               onChange={(e) => setField("description", e.target.value)}
               required
               rows={4}
-              className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+              className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-navy">Duration (days)</label>
+              <label className="mb-1.5 block text-sm font-semibold text-navy dark:text-sky-300">Duration (days)</label>
               <input
                 type="number"
                 value={challenge.durationDays}
                 onChange={(e) => setField("durationDays", parseInt(e.target.value, 10) || 30)}
                 min={1}
-                className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+                className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
               />
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-navy">Loyalty points on completion</label>
+              <label className="mb-1.5 block text-sm font-semibold text-navy dark:text-sky-300">Loyalty points on completion</label>
               <input
                 type="number"
                 value={challenge.loyaltyPoints}
                 onChange={(e) => setField("loyaltyPoints", parseInt(e.target.value, 10) || 0)}
                 min={0}
-                className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+                className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-navy">Start mode</label>
+              <label className="mb-1.5 block text-sm font-semibold text-navy dark:text-sky-300">Start mode</label>
               <select
                 value={challenge.startMode}
                 onChange={(e) => setField("startMode", e.target.value)}
-                className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+                className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
               >
                 <option value="EVERGREEN">Evergreen (join anytime)</option>
                 <option value="SCHEDULED">Scheduled (fixed start date)</option>
               </select>
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-navy">
-                Enrollment limit <span className="font-normal text-ink-soft">(optional)</span>
+              <label className="mb-1.5 block text-sm font-semibold text-navy dark:text-sky-300">
+                Enrollment limit <span className="font-normal text-ink-soft dark:text-slate-300">(optional)</span>
               </label>
               <input
                 type="number"
@@ -283,19 +283,19 @@ const AdminChallengeDetailPage: NextPageWithLayout<Props> = ({ challenge: initia
                 onChange={(e) => setField("enrollmentLimit", e.target.value ? parseInt(e.target.value, 10) : null)}
                 min={1}
                 placeholder="No limit"
-                className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+                className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
               />
             </div>
           </div>
 
           {challenge.startMode === "SCHEDULED" && (
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-navy">Start date</label>
+              <label className="mb-1.5 block text-sm font-semibold text-navy dark:text-sky-300">Start date</label>
               <input
                 type="datetime-local"
                 value={challenge.startDate ? challenge.startDate.slice(0, 16) : ""}
                 onChange={(e) => setField("startDate", e.target.value ? new Date(e.target.value).toISOString() : null)}
-                className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+                className="w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
               />
             </div>
           )}
@@ -307,30 +307,30 @@ const AdminChallengeDetailPage: NextPageWithLayout<Props> = ({ challenge: initia
                 id="active"
                 checked={challenge.active}
                 onChange={(e) => setField("active", e.target.checked)}
-                className="h-4 w-4 rounded border-navy/30 accent-navy"
+                className="h-4 w-4 rounded border-navy/30 accent-navy dark:border-slate-700"
               />
-              <label htmlFor="active" className="text-sm font-medium text-navy">Active</label>
+              <label htmlFor="active" className="text-sm font-medium text-navy dark:text-sky-300">Active</label>
             </div>
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-semibold text-navy">
-              Slug <span className="font-normal text-ink-soft">(read-only)</span>
+            <label className="mb-1.5 block text-sm font-semibold text-navy dark:text-sky-300">
+              Slug <span className="font-normal text-ink-soft dark:text-slate-300">(read-only)</span>
             </label>
             <input
               type="text"
               value={challenge.slug}
               readOnly
-              className="w-full rounded-xl border border-navy/8 bg-cream-panel px-3 py-2 text-sm text-ink-soft"
+              className="w-full rounded-xl border border-navy/8 bg-cream-panel px-3 py-2 text-sm text-ink-soft dark:border-slate-700 dark:bg-slate-700 dark:text-slate-300"
             />
           </div>
         </div>
 
         {saveError && (
-          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{saveError}</div>
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">{saveError}</div>
         )}
         {saveSuccess && (
-          <div className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">Saved.</div>
+          <div className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700 dark:border-green-900 dark:bg-green-950 dark:text-green-400">Saved.</div>
         )}
 
         <button
@@ -344,7 +344,7 @@ const AdminChallengeDetailPage: NextPageWithLayout<Props> = ({ challenge: initia
 
       {/* Steps section */}
       <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-lg font-bold text-navy">Steps ({challenge.steps.length})</h2>
+        <h2 className="text-lg font-bold text-navy dark:text-sky-300">Steps ({challenge.steps.length})</h2>
         <button
           onClick={() => setShowAddStep(true)}
           className="rounded-xl bg-amber px-4 py-2 text-sm font-bold text-navy-dark hover:bg-amber-dark"
@@ -354,8 +354,8 @@ const AdminChallengeDetailPage: NextPageWithLayout<Props> = ({ challenge: initia
       </div>
 
       {challenge.steps.length === 0 && !showAddStep && (
-        <div className="rounded-2xl border border-navy/8 bg-white p-8 text-center mb-4">
-          <p className="text-sm text-ink-soft">No steps yet. Add the first step to build this challenge.</p>
+        <div className="rounded-2xl border border-navy/8 bg-white p-8 text-center mb-4 dark:border-slate-700 dark:bg-slate-800">
+          <p className="text-sm text-ink-soft dark:text-slate-300">No steps yet. Add the first step to build this challenge.</p>
         </div>
       )}
 
@@ -363,54 +363,54 @@ const AdminChallengeDetailPage: NextPageWithLayout<Props> = ({ challenge: initia
         {days.map((day) => (
           <div key={day}>
             <div className="mb-2 flex items-center gap-2">
-              <span className="rounded-full bg-amber/20 px-3 py-1 text-xs font-bold text-amber-dark">
+              <span className="rounded-full bg-amber/20 px-3 py-1 text-xs font-bold text-amber-dark dark:text-amber">
                 Day {day}
               </span>
             </div>
             <div className="space-y-2 ml-2">
               {stepsByDay[day].map((step) => (
-                <div key={step.id} className="rounded-2xl border border-navy/8 bg-white p-4">
+                <div key={step.id} className="rounded-2xl border border-navy/8 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
                   {editingStepId === step.id ? (
                     <div className="space-y-3">
                       <div className="grid grid-cols-2 gap-3">
                         <div>
-                          <label className="mb-1 block text-xs font-semibold text-navy">Title</label>
+                          <label className="mb-1 block text-xs font-semibold text-navy dark:text-sky-300">Title</label>
                           <input
                             type="text"
                             value={editStepForm.title ?? step.title}
                             onChange={(e) => setEditStepForm((f) => ({ ...f, title: e.target.value }))}
-                            className="w-full rounded-lg border border-navy/15 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+                            className="w-full rounded-lg border border-navy/15 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
                           />
                         </div>
                         <div>
-                          <label className="mb-1 block text-xs font-semibold text-navy">Day</label>
+                          <label className="mb-1 block text-xs font-semibold text-navy dark:text-sky-300">Day</label>
                           <input
                             type="number"
                             value={editStepForm.day ?? step.day}
                             onChange={(e) => setEditStepForm((f) => ({ ...f, day: parseInt(e.target.value, 10) || 1 }))}
                             min={1}
-                            className="w-full rounded-lg border border-navy/15 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+                            className="w-full rounded-lg border border-navy/15 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
                           />
                         </div>
                       </div>
                       <div>
-                        <label className="mb-1 block text-xs font-semibold text-navy">Action prompt</label>
+                        <label className="mb-1 block text-xs font-semibold text-navy dark:text-sky-300">Action prompt</label>
                         <textarea
                           value={editStepForm.actionPrompt ?? step.actionPrompt ?? ""}
                           onChange={(e) => setEditStepForm((f) => ({ ...f, actionPrompt: e.target.value }))}
                           rows={2}
                           placeholder="What should the member do?"
-                          className="w-full rounded-lg border border-navy/15 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+                          className="w-full rounded-lg border border-navy/15 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
                         />
                       </div>
                       <div>
-                        <label className="mb-1 block text-xs font-semibold text-navy">Reflection prompt</label>
+                        <label className="mb-1 block text-xs font-semibold text-navy dark:text-sky-300">Reflection prompt</label>
                         <textarea
                           value={editStepForm.reflectionPrompt ?? step.reflectionPrompt ?? ""}
                           onChange={(e) => setEditStepForm((f) => ({ ...f, reflectionPrompt: e.target.value }))}
                           rows={2}
                           placeholder="Optional reflection question"
-                          className="w-full rounded-lg border border-navy/15 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+                          className="w-full rounded-lg border border-navy/15 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
                         />
                       </div>
                       <div className="flex gap-2">
@@ -422,7 +422,7 @@ const AdminChallengeDetailPage: NextPageWithLayout<Props> = ({ challenge: initia
                         </button>
                         <button
                           onClick={() => { setEditingStepId(null); setEditStepForm({}) }}
-                          className="rounded-lg border border-navy/15 px-3 py-1.5 text-xs font-semibold text-ink-soft hover:bg-cream-panel"
+                          className="rounded-lg border border-navy/15 px-3 py-1.5 text-xs font-semibold text-ink-soft hover:bg-cream-panel dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
                         >
                           Cancel
                         </button>
@@ -430,28 +430,28 @@ const AdminChallengeDetailPage: NextPageWithLayout<Props> = ({ challenge: initia
                     </div>
                   ) : (
                     <div className="flex items-start gap-4">
-                      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-navy/8 text-xs font-bold text-navy">
+                      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-navy/8 text-xs font-bold text-navy dark:text-sky-300">
                         {step.order + 1}
                       </span>
                       <div className="flex-1 min-w-0">
-                        <span className="font-semibold text-navy text-sm">{step.title}</span>
+                        <span className="font-semibold text-navy text-sm dark:text-sky-300">{step.title}</span>
                         {step.actionPrompt && (
-                          <p className="mt-1 text-xs text-ink-soft line-clamp-2">{step.actionPrompt}</p>
+                          <p className="mt-1 text-xs text-ink-soft line-clamp-2 dark:text-slate-300">{step.actionPrompt}</p>
                         )}
                         {step.reflectionPrompt && (
-                          <p className="mt-0.5 text-xs text-ink-soft italic line-clamp-1">Reflect: {step.reflectionPrompt}</p>
+                          <p className="mt-0.5 text-xs text-ink-soft italic line-clamp-1 dark:text-slate-300">Reflect: {step.reflectionPrompt}</p>
                         )}
                       </div>
                       <div className="flex gap-2 shrink-0">
                         <button
                           onClick={() => { setEditingStepId(step.id); setEditStepForm({}) }}
-                          className="text-xs font-semibold text-navy hover:underline"
+                          className="text-xs font-semibold text-navy hover:underline dark:text-sky-300"
                         >
                           Edit
                         </button>
                         <button
                           onClick={() => handleDeleteStep(step.id)}
-                          className="text-xs font-semibold text-red-600 hover:underline"
+                          className="text-xs font-semibold text-red-600 hover:underline dark:text-red-300"
                         >
                           Delete
                         </button>
@@ -467,54 +467,54 @@ const AdminChallengeDetailPage: NextPageWithLayout<Props> = ({ challenge: initia
 
       {showAddStep && (
         <form onSubmit={handleAddStep} className="rounded-2xl border border-amber/40 bg-amber/5 p-5 space-y-4 mb-4">
-          <h3 className="text-sm font-bold text-navy">New step</h3>
+          <h3 className="text-sm font-bold text-navy dark:text-sky-300">New step</h3>
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-navy">Day</label>
+              <label className="mb-1 block text-xs font-semibold text-navy dark:text-sky-300">Day</label>
               <input
                 type="number"
                 value={stepForm.day}
                 onChange={(e) => setStepForm((f) => ({ ...f, day: e.target.value }))}
                 required
                 min={1}
-                className="w-full rounded-lg border border-navy/15 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+                className="w-full rounded-lg border border-navy/15 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
               />
             </div>
             <div className="col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-navy">Title</label>
+              <label className="mb-1 block text-xs font-semibold text-navy dark:text-sky-300">Title</label>
               <input
                 type="text"
                 value={stepForm.title}
                 onChange={(e) => setStepForm((f) => ({ ...f, title: e.target.value }))}
                 required
-                className="w-full rounded-lg border border-navy/15 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+                className="w-full rounded-lg border border-navy/15 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
               />
             </div>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-navy">Action prompt</label>
+            <label className="mb-1 block text-xs font-semibold text-navy dark:text-sky-300">Action prompt</label>
             <textarea
               value={stepForm.actionPrompt}
               onChange={(e) => setStepForm((f) => ({ ...f, actionPrompt: e.target.value }))}
               rows={2}
               placeholder="What should the member do on this day?"
-              className="w-full rounded-lg border border-navy/15 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+              className="w-full rounded-lg border border-navy/15 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-navy">
-              Reflection prompt <span className="font-normal text-ink-soft">(optional)</span>
+            <label className="mb-1 block text-xs font-semibold text-navy dark:text-sky-300">
+              Reflection prompt <span className="font-normal text-ink-soft dark:text-slate-300">(optional)</span>
             </label>
             <textarea
               value={stepForm.reflectionPrompt}
               onChange={(e) => setStepForm((f) => ({ ...f, reflectionPrompt: e.target.value }))}
               rows={2}
               placeholder="Optional question for member reflection"
-              className="w-full rounded-lg border border-navy/15 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+              className="w-full rounded-lg border border-navy/15 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
             />
           </div>
           {stepError && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{stepError}</div>
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">{stepError}</div>
           )}
           <div className="flex gap-2">
             <button
@@ -527,7 +527,7 @@ const AdminChallengeDetailPage: NextPageWithLayout<Props> = ({ challenge: initia
             <button
               type="button"
               onClick={() => { setShowAddStep(false); setStepError(null) }}
-              className="rounded-lg border border-navy/15 px-4 py-1.5 text-xs font-semibold text-ink-soft hover:bg-cream-panel"
+              className="rounded-lg border border-navy/15 px-4 py-1.5 text-xs font-semibold text-ink-soft hover:bg-cream-panel dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
             >
               Cancel
             </button>

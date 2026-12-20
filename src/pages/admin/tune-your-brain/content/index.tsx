@@ -25,10 +25,10 @@ interface ContentRow {
 interface Props { items: ContentRow[] }
 
 const STATUS_STYLES: Record<string, string> = {
-  DRAFT: "bg-navy/8 text-navy",
-  ACTIVE: "bg-green-100 text-green-800",
-  INACTIVE: "bg-slate-100 text-slate-500",
-  REJECTED: "bg-red-100 text-red-700",
+  DRAFT: "bg-navy/8 text-navy dark:text-sky-300",
+  ACTIVE: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
+  INACTIVE: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
+  REJECTED: "bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300",
 };
 
 const STATUSES = ["ALL", "DRAFT", "ACTIVE", "INACTIVE", "REJECTED"];
@@ -51,19 +51,19 @@ const AdminTuneBrainContentPage: NextPageWithLayout<Props> = ({ items: initial }
       <Head><title>Brain Builder — Admin</title></Head>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-navy">Brain Builder</h1>
-          <p className="mt-1 text-sm text-ink-soft">{items.length} content item{items.length !== 1 ? "s" : ""} across {CORE_GAME_KEYS.length} games.</p>
+          <h1 className="text-2xl font-extrabold text-navy dark:text-sky-300">Brain Builder</h1>
+          <p className="mt-1 text-sm text-ink-soft dark:text-slate-300">{items.length} content item{items.length !== 1 ? "s" : ""} across {CORE_GAME_KEYS.length} games.</p>
         </div>
         <div className="flex items-center gap-2">
           <Link
             href="/admin/tune-your-brain/badges"
-            className="rounded-xl border border-navy/15 px-4 py-2 text-sm font-medium text-navy no-underline hover:bg-cream-panel"
+            className="rounded-xl border border-navy/15 px-4 py-2 text-sm font-medium text-navy no-underline hover:bg-cream-panel dark:border-slate-700 dark:text-sky-300 dark:hover:bg-slate-700"
           >
             Badges
           </Link>
           <Link
             href="/admin/tune-your-brain/users"
-            className="rounded-xl border border-navy/15 px-4 py-2 text-sm font-medium text-navy no-underline hover:bg-cream-panel"
+            className="rounded-xl border border-navy/15 px-4 py-2 text-sm font-medium text-navy no-underline hover:bg-cream-panel dark:border-slate-700 dark:text-sky-300 dark:hover:bg-slate-700"
           >
             Member progress &amp; resets
           </Link>
@@ -84,7 +84,7 @@ const AdminTuneBrainContentPage: NextPageWithLayout<Props> = ({ items: initial }
           id="tb-content-game-filter"
           value={gameFilter}
           onChange={(e) => setGameFilter(e.target.value)}
-          className="rounded-lg border border-navy/15 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+          className="rounded-lg border border-navy/15 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
         >
           <option value="ALL">All games</option>
           {CORE_GAME_KEYS.map((k) => (
@@ -98,7 +98,7 @@ const AdminTuneBrainContentPage: NextPageWithLayout<Props> = ({ items: initial }
               type="button"
               onClick={() => setStatusFilter(s)}
               className={`rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition-colors ${
-                statusFilter === s ? "bg-navy text-white" : "border border-navy/15 text-ink-soft hover:bg-cream-panel"
+                statusFilter === s ? "bg-navy text-white dark:bg-sky-700" : "border border-navy/15 text-ink-soft hover:bg-cream-panel dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
               }`}
             >
               {s === "ALL" ? "All" : s.charAt(0) + s.slice(1).toLowerCase()}
@@ -113,57 +113,57 @@ const AdminTuneBrainContentPage: NextPageWithLayout<Props> = ({ items: initial }
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search prompts…"
-          className="ml-auto w-60 rounded-lg border border-navy/15 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+          className="ml-auto w-60 rounded-lg border border-navy/15 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
         />
       </div>
 
       {visible.length === 0 ? (
-        <div className="rounded-2xl border border-navy/8 bg-white p-12 text-center">
-          <p className="text-sm text-ink-soft">
+        <div className="rounded-2xl border border-navy/8 bg-white p-12 text-center dark:border-slate-700 dark:bg-slate-800">
+          <p className="text-sm text-ink-soft dark:text-slate-300">
             {items.length === 0 ? "No content yet. Create some to get started." : "No content matches your filters."}
           </p>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200">
-              <thead className="bg-slate-50">
+            <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
+              <thead className="bg-slate-50 dark:bg-slate-900">
                 <tr>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Prompt</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Game</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Category</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Difficulty</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Status</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Validation</th>
-                  <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">Actions</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Prompt</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Game</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Category</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Difficulty</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Status</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Validation</th>
+                  <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
                 {visible.map((i) => (
-                  <tr key={i.id} className="hover:bg-slate-50">
+                  <tr key={i.id} className="hover:bg-slate-50 dark:hover:bg-slate-700">
                     <td className="max-w-md px-4 py-3">
-                      <p className="truncate text-sm font-medium text-slate-900">{i.prompt}</p>
-                      {i.sessionCount > 0 && <span className="text-xs text-ink-soft">{i.sessionCount} play{i.sessionCount !== 1 ? "s" : ""}</span>}
+                      <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">{i.prompt}</p>
+                      {i.sessionCount > 0 && <span className="text-xs text-ink-soft dark:text-slate-300">{i.sessionCount} play{i.sessionCount !== 1 ? "s" : ""}</span>}
                     </td>
-                    <td className="px-4 py-3 text-sm text-slate-500">{TB_GAME_REGISTRY[i.gameKey]?.label ?? i.gameKey}</td>
-                    <td className="px-4 py-3 text-sm text-slate-500">{i.category ?? "—"}</td>
-                    <td className="px-4 py-3 text-sm text-slate-500">{i.difficulty ?? "—"}</td>
+                    <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">{TB_GAME_REGISTRY[i.gameKey]?.label ?? i.gameKey}</td>
+                    <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">{i.category ?? "—"}</td>
+                    <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">{i.difficulty ?? "—"}</td>
                     <td className="px-4 py-3">
                       <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS_STYLES[i.status] ?? STATUS_STYLES.DRAFT}`}>
                         {i.status.charAt(0) + i.status.slice(1).toLowerCase()}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-sm text-slate-500">
+                    <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">
                       {i.validationStatus === "PASSED" ? (
-                        <span className="text-green-700">Passed</span>
+                        <span className="text-green-700 dark:text-green-400">Passed</span>
                       ) : i.validationStatus === "FAILED" ? (
-                        <span className="text-red-600">Failed</span>
+                        <span className="text-red-600 dark:text-red-300">Failed</span>
                       ) : (
-                        <span className="text-slate-400">Pending</span>
+                        <span className="text-slate-500 dark:text-slate-400">Pending</span>
                       )}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <Link href={`/admin/tune-your-brain/content/${i.id}`} className="text-sm font-medium text-navy no-underline hover:text-navy-dark">
+                      <Link href={`/admin/tune-your-brain/content/${i.id}`} className="text-sm font-medium text-navy no-underline hover:text-navy-dark dark:text-sky-300 dark:hover:text-sky-200">
                         Edit
                       </Link>
                     </td>

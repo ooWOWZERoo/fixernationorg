@@ -97,12 +97,12 @@ const NAV_GROUPS: NavGroup[] = [
 
 interface AdminLayoutProps {
   children: React.ReactNode;
-  // Pages that have dark styles set this. Others always render light, so a
-  // saved dark choice never half-darkens a page that is not ready for it.
+  // Every admin page has dark styles now. A page that turns out to need work
+  // can pass darkReady={false} to stay light until it is fixed.
   darkReady?: boolean;
 }
 
-export function AdminLayout({ children, darkReady = false }: AdminLayoutProps) {
+export function AdminLayout({ children, darkReady = true }: AdminLayoutProps) {
   const { data: session } = useSession();
   const router = useRouter();
 

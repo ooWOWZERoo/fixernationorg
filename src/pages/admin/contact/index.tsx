@@ -14,9 +14,9 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 const STATUS_COLORS: Record<string, string> = {
-  NEW: "bg-amber/20 text-amber-dark",
-  READ: "bg-blue-100 text-blue-700",
-  ARCHIVED: "bg-slate-100 text-slate-500",
+  NEW: "bg-amber/20 text-amber-dark dark:text-amber",
+  READ: "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300",
+  ARCHIVED: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
 };
 
 interface Props {
@@ -58,15 +58,15 @@ const AdminContactPage: NextPageWithLayout<Props> = ({ messages: initial }) => {
     <div>
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
             Contact Messages
             {newCount > 0 && (
-              <span className="ml-2 rounded-full bg-amber/20 px-2 py-0.5 text-sm font-semibold text-amber-dark">
+              <span className="ml-2 rounded-full bg-amber/20 px-2 py-0.5 text-sm font-semibold text-amber-dark dark:text-amber">
                 {newCount} new
               </span>
             )}
           </h1>
-          <p className="mt-1 text-sm text-slate-500">{messages.length} total messages</p>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{messages.length} total messages</p>
         </div>
         <div className="flex gap-2">
           {(["ALL", "NEW", "READ", "ARCHIVED"] as const).map((f) => (
@@ -76,8 +76,8 @@ const AdminContactPage: NextPageWithLayout<Props> = ({ messages: initial }) => {
               className={[
                 "rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
                 filter === f
-                  ? "bg-navy text-white"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200",
+                  ? "bg-navy text-white dark:bg-sky-700"
+                  : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600",
               ].join(" ")}
             >
               {f === "ALL" ? "All" : STATUS_LABEL[f]}
@@ -87,7 +87,7 @@ const AdminContactPage: NextPageWithLayout<Props> = ({ messages: initial }) => {
       </div>
 
       {filtered.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-slate-400">
+        <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-slate-500 dark:text-slate-400 dark:border-slate-700 dark:bg-slate-800">
           No messages{filter !== "ALL" ? ` with status "${STATUS_LABEL[filter]}"` : ""}.
         </div>
       ) : (
@@ -96,8 +96,8 @@ const AdminContactPage: NextPageWithLayout<Props> = ({ messages: initial }) => {
             <div
               key={msg.id}
               className={[
-                "rounded-xl border bg-white transition-shadow",
-                msg.status === "NEW" ? "border-amber/40" : "border-slate-200",
+                "rounded-xl border bg-white transition-shadow dark:bg-slate-800",
+                msg.status === "NEW" ? "border-amber/40" : "border-slate-200 dark:border-slate-700",
                 expanded === msg.id ? "shadow-md" : "",
               ].join(" ")}
             >
@@ -111,39 +111,39 @@ const AdminContactPage: NextPageWithLayout<Props> = ({ messages: initial }) => {
                     <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_COLORS[msg.status]}`}>
                       {STATUS_LABEL[msg.status]}
                     </span>
-                    <span className="font-semibold text-slate-900">{msg.name}</span>
-                    <span className="text-xs text-slate-400">{msg.email}</span>
+                    <span className="font-semibold text-slate-900 dark:text-slate-100">{msg.name}</span>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">{msg.email}</span>
                   </div>
                   <div className="mt-1 flex items-center gap-3">
-                    <span className="text-sm text-slate-700">{msg.subject}</span>
-                    <span className="text-xs text-slate-400">
+                    <span className="text-sm text-slate-700 dark:text-slate-200">{msg.subject}</span>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">
                       {new Date(msg.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                     </span>
                   </div>
                   {expanded !== msg.id && (
-                    <p className="mt-1 truncate text-xs text-slate-400">{msg.message}</p>
+                    <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">{msg.message}</p>
                   )}
                 </div>
-                <span className="shrink-0 text-slate-400 text-xs mt-1">
+                <span className="shrink-0 text-slate-500 text-xs mt-1 dark:text-slate-400">
                   {expanded === msg.id ? "▲" : "▼"}
                 </span>
               </button>
 
               {/* Expanded body */}
               {expanded === msg.id && (
-                <div className="border-t border-slate-100 px-5 pb-5 pt-4">
-                  <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{msg.message}</p>
+                <div className="border-t border-slate-100 px-5 pb-5 pt-4 dark:border-slate-700">
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700 dark:text-slate-200">{msg.message}</p>
                   <div className="mt-4 flex flex-wrap items-center gap-3">
                     <a
                       href={`mailto:${msg.email}?subject=Re: ${encodeURIComponent(msg.subject)}`}
-                      className="rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white no-underline hover:bg-navy-dark"
+                      className="rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white no-underline hover:bg-navy-dark dark:bg-sky-700 dark:hover:bg-sky-800"
                     >
                       Reply by email
                     </a>
                     {msg.status !== "ARCHIVED" && (
                       <button
                         onClick={() => updateStatus(msg.id, "ARCHIVED")}
-                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
                       >
                         Archive
                       </button>
@@ -151,14 +151,14 @@ const AdminContactPage: NextPageWithLayout<Props> = ({ messages: initial }) => {
                     {msg.status === "ARCHIVED" && (
                       <button
                         onClick={() => updateStatus(msg.id, "READ")}
-                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
                       >
                         Unarchive
                       </button>
                     )}
                     <button
                       onClick={() => deleteMessage(msg.id)}
-                      className="ml-auto text-xs font-medium text-red-400 hover:text-red-600"
+                      className="ml-auto text-xs font-medium text-red-400 hover:text-red-600 dark:hover:text-red-300"
                     >
                       Delete
                     </button>

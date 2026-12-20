@@ -33,12 +33,12 @@ interface Props {
 }
 
 const STATUS_BADGE: Record<string, string> = {
-  PENDING: "bg-amber/20 text-amber-dark",
-  ACTIVE: "bg-green-100 text-green-700",
-  ON_HOLD: "bg-blue-100 text-blue-700",
-  SUSPENDED: "bg-orange-100 text-orange-700",
-  REVOKED: "bg-slate-100 text-slate-500",
-  CLOSED: "bg-slate-100 text-slate-400",
+  PENDING: "bg-amber/20 text-amber-dark dark:text-amber",
+  ACTIVE: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400",
+  ON_HOLD: "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300",
+  SUSPENDED: "bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300",
+  REVOKED: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
+  CLOSED: "bg-slate-100 text-slate-500 dark:text-slate-400 dark:bg-slate-700",
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -59,55 +59,55 @@ const AffiliatePage: NextPageWithLayout<Props> = ({ affiliates: allAffiliates })
     <div>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Affiliates</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Affiliates</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             {affiliates.length} total &middot; {byStatus("ACTIVE")} active &middot; {byStatus("PENDING")} pending setup
           </p>
         </div>
-        <label className="flex items-center gap-2 whitespace-nowrap text-sm text-slate-500">
+        <label className="flex items-center gap-2 whitespace-nowrap text-sm text-slate-500 dark:text-slate-400">
           <input
             type="checkbox"
             checked={showTest}
             onChange={(e) => setShowTest(e.target.checked)}
-            className="rounded border-slate-300"
+            className="rounded border-slate-300 dark:border-slate-600"
           />
           Show test/QA
         </label>
       </div>
 
       {affiliates.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white py-16 text-center">
-          <p className="text-sm font-semibold text-slate-500">No affiliates yet.</p>
-          <p className="mt-1 text-xs text-slate-400">Affiliates are provisioned automatically when ambassador applications are accepted.</p>
+        <div className="rounded-xl border border-slate-200 bg-white py-16 text-center dark:border-slate-700 dark:bg-slate-800">
+          <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">No affiliates yet.</p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Affiliates are provisioned automatically when ambassador applications are accepted.</p>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
           <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="border-b border-slate-100 bg-slate-50">
+            <thead className="border-b border-slate-100 bg-slate-50 dark:border-slate-700 dark:bg-slate-900">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500">Affiliate</th>
-                <th className="hidden px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 md:table-cell">Type</th>
-                <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500">Status</th>
-                <th className="hidden px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 lg:table-cell">Territory</th>
-                <th className="hidden px-4 py-3 text-right text-xs font-bold uppercase tracking-wide text-slate-500 sm:table-cell">Referrals</th>
-                <th className="hidden px-4 py-3 text-right text-xs font-bold uppercase tracking-wide text-slate-500 lg:table-cell">Owed</th>
-                <th className="hidden px-4 py-3 text-right text-xs font-bold uppercase tracking-wide text-slate-500 lg:table-cell">Paid out</th>
-                <th className="hidden px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 sm:table-cell">Setup</th>
-                <th className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wide text-slate-500">Actions</th>
+                <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Affiliate</th>
+                <th className="hidden px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 md:table-cell dark:text-slate-400">Type</th>
+                <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Status</th>
+                <th className="hidden px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 lg:table-cell dark:text-slate-400">Territory</th>
+                <th className="hidden px-4 py-3 text-right text-xs font-bold uppercase tracking-wide text-slate-500 sm:table-cell dark:text-slate-400">Referrals</th>
+                <th className="hidden px-4 py-3 text-right text-xs font-bold uppercase tracking-wide text-slate-500 lg:table-cell dark:text-slate-400">Owed</th>
+                <th className="hidden px-4 py-3 text-right text-xs font-bold uppercase tracking-wide text-slate-500 lg:table-cell dark:text-slate-400">Paid out</th>
+                <th className="hidden px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-500 sm:table-cell dark:text-slate-400">Setup</th>
+                <th className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
               {affiliates.map((a) => {
                 const setupDone = a.taxOnboardingDone && a.payoutOnboardingDone;
                 const setupPartial = a.taxOnboardingDone || a.payoutOnboardingDone;
                 return (
-                  <tr key={a.id} className="hover:bg-slate-50 transition-colors">
+                  <tr key={a.id} className="hover:bg-slate-50 transition-colors dark:hover:bg-slate-700">
                     <td className="px-4 py-3.5">
-                      <p className="font-semibold text-slate-900">{a.user.name ?? a.user.email}</p>
-                      <p className="text-xs text-slate-400 mt-0.5">{a.user.email}</p>
+                      <p className="font-semibold text-slate-900 dark:text-slate-100">{a.user.name ?? a.user.email}</p>
+                      <p className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">{a.user.email}</p>
                     </td>
-                    <td className="hidden px-4 py-3.5 text-slate-600 md:table-cell">
+                    <td className="hidden px-4 py-3.5 text-slate-600 md:table-cell dark:text-slate-300">
                       <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${a.affiliateType === "AMBASSADOR" ? "bg-purple-100 text-purple-700" : "bg-navy/10 text-navy"}`}>
                         {a.affiliateType}
                       </span>
@@ -117,10 +117,10 @@ const AffiliatePage: NextPageWithLayout<Props> = ({ affiliates: allAffiliates })
                         {STATUS_LABEL[a.status] ?? a.status}
                       </span>
                     </td>
-                    <td className="hidden px-4 py-3.5 text-slate-600 lg:table-cell">
+                    <td className="hidden px-4 py-3.5 text-slate-600 lg:table-cell dark:text-slate-300">
                       {a.user.ambassadorProfile?.territory ?? <span className="text-slate-300">—</span>}
                     </td>
-                    <td className="hidden px-4 py-3.5 text-right text-slate-600 sm:table-cell">
+                    <td className="hidden px-4 py-3.5 text-right text-slate-600 sm:table-cell dark:text-slate-300">
                       {a.affiliateType === "AMBASSADOR" && a.user.ambassadorProfile
                         ? a.user.ambassadorProfile._count.referrals
                         : <span className="text-slate-300">—</span>}
@@ -130,24 +130,24 @@ const AffiliatePage: NextPageWithLayout<Props> = ({ affiliates: allAffiliates })
                         ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(a.totalOwed)
                         : <span className="text-slate-300">—</span>}
                     </td>
-                    <td className="hidden px-4 py-3.5 text-right text-slate-600 lg:table-cell">
+                    <td className="hidden px-4 py-3.5 text-right text-slate-600 lg:table-cell dark:text-slate-300">
                       {a.totalPaid > 0
                         ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(a.totalPaid)
                         : <span className="text-slate-300">—</span>}
                     </td>
                     <td className="hidden px-4 py-3.5 sm:table-cell">
                       {setupDone ? (
-                        <span className="text-xs font-semibold text-green-600">Complete</span>
+                        <span className="text-xs font-semibold text-green-600 dark:text-green-400">Complete</span>
                       ) : setupPartial ? (
                         <span className="text-xs font-semibold text-amber-600">Partial</span>
                       ) : (
-                        <span className="text-xs text-slate-400">Not started</span>
+                        <span className="text-xs text-slate-500 dark:text-slate-400">Not started</span>
                       )}
                     </td>
                     <td className="px-4 py-3.5 text-right">
                       <Link
                         href={`/admin/affiliates/${a.id}`}
-                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700"
                       >
                         Manage
                       </Link>

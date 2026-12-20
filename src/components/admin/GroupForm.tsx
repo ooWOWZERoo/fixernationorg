@@ -101,24 +101,24 @@ export function GroupForm({ initial, groupId, mode }: Props) {
   return (
     <form onSubmit={handleSubmit} className="max-w-xl space-y-5">
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
           {error}
         </div>
       )}
 
       <div>
-        <label className="mb-1.5 block text-sm font-medium text-slate-700">Name</label>
+        <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Name</label>
         <input
           required
           value={values.name}
           onChange={set("name")}
           placeholder="FN Positivity Network"
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
         />
       </div>
 
       <div>
-        <label className="mb-1.5 block text-sm font-medium text-slate-700">Slug</label>
+        <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Slug</label>
         <input
           required
           value={values.slug}
@@ -126,41 +126,41 @@ export function GroupForm({ initial, groupId, mode }: Props) {
           placeholder="fn-positivity-network"
           pattern="[a-z0-9-]+"
           title="Lowercase letters, numbers, and hyphens only."
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
         />
-        <p className="mt-1 text-xs text-slate-400">
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
           URL: /network/groups/{values.slug || "…"}
         </p>
       </div>
 
       <div>
-        <label className="mb-1.5 block text-sm font-medium text-slate-700">Description</label>
+        <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Description</label>
         <textarea
           rows={3}
           value={values.description}
           onChange={set("description")}
           placeholder="What is this group about?"
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
         />
       </div>
 
       <div>
-        <label className="mb-1.5 block text-sm font-medium text-slate-700">Cover image URL</label>
+        <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Cover image URL</label>
         <input
           value={values.coverUrl}
           onChange={set("coverUrl")}
           type="url"
           placeholder="https://..."
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
         />
       </div>
 
       <div>
-        <label className="mb-1.5 block text-sm font-medium text-slate-700">Visibility</label>
+        <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Visibility</label>
         <select
           value={values.visibility}
           onChange={set("visibility")}
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
+          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
         >
           <option value="PUBLIC">Public</option>
           <option value="PRIVATE">Private</option>
@@ -168,8 +168,8 @@ export function GroupForm({ initial, groupId, mode }: Props) {
       </div>
 
       <div>
-        <p className="mb-2 text-sm font-medium text-slate-700">Auto-join</p>
-        <p className="mb-3 text-xs text-slate-400">Users with matching roles are added automatically when their role is assigned.</p>
+        <p className="mb-2 text-sm font-medium text-slate-700 dark:text-slate-200">Auto-join</p>
+        <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">Users with matching roles are added automatically when their role is assigned.</p>
         <div className="space-y-2">
           {(
             [
@@ -184,26 +184,26 @@ export function GroupForm({ initial, groupId, mode }: Props) {
                 type="checkbox"
                 checked={values[field]}
                 onChange={toggle(field)}
-                className="h-4 w-4 rounded border-slate-300 accent-navy"
+                className="h-4 w-4 rounded border-slate-300 accent-navy dark:border-slate-600"
               />
-              <span className="text-sm text-slate-700">{label}</span>
+              <span className="text-sm text-slate-700 dark:text-slate-200">{label}</span>
             </label>
           ))}
         </div>
       </div>
 
-      <div className="flex items-center gap-3 border-t border-slate-200 pt-4">
+      <div className="flex items-center gap-3 border-t border-slate-200 pt-4 dark:border-slate-700">
         <button
           type="submit"
           disabled={saving}
-          className="rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-navy-dark disabled:opacity-50"
+          className="rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-navy-dark disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800"
         >
           {saving ? "Saving…" : mode === "create" ? "Create Group" : "Save Changes"}
         </button>
         <button
           type="button"
           onClick={() => router.push("/admin/groups")}
-          className="rounded-lg border border-slate-300 px-5 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+          className="rounded-lg border border-slate-300 px-5 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
         >
           Cancel
         </button>
@@ -212,7 +212,7 @@ export function GroupForm({ initial, groupId, mode }: Props) {
             type="button"
             onClick={handleDelete}
             disabled={saving}
-            className="ml-auto rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-500 transition-colors hover:bg-red-50 disabled:opacity-40"
+            className="ml-auto rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-500 transition-colors hover:bg-red-50 disabled:opacity-40 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950"
           >
             Delete Group
           </button>

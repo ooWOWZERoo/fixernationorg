@@ -24,11 +24,11 @@ interface BoostRow {
 interface Props { boosts: BoostRow[] }
 
 const STATUS_STYLES: Record<string, string> = {
-  DRAFT: "bg-navy/8 text-navy",
-  APPROVED: "bg-blue-100 text-blue-800",
-  ACTIVE: "bg-green-100 text-green-800",
-  INACTIVE: "bg-slate-100 text-slate-500",
-  REJECTED: "bg-red-100 text-red-700",
+  DRAFT: "bg-navy/8 text-navy dark:text-sky-300",
+  APPROVED: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
+  ACTIVE: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
+  INACTIVE: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
+  REJECTED: "bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300",
 };
 
 const STATUSES = ["ALL", "DRAFT", "APPROVED", "ACTIVE", "INACTIVE", "REJECTED"];
@@ -51,8 +51,8 @@ const AdminPositivityBoostsPage: NextPageWithLayout<Props> = ({ boosts: initial 
       <Head><title>Positivity Boost — Admin</title></Head>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-navy">Your Daily Positivity Boost</h1>
-          <p className="mt-1 text-sm text-ink-soft">{boosts.length} message{boosts.length !== 1 ? "s" : ""} in the library.</p>
+          <h1 className="text-2xl font-extrabold text-navy dark:text-sky-300">Your Daily Positivity Boost</h1>
+          <p className="mt-1 text-sm text-ink-soft dark:text-slate-300">{boosts.length} message{boosts.length !== 1 ? "s" : ""} in the library.</p>
         </div>
         <Link
           href="/admin/positivity-boosts/new"
@@ -70,7 +70,7 @@ const AdminPositivityBoostsPage: NextPageWithLayout<Props> = ({ boosts: initial 
               type="button"
               onClick={() => setStatusFilter(s)}
               className={`rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition-colors ${
-                statusFilter === s ? "bg-navy text-white" : "border border-navy/15 text-ink-soft hover:bg-cream-panel"
+                statusFilter === s ? "bg-navy text-white dark:bg-sky-700" : "border border-navy/15 text-ink-soft hover:bg-cream-panel dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
               }`}
             >
               {s === "ALL" ? "All" : s.charAt(0) + s.slice(1).toLowerCase()}
@@ -80,7 +80,7 @@ const AdminPositivityBoostsPage: NextPageWithLayout<Props> = ({ boosts: initial 
         <select
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
-          className="rounded-lg border border-navy/15 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+          className="rounded-lg border border-navy/15 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
         >
           <option value="ALL">All categories</option>
           {POSITIVITY_BOOST_CATEGORIES.map((c) => (
@@ -91,59 +91,59 @@ const AdminPositivityBoostsPage: NextPageWithLayout<Props> = ({ boosts: initial 
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search messages…"
-          className="ml-auto w-60 rounded-lg border border-navy/15 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+          className="ml-auto w-60 rounded-lg border border-navy/15 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
         />
       </div>
 
       {visible.length === 0 ? (
-        <div className="rounded-2xl border border-navy/8 bg-white p-12 text-center">
-          <p className="text-sm text-ink-soft">
+        <div className="rounded-2xl border border-navy/8 bg-white p-12 text-center dark:border-slate-700 dark:bg-slate-800">
+          <p className="text-sm text-ink-soft dark:text-slate-300">
             {boosts.length === 0 ? "No messages yet. Create one to get started." : "No messages match your filters."}
           </p>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200">
-              <thead className="bg-slate-50">
+            <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
+              <thead className="bg-slate-50 dark:bg-slate-900">
                 <tr>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Message</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Category</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Status</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Validation</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Shown</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Last shown</th>
-                  <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">Actions</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Message</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Category</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Status</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Validation</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Shown</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Last shown</th>
+                  <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
                 {visible.map((b) => (
-                  <tr key={b.id} className="hover:bg-slate-50">
+                  <tr key={b.id} className="hover:bg-slate-50 dark:hover:bg-slate-700">
                     <td className="max-w-md px-4 py-3">
-                      <p className="truncate text-sm font-medium text-slate-900">{b.content}</p>
-                      {b.isFallback && <span className="text-xs text-ink-soft">Fallback</span>}
+                      <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">{b.content}</p>
+                      {b.isFallback && <span className="text-xs text-ink-soft dark:text-slate-300">Fallback</span>}
                     </td>
-                    <td className="px-4 py-3 text-sm text-slate-500">{b.category}</td>
+                    <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">{b.category}</td>
                     <td className="px-4 py-3">
                       <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS_STYLES[b.status] ?? STATUS_STYLES.DRAFT}`}>
                         {b.status.charAt(0) + b.status.slice(1).toLowerCase()}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-sm text-slate-500">
+                    <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">
                       {b.validationStatus === "PASSED" ? (
-                        <span className="text-green-700">Passed</span>
+                        <span className="text-green-700 dark:text-green-400">Passed</span>
                       ) : b.validationStatus === "FAILED" ? (
-                        <span className="text-red-600">Failed</span>
+                        <span className="text-red-600 dark:text-red-300">Failed</span>
                       ) : (
-                        <span className="text-slate-400">Pending</span>
+                        <span className="text-slate-500 dark:text-slate-400">Pending</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-sm text-slate-500">{b.displayCount}</td>
-                    <td className="px-4 py-3 text-sm text-slate-500">
+                    <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">{b.displayCount}</td>
+                    <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">
                       {b.lastDisplayedAt ? new Date(b.lastDisplayedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—"}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <Link href={`/admin/positivity-boosts/${b.id}`} className="text-sm font-medium text-navy no-underline hover:text-navy-dark">
+                      <Link href={`/admin/positivity-boosts/${b.id}`} className="text-sm font-medium text-navy no-underline hover:text-navy-dark dark:text-sky-300 dark:hover:text-sky-200">
                         Edit
                       </Link>
                     </td>

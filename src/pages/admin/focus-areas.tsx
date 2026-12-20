@@ -122,24 +122,24 @@ const AdminFocusAreasPage: NextPageWithLayout<Props> = ({ initialAreas }) => {
       <Head><title>Focus Areas — Admin</title></Head>
 
       <div className="mb-6">
-        <h1 className="text-2xl font-extrabold text-navy">Focus Areas</h1>
-        <p className="mt-1 text-sm text-ink-soft">
+        <h1 className="text-2xl font-extrabold text-navy dark:text-sky-300">Focus Areas</h1>
+        <p className="mt-1 text-sm text-ink-soft dark:text-slate-300">
           These are the topics members can choose when setting up their focus at{" "}
           <code className="rounded bg-navy/8 px-1 text-xs">/account/focus</code>.
         </p>
       </div>
 
       {error && (
-        <div className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-600">
+        <div className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-600 dark:bg-red-950 dark:text-red-300">
           {error}
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-navy/8 bg-white">
+      <div className="overflow-hidden rounded-2xl border border-navy/8 bg-white dark:border-slate-700 dark:bg-slate-800">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-navy/8 text-left text-xs font-bold uppercase tracking-widest text-ink-soft">
+              <tr className="border-b border-navy/8 text-left text-xs font-bold uppercase tracking-widest text-ink-soft dark:border-slate-700 dark:text-slate-300">
                 <th className="px-5 py-3">Order</th>
                 <th className="px-5 py-3">Name</th>
                 <th className="px-5 py-3">Status</th>
@@ -148,26 +148,26 @@ const AdminFocusAreasPage: NextPageWithLayout<Props> = ({ initialAreas }) => {
             </thead>
             <tbody>
               {sorted.map((area) => (
-                <tr key={area.id} className="border-b border-navy/5 hover:bg-cream-panel/40">
-                  <td className="px-5 py-3 font-mono text-xs text-ink-soft w-16">
+                <tr key={area.id} className="border-b border-navy/5 hover:bg-cream-panel/40 dark:border-slate-700">
+                  <td className="px-5 py-3 font-mono text-xs text-ink-soft w-16 dark:text-slate-300">
                     {editingId === area.id ? (
                       <input
                         type="number"
                         value={editOrder}
                         onChange={(e) => setEditOrder(parseInt(e.target.value) || 0)}
-                        className="w-16 rounded border border-navy/20 px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-navy/30"
+                        className="w-16 rounded border border-navy/20 px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
                       />
                     ) : (
                       area.order
                     )}
                   </td>
-                  <td className="px-5 py-3 font-semibold text-navy">
+                  <td className="px-5 py-3 font-semibold text-navy dark:text-sky-300">
                     {editingId === area.id ? (
                       <input
                         type="text"
                         value={editName}
                         onChange={(e) => setEditName(e.target.value)}
-                        className="w-full rounded-lg border border-navy/20 px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-navy/30"
+                        className="w-full rounded-lg border border-navy/20 px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
                         autoFocus
                       />
                     ) : (
@@ -178,8 +178,8 @@ const AdminFocusAreasPage: NextPageWithLayout<Props> = ({ initialAreas }) => {
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                         area.active
-                          ? "bg-green-100 text-green-800"
-                          : "bg-navy/8 text-ink-soft"
+                          ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
+                          : "bg-navy/8 text-ink-soft dark:text-slate-300"
                       }`}
                     >
                       {area.active ? "Active" : "Inactive"}
@@ -191,13 +191,13 @@ const AdminFocusAreasPage: NextPageWithLayout<Props> = ({ initialAreas }) => {
                         <button
                           onClick={() => saveEdit(area.id)}
                           disabled={saving}
-                          className="rounded-lg bg-navy px-3 py-1.5 text-xs font-bold text-white hover:bg-navy-dark disabled:opacity-50"
+                          className="rounded-lg bg-navy px-3 py-1.5 text-xs font-bold text-white hover:bg-navy-dark disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800"
                         >
                           {saving ? "Saving…" : "Save"}
                         </button>
                         <button
                           onClick={cancelEdit}
-                          className="rounded-lg border border-navy/15 px-3 py-1.5 text-xs font-semibold text-ink-soft hover:bg-cream-panel"
+                          className="rounded-lg border border-navy/15 px-3 py-1.5 text-xs font-semibold text-ink-soft hover:bg-cream-panel dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
                         >
                           Cancel
                         </button>
@@ -206,7 +206,7 @@ const AdminFocusAreasPage: NextPageWithLayout<Props> = ({ initialAreas }) => {
                       <div className="flex items-center justify-end gap-2">
                         <button
                           onClick={() => startEdit(area)}
-                          className="rounded-lg border border-navy/15 px-3 py-1.5 text-xs font-semibold text-ink-soft hover:bg-cream-panel"
+                          className="rounded-lg border border-navy/15 px-3 py-1.5 text-xs font-semibold text-ink-soft hover:bg-cream-panel dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
                         >
                           Edit
                         </button>
@@ -214,15 +214,15 @@ const AdminFocusAreasPage: NextPageWithLayout<Props> = ({ initialAreas }) => {
                           onClick={() => toggleActive(area)}
                           className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
                             area.active
-                              ? "border-amber/30 bg-amber/8 text-amber-dark hover:bg-amber/20"
-                              : "border-green-300 bg-green-50 text-green-700 hover:bg-green-100"
+                              ? "border-amber/30 bg-amber/8 text-amber-dark hover:bg-amber/20 dark:text-amber"
+                              : "border-green-300 bg-green-50 text-green-700 hover:bg-green-100 dark:bg-green-950 dark:text-green-400"
                           }`}
                         >
                           {area.active ? "Deactivate" : "Activate"}
                         </button>
                         <button
                           onClick={() => handleDelete(area.id)}
-                          className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+                          className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950"
                         >
                           Delete
                         </button>
@@ -238,26 +238,26 @@ const AdminFocusAreasPage: NextPageWithLayout<Props> = ({ initialAreas }) => {
 
       {/* Add new */}
       <div className="mt-8">
-        <h2 className="mb-3 text-sm font-bold text-navy">Add a focus area</h2>
+        <h2 className="mb-3 text-sm font-bold text-navy dark:text-sky-300">Add a focus area</h2>
         <form onSubmit={handleAdd} className="flex flex-wrap items-end gap-3">
           <div className="flex-1 min-w-[200px]">
-            <label className="mb-1 block text-xs font-semibold text-ink-soft">Name</label>
+            <label className="mb-1 block text-xs font-semibold text-ink-soft dark:text-slate-300">Name</label>
             <input
               type="text"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="e.g. Sleep & recovery"
               maxLength={100}
-              className="w-full rounded-xl border border-navy/15 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+              className="w-full rounded-xl border border-navy/15 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
             />
           </div>
           <div className="w-24">
-            <label className="mb-1 block text-xs font-semibold text-ink-soft">Order</label>
+            <label className="mb-1 block text-xs font-semibold text-ink-soft dark:text-slate-300">Order</label>
             <input
               type="number"
               value={newOrder}
               onChange={(e) => setNewOrder(parseInt(e.target.value) || 0)}
-              className="w-full rounded-xl border border-navy/15 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30"
+              className="w-full rounded-xl border border-navy/15 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
             />
           </div>
           <button

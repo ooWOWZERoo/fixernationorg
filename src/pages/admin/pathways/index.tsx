@@ -54,46 +54,46 @@ const AdminPathwaysPage: NextPageWithLayout<Props> = ({ pathways: initial }) => 
         </Link>
       </div>
 
-      <div className="overflow-x-auto rounded-xl bg-white shadow">
-        <table className="min-w-full divide-y divide-slate-200">
-          <thead className="bg-slate-50">
+      <div className="overflow-x-auto rounded-xl bg-white shadow dark:bg-slate-800">
+        <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
+          <thead className="bg-slate-50 dark:bg-slate-900">
             <tr>
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Title</th>
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Stages</th>
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Days</th>
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Enrolled</th>
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Status</th>
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Created</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Title</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Stages</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Days</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Enrolled</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Status</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Created</th>
               <th />
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
             {pathways.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-sm text-slate-400">
+                <td colSpan={7} className="px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
                   No pathways yet. Create one to get started.
                 </td>
               </tr>
             )}
             {pathways.map((p) => (
-              <tr key={p.id} className="hover:bg-slate-50">
+              <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-slate-700">
                 <td className="px-4 py-3">
-                  <div className="font-medium text-navy">{p.title}</div>
-                  <div className="text-xs text-slate-400">{p.slug}</div>
+                  <div className="font-medium text-navy dark:text-sky-300">{p.title}</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">{p.slug}</div>
                 </td>
-                <td className="px-4 py-3 text-sm text-slate-600">{p._count.stages}</td>
-                <td className="px-4 py-3 text-sm text-slate-600">{p.estimatedDays}</td>
-                <td className="px-4 py-3 text-sm text-slate-600">{p._count.enrollments}</td>
+                <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-300">{p._count.stages}</td>
+                <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-300">{p.estimatedDays}</td>
+                <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-300">{p._count.enrollments}</td>
                 <td className="px-4 py-3">
                   <span
                     className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${
-                      p.active ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-500"
+                      p.active ? "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-400" : "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400"
                     }`}
                   >
                     {p.active ? "Active" : "Inactive"}
                   </span>
                 </td>
-                <td className="px-4 py-3 text-sm text-slate-400">
+                <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">
                   {new Date(p.createdAt).toLocaleDateString()}
                 </td>
                 <td className="px-4 py-3 text-right">
@@ -102,14 +102,14 @@ const AdminPathwaysPage: NextPageWithLayout<Props> = ({ pathways: initial }) => 
                       <button
                         onClick={() => handleDeactivate(p.id)}
                         disabled={deactivating === p.id}
-                        className="text-sm font-semibold text-red-500 hover:text-red-700 disabled:opacity-50"
+                        className="text-sm font-semibold text-red-500 hover:text-red-700 disabled:opacity-50 dark:text-red-300 dark:hover:text-red-300"
                       >
                         {deactivating === p.id ? "Deactivating…" : "Deactivate"}
                       </button>
                     )}
                     <Link
                       href={`/admin/pathways/${p.id}`}
-                      className="text-sm font-semibold text-navy no-underline hover:text-amber"
+                      className="text-sm font-semibold text-navy no-underline hover:text-amber dark:text-sky-300"
                     >
                       Edit
                     </Link>
