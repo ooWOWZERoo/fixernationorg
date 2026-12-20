@@ -321,8 +321,8 @@ const DashboardPage: NextPageWithLayout<Props> = ({ name, email, role, adminRole
     <Head>
       <title>Dashboard — Fixer Nation</title>
     </Head>
-    <div className="min-h-screen bg-cream py-12 px-4">
-      <div className="mx-auto max-w-3xl">
+    <div className="min-h-screen bg-cream px-4 py-8 sm:px-6 sm:py-12 lg:px-8 xl:px-10">
+      <div className="mx-auto max-w-3xl md:max-w-4xl xl:max-w-6xl 2xl:max-w-7xl">
 
         {/* Header */}
         <div className="mb-8">
@@ -332,8 +332,10 @@ const DashboardPage: NextPageWithLayout<Props> = ({ name, email, role, adminRole
           <p className="mt-1 text-sm text-ink-soft">{email}</p>
         </div>
 
+        {/* Status cards: one column on phones, two from laptop width up */}
+        <div className="mb-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         {/* Membership card */}
-        <div className="mb-6 rounded-2xl border border-navy/10 bg-white p-6">
+        <div className="rounded-2xl border border-navy/10 bg-white p-6">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">
@@ -348,7 +350,7 @@ const DashboardPage: NextPageWithLayout<Props> = ({ name, email, role, adminRole
         </div>
 
         {isMember(role, adminRole) && (
-          <div className="mb-6 rounded-2xl border border-navy/10 bg-white p-5">
+          <div className="rounded-2xl border border-navy/10 bg-white p-5">
             <p className="text-xs font-bold uppercase tracking-widest text-amber-dark mb-1">
               My favorites
             </p>
@@ -372,7 +374,7 @@ const DashboardPage: NextPageWithLayout<Props> = ({ name, email, role, adminRole
 
         {/* Focus area onboarding prompt */}
         {!hasFocusAreas && !focusBannerDismissed && (
-          <div className="mb-6 flex items-start justify-between gap-4 rounded-2xl border border-navy/10 bg-white p-5">
+          <div className="flex items-start justify-between gap-4 rounded-2xl border border-navy/10 bg-white p-5">
             <div>
               <p className="font-bold text-navy">Tell us what you're working on</p>
               <p className="mt-1 text-sm text-ink-soft">
@@ -399,7 +401,7 @@ const DashboardPage: NextPageWithLayout<Props> = ({ name, email, role, adminRole
 
         {/* Admin shortcut */}
         {isAdmin && (
-          <div className="mb-6 rounded-2xl border border-amber/40 bg-amber/8 p-5">
+          <div className="rounded-2xl border border-amber/40 bg-amber/8 p-5">
             <p className="text-sm font-semibold text-navy">
               You have admin access.{" "}
               <Link href="/admin" className="underline underline-offset-2 hover:text-navy-dark">
@@ -410,7 +412,7 @@ const DashboardPage: NextPageWithLayout<Props> = ({ name, email, role, adminRole
         )}
 
         {pendingApplication && (
-          <div className="mb-6 rounded-2xl border border-navy/10 bg-white p-5">
+          <div className="rounded-2xl border border-navy/10 bg-white p-5">
             <p className="text-xs font-bold uppercase tracking-widest text-amber-dark mb-1">
               Application pending
             </p>
@@ -425,7 +427,7 @@ const DashboardPage: NextPageWithLayout<Props> = ({ name, email, role, adminRole
         )}
 
         {role === "PROVIDER" && (
-          <div className="mb-6 rounded-2xl border border-navy/10 bg-white p-5">
+          <div className="rounded-2xl border border-navy/10 bg-white p-5">
             <p className="text-xs font-bold uppercase tracking-widest text-amber-dark mb-1">
               Service Provider
             </p>
@@ -461,16 +463,16 @@ const DashboardPage: NextPageWithLayout<Props> = ({ name, email, role, adminRole
         )}
 
         {role === "AMBASSADOR" && ambassadorData && (
-          <>
+          <div className="lg:col-span-2">
             <div className="mb-4">
               <p className="text-xs font-bold uppercase tracking-widest text-amber-dark">Brand Ambassador</p>
             </div>
             <AmbassadorDashboard data={ambassadorData} email={email} />
-          </>
+          </div>
         )}
 
         {/* Loyalty points */}
-        <div className="mb-6 rounded-2xl border border-navy/10 bg-white p-5">
+        <div className="rounded-2xl border border-navy/10 bg-white p-5">
           <p className="text-xs font-bold uppercase tracking-widest text-amber-dark mb-1">Community points</p>
           <div className="flex items-end gap-2">
             <p className="text-3xl font-extrabold text-navy">{totalPoints}</p>
@@ -489,9 +491,10 @@ const DashboardPage: NextPageWithLayout<Props> = ({ name, email, role, adminRole
             </div>
           )}
         </div>
+        </div>
 
         {/* Feature tiles */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {[
             { label: "My Home", desc: "Your daily recommendation and personalised starting point.", href: "/account/home", soon: false },
             { label: "Morning Boost", desc: "One short video every morning to reset, refocus, and move forward.", href: "/morning-boost", soon: false },

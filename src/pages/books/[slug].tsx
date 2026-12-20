@@ -81,8 +81,8 @@ const BookDetailPage: NextPageWithLayout<Props> = ({ book, formats, media, isSig
       </Head>
 
       {/* Back nav */}
-      <div className="px-6 pt-8 lg:px-8">
-        <div className="mx-auto max-w-5xl">
+      <div className="px-4 pt-6 sm:px-6 sm:pt-8 lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-5xl xl:max-w-6xl 2xl:max-w-7xl">
           <Link
             href="/books"
             className="inline-flex items-center gap-1.5 text-sm font-bold text-navy no-underline hover:opacity-70"

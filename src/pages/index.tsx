@@ -107,7 +107,7 @@ const HomePage: NextPageWithLayout<Props> = ({ positivityBoost }) => {
         className="overflow-hidden px-6 pb-16 pt-20 lg:px-8"
         style={{ background: "radial-gradient(ellipse at 12% 60%, rgba(242,169,60,0.13) 0%, transparent 48%), radial-gradient(ellipse at 88% 20%, rgba(140,158,164,0.11) 0%, transparent 44%), #FAF9F6" }}
       >
-        <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-14 lg:grid-cols-[1.05fr_0.95fr]">
+        <div className="mx-auto grid max-w-6xl xl:max-w-7xl 2xl:max-w-[88rem] grid-cols-1 items-center gap-14 lg:grid-cols-[1.05fr_0.95fr]">
           <div>
             <span className="eyebrow">Positivity · Health · Wellness</span>
             <h1 className="mt-4 font-display text-5xl font-normal leading-[1.1] tracking-tight text-navy lg:text-[68px]">

@@ -50,6 +50,26 @@ for (const vp of VIEWPORTS) {
       if (vp.width < 1024) expect(h).toBeLessThanOrEqual(130);
     });
 
+    test("dashboard fills the screen and lays its cards out in columns on laptops", async ({ page }) => {
+      await signInAsTestMember(page);
+      await page.goto("/dashboard");
+      await page.waitForLoadState("networkidle");
+      const r = await overflowReport(page);
+      expect(r.pageWidth, `/dashboard is ${r.pageWidth}px wide on a ${r.vw}px screen; wide: ${r.wide.join(" | ")}`).toBeLessThanOrEqual(r.vw + 1);
+
+      const { width, columns } = await page.evaluate(() => {
+        const box = document.querySelector("main div.mx-auto") as HTMLElement;
+        const grid = box.querySelector(":scope > div.grid") as HTMLElement;
+        return {
+          width: Math.round(box.getBoundingClientRect().width),
+          columns: getComputedStyle(grid).gridTemplateColumns.split(" ").length,
+        };
+      });
+      const expected = Math.min(vp.width - 56, 1000);
+      expect(width, `/dashboard content is ${width}px wide, expected at least ${expected}px`).toBeGreaterThanOrEqual(expected);
+      expect(columns, `status cards use ${columns} column(s) at ${vp.width}px`).toBe(vp.width >= 1024 ? 2 : 1);
+    });
+
     test("member pages never scroll sideways and use the space", async ({ page }) => {
       await signInAsTestMember(page);
       for (const path of MEMBER_PAGES) {

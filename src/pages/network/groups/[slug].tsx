@@ -92,8 +92,8 @@ const GroupPage: NextPageWithLayout<Props> = ({
         )}
       </div>
 
-      <div className="border-b border-navy/10 px-6 pb-6 lg:px-8">
-        <div className="mx-auto max-w-4xl">
+      <div className="border-b border-navy/10 px-4 pb-6 sm:px-6 lg:px-8 xl:px-10">
+        <div className="mx-auto max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-navy">{group.name}</h1>
