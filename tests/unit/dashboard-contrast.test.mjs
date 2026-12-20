@@ -52,6 +52,7 @@ const PAIRS = [
   ["promo helper text on navy tile", "#e2e8f0", "#354e65", 4.5],
   ["copy button text on amber", "#142838", "#F2A93C", 4.5],
   ["pending note ink on white", "#23262B", "#ffffff", 4.5],
+  ["admin sidebar group label white/70 on navy", "#b9c4cc", "#1F3A54", 4.5],
   ["dark chip action", "#fecaca", "#450a0a", 4.5],
   ["dark chip watch", "#fde68a", "#451a03", 4.5],
   ["dark chip ok", "#bbf7d0", "#052e16", 4.5],
@@ -73,6 +74,10 @@ for (const [name, fg, bg, min] of PAIRS) {
 
 test("the old amber-dark eyebrow on white is rejected", () => {
   assert.ok(ratio("#D98F1F", "#ffffff") < 4.5);
+});
+
+test("the old white/40 sidebar label on navy is rejected", () => {
+  assert.ok(ratio("#707d89", "#1F3A54") < 4.5);
 });
 
 test("the checker can fail: slate-400 on white is rejected", () => {

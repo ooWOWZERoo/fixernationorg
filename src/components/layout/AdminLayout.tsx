@@ -200,7 +200,7 @@ export function AdminLayout({ children, darkReady = true }: AdminLayoutProps) {
                   "flex w-full items-center gap-1.5 rounded-lg px-3 py-1.5 text-left text-xs font-semibold uppercase tracking-wide transition-colors",
                   hasActive && !isOpen
                     ? "text-white/80"
-                    : "text-white/40 hover:text-white/70",
+                    : "text-white/70 hover:text-white",
                 ].join(" ")}
               >
                 <svg
@@ -243,7 +243,7 @@ export function AdminLayout({ children, darkReady = true }: AdminLayoutProps) {
       <div className="shrink-0 border-t border-white/10 p-3">
         <div className="mb-2 rounded-lg px-3 py-2">
           <p className="text-xs font-semibold text-white">{session?.user?.name ?? session?.user?.email}</p>
-          <p className="text-xs text-white/50">
+          <p className="text-xs text-white/70">
             {session?.user?.adminRole === "SUPER_ADMIN" ? "Super Admin" : "Admin"}
           </p>
         </div>

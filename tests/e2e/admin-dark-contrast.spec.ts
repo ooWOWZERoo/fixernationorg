@@ -40,15 +40,23 @@ test("admin pages meet colour contrast in dark mode", async ({ page }) => {
   for (const route of ROUTES) {
     await page.goto(route);
     await page.waitForLoadState("networkidle");
-    const results = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
+    // The sidebar is shared by every page, so it is checked once below.
+    const results = await new AxeBuilder({ page }).withRules(["color-contrast"]).exclude("aside").analyze();
     const bad = results.violations.flatMap((v) => v.nodes);
     if (bad.length > 0) {
       const sample = bad
-        .slice(0, 4)
+        .slice(0, 6)
         .map((n) => n.html.replace(/\s+/g, " ").slice(0, 120))
         .join("  ||  ");
       report.push(`${route}: ${bad.length} spot(s). e.g. ${sample}`);
     }
+  }
+  await page.goto("/admin");
+  await page.waitForLoadState("networkidle");
+  const side = await new AxeBuilder({ page }).withRules(["color-contrast"]).include("aside").analyze();
+  const sideBad = side.violations.flatMap((v) => v.nodes);
+  if (sideBad.length > 0) {
+    report.push(`sidebar: ${sideBad.length} spot(s). e.g. ${sideBad.slice(0, 4).map((n) => n.html.replace(/\s+/g, " ").slice(0, 120)).join("  ||  ")}`);
   }
   expect(report, "\n" + report.join("\n")).toEqual([]);
 });
