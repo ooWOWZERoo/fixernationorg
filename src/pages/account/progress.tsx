@@ -7,6 +7,10 @@ import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { SiteLayout } from "@/components/layout/SiteLayout"
 import { AccountNav } from "@/components/account/AccountNav"
+import { AnimatedNumber } from "@/components/dashboard/AnimatedNumber"
+import { NudgeList } from "@/components/dashboard/parts"
+import { ProgressRing } from "@/components/dashboard/ProgressRing"
+import { progressInsights } from "@/lib/progress-insights"
 
 interface Milestone {
   id: string
@@ -133,7 +137,7 @@ const ProgressPage: NextPageWithLayout<Props> = () => {
       const data = await res.json()
       if (!res.ok) {
         const errMsg =
-          typeof data.error === "string" ? data.error : "Couldn't send — give it another try."
+          typeof data.error === "string" ? data.error : "Couldn't send. Give it another try."
         setRecToast({ ok: false, text: errMsg })
       } else {
         setToUserId("")
@@ -145,7 +149,7 @@ const ProgressPage: NextPageWithLayout<Props> = () => {
         setSummary(freshData)
       }
     } catch {
-      setRecToast({ ok: false, text: "Couldn't send — give it another try." })
+      setRecToast({ ok: false, text: "Couldn't send. Give it another try." })
     } finally {
       setSendingRec(false)
       setTimeout(() => setRecToast(null), 4000)
@@ -162,15 +166,35 @@ const ProgressPage: NextPageWithLayout<Props> = () => {
         <div className="mt-6">
           <h1 className="text-2xl font-extrabold text-navy mb-1">My Progress</h1>
           <p className="text-sm text-ink-soft mb-6">
-            A running snapshot of where you stand — points, milestones, and the people who have your back.
+            A snapshot of where you stand: points, milestones and the people who have your back.
           </p>
 
           {loading ? (
-            <div className="rounded-2xl border border-navy/8 bg-white p-10 text-center text-sm text-ink-soft">
+            <div role="status" className="rounded-2xl border border-navy/8 bg-white p-10 text-center text-sm text-ink-soft">
               Loading your progress...
             </div>
           ) : (
             <>
+              {/* Hero: where you stand right now */}
+              {summary && (
+                <div className="mb-6 flex flex-wrap items-center justify-between gap-6 rounded-2xl bg-navy p-6 text-white shadow-[0_16px_34px_-22px_rgba(20,40,56,0.5)] sm:p-8">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-widest text-amber">Where you stand</p>
+                    <AnimatedNumber value={summary.totalPoints} className="mt-3 block font-display text-6xl leading-none text-white" />
+                    <p className="mt-2 text-sm text-slate-200">points so far</p>
+                    <p className="mt-3 text-sm text-slate-200">
+                      {summary.milestonesCount} {summary.milestonesCount === 1 ? "milestone" : "milestones"} earned,{" "}
+                      {summary.recognitionsCount} {summary.recognitionsCount === 1 ? "recognition" : "recognitions"} received.
+                    </p>
+                  </div>
+                  {summary.tybGamesTotal > 0 && (
+                    <ProgressRing value={summary.tybGamesPlayed} total={summary.tybGamesTotal} label="Brain Builder games tried" />
+                  )}
+                </div>
+              )}
+
+              {summary && <div className="-mt-2 mb-6"><NudgeList items={progressInsights(summary)} /></div>}
+
               {/* Stats row */}
               {summary && (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 mb-8">
@@ -192,7 +216,7 @@ const ProgressPage: NextPageWithLayout<Props> = () => {
                 <div className="mb-8">
                   <div className="mb-3 flex items-center justify-between">
                     <h2 className="text-lg font-bold text-navy">Brain Builder Progress</h2>
-                    <Link href="/tune-your-brain" className="text-sm font-semibold text-amber hover:underline">
+                    <Link href="/tune-your-brain" className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy-dark">
                       View all →
                     </Link>
                   </div>
@@ -235,7 +259,7 @@ const ProgressPage: NextPageWithLayout<Props> = () => {
                 <h2 className="text-lg font-bold text-navy mb-3">Milestones</h2>
                 {milestones.length === 0 ? (
                   <div className="rounded-2xl border border-navy/8 bg-white p-6 text-sm text-ink-soft text-center">
-                    No milestones yet — complete challenges, hit streaks, and finish pathways to earn them.
+                    No milestones yet. Complete challenges, hit streaks and finish pathways to earn them.
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -244,13 +268,13 @@ const ProgressPage: NextPageWithLayout<Props> = () => {
                         key={m.id}
                         className="flex items-start gap-4 rounded-2xl border border-navy/8 bg-white p-4"
                       >
-                        <span className="text-2xl leading-none mt-0.5">{milestoneIcon(m.type)}</span>
+                        <span aria-hidden="true" className="text-2xl leading-none mt-0.5">{milestoneIcon(m.type)}</span>
                         <div className="min-w-0">
                           <p className="text-sm font-bold text-navy leading-snug">{m.title}</p>
                           {m.description && (
                             <p className="mt-0.5 text-xs text-ink-soft">{m.description}</p>
                           )}
-                          <p className="mt-1 text-xs text-ink-soft/70">
+                          <p className="mt-1 text-xs text-ink-soft">
                             {new Date(m.awardedAt).toLocaleDateString("en-US", {
                               month: "short",
                               day: "numeric",
@@ -311,6 +335,7 @@ const ProgressPage: NextPageWithLayout<Props> = () => {
 
                 {recToast && (
                   <div
+                    role={recToast.ok ? "status" : "alert"}
                     className={`mb-4 rounded-xl px-4 py-3 text-sm font-medium ${
                       recToast.ok
                         ? "bg-green-50 border border-green-200 text-green-800"
@@ -326,23 +351,25 @@ const ProgressPage: NextPageWithLayout<Props> = () => {
                   className="rounded-2xl border border-navy/8 bg-white p-5 space-y-4"
                 >
                   <div>
-                    <label className="block text-sm font-bold text-navy mb-1.5">
+                    <label htmlFor="rec-member-id" className="block text-sm font-bold text-navy mb-1.5">
                       Member ID
                     </label>
                     <input
+                      id="rec-member-id"
                       type="text"
                       value={toUserId}
                       onChange={(e) => setToUserId(e.target.value)}
                       placeholder="Paste the member's user ID"
                       required
-                      className="w-full rounded-xl border border-navy/15 bg-white px-4 py-2.5 text-sm text-ink placeholder-ink-soft/60 focus:outline-none focus:ring-2 focus:ring-amber/40"
+                      className="w-full rounded-xl border border-navy/15 bg-white px-4 py-2.5 text-sm text-ink placeholder-ink-soft focus:outline-none focus:ring-2 focus:ring-amber/40"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-bold text-navy mb-1.5">
+                    <label htmlFor="rec-message" className="block text-sm font-bold text-navy mb-1.5">
                       Your message
                     </label>
                     <textarea
+                      id="rec-message"
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
                       rows={3}
@@ -350,7 +377,7 @@ const ProgressPage: NextPageWithLayout<Props> = () => {
                       maxLength={1000}
                       placeholder="Tell them what they did and why it matters..."
                       required
-                      className="w-full rounded-xl border border-navy/15 bg-white px-4 py-3 text-sm text-ink placeholder-ink-soft/60 focus:outline-none focus:ring-2 focus:ring-amber/40 resize-none"
+                      className="w-full rounded-xl border border-navy/15 bg-white px-4 py-3 text-sm text-ink placeholder-ink-soft focus:outline-none focus:ring-2 focus:ring-amber/40 resize-none"
                     />
                   </div>
                   <div className="flex justify-end">
@@ -366,7 +393,7 @@ const ProgressPage: NextPageWithLayout<Props> = () => {
               </div>
 
               <div className="text-center">
-                <Link href="/account" className="text-sm font-semibold text-amber hover:underline">
+                <Link href="/account" className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy-dark">
                   ← Back to account
                 </Link>
               </div>

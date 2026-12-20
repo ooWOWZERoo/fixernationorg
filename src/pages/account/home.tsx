@@ -9,7 +9,7 @@ import { authOptions } from "@/lib/auth"
 import { SiteLayout } from "@/components/layout/SiteLayout"
 import { AccountNav } from "@/components/account/AccountNav"
 import { AnimatedNumber } from "@/components/dashboard/AnimatedNumber"
-import { StatusChip } from "@/components/dashboard/parts"
+import { NudgeList } from "@/components/dashboard/parts"
 import { homeInsights } from "@/lib/home-insights"
 
 interface FeedbackRow {
@@ -311,22 +311,7 @@ const PersonalizedHomePage: NextPageWithLayout<Props> = ({ firstName }) => {
             )}
           </div>
 
-          {insights.length > 0 && (
-            <div className="mt-6 rounded-2xl border border-navy/10 bg-white p-5">
-              <p className="mb-3 text-xs font-bold uppercase tracking-widest text-navy">Worth a look</p>
-              <ul className="divide-y divide-navy/10">
-                {insights.map((i) => (
-                  <li key={i.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
-                    <StatusChip tone="watch">Heads up</StatusChip>
-                    <p className="min-w-0 flex-1 text-sm text-ink">{i.text}</p>
-                    <Link href={i.href} className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy-dark">
-                      {i.linkLabel}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          <NudgeList items={insights} />
 
           {/* Today's Tune-Up card -- independent of the "One thing today" slot above, never fed by it */}
           <div className="mt-6 rounded-2xl border border-navy/10 bg-white p-6 sm:p-8">

@@ -161,3 +161,28 @@ export function FreshnessBar({ loadedAt }: { loadedAt: string }) {
     </div>
   );
 }
+
+// "Worth a look" list for member pages: a few short, factual lines with a link.
+export function NudgeList({
+  items,
+}: {
+  items: { id: string; text: string; href: string; linkLabel: string }[];
+}) {
+  if (items.length === 0) return null;
+  return (
+    <div className="mt-6 rounded-2xl border border-navy/10 bg-white p-5">
+      <p className="mb-3 text-xs font-bold uppercase tracking-widest text-navy">Worth a look</p>
+      <ul className="divide-y divide-navy/10">
+        {items.map((i) => (
+          <li key={i.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
+            <StatusChip tone="watch">Heads up</StatusChip>
+            <p className="min-w-0 flex-1 text-sm text-ink">{i.text}</p>
+            <Link href={i.href} className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy-dark">
+              {i.linkLabel}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
