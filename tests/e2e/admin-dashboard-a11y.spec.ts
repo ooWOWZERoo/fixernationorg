@@ -1,0 +1,35 @@
+import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { signInAsTestAdmin } from "./helpers/auth";
+
+// Accessibility scan of the admin dashboard in light and dark. Read-only: it
+// only loads the page and flips the theme toggle (a localStorage value).
+// Run it scoped: npx playwright test tests/e2e/admin-dashboard-a11y.spec.ts
+test.describe("admin dashboard accessibility", () => {
+  test("has no serious violations in light mode", async ({ page }) => {
+    await signInAsTestAdmin(page);
+    await page.goto("/admin");
+    await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+    const serious = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+    expect(serious, JSON.stringify(serious.map((v) => v.id))).toEqual([]);
+  });
+
+  test("dark mode toggle works and has no serious violations", async ({ page }) => {
+    await signInAsTestAdmin(page);
+    await page.goto("/admin");
+    await page.getByRole("button", { name: "Switch to dark mode" }).click();
+    await expect(page.getByRole("button", { name: "Switch to light mode" })).toBeVisible();
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+    const serious = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+    expect(serious, JSON.stringify(serious.map((v) => v.id))).toEqual([]);
+    // Leave the saved choice as we found it.
+    await page.getByRole("button", { name: "Switch to light mode" }).click();
+  });
+
+  test("current page is marked in the navigation", async ({ page }) => {
+    await signInAsTestAdmin(page);
+    await page.goto("/admin");
+    await expect(page.locator('a[aria-current="page"]').first()).toHaveText("Dashboard");
+  });
+});

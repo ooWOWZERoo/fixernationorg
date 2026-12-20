@@ -1,0 +1,53 @@
+// Run: node --test tests/unit/dashboard-contrast.test.mjs
+// WCAG contrast for the colour pairs the dashboard parts use, in light and dark.
+// Hex values are Tailwind's default palette plus the project's navy/amber.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+function lum(hex) {
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) =>
+    v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
+  );
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+function ratio(a, b) {
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+// [name, text, background, minimum ratio]: 4.5 for normal text, 3 for large.
+const PAIRS = [
+  ["light chip action", "#991b1b", "#fef2f2", 4.5],
+  ["light chip watch", "#78350f", "#fffbeb", 4.5],
+  ["light chip ok", "#166534", "#f0fdf4", 4.5],
+  ["light chip neutral", "#334155", "#f1f5f9", 4.5],
+  ["light muted label", "#64748b", "#ffffff", 4.5],
+  ["light body", "#1e293b", "#ffffff", 4.5],
+  ["light link", "#1F3A54", "#ffffff", 4.5],
+  ["light stat number (large)", "#0f172a", "#ffffff", 3],
+  ["hero eyebrow on navy", "#F2A93C", "#1F3A54", 4.5],
+  ["hero body on navy", "#e2e8f0", "#1F3A54", 4.5],
+  ["hero number on navy (large)", "#ffffff", "#1F3A54", 3],
+  ["hero button", "#142838", "#F2A93C", 4.5],
+  ["dark chip action", "#fecaca", "#450a0a", 4.5],
+  ["dark chip watch", "#fde68a", "#451a03", 4.5],
+  ["dark chip ok", "#bbf7d0", "#052e16", 4.5],
+  ["dark chip neutral", "#e2e8f0", "#334155", 4.5],
+  ["dark muted label", "#94a3b8", "#1e293b", 4.5],
+  ["dark secondary text", "#cbd5e1", "#1e293b", 4.5],
+  ["dark body", "#f1f5f9", "#1e293b", 4.5],
+  ["dark link", "#7dd3fc", "#1e293b", 4.5],
+  ["dark page secondary text", "#cbd5e1", "#0f172a", 4.5],
+  ["dark hero on navy-dark", "#e2e8f0", "#142838", 4.5],
+];
+
+for (const [name, fg, bg, min] of PAIRS) {
+  test(`contrast: ${name}`, () => {
+    const r = ratio(fg, bg);
+    assert.ok(r >= min, `${name} is ${r.toFixed(2)}:1, needs ${min}:1`);
+  });
+}
+
+test("the checker can fail: slate-400 on white is rejected", () => {
+  assert.ok(ratio("#94a3b8", "#ffffff") < 4.5);
+});

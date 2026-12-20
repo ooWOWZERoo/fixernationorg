@@ -97,9 +97,12 @@ const NAV_GROUPS: NavGroup[] = [
 
 interface AdminLayoutProps {
   children: React.ReactNode;
+  // Pages that have dark styles set this. Others always render light, so a
+  // saved dark choice never half-darkens a page that is not ready for it.
+  darkReady?: boolean;
 }
 
-export function AdminLayout({ children }: AdminLayoutProps) {
+export function AdminLayout({ children, darkReady = false }: AdminLayoutProps) {
   const { data: session } = useSession();
   const router = useRouter();
 
@@ -107,6 +110,17 @@ export function AdminLayout({ children }: AdminLayoutProps) {
     exact
       ? router.pathname === href
       : router.pathname === href || router.pathname.startsWith(href + "/");
+
+  const [dark, setDark] = useState(false);
+  useEffect(() => {
+    setDark(window.localStorage.getItem("fn_admin_theme") === "dark");
+  }, []);
+  const toggleTheme = () => {
+    const next = !dark;
+    setDark(next);
+    window.localStorage.setItem("fn_admin_theme", next ? "dark" : "light");
+  };
+  const themed = darkReady && dark;
 
   const logoUrl = useSiteLogoUrl();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -162,6 +176,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       <nav className="flex-1 overflow-y-auto p-2">
         <Link
           href={STANDALONE.href}
+          aria-current={isActive(STANDALONE.href, true) ? "page" : undefined}
           className={[
             "flex items-center rounded-lg px-3 py-2 text-sm font-bold no-underline transition-colors",
             isActive(STANDALONE.href, true)
@@ -207,6 +222,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
                     <Link
                       key={item.href}
                       href={item.href}
+                      aria-current={isActive(item.href) ? "page" : undefined}
                       className={[
                         "flex items-center rounded-lg px-2.5 py-1.5 text-sm no-underline transition-colors",
                         isActive(item.href)
@@ -231,6 +247,16 @@ export function AdminLayout({ children }: AdminLayoutProps) {
             {session?.user?.adminRole === "SUPER_ADMIN" ? "Super Admin" : "Admin"}
           </p>
         </div>
+        {darkReady && (
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-pressed={dark}
+            className="w-full text-left rounded-lg px-3 py-2 text-xs font-semibold text-white/60 hover:text-white transition-colors"
+          >
+            {dark ? "Switch to light mode" : "Switch to dark mode"}
+          </button>
+        )}
         <Link
           href="/"
           className="flex items-center rounded-lg px-3 py-2 text-xs font-semibold text-white/60 no-underline hover:text-white transition-colors"
@@ -248,7 +274,8 @@ export function AdminLayout({ children }: AdminLayoutProps) {
   );
 
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-50">
+    <div className={themed ? "dark" : ""}>
+    <div className="flex h-screen overflow-hidden bg-slate-50 dark:bg-slate-900">
       {/* Desktop sidebar — in-flow, always visible at lg+ */}
       <aside className="hidden w-56 shrink-0 flex-col border-r border-navy/10 bg-navy lg:flex">
         {sidebarContent}
@@ -271,20 +298,21 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       {/* Content */}
       <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
         {/* Mobile top bar */}
-        <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-3 border-b border-navy/10 bg-white px-4 lg:hidden">
+        <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-3 border-b border-navy/10 bg-white px-4 dark:border-white/10 dark:bg-slate-800 lg:hidden">
           <button
             onClick={() => setSidebarOpen(true)}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-navy hover:bg-navy/8"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-navy hover:bg-navy/8 dark:text-slate-100"
             aria-label="Open navigation"
           >
             <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
               <path d="M2 4.5h14M2 9h14M2 13.5h14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
             </svg>
           </button>
-          <span className="text-sm font-extrabold text-navy">Admin</span>
+          <span className="text-sm font-extrabold text-navy dark:text-slate-100">Admin</span>
         </header>
         <main className="flex-1 p-4 lg:p-8">{children}</main>
       </div>
+    </div>
     </div>
   );
 }

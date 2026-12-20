@@ -5,6 +5,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { dashboardInsights } from "@/lib/admin-insights";
+import { FreshnessBar, HeroCard, InsightCard, Panel, StatCard } from "@/components/dashboard/parts";
 import AffiliateCoverageMap, { type StateAffiliate } from "@/components/admin/AffiliateCoverageMap";
 import { normalizeStateAbbr } from "@/lib/us-states";
 import type { NextPageWithLayout } from "@/types/next";
@@ -78,6 +80,7 @@ interface Props {
   activation: ActivationSummary;
   emailHealth: EmailHealth;
   affiliatesByState: Record<string, StateAffiliate[]>;
+  loadedAt: string;
 }
 
 const QUICK_ACTIONS = [
@@ -105,6 +108,7 @@ const AdminDashboard: NextPageWithLayout<Props> = ({
   activation,
   emailHealth,
   affiliatesByState,
+  loadedAt,
 }) => {
   const [emailBannerDismissed, setEmailBannerDismissed] = useState(false);
   const [dismissing, setDismissing] = useState(false);
@@ -122,13 +126,6 @@ const AdminDashboard: NextPageWithLayout<Props> = ({
       setDismissing(false);
     }
   };
-
-  const statCards = [
-    { label: "Total Users", value: stats.totalUsers },
-    { label: "Active Members", value: stats.activeMembers },
-    { label: "Active Products", value: stats.activeProducts },
-    { label: "New This Week", value: stats.newThisWeek },
-  ];
 
   const conversionCards = [
     {
@@ -153,28 +150,33 @@ const AdminDashboard: NextPageWithLayout<Props> = ({
     },
   ];
 
+  const insights = dashboardInsights({ funnel, conversion, activation });
+
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-900">Dashboard</h1>
-        <p className="mt-1 text-sm text-slate-500">Fixer Nation overview.</p>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Dashboard</h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Fixer Nation overview.</p>
+        </div>
+        <FreshnessBar loadedAt={loadedAt} />
       </div>
 
       {emailHealth.showBanner && !emailBannerDismissed && (
-        <div className="mb-8 rounded-xl border border-red-200 bg-red-50 p-5">
+        <div className="mb-8 rounded-xl border border-red-200 bg-red-50 p-5 dark:border-red-900 dark:bg-red-950">
           <div className="flex items-start gap-3">
-            <span className="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-red-500" />
+            <span aria-hidden="true" className="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-red-500 motion-safe:animate-pulse" />
             <div className="flex-1">
-              <p className="text-sm font-bold text-red-800">
+              <p className="text-sm font-bold text-red-800 dark:text-red-200">
                 Outgoing email is failing — {emailHealth.failureCount24h} failed send
                 {emailHealth.failureCount24h !== 1 ? "s" : ""} in the last 24 hours
               </p>
-              <p className="mt-1 text-sm text-red-700">
+              <p className="mt-1 text-sm text-red-700 dark:text-red-300">
                 Password resets, verification emails, Morning Boost, and campaigns may not be
                 reaching recipients right now.
               </p>
               {emailHealth.lastFailure && (
-                <p className="mt-2 text-xs text-red-600">
+                <p className="mt-2 text-xs text-red-700 dark:text-red-300">
                   Most recent: <span className="font-mono">{emailHealth.lastFailure.errorMessage}</span>
                   {" "}(to {emailHealth.lastFailure.to}, {new Date(emailHealth.lastFailure.occurredAt).toLocaleString()})
                 </p>
@@ -184,7 +186,7 @@ const AdminDashboard: NextPageWithLayout<Props> = ({
               type="button"
               onClick={handleDismissEmailBanner}
               disabled={dismissing}
-              className="shrink-0 rounded-md border border-red-300 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
+              className="shrink-0 rounded-md border border-red-300 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-50 dark:border-red-800 dark:bg-red-900 dark:text-red-100 dark:hover:bg-red-800"
             >
               {dismissing ? "Dismissing…" : "Dismiss"}
             </button>
@@ -192,12 +194,38 @@ const AdminDashboard: NextPageWithLayout<Props> = ({
         </div>
       )}
 
-      {/* Quick actions */}
-      <div className="mb-8 rounded-xl border border-slate-200 bg-white p-5">
-        <h2 className="mb-4 text-xs font-semibold uppercase tracking-wide text-slate-400">
-          Quick Actions
-        </h2>
-        <div className="flex flex-wrap gap-3">
+      <HeroCard
+        eyebrow="Applications to review"
+        value={funnel.needsReview}
+        line={
+          funnel.needsReview > 0
+            ? `${funnel.needsReview === 1 ? "One application is" : "These applications are"} waiting for a first look.`
+            : "Nothing is waiting for review right now."
+        }
+        href="/admin/applications?tab=QUEUE"
+        linkLabel={funnel.needsReview > 0 ? "Open the queue" : "View applications"}
+        needsAction={funnel.needsReview > 0}
+      />
+
+      {insights.length > 0 && (
+        <Panel title="What to look at">
+          <ul className="divide-y divide-slate-100 dark:divide-slate-700">
+            {insights.map((i) => (
+              <InsightCard key={i.id} tone={i.tone} text={i.text} href={i.href} linkLabel={i.linkLabel} />
+            ))}
+          </ul>
+        </Panel>
+      )}
+
+      <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard label="Total users" value={stats.totalUsers} />
+        <StatCard label="Active members" value={stats.activeMembers} />
+        <StatCard label="Active products" value={stats.activeProducts} />
+        <StatCard label="New this week" value={stats.newThisWeek} />
+      </div>
+
+      <Panel title="Quick actions">
+        <div className="flex flex-wrap gap-3 px-5 py-4">
           {QUICK_ACTIONS.map((a) =>
             a.external ? (
               <a
@@ -205,7 +233,7 @@ const AdminDashboard: NextPageWithLayout<Props> = ({
                 href={a.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 no-underline transition-colors hover:bg-slate-50"
+                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 no-underline transition-colors hover:bg-slate-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-slate-700"
               >
                 {a.label}
               </a>
@@ -216,8 +244,8 @@ const AdminDashboard: NextPageWithLayout<Props> = ({
                 className={[
                   "rounded-lg px-4 py-2 text-sm font-semibold no-underline transition-colors",
                   a.primary
-                    ? "bg-navy text-white hover:bg-navy-dark"
-                    : "border border-slate-300 text-slate-700 hover:bg-slate-50",
+                    ? "bg-navy text-white hover:bg-navy-dark dark:bg-amber dark:text-navy-dark dark:hover:bg-amber-dark"
+                    : "border border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-slate-700",
                 ].join(" ")}
               >
                 {a.label}
@@ -225,34 +253,22 @@ const AdminDashboard: NextPageWithLayout<Props> = ({
             )
           )}
         </div>
-      </div>
-
-      {/* Stat cards */}
-      <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {statCards.map((card) => (
-          <div key={card.label} className="rounded-xl border border-slate-200 bg-white p-5">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-              {card.label}
-            </p>
-            <p className="mt-2 text-3xl font-bold text-slate-900">{card.value}</p>
-          </div>
-        ))}
-      </div>
+      </Panel>
 
       {/* Application funnel */}
-      <div className="mb-8 rounded-xl border border-slate-200 bg-white">
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-          <h2 className="text-sm font-semibold text-slate-700">Applications</h2>
+      <div className="mb-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
+        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 px-5 py-4">
+          <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-200">Applications</h2>
           <div className="flex items-center gap-3">
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-slate-500 dark:text-slate-400">
               {funnel.totalProviders}P / {funnel.totalAmbassadors}A total
             </span>
-            <Link href="/admin/applications" className="text-xs font-medium text-navy no-underline hover:text-navy-dark">
+            <Link href="/admin/applications" className="text-xs font-medium text-navy dark:text-sky-300 no-underline hover:text-navy-dark dark:hover:text-sky-200">
               View all →
             </Link>
           </div>
         </div>
-        <div className="grid grid-cols-2 divide-x divide-y divide-slate-100 sm:grid-cols-4">
+        <div className="grid grid-cols-2 divide-x divide-y divide-slate-100 dark:divide-slate-700 sm:grid-cols-4">
           {[
             { label: "Needs review",        value: funnel.needsReview,           color: "text-amber-600",  href: "/admin/applications?tab=QUEUE" },
             { label: "Under review",         value: funnel.underReview,           color: "text-blue-600",   href: "/admin/applications?tab=ACTIVE" },
@@ -263,47 +279,47 @@ const AdminDashboard: NextPageWithLayout<Props> = ({
             { label: "Territory pending",    value: funnel.territoryPending,      color: "text-sky-600",    href: "/admin/applications?tab=ACCEPTED" },
             { label: "Payment pending",      value: funnel.paymentPending,        color: "text-sky-600",    href: "/admin/applications?tab=ACCEPTED" },
             { label: "Active",               value: funnel.active,                color: "text-green-700",  href: "/admin/applications?tab=ACCEPTED" },
-            { label: "Declined",             value: funnel.declined,              color: "text-slate-400",  href: "/admin/applications?tab=CLOSED" },
-            { label: "Expired",              value: funnel.expired,               color: "text-slate-400",  href: "/admin/applications?tab=CLOSED" },
+            { label: "Declined",             value: funnel.declined,              color: "text-slate-500 dark:text-slate-400",  href: "/admin/applications?tab=CLOSED" },
+            { label: "Expired",              value: funnel.expired,               color: "text-slate-500 dark:text-slate-400",  href: "/admin/applications?tab=CLOSED" },
           ].map((row) => (
             <Link
               key={row.label}
               href={row.href}
-              className="flex flex-col gap-0.5 px-5 py-4 no-underline hover:bg-slate-50 transition-colors"
+              className="flex flex-col gap-0.5 px-5 py-4 no-underline hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
             >
               <span className={`text-2xl font-bold ${row.color}`}>{row.value}</span>
-              <span className="text-xs text-slate-400">{row.label}</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400">{row.label}</span>
             </Link>
           ))}
         </div>
       </div>
 
       {/* Conversion rates */}
-      <div className="mb-8 rounded-xl border border-slate-200 bg-white">
-        <div className="border-b border-slate-100 px-5 py-4">
-          <h2 className="text-sm font-semibold text-slate-700">Conversion</h2>
+      <div className="mb-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
+        <div className="border-b border-slate-100 dark:border-slate-700 px-5 py-4">
+          <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-200">Conversion</h2>
         </div>
-        <div className="grid grid-cols-2 divide-x divide-y divide-slate-100 lg:grid-cols-4">
+        <div className="grid grid-cols-2 divide-x divide-y divide-slate-100 dark:divide-slate-700 lg:grid-cols-4">
           {conversionCards.map((card) => (
             <div key={card.label} className="flex flex-col gap-0.5 px-5 py-4">
-              <span className="text-2xl font-bold text-slate-800">{card.value}</span>
-              <span className="text-xs font-semibold text-slate-600">{card.label}</span>
-              <span className="text-xs text-slate-400">{card.sub}</span>
+              <span className="text-2xl font-bold text-slate-800 dark:text-slate-100">{card.value}</span>
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">{card.label}</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400">{card.sub}</span>
             </div>
           ))}
         </div>
       </div>
 
       {/* Activation summary */}
-      <div className="mb-8 rounded-xl border border-slate-200 bg-white">
-        <div className="border-b border-slate-100 px-5 py-4">
-          <h2 className="text-sm font-semibold text-slate-700">Activation</h2>
+      <div className="mb-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
+        <div className="border-b border-slate-100 dark:border-slate-700 px-5 py-4">
+          <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-200">Activation</h2>
         </div>
-        <div className="grid grid-cols-2 divide-x divide-y divide-slate-100 sm:grid-cols-3">
+        <div className="grid grid-cols-2 divide-x divide-y divide-slate-100 dark:divide-slate-700 sm:grid-cols-3">
           <div className="px-5 py-4">
-            <p className="text-2xl font-bold text-slate-800">{activation.activeProviders}</p>
-            <p className="text-xs font-semibold text-slate-600">Active SPs</p>
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="text-2xl font-bold text-slate-800 dark:text-slate-100">{activation.activeProviders}</p>
+            <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">Active SPs</p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               {activation.providersWithAffiliate} with affiliate
               {activation.activeProviders > 0 && (
                 <> ({Math.round((activation.providersWithAffiliate / activation.activeProviders) * 100)}%)</>
@@ -311,18 +327,18 @@ const AdminDashboard: NextPageWithLayout<Props> = ({
             </p>
           </div>
           <div className="px-5 py-4">
-            <p className="text-2xl font-bold text-slate-800">{activation.activeAmbassadors}</p>
-            <p className="text-xs font-semibold text-slate-600">Active BAs</p>
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="text-2xl font-bold text-slate-800 dark:text-slate-100">{activation.activeAmbassadors}</p>
+            <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">Active BAs</p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               {activation.ambassadorsWithTerritory} with territory
               {" · "}
               {activation.ambassadorsWithAffiliate} with affiliate
             </p>
           </div>
           <div className="px-5 py-4">
-            <p className="text-2xl font-bold text-slate-800">{activation.totalActiveAffiliates}</p>
-            <p className="text-xs font-semibold text-slate-600">Active affiliates</p>
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="text-2xl font-bold text-slate-800 dark:text-slate-100">{activation.totalActiveAffiliates}</p>
+            <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">Active affiliates</p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               {rate(activation.totalActiveAffiliates, activation.activeProviders + activation.activeAmbassadors)} affiliate activation
             </p>
           </div>
@@ -333,38 +349,38 @@ const AdminDashboard: NextPageWithLayout<Props> = ({
       <AffiliateCoverageMap affiliatesByState={affiliatesByState} />
 
       {/* Recent sign-ups */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-          <h2 className="text-sm font-semibold text-slate-700">Recent Sign-ups</h2>
-          <Link href="/admin/users" className="text-xs font-medium text-navy no-underline hover:text-navy-dark">
+      <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
+        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 px-5 py-4">
+          <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-200">Recent Sign-ups</h2>
+          <Link href="/admin/users" className="text-xs font-medium text-navy dark:text-sky-300 no-underline hover:text-navy-dark dark:hover:text-sky-200">
             View all →
           </Link>
         </div>
         {recentUsers.length === 0 ? (
-          <p className="p-6 text-sm text-slate-400">No users yet.</p>
+          <p className="p-6 text-sm text-slate-500 dark:text-slate-400">No users yet.</p>
         ) : (
           <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-100">
+          <table className="min-w-full divide-y divide-slate-100 dark:divide-slate-700">
             <thead>
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">User</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">Role</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">Joined</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">User</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Role</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Joined</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-50">
+            <tbody className="divide-y divide-slate-50 dark:divide-slate-700">
               {recentUsers.map((user) => (
-                <tr key={user.id} className="hover:bg-slate-50">
+                <tr key={user.id} className="hover:bg-slate-50 dark:hover:bg-slate-700">
                   <td className="px-4 py-3">
-                    <p className="text-sm font-medium text-slate-900">{user.name ?? "—"}</p>
-                    <p className="text-xs text-slate-400">{user.email}</p>
+                    <p className="text-sm font-medium text-slate-900 dark:text-slate-100">{user.name ?? "—"}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">{user.email}</p>
                   </td>
                   <td className="px-4 py-3">
-                    <span className="inline-flex rounded-full bg-navy/10 px-2 py-0.5 text-xs font-medium text-navy">
+                    <span className="inline-flex rounded-full bg-navy/10 px-2 py-0.5 text-xs font-medium text-navy dark:text-sky-300">
                       {user.role}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-500">
+                  <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
                     {new Date(user.createdAt).toLocaleDateString()}
                   </td>
                 </tr>
@@ -378,7 +394,7 @@ const AdminDashboard: NextPageWithLayout<Props> = ({
   );
 };
 
-AdminDashboard.getLayout = (page) => <AdminLayout>{page}</AdminLayout>;
+AdminDashboard.getLayout = (page) => <AdminLayout darkReady>{page}</AdminLayout>;
 
 export const getServerSideProps: GetServerSideProps = async (context) => {
   const session = await getServerSession(context.req, context.res, authOptions);
@@ -621,6 +637,7 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
           showBanner: showEmailBanner,
         },
         affiliatesByState,
+        loadedAt: new Date().toISOString(),
       },
     };
   } catch (e) {
@@ -639,6 +656,7 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
         activation: { activeProviders: 0, activeAmbassadors: 0, providersWithAffiliate: 0, ambassadorsWithAffiliate: 0, ambassadorsWithTerritory: 0, totalActiveAffiliates: 0 },
         emailHealth: { failureCount24h: 0, lastFailure: null, showBanner: false },
         affiliatesByState: {},
+        loadedAt: new Date().toISOString(),
       },
     };
   }
