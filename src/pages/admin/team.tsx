@@ -5,6 +5,10 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { StatStrip, InsightPanel } from "@/components/dashboard/parts";
+import { DAY_MS } from "@/lib/admin-stats";
+import { isTestEmail } from "@/lib/testContacts";
+import { teamInsights } from "@/lib/insights/admin-team";
 import type { NextPageWithLayout } from "@/types/next";
 
 interface PendingInvite {
@@ -16,8 +20,14 @@ interface PendingInvite {
   expiresAt: string;
 }
 
+interface TeamSummary {
+  admins: number;
+  adminsWithMfa: number;
+}
+
 interface Props {
   pendingInvites: PendingInvite[];
+  teamSummary: TeamSummary | null;
 }
 
 const ROLE_LABEL: Record<string, string> = {
@@ -32,8 +42,12 @@ const ROLE_BADGE: Record<string, string> = {
 
 const AdminTeamPage: NextPageWithLayout<Props> = ({
   pendingInvites: initialInvites,
+  teamSummary,
 }) => {
   const [invites, setInvites] = useState(initialInvites);
+  // Invite numbers follow the list on screen, so they stay right after a send or revoke.
+  const expiringInvites = invites.filter((i) => new Date(i.expiresAt).getTime() - Date.now() <= 3 * DAY_MS).length;
+  const adminsWithoutMfa = teamSummary ? teamSummary.admins - teamSummary.adminsWithMfa : 0;
   const [showForm, setShowForm] = useState(false);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<"ADMIN" | "SUPER_ADMIN">("ADMIN");
@@ -106,6 +120,30 @@ const AdminTeamPage: NextPageWithLayout<Props> = ({
         </div>
       )}
 
+      {teamSummary && (
+        <>
+          <InsightPanel insights={teamInsights({ expiringInvites, adminsWithoutMfa })} />
+          <StatStrip
+            tiles={[
+              { label: "Pending invites", value: invites.length, hint: "Sent, not yet accepted" },
+              {
+                label: "Expiring soon",
+                value: expiringInvites,
+                hint: "Within 3 days",
+                tone: expiringInvites > 0 ? "watch" : undefined,
+              },
+              { label: "Admins", value: teamSummary.admins, hint: "Admin and Super Admin, real accounts" },
+              {
+                label: "Admins with MFA",
+                value: `${teamSummary.adminsWithMfa} of ${teamSummary.admins}`,
+                hint: adminsWithoutMfa > 0 ? `${adminsWithoutMfa} without two-step sign-in` : "Everyone has it on",
+                tone: adminsWithoutMfa > 0 ? "action" : undefined,
+              },
+            ]}
+          />
+        </>
+      )}
+
       {/* Invite form */}
       {showForm && (
         <div className="mb-8 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
@@ -166,7 +204,7 @@ const AdminTeamPage: NextPageWithLayout<Props> = ({
 
       {/* Pending invites */}
       {invites.length > 0 && (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+        <div id="pending-invites" className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
           <div className="border-b border-slate-100 px-5 py-3.5 dark:border-slate-700">
             <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-200">Pending invitations</h2>
           </div>
@@ -239,8 +277,22 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
       orderBy: { createdAt: "desc" },
     });
 
+  // Admin and MFA counts as numbers only. A failure shows no cards.
+  let teamSummary: TeamSummary | null = null;
+  try {
+    const admins = await db.user.findMany({
+      where: { adminRole: { in: ["ADMIN", "SUPER_ADMIN"] } },
+      select: { email: true, mfaEnabled: true },
+    });
+    const real = admins.filter((a) => !isTestEmail(a.email));
+    teamSummary = { admins: real.length, adminsWithMfa: real.filter((a) => a.mfaEnabled).length };
+  } catch {
+    teamSummary = null;
+  }
+
   return {
     props: {
+      teamSummary,
       pendingInvites: JSON.parse(JSON.stringify(pendingInvites)),
     },
   };

@@ -262,3 +262,88 @@ export function FilterStatCard({
     </button>
   );
 }
+
+export interface StatTileData {
+  label: string;
+  // A number counts up; a string (money, a percent, "3d") shows as written.
+  value: number | string;
+  hint?: string;
+  // action = needs you now, watch = keep an eye on it. Leave off for a plain stat.
+  tone?: "action" | "watch";
+  href?: string;
+}
+
+function StatTile({ label, value, hint, tone, href }: StatTileData) {
+  const ring =
+    tone === "action"
+      ? "border-red-300 dark:border-red-800"
+      : tone === "watch"
+        ? "border-amber-300 dark:border-amber-700"
+        : "border-slate-200 dark:border-slate-700";
+  const body = (
+    <>
+      <span className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</span>
+        {tone && (
+          <span
+            className={`text-xs font-bold ${tone === "action" ? "text-red-700 dark:text-red-300" : "text-amber-800 dark:text-amber-300"}`}
+          >
+            <span aria-hidden="true">{tone === "action" ? "▲ " : "◆ "}</span>
+            {tone === "action" ? "Act now" : "Watch"}
+          </span>
+        )}
+      </span>
+      {typeof value === "number" ? (
+        <AnimatedNumber value={value} className="mt-2 block font-display text-3xl text-slate-900 dark:text-slate-100" />
+      ) : (
+        <span className="mt-2 block font-display text-3xl tabular-nums text-slate-900 dark:text-slate-100">{value}</span>
+      )}
+      {hint && <span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">{hint}</span>}
+    </>
+  );
+  const cls = `block rounded-xl border bg-white p-4 text-left no-underline dark:bg-slate-800 ${ring}`;
+  return href ? (
+    <Link href={href} className={`${cls} hover:bg-slate-50 dark:hover:bg-slate-700`}>
+      {body}
+    </Link>
+  ) : (
+    <div className={cls}>{body}</div>
+  );
+}
+
+// A row of standard stat cards for the top of a list page. Pass 2 to 6 tiles.
+export function StatStrip({ tiles, className = "" }: { tiles: StatTileData[]; className?: string }) {
+  if (tiles.length === 0) return null;
+  const cols =
+    tiles.length >= 5 ? "lg:grid-cols-5" : tiles.length === 4 ? "lg:grid-cols-4" : tiles.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-2";
+  return (
+    <div className={`mb-6 grid grid-cols-2 gap-3 ${cols} ${className}`}>
+      {tiles.map((t) => (
+        <StatTile key={t.label} {...t} />
+      ))}
+    </div>
+  );
+}
+
+export interface InsightData {
+  id: string;
+  tone: "action" | "watch";
+  text: string;
+  href: string;
+  linkLabel: string;
+}
+
+// "What to look at": one to three plain sentences, each with a number and a link.
+// Renders nothing when there is nothing to say.
+export function InsightPanel({ insights, title = "What to look at" }: { insights: InsightData[]; title?: string }) {
+  if (insights.length === 0) return null;
+  return (
+    <Panel title={title} className="!mb-6">
+      <ul className="divide-y divide-slate-100 dark:divide-slate-700">
+        {insights.slice(0, 3).map((i) => (
+          <InsightCard key={i.id} tone={i.tone} text={i.text} href={i.href} linkLabel={i.linkLabel} />
+        ))}
+      </ul>
+    </Panel>
+  );
+}

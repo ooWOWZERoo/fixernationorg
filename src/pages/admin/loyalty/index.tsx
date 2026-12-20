@@ -5,6 +5,10 @@ import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { TEST_CONTACT_EMAIL_OR } from "@/lib/testContacts";
+import type { Prisma } from "@prisma/client";
+import { InsightPanel, StatStrip } from "@/components/dashboard/parts";
+import { daysAgoDate } from "@/lib/admin-stats";
+import { loyaltyInsights, loyaltyTiles, type LoyaltySummary } from "@/lib/insights/loyalty-admin";
 import type { NextPageWithLayout } from "@/types/next";
 
 const ROLE_BADGE: Record<string, string> = {
@@ -33,9 +37,10 @@ interface Props {
   search: string;
   grandTotal: number;
   showTest: boolean;
+  summary: LoyaltySummary | null;
 }
 
-const AdminLoyaltyPage: NextPageWithLayout<Props> = ({ users: initialUsers, total, pages, page, search: initialSearch, grandTotal, showTest: initialShowTest }) => {
+const AdminLoyaltyPage: NextPageWithLayout<Props> = ({ users: initialUsers, total, pages, page, search: initialSearch, grandTotal, showTest: initialShowTest, summary }) => {
   const [users, setUsers] = useState(initialUsers);
   const [search, setSearch] = useState(initialSearch);
   const [showTest, setShowTest] = useState(initialShowTest);
@@ -117,6 +122,13 @@ const AdminLoyaltyPage: NextPageWithLayout<Props> = ({ users: initialUsers, tota
           <p className="mt-0.5 text-sm text-ink-soft dark:text-slate-300">{totalUsers.toLocaleString()} members &middot; {grandTotal.toLocaleString()} pts awarded total</p>
         </div>
       </div>
+
+      {summary && (
+        <>
+          <StatStrip tiles={loyaltyTiles(summary)} />
+          <InsightPanel insights={loyaltyInsights(summary)} />
+        </>
+      )}
 
       <form onSubmit={handleSearch} className="mb-6 flex flex-wrap gap-2">
         <input
@@ -322,8 +334,42 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
     };
   }
 
+  // Summary cards: a failure here hides the cards, never the page.
+  let summary: LoyaltySummary | null = null;
+  try {
+    const userBase: Prisma.UserWhereInput = showTest ? {} : { NOT: { OR: TEST_CONTACT_EMAIL_OR } };
+    const pointBase: Prisma.LoyaltyPointWhereInput = showTest ? {} : { user: { NOT: { OR: TEST_CONTACT_EMAIL_OR } } };
+    const [recent, totalMembers, membersWithPoints, topGroup] = await Promise.all([
+      db.loyaltyPoint.aggregate({ _sum: { points: true }, where: { ...pointBase, createdAt: { gte: daysAgoDate(30) } } }),
+      db.user.count({ where: userBase }),
+      db.user.count({ where: { ...userBase, loyaltyPoints: { some: {} } } }),
+      db.loyaltyPoint.groupBy({
+        by: ["userId"],
+        where: pointBase,
+        _sum: { points: true },
+        orderBy: { _sum: { points: "desc" } },
+        take: 1,
+      }),
+    ]);
+    const topRow = topGroup[0];
+    const topUser = topRow
+      ? await db.user.findUnique({ where: { id: topRow.userId }, select: { name: true, email: true } })
+      : null;
+    const grand = grandTotalResult._sum.points ?? 0;
+    summary = {
+      pointsLast30Days: recent._sum.points ?? 0,
+      topEarner: topRow && topUser ? { name: topUser.name ?? topUser.email, points: topRow._sum.points ?? 0 } : null,
+      membersWithPoints,
+      totalMembers,
+      averagePerMember: membersWithPoints > 0 ? Math.round(grand / membersWithPoints) : null,
+    };
+  } catch {
+    summary = null;
+  }
+
   return {
     props: {
+      summary,
       users: users.map((u) => ({
         id: u.id,
         name: u.name,

@@ -5,6 +5,8 @@ import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import type { NextPageWithLayout } from "@/types/next";
+import { HeroCard, InsightPanel, StatStrip } from "@/components/dashboard/parts";
+import { groupsHero, groupsInsights, groupsTiles, summarizeGroups } from "@/lib/insights/groups";
 
 type GroupRow = {
   id: string;
@@ -37,7 +39,10 @@ function autoJoinLabel(g: Pick<GroupRow, "autoMember" | "autoAmbassador" | "auto
   return tags.length ? tags.join(", ") : null;
 }
 
-const AdminGroupsPage: NextPageWithLayout<Props> = ({ groups }) => (
+const AdminGroupsPage: NextPageWithLayout<Props> = ({ groups }) => {
+  const summary = summarizeGroups(groups);
+  const hero = groupsHero(summary);
+  return (
   <div>
     <div className="mb-6 flex items-center justify-between">
       <div>
@@ -51,6 +56,21 @@ const AdminGroupsPage: NextPageWithLayout<Props> = ({ groups }) => (
         + New Group
       </Link>
     </div>
+
+    {groups.length > 0 && (
+      <>
+        <HeroCard
+          eyebrow="Join requests waiting"
+          value={summary.pendingRequests}
+          line={hero.line}
+          href={hero.href}
+          linkLabel={hero.linkLabel}
+          needsAction={hero.needsAction}
+        />
+        <InsightPanel insights={groupsInsights(summary)} />
+        <StatStrip tiles={groupsTiles(summary)} />
+      </>
+    )}
 
     {groups.length === 0 ? (
       <div className="rounded-xl border border-slate-200 bg-white p-12 text-center dark:border-slate-700 dark:bg-slate-800">
@@ -135,7 +155,8 @@ const AdminGroupsPage: NextPageWithLayout<Props> = ({ groups }) => (
       </div>
     )}
   </div>
-);
+  );
+};
 
 AdminGroupsPage.getLayout = (page) => <AdminLayout>{page}</AdminLayout>;
 

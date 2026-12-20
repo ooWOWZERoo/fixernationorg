@@ -4,6 +4,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { InsightPanel, StatStrip } from "@/components/dashboard/parts";
+import { contentInsights, contentTiles, summarizeContent, type ContentSummary } from "@/lib/insights/content-admin";
 import type { NextPageWithLayout } from "@/types/next";
 
 interface ResourceRow {
@@ -17,9 +19,10 @@ interface ResourceRow {
 
 interface Props {
   resources: ResourceRow[];
+  summary: ContentSummary | null;
 }
 
-const AdminResourcesPage: NextPageWithLayout<Props> = ({ resources }) => {
+const AdminResourcesPage: NextPageWithLayout<Props> = ({ resources, summary }) => {
   return (
     <div>
       <div className="mb-6 flex items-center justify-between">
@@ -34,6 +37,13 @@ const AdminResourcesPage: NextPageWithLayout<Props> = ({ resources }) => {
           + New Resource
         </Link>
       </div>
+
+      {summary && (
+        <>
+          <StatStrip tiles={contentTiles(summary, { basePath: "/admin/resources" })} />
+          <InsightPanel insights={contentInsights(summary, { basePath: "/admin/resources", noun: "resource" })} />
+        </>
+      )}
 
       {resources.length === 0 ? (
         <div className="rounded-xl border border-slate-200 bg-white p-12 text-center dark:border-slate-700 dark:bg-slate-800">
@@ -114,10 +124,17 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
 
   const resources = await db.resource.findMany({
     orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
-    select: { id: true, slug: true, title: true, type: true, publishedAt: true, createdAt: true },
+    select: { id: true, slug: true, title: true, type: true, publishedAt: true, createdAt: true, updatedAt: true },
   });
 
-  return { props: { resources: JSON.parse(JSON.stringify(resources)) } };
+  let summary: ContentSummary | null = null;
+  try {
+    summary = summarizeContent(resources);
+  } catch {
+    summary = null;
+  }
+
+  return { props: { resources: JSON.parse(JSON.stringify(resources)), summary } };
 };
 
 export default AdminResourcesPage;

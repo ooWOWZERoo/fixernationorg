@@ -147,6 +147,22 @@ export function AdminLayout({ children, darkReady = true }: AdminLayoutProps) {
   const logoUrl = useSiteLogoUrl();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
+  // How many things are waiting on an admin, shown as small badges beside the
+  // sidebar links. Loaded once per page change; a failure just shows no badges.
+  const [navCounts, setNavCounts] = useState<Record<string, number>>({});
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/admin/nav-counts")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!cancelled && d?.counts) setNavCounts(d.counts);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [router.pathname]);
+
   useEffect(() => {
     setSidebarOpen(false);
   }, [router.pathname]);
@@ -267,13 +283,19 @@ export function AdminLayout({ children, darkReady = true }: AdminLayoutProps) {
                       href={item.href}
                       aria-current={isActive(item.href) ? "page" : undefined}
                       className={[
-                        "flex items-center rounded-lg px-2.5 py-1.5 text-sm no-underline transition-colors",
+                        "flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-sm no-underline transition-colors",
                         isActive(item.href)
                           ? "font-extrabold text-white"
                           : "font-medium text-white/60 hover:bg-white/10 hover:text-white",
                       ].join(" ")}
                     >
-                      {item.label}
+                      <span>{item.label}</span>
+                      {navCounts[item.href] > 0 && (
+                        <span className="rounded-full bg-amber px-2 py-0.5 text-xs font-bold text-navy-dark">
+                          <span className="sr-only">{navCounts[item.href]} waiting</span>
+                          <span aria-hidden="true">{navCounts[item.href] > 99 ? "99+" : navCounts[item.href]}</span>
+                        </span>
+                      )}
                     </Link>
                   ))}
                 </div>

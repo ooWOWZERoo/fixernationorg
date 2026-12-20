@@ -5,6 +5,8 @@ import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import type { NextPageWithLayout } from "@/types/next";
+import { InsightPanel, StatStrip } from "@/components/dashboard/parts";
+import { questionInsights, questionTiles, summarizeQuestions } from "@/lib/insights/questions";
 
 type QuestionRow = {
   id: string;
@@ -20,6 +22,7 @@ type QuestionRow = {
 
 interface Props {
   questions: QuestionRow[];
+  loadedAt: string;
 }
 
 const STATUS_OPTIONS = ["NEW", "IN_REVIEW", "RESPONDED", "CLOSED"] as const;
@@ -38,7 +41,7 @@ const STATUS_LABEL: Record<string, string> = {
   CLOSED: "Closed",
 };
 
-const AdminQuestionsPage: NextPageWithLayout<Props> = ({ questions: initial }) => {
+const AdminQuestionsPage: NextPageWithLayout<Props> = ({ questions: initial, loadedAt }) => {
   const [questions, setQuestions] = useState(initial);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
@@ -94,6 +97,12 @@ const AdminQuestionsPage: NextPageWithLayout<Props> = ({ questions: initial }) =
     }
   }
 
+  // Counted from the list on screen, so the cards follow as questions are answered.
+  const summary = summarizeQuestions(
+    questions.map((q) => ({ status: q.status, createdAt: q.createdAt, respondedAt: q.respondedAt })),
+    new Date(loadedAt).getTime()
+  );
+
   return (
     <div>
       <div className="mb-6">
@@ -103,13 +112,20 @@ const AdminQuestionsPage: NextPageWithLayout<Props> = ({ questions: initial }) =
         </p>
       </div>
 
+      {questions.length > 0 && (
+        <>
+          <StatStrip tiles={questionTiles(summary)} />
+          <InsightPanel insights={questionInsights(summary)} />
+        </>
+      )}
+
       {questions.length === 0 ? (
         <div className="rounded-xl border border-slate-200 bg-white p-12 text-center dark:border-slate-700 dark:bg-slate-800">
           <p className="text-sm font-medium text-slate-500 dark:text-slate-400">No submissions yet.</p>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Member questions submitted via Ask The Fixer will appear here.</p>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+        <div id="question-list" className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
           <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
             <thead className="bg-slate-50 dark:bg-slate-900">
@@ -243,7 +259,7 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
     orderBy: { createdAt: "desc" },
   });
 
-  return { props: { questions: JSON.parse(JSON.stringify(questions)) } };
+  return { props: { questions: JSON.parse(JSON.stringify(questions)), loadedAt: new Date().toISOString() } };
 };
 
 export default AdminQuestionsPage;

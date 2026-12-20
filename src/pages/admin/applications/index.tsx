@@ -8,6 +8,14 @@ import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import type { NextPageWithLayout } from "@/types/next";
 import { buildApplicationWhere, PAGE_SIZE, TAB_STATUS_MAP, type ExtraFilters } from "@/lib/application-filter";
+import { InsightPanel, StatStrip } from "@/components/dashboard/parts";
+import {
+  applicationInsights,
+  applicationTiles,
+  EMPTY_APPLICATION_SUMMARY,
+  summarizeApplications,
+  type ApplicationSummary,
+} from "@/lib/insights/applications";
 
 interface AppRow {
   id: string;
@@ -56,6 +64,7 @@ interface Props {
   campaignSource: string;
   territory: string;
   affiliateStatus: string;
+  summary: ApplicationSummary;
 }
 
 // Client-side status sets used only for isReviewable check and post-action updates
@@ -155,6 +164,7 @@ const AdminApplicationsPage: NextPageWithLayout<Props> = ({
   campaignSource,
   territory,
   affiliateStatus,
+  summary,
 }) => {
   const router = useRouter();
 
@@ -298,6 +308,9 @@ const AdminApplicationsPage: NextPageWithLayout<Props> = ({
           Export CSV
         </a>
       </div>
+
+      <StatStrip tiles={applicationTiles(summary)} />
+      <InsightPanel insights={applicationInsights(summary)} />
 
       {/* Search + advanced filter toggle */}
       <div className="mb-2 flex gap-2">
@@ -764,7 +777,50 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
   const where = buildApplicationWhere(tab, type, q, extra);
   const queueWhere = buildApplicationWhere("QUEUE", "ALL", "");
 
-  const [total, queueCount, applications] = await Promise.all([
+  // Summary numbers for the cards above the list. Each query is wrapped so a
+  // failure here leaves the cards at zero instead of breaking the page.
+  const loadSummary = async (): Promise<ApplicationSummary> => {
+    try {
+      const now = Date.now();
+      const [queueRows, infoRows, avg] = await Promise.all([
+        db.userApplication.findMany({
+          where: queueWhere,
+          select: { type: true, submittedAt: true, createdAt: true },
+        }),
+        db.userApplication.findMany({
+          where: { status: "ADDITIONAL_INFO_REQUIRED" },
+          select: {
+            reviewedAt: true,
+            submittedAt: true,
+            createdAt: true,
+            events: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } },
+          },
+        }),
+        db.$queryRaw<[{ avg_days: number | null }]>`
+          SELECT ROUND(
+            AVG(EXTRACT(EPOCH FROM ("reviewedAt" - "submittedAt")) / 86400)::numeric,
+            1
+          )::float AS avg_days
+          FROM "UserApplication"
+          WHERE "submittedAt" IS NOT NULL
+            AND "reviewedAt" IS NOT NULL
+            AND "reviewedAt" >= "submittedAt"
+        `,
+      ]);
+      return summarizeApplications(
+        queueRows.map((r) => ({ type: r.type, waitingSince: (r.submittedAt ?? r.createdAt).toISOString() })),
+        infoRows.map((r) => ({
+          lastActivity: (r.events[0]?.createdAt ?? r.reviewedAt ?? r.submittedAt ?? r.createdAt).toISOString(),
+        })),
+        avg[0]?.avg_days ?? null,
+        now
+      );
+    } catch {
+      return EMPTY_APPLICATION_SUMMARY;
+    }
+  };
+
+  const [total, queueCount, applications, summary] = await Promise.all([
     db.userApplication.count({ where }),
     db.userApplication.count({ where: queueWhere }),
     db.userApplication.findMany({
@@ -792,10 +848,12 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
         },
       },
     }),
+    loadSummary(),
   ]);
 
   return {
     props: {
+      summary,
       applications: JSON.parse(JSON.stringify(applications)),
       total,
       page,

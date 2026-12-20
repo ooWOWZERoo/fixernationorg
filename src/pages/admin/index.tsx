@@ -6,7 +6,10 @@ import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { dashboardInsights } from "@/lib/admin-insights";
-import { FreshnessBar, HeroCard, InsightCard, Panel, StatCard } from "@/components/dashboard/parts";
+import { FreshnessBar, HeroCard, InsightCard, Panel, StatStrip, StatusChip, type StatTileData } from "@/components/dashboard/parts";
+import { EMPTY_NEEDS, FAILED_ENROLLMENT_DAYS, needsYouRows, type NeedsCounts } from "@/lib/insights/dashboard-needs";
+import { daysAgoDate, moneyCents, plural, startOfMonth } from "@/lib/admin-stats";
+import { withTerritoryRequests } from "@/lib/territory-requests";
 import AffiliateCoverageMap, { type StateAffiliate } from "@/components/admin/AffiliateCoverageMap";
 import { normalizeStateAbbr } from "@/lib/us-states";
 import type { NextPageWithLayout } from "@/types/next";
@@ -23,6 +26,12 @@ interface Stats {
   activeMembers: number;
   activeProducts: number;
   newThisWeek: number;
+  newLastWeek: number;
+}
+
+interface BookSales {
+  monthCents: number;
+  orders: number;
 }
 
 interface RecentUser {
@@ -74,6 +83,8 @@ interface EmailHealth {
 
 interface Props {
   stats: Stats;
+  needs: NeedsCounts;
+  bookSales: BookSales;
   recentUsers: RecentUser[];
   funnel: AppFunnel;
   conversion: ConversionMetrics;
@@ -100,8 +111,17 @@ function rate(num: number, denom: number): string {
   return `${pct(num, denom)} (${num} / ${denom})`;
 }
 
+// "Last week: 4 (up 2)" -- the change in words, not just colour or an arrow.
+function weekTrend(thisWeek: number, lastWeek: number): string {
+  const diff = thisWeek - lastWeek;
+  const change = diff === 0 ? "same" : diff > 0 ? `up ${diff}` : `down ${Math.abs(diff)}`;
+  return `Last week: ${lastWeek} (${change})`;
+}
+
 const AdminDashboard: NextPageWithLayout<Props> = ({
   stats,
+  needs,
+  bookSales,
   recentUsers,
   funnel,
   conversion,
@@ -150,7 +170,36 @@ const AdminDashboard: NextPageWithLayout<Props> = ({
     },
   ];
 
-  const insights = dashboardInsights({ funnel, conversion, activation });
+  const emailFailing = emailHealth.showBanner && !emailBannerDismissed;
+  const insights = dashboardInsights({
+    funnel,
+    conversion,
+    activation,
+    emailFailures24h: emailFailing ? emailHealth.failureCount24h : 0,
+    pastDueMemberships: needs.pastDueMemberships,
+    pendingTerritoryRequests: needs.pendingTerritoryRequests,
+    unreadContactMessages: needs.unreadContactMessages,
+  });
+
+  const needRows = needsYouRows(needs);
+
+  const statTiles: StatTileData[] = [
+    { label: "Total users", value: stats.totalUsers, href: "/admin/users" },
+    { label: "Active members", value: stats.activeMembers, href: "/admin/memberships" },
+    { label: "Active products", value: stats.activeProducts, href: "/admin/products" },
+    {
+      label: "New this week",
+      value: stats.newThisWeek,
+      hint: weekTrend(stats.newThisWeek, stats.newLastWeek),
+      href: "/admin/users",
+    },
+    {
+      label: "Book sales this month",
+      value: moneyCents(bookSales.monthCents),
+      hint: `${plural(bookSales.orders, "paid order")}`,
+      href: "/admin/book-orders",
+    },
+  ];
 
   return (
     <div>
@@ -163,7 +212,7 @@ const AdminDashboard: NextPageWithLayout<Props> = ({
       </div>
 
       {emailHealth.showBanner && !emailBannerDismissed && (
-        <div className="mb-8 rounded-xl border border-red-200 bg-red-50 p-5 dark:border-red-900 dark:bg-red-950">
+        <div id="email-health" className="mb-8 scroll-mt-20 rounded-xl border border-red-200 bg-red-50 p-5 dark:border-red-900 dark:bg-red-950">
           <div className="flex items-start gap-3">
             <span aria-hidden="true" className="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-red-500 motion-safe:animate-pulse" />
             <div className="flex-1">
@@ -207,6 +256,33 @@ const AdminDashboard: NextPageWithLayout<Props> = ({
         needsAction={funnel.needsReview > 0}
       />
 
+      <Panel title="Needs you">
+        {needRows.length === 0 ? (
+          <p className="flex items-center gap-3 px-5 py-4 text-sm text-slate-800 dark:text-slate-100">
+            <StatusChip tone="ok">All clear</StatusChip>
+            Nothing is waiting on you right now.
+          </p>
+        ) : (
+          <ul className="divide-y divide-slate-100 dark:divide-slate-700">
+            {needRows.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
+                <span className="min-w-10 shrink-0 font-display text-2xl tabular-nums text-slate-900 dark:text-slate-100">
+                  {r.count.toLocaleString("en-US")}
+                </span>
+                <p className="min-w-0 flex-1 text-sm text-slate-800 dark:text-slate-100">{r.text}</p>
+                <StatusChip tone={r.tone}>{r.tone === "action" ? "Act now" : "Waiting"}</StatusChip>
+                <Link
+                  href={r.href}
+                  className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy-dark dark:text-sky-300 dark:hover:text-sky-200"
+                >
+                  {r.linkLabel}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+
       {insights.length > 0 && (
         <Panel title="What to look at">
           <ul className="divide-y divide-slate-100 dark:divide-slate-700">
@@ -217,12 +293,7 @@ const AdminDashboard: NextPageWithLayout<Props> = ({
         </Panel>
       )}
 
-      <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Total users" value={stats.totalUsers} />
-        <StatCard label="Active members" value={stats.activeMembers} />
-        <StatCard label="Active products" value={stats.activeProducts} />
-        <StatCard label="New this week" value={stats.newThisWeek} />
-      </div>
+      <StatStrip tiles={statTiles} className="!mb-8" />
 
       <Panel title="Quick actions">
         <div className="flex flex-wrap gap-3 px-5 py-4">
@@ -404,6 +475,9 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
 
   const weekAgo = new Date();
   weekAgo.setDate(weekAgo.getDate() - 7);
+  const twoWeeksAgo = new Date(weekAgo);
+  twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 7);
+  const monthStart = startOfMonth();
 
   const ACCEPTED_STATUSES = [
     "ACCEPTED_ONBOARDING_REQUIRED",
@@ -435,6 +509,15 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
       emailBannerDismissedSetting,
       lastSuccessSetting,
       coverageRows,
+      newLastWeek,
+      pastDueMemberships,
+      pendingTerritoryRequests,
+      unreadContactMessages,
+      newQuestions,
+      pendingGroupRequests,
+      failedEnrollments,
+      draftReleaseNotes,
+      bookSalesAgg,
     ] = await Promise.all([
       db.user.count(),
       // Active Members now reflects real UserMembership status (paid or gift),
@@ -518,6 +601,32 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
             },
           },
         },
+      }),
+      // Week before the one counted in newThisWeek (same definition, same
+      // unfiltered user table), so the two numbers compare like for like.
+      db.user.count({ where: { createdAt: { gte: twoWeeksAgo, lt: weekAgo } } }),
+      // "Needs you" inbox counts. Each is the same status the matching admin
+      // page treats as waiting on a person.
+      (db as never as ActiveMembersDb).userMembership.count({ where: { status: "PAST_DUE" } }),
+      withTerritoryRequests(db).territoryRequest.count({ where: { status: "PENDING" } }),
+      db.contactMessage.count({ where: { status: "NEW" } }),
+      db.fixerQuestion.count({ where: { status: "NEW" } }),
+      db.groupRequest.count({ where: { status: "PENDING" } }),
+      db.automationEnrollment.count({
+        where: { status: "FAILED", enrolledAt: { gte: daysAgoDate(FAILED_ENROLLMENT_DAYS) } },
+      }),
+      db.releaseNote.count({ where: { publishedAt: null } }),
+      // Real Stripe purchases only: admin-granted test orders collect no payment.
+      db.bookOrder.aggregate({
+        // `source` is cast through never: a stale local Prisma client may not
+        // know the field yet, while the generated client on deploy does.
+        where: {
+          source: "STRIPE",
+          status: { in: ["PAID", "SHIPPED", "DELIVERED"] },
+          createdAt: { gte: monthStart },
+        } as never,
+        _sum: { amountPaid: true },
+        _count: { _all: true },
       }),
     ]);
 
@@ -613,7 +722,17 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
 
     return {
       props: {
-        stats: { totalUsers, activeMembers, activeProducts, newThisWeek },
+        stats: { totalUsers, activeMembers, activeProducts, newThisWeek, newLastWeek },
+        needs: {
+          pastDueMemberships,
+          pendingTerritoryRequests,
+          unreadContactMessages,
+          newQuestions,
+          pendingGroupRequests,
+          failedEnrollments,
+          draftReleaseNotes,
+        },
+        bookSales: { monthCents: bookSalesAgg._sum.amountPaid ?? 0, orders: bookSalesAgg._count._all },
         recentUsers: JSON.parse(JSON.stringify(recentUsers)),
         funnel,
         conversion: {
@@ -649,7 +768,9 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
     };
     return {
       props: {
-        stats: { totalUsers: 0, activeMembers: 0, activeProducts: 0, newThisWeek: 0 },
+        stats: { totalUsers: 0, activeMembers: 0, activeProducts: 0, newThisWeek: 0, newLastWeek: 0 },
+        needs: EMPTY_NEEDS,
+        bookSales: { monthCents: 0, orders: 0 },
         recentUsers: [],
         funnel: emptyFunnel,
         conversion: { totalSubmitted: 0, totalAccepted: 0, totalPaid: 0, totalActive: 0, avgDaysToReview: null },

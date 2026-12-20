@@ -14,6 +14,14 @@ import {
   type TerritoryRequestType,
 } from "@/lib/territory-requests";
 import type { NextPageWithLayout } from "@/types/next";
+import { InsightPanel, StatStrip } from "@/components/dashboard/parts";
+import { daysSince, startOfMonth } from "@/lib/admin-stats";
+import {
+  EMPTY_TERRITORY_SUMMARY,
+  territoryInsights,
+  territoryTiles,
+  type TerritorySummary,
+} from "@/lib/insights/territory-requests";
 
 type CurrentAssignment = {
   id: string;
@@ -47,6 +55,7 @@ type RequestCard = {
 interface Props {
   requests: RequestCard[];
   pendingCount: number;
+  summary: TerritorySummary;
 }
 
 const STATUS_BADGE: Record<string, string> = {
@@ -69,7 +78,7 @@ function formatDate(iso: string | null): string {
   return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
-const TerritoryRequestsPage: NextPageWithLayout<Props> = ({ requests, pendingCount }) => {
+const TerritoryRequestsPage: NextPageWithLayout<Props> = ({ requests, pendingCount, summary }) => {
   const router = useRouter();
   const queryStatus = router.query.status as string | undefined;
   const activeFilter = STATUS_FILTERS.includes(queryStatus as (typeof STATUS_FILTERS)[number])
@@ -120,6 +129,9 @@ const TerritoryRequestsPage: NextPageWithLayout<Props> = ({ requests, pendingCou
             : `${pendingCount} request${pendingCount === 1 ? "" : "s"} waiting on a decision.`}
         </p>
       </div>
+
+      <StatStrip tiles={territoryTiles(summary)} />
+      <InsightPanel insights={territoryInsights(summary)} />
 
       <div className="mb-5 flex flex-wrap items-center gap-2">
         {STATUS_FILTERS.map((s) => (
@@ -318,7 +330,27 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
     : "PENDING";
   const db_ = withTerritoryRequests(db);
 
-  const [rows, pendingCount] = await Promise.all([
+  const loadSummary = async (): Promise<TerritorySummary> => {
+    try {
+      const monthStart = startOfMonth();
+      const [pending, oldest, approved, rejected] = await Promise.all([
+        db_.territoryRequest.count({ where: { status: "PENDING" } }),
+        db_.territoryRequest.findMany({ where: { status: "PENDING" }, orderBy: { createdAt: "asc" }, take: 1 }),
+        db_.territoryRequest.count({ where: { status: "APPROVED", reviewedAt: { gte: monthStart } } }),
+        db_.territoryRequest.count({ where: { status: "REJECTED", reviewedAt: { gte: monthStart } } }),
+      ]);
+      return {
+        pending,
+        oldestPendingDays: oldest[0] ? daysSince(oldest[0].createdAt) : null,
+        approvedThisMonth: approved,
+        rejectedThisMonth: rejected,
+      };
+    } catch {
+      return EMPTY_TERRITORY_SUMMARY;
+    }
+  };
+
+  const [rows, pendingCount, summary] = await Promise.all([
     db_.territoryRequest.findMany({
       where: statusFilter === "ALL" ? {} : { status: statusFilter },
       include: { user: { select: { id: true, name: true, email: true, role: true } } },
@@ -326,6 +358,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
       take: 200,
     }) as Promise<RequestWithUser[]>,
     db_.territoryRequest.count({ where: { status: "PENDING" } }),
+    loadSummary(),
   ]);
 
   const userIds = Array.from(new Set(rows.map((r) => r.userId)));
@@ -377,7 +410,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
     };
   });
 
-  return { props: { requests, pendingCount } };
+  return { props: { requests, pendingCount, summary } };
 };
 
 export default TerritoryRequestsPage;

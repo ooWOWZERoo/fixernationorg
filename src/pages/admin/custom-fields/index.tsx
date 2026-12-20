@@ -5,6 +5,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { StatStrip, InsightPanel } from "@/components/dashboard/parts";
+import { fieldInsights, summarizeFields } from "@/lib/insights/custom-fields";
 import type { NextPageWithLayout } from "@/types/next";
 
 const FIELD_TYPES = ["TEXT", "NUMBER", "DATE", "DROPDOWN", "CHECKBOX", "URL", "TEXTAREA"] as const;
@@ -49,6 +51,9 @@ const CustomFieldsPage: NextPageWithLayout<Props> = ({ fields: initial }) => {
   const [savingEdit, setSavingEdit] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  // Follows the live list, so a field created or switched off here is counted at once.
+  const summary = summarizeFields(fields);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -160,6 +165,28 @@ const CustomFieldsPage: NextPageWithLayout<Props> = ({ fields: initial }) => {
           {creating ? "Cancel" : "+ New field"}
         </button>
       </div>
+
+      {fields.length > 0 && (
+        <>
+          <InsightPanel insights={fieldInsights(summary)} />
+          <StatStrip
+            tiles={[
+              { label: "Active fields", value: summary.active, hint: `${fields.length} in total` },
+              {
+                label: "Unused",
+                value: summary.unused,
+                hint: "Active, no values yet",
+                tone: summary.unused > 0 ? "watch" : undefined,
+              },
+              {
+                label: "Most used",
+                value: summary.mostUsed ? summary.mostUsed.valueCount : "None yet",
+                hint: summary.mostUsed ? `${summary.mostUsed.label}, contacts` : "No field has values",
+              },
+            ]}
+          />
+        </>
+      )}
 
       {/* Create form */}
       {creating && (

@@ -5,6 +5,8 @@ import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import type { NextPageWithLayout } from "@/types/next";
+import { StatStrip } from "@/components/dashboard/parts";
+import { blockedEmailTiles } from "@/lib/insights/suppression";
 
 type BlockedRow = {
   id: string;
@@ -16,9 +18,10 @@ type BlockedRow = {
 
 interface Props {
   initial: BlockedRow[];
+  loadedAt: string;
 }
 
-const BlockedEmailsPage: NextPageWithLayout<Props> = ({ initial }) => {
+const BlockedEmailsPage: NextPageWithLayout<Props> = ({ initial, loadedAt }) => {
   const [rows, setRows] = useState(initial);
   const [addEmail, setAddEmail] = useState("");
   const [addReason, setAddReason] = useState("");
@@ -67,6 +70,8 @@ const BlockedEmailsPage: NextPageWithLayout<Props> = ({ initial }) => {
           {rows.length} blocked &mdash; applications from these addresses are rejected at submission.
         </p>
       </div>
+
+      <StatStrip tiles={blockedEmailTiles(rows, new Date(loadedAt).getTime())} />
 
       {/* Add form */}
       <div className="mb-6 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
@@ -168,6 +173,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
 
   return {
     props: {
+      loadedAt: new Date().toISOString(),
       initial: rows.map((r) => ({
         id: r.id,
         email: r.email,

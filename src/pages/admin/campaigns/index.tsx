@@ -7,6 +7,8 @@ import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatUtcTimeOfDayLocal } from "@/lib/timeOfDay";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { Sparkline } from "@/components/admin/Sparkline";
+import { summarizeOpenRates } from "@/lib/insights/campaigns";
 import type { NextPageWithLayout } from "@/types/next";
 
 interface CampaignRow {
@@ -154,6 +156,9 @@ const AdminCampaignsPage: NextPageWithLayout<Props> = ({ campaigns, stats }) => 
   const [templates, setTemplates] = useState<CampaignRow[]>(() => campaigns.filter((c) => c.isRecurring && !c.parentCampaignId));
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
+  const openRates = summarizeOpenRates(campaigns);
+  const pct = (n: number) => `${Math.round(n * 100)}%`;
+
   const grouped: Record<HealthGroup, CampaignRow[]> = {
     recurring_template: [], attention: [], sending: [], scheduled: [], sent: [], draft: [], paused_cancelled: [],
   };
@@ -205,6 +210,45 @@ const AdminCampaignsPage: NextPageWithLayout<Props> = ({ campaigns, stats }) => 
               {grouped.attention.length}
             </p>
           </div>
+        </div>
+      )}
+
+      {openRates && (
+        <div className="mb-6 flex flex-wrap items-center gap-x-8 gap-y-4 rounded-2xl border border-navy/8 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
+          <div className="flex items-center gap-4">
+            <Sparkline
+              values={openRates.values}
+              label={`Open rate for the last ${openRates.values.length} sent campaigns, oldest to newest: ${openRates.values.map(pct).join(", ")}`}
+            />
+            <div>
+              <p className="text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">
+                Open rate, last {openRates.values.length} sent
+              </p>
+              <p className="mt-1 text-sm text-ink dark:text-slate-100">
+                Latest {pct(openRates.latest)} vs earlier {pct(openRates.earlier)}
+              </p>
+            </div>
+          </div>
+          <dl className="grid gap-x-8 gap-y-1 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Best open rate</dt>
+              <dd className="text-ink dark:text-slate-100">
+                <Link href={`/admin/campaigns/${openRates.best.id}`} className="font-semibold text-navy hover:underline dark:text-sky-300">
+                  {openRates.best.name}
+                </Link>{" "}
+                ({pct(openRates.best.rate)})
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-bold uppercase tracking-widest text-ink-soft dark:text-slate-300">Lowest open rate</dt>
+              <dd className="text-ink dark:text-slate-100">
+                <Link href={`/admin/campaigns/${openRates.worst.id}`} className="font-semibold text-navy hover:underline dark:text-sky-300">
+                  {openRates.worst.name}
+                </Link>{" "}
+                ({pct(openRates.worst.rate)})
+              </dd>
+            </div>
+          </dl>
         </div>
       )}
 

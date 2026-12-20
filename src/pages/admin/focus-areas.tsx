@@ -5,6 +5,8 @@ import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { AdminLayout } from "@/components/layout/AdminLayout"
+import { StatStrip } from "@/components/dashboard/parts"
+import { focusAreaTiles } from "@/lib/insights/focus-areas-admin"
 import type { NextPageWithLayout } from "@/types/next"
 
 type FocusAreaDb = {
@@ -24,9 +26,11 @@ type FocusAreaRow = {
 
 interface Props {
   initialAreas: FocusAreaRow[]
+  // Members per focus area (by area id) and distinct members who picked any; null if the lookup failed.
+  memberStats: { counts: Record<string, number>; membersWithFocus: number } | null
 }
 
-const AdminFocusAreasPage: NextPageWithLayout<Props> = ({ initialAreas }) => {
+const AdminFocusAreasPage: NextPageWithLayout<Props> = ({ initialAreas, memberStats }) => {
   const [areas, setAreas] = useState<FocusAreaRow[]>(initialAreas)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editName, setEditName] = useState("")
@@ -128,6 +132,25 @@ const AdminFocusAreasPage: NextPageWithLayout<Props> = ({ initialAreas }) => {
           <code className="rounded bg-navy/8 px-1 text-xs">/account/focus</code>.
         </p>
       </div>
+
+      {memberStats && (() => {
+        let top: { name: string; members: number } | null = null
+        for (const a of areas) {
+          const members = memberStats.counts[a.id] ?? 0
+          if (members > 0 && (!top || members > top.members)) top = { name: a.name, members }
+        }
+        return (
+          <StatStrip
+            tiles={focusAreaTiles({
+              areaCount: areas.length,
+              activeAreas: areas.filter((a) => a.active).length,
+              membersWithFocus: memberStats.membersWithFocus,
+              top,
+              activeUnpicked: areas.filter((a) => a.active && (memberStats.counts[a.id] ?? 0) === 0).length,
+            })}
+          />
+        )
+      })()}
 
       {error && (
         <div className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-600 dark:bg-red-950 dark:text-red-300">
@@ -285,9 +308,24 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
   const db_ = db as never as FocusAreaDb
   const areas = await db_.focusArea.findMany({ orderBy: { order: "asc" } as object })
 
+  // Member counts for the summary cards: a failure hides the cards, never the page.
+  let memberStats: Props["memberStats"] = null
+  try {
+    const [groups, membersWithFocus] = await Promise.all([
+      db.memberFocusArea.groupBy({ by: ["focusAreaId"], _count: { _all: true } }),
+      db.user.count({ where: { memberFocusAreas: { some: {} } } }),
+    ])
+    const counts: Record<string, number> = {}
+    for (const g of groups) counts[g.focusAreaId] = g._count._all
+    memberStats = { counts, membersWithFocus }
+  } catch {
+    memberStats = null
+  }
+
   return {
     props: {
       initialAreas: JSON.parse(JSON.stringify(areas)),
+      memberStats,
     },
   }
 }

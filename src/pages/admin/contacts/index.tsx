@@ -8,6 +8,9 @@ import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { TEST_CONTACT_EMAIL_OR } from "@/lib/testContacts";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { StatStrip, InsightPanel } from "@/components/dashboard/parts";
+import { contactInsights, sourceHint, type SourceCount } from "@/lib/insights/contacts";
+import { daysAgoDate } from "@/lib/admin-stats";
 import type { NextPageWithLayout } from "@/types/next";
 
 const PAGE_SIZE = 50;
@@ -37,7 +40,17 @@ interface ContactRow {
   attributionSource: string | null;
 }
 
+interface Summary {
+  total: number;
+  newLast7: number;
+  optedOut: number;
+  topSources: SourceCount[];
+  // Added in the last 7 days and on no list.
+  newNoList: number;
+}
+
 interface Props {
+  summary: Summary | null;
   contacts: ContactRow[];
   total: number;
   page: number;
@@ -47,7 +60,7 @@ interface Props {
   showTest: boolean;
 }
 
-const AdminContactsPage: NextPageWithLayout<Props> = ({ contacts, total, page, pageSize, q: initialQ, attrFilter: initialAttr, showTest: initialShowTest }) => {
+const AdminContactsPage: NextPageWithLayout<Props> = ({ summary, contacts, total, page, pageSize, q: initialQ, attrFilter: initialAttr, showTest: initialShowTest }) => {
   const router = useRouter();
   const [q, setQ] = useState(initialQ);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -115,6 +128,31 @@ const AdminContactsPage: NextPageWithLayout<Props> = ({ contacts, total, page, p
           </Link>
         </div>
       </div>
+
+      {summary && summary.total > 0 && (
+        <>
+          <InsightPanel insights={contactInsights({ newNoList: summary.newNoList })} />
+          <StatStrip
+            tiles={[
+              {
+                label: "All contacts",
+                value: summary.total,
+                hint: initialShowTest ? "Including test/QA" : "Test/QA hidden",
+              },
+              { label: "Added, last 7 days", value: summary.newLast7 },
+              {
+                label: "Opted out of campaigns",
+                value: summary.optedOut,
+                hint: "Never sent campaigns",
+                tone: summary.optedOut > 0 ? "watch" : undefined,
+              },
+              ...(summary.topSources.length > 0
+                ? [{ label: "Top sources", value: summary.topSources[0].source, hint: sourceHint(summary.topSources) }]
+                : []),
+            ]}
+          />
+        </>
+      )}
 
       <div className="mb-4 flex flex-wrap gap-3">
         <input
@@ -265,6 +303,30 @@ export const getServerSideProps: GetServerSideProps = async (ctx) => {
     ...(showTest ? {} : { NOT: { OR: TEST_CONTACT_EMAIL_OR } }),
   };
 
+  // Summary cards cover the whole base (not the search or filter), and follow the
+  // show-test toggle. A failure here shows no cards rather than breaking the page.
+  const baseWhere = showTest ? {} : { NOT: { OR: TEST_CONTACT_EMAIL_OR } };
+  const weekAgo = daysAgoDate(7);
+  const summaryPromise = (async (): Promise<Summary | null> => {
+    try {
+      const [allTotal, newLast7, optedOut, sourceGroups, newNoList] = await Promise.all([
+        db.contact.count({ where: baseWhere }),
+        db.contact.count({ where: { ...baseWhere, createdAt: { gte: weekAgo } } }),
+        db.contact.count({ where: { ...baseWhere, consents: { some: { topic: "CAMPAIGNS", optedIn: false } } } }),
+        db.contact.groupBy({ by: ["source"], where: baseWhere, _count: { _all: true } }),
+        db.contact.count({ where: { ...baseWhere, createdAt: { gte: weekAgo }, listMemberships: { none: {} } } }),
+      ]);
+      const topSources = sourceGroups
+        .filter((g) => g.source)
+        .map((g) => ({ source: g.source as string, count: g._count._all }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 3);
+      return { total: allTotal, newLast7, optedOut, topSources, newNoList };
+    } catch {
+      return null;
+    }
+  })();
+
   const [total, contacts] = await Promise.all([
     db.contact.count({ where }),
     db.contact.findMany({
@@ -287,8 +349,11 @@ export const getServerSideProps: GetServerSideProps = async (ctx) => {
     }),
   ]);
 
+  const summary = await summaryPromise;
+
   return {
     props: {
+      summary,
       contacts: contacts.map((c) => ({
         id: c.id,
         email: c.email,

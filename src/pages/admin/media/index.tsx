@@ -5,6 +5,9 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { StatStrip } from "@/components/dashboard/parts";
+import { typeBreakdown, type TypeCount } from "@/lib/insights/media";
+import { startOfMonth } from "@/lib/admin-stats";
 import type { NextPageWithLayout } from "@/types/next";
 
 interface AssetRow {
@@ -21,7 +24,15 @@ interface AssetRow {
   createdAt: string;
 }
 
-interface Props { assets: AssetRow[] }
+interface Summary {
+  total: number;
+  types: TypeCount[];
+  uploadedThisMonth: number;
+  // Bytes across assets that have a recorded size.
+  totalBytes: number;
+}
+
+interface Props { assets: AssetRow[]; summary: Summary | null }
 
 function fmtBytes(b: number | null): string {
   if (!b) return "—";
@@ -30,7 +41,7 @@ function fmtBytes(b: number | null): string {
   return `${(b / 1024 / 1024).toFixed(1)} MB`;
 }
 
-const MediaLibraryPage: NextPageWithLayout<Props> = ({ assets: initial }) => {
+const MediaLibraryPage: NextPageWithLayout<Props> = ({ assets: initial, summary }) => {
   const [assets, setAssets] = useState<AssetRow[]>(initial);
   const [q, setQ] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -112,6 +123,16 @@ const MediaLibraryPage: NextPageWithLayout<Props> = ({ assets: initial }) => {
 
       {uploadError && (
         <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">{uploadError}</div>
+      )}
+
+      {summary && summary.total > 0 && (
+        <StatStrip
+          tiles={[
+            { label: "Assets", value: summary.total, hint: typeBreakdown(summary.types) },
+            { label: "Uploaded this month", value: summary.uploadedThisMonth },
+            { label: "Total size", value: fmtBytes(summary.totalBytes), hint: "Assets with a recorded size" },
+          ]}
+        />
       )}
 
       <div className="mb-5">
@@ -262,8 +283,36 @@ export const getServerSideProps: GetServerSideProps = async (ctx) => {
     take: 200,
   });
 
+  // Summary cards cover every asset (the list above is capped at 200). A failure
+  // here shows no cards rather than breaking the page.
+  let summary: Summary | null = null;
+  try {
+    const media = (db as unknown as {
+      mediaAsset: {
+        count: (a?: unknown) => Promise<number>;
+        groupBy: (a: unknown) => Promise<{ mimeType: string; _count: { _all: number } }[]>;
+        aggregate: (a: unknown) => Promise<{ _sum: { bytes: number | null } }>;
+      };
+    }).mediaAsset;
+    const [total, groups, uploadedThisMonth, sizeAgg] = await Promise.all([
+      media.count(),
+      media.groupBy({ by: ["mimeType"], _count: { _all: true } }),
+      media.count({ where: { createdAt: { gte: startOfMonth() } } }),
+      media.aggregate({ _sum: { bytes: true } }),
+    ]);
+    summary = {
+      total,
+      types: groups.map(g => ({ mimeType: g.mimeType, count: g._count._all })),
+      uploadedThisMonth,
+      totalBytes: sizeAgg._sum.bytes ?? 0,
+    };
+  } catch {
+    summary = null;
+  }
+
   return {
     props: {
+      summary,
       assets: assets.map(a => ({
         id: a.id,
         name: a.name,

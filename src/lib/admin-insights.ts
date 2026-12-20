@@ -7,6 +7,12 @@ export interface InsightInput {
   funnel: { needsReview: number; paymentPending: number; territoryPending: number };
   conversion: { avgDaysToReview: number | null };
   activation: { activeProviders: number; providersWithAffiliate: number };
+  // Optional so older callers keep working. A missing value means "not known",
+  // which shows nothing, the same as zero.
+  emailFailures24h?: number;
+  pastDueMemberships?: number;
+  pendingTerritoryRequests?: number;
+  unreadContactMessages?: number;
 }
 
 export interface Insight {
@@ -19,9 +25,59 @@ export interface Insight {
 
 export const MAX_INSIGHTS = 3;
 
+function count(n: number, one: string, many: string): string {
+  return `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
+}
+
 export function dashboardInsights(input: InsightInput): Insight[] {
   const out: Insight[] = [];
   const { funnel, conversion, activation } = input;
+
+  // Most important first: a broken email pipeline, then money at risk, then
+  // requests people are waiting on. The original rules follow, unchanged.
+  const emailFailures = input.emailFailures24h ?? 0;
+  if (emailFailures > 0) {
+    out.push({
+      id: "email-failing",
+      tone: "action",
+      text: `Outgoing email is failing: ${count(emailFailures, "send has", "sends have")} failed in the last 24 hours.`,
+      href: "/admin#email-health",
+      linkLabel: "See the details",
+    });
+  }
+
+  const pastDue = input.pastDueMemberships ?? 0;
+  if (pastDue > 0) {
+    out.push({
+      id: "memberships-past-due",
+      tone: "action",
+      text: `${count(pastDue, "membership is", "memberships are")} past due.`,
+      href: "/admin/memberships?status=PAST_DUE",
+      linkLabel: "Show past due",
+    });
+  }
+
+  const territoryRequests = input.pendingTerritoryRequests ?? 0;
+  if (territoryRequests > 0) {
+    out.push({
+      id: "territory-requests-pending",
+      tone: "watch",
+      text: `${count(territoryRequests, "territory request is", "territory requests are")} waiting for a decision.`,
+      href: "/admin/territory-requests",
+      linkLabel: "Review requests",
+    });
+  }
+
+  const unread = input.unreadContactMessages ?? 0;
+  if (unread > 0) {
+    out.push({
+      id: "contact-messages-unread",
+      tone: "watch",
+      text: `${count(unread, "contact message has", "contact messages have")} not been opened yet.`,
+      href: "/admin/contact",
+      linkLabel: "Open messages",
+    });
+  }
 
   if (funnel.needsReview > 0) {
     const n = funnel.needsReview;

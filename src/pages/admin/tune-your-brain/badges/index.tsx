@@ -1,11 +1,14 @@
 import Head from "next/head";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/router";
 import { GetServerSideProps } from "next";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { StatStrip, InsightPanel } from "@/components/dashboard/parts";
+import { tbBadgeInsights } from "@/lib/insights/tune-your-brain-badges";
 import { BadgeFrame } from "@/components/tuneBrain/BadgeFrame";
 import { TB_GAME_REGISTRY } from "@/lib/tuneBrain/registry";
 import type { NextPageWithLayout } from "@/types/next";
@@ -23,13 +26,28 @@ interface BadgeRow {
   earnedCount: number;
 }
 
-interface Props { badges: BadgeRow[] }
+interface BadgeSummary {
+  total: number;
+  neverEarned: number;
+  activeNeverEarned: number;
+  inactive: number;
+  mostEarned: { name: string; count: number } | null;
+}
 
-const AdminTuneBrainBadgesPage: NextPageWithLayout<Props> = ({ badges }) => {
+interface Props { badges: BadgeRow[]; summary: BadgeSummary | null }
+
+const AdminTuneBrainBadgesPage: NextPageWithLayout<Props> = ({ badges, summary }) => {
+  const router = useRouter();
   const [gameFilter, setGameFilter] = useState("ALL");
+  // The "Show them" insight link opens the list on never-earned badges only.
+  const [neverEarnedOnly, setNeverEarnedOnly] = useState(router.query.earned === "none");
+  useEffect(() => {
+    if (router.query.earned === "none") setNeverEarnedOnly(true);
+  }, [router.query.earned]);
 
   const games = Array.from(new Set(badges.map((b) => b.gameKey).filter((g): g is string => !!g)));
   const visible = badges.filter((b) => {
+    if (neverEarnedOnly && b.earnedCount > 0) return false;
     if (gameFilter === "ALL") return true;
     if (gameFilter === "CROSS_GAME") return b.gameKey === null;
     return b.gameKey === gameFilter;
@@ -62,7 +80,39 @@ const AdminTuneBrainBadgesPage: NextPageWithLayout<Props> = ({ badges }) => {
         </div>
       </div>
 
+      {summary && summary.total > 0 && (
+        <>
+          <InsightPanel insights={tbBadgeInsights({ activeNeverEarned: summary.activeNeverEarned })} />
+          <StatStrip
+            tiles={[
+              { label: "Total badges", value: summary.total },
+              {
+                label: "Never earned",
+                value: summary.neverEarned,
+                hint: summary.neverEarned > 0 ? "No member has this yet" : "Every badge has been earned",
+                tone: summary.activeNeverEarned > 0 ? "watch" : undefined,
+              },
+              {
+                label: "Most earned",
+                value: summary.mostEarned?.count ?? 0,
+                hint: summary.mostEarned ? summary.mostEarned.name : "Nothing earned yet",
+              },
+              { label: "Inactive", value: summary.inactive, hint: "Switched off, not awarded" },
+            ]}
+          />
+        </>
+      )}
+
       <div className="mb-6 flex flex-wrap items-center gap-1.5">
+        {neverEarnedOnly && (
+          <button
+            type="button"
+            onClick={() => setNeverEarnedOnly(false)}
+            className="rounded-lg border border-amber-300 px-3 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-50 dark:border-amber-700 dark:text-amber-300 dark:hover:bg-slate-700"
+          >
+            Never earned only ✕ Clear
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setGameFilter("ALL")}
@@ -160,8 +210,26 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
     include: { _count: { select: { userBadges: true } } },
   });
 
+  let summary: BadgeSummary | null = null;
+  try {
+    const top = badges.reduce<(typeof badges)[number] | null>(
+      (best, b) => (!best || b._count.userBadges > best._count.userBadges ? b : best),
+      null,
+    );
+    summary = {
+      total: badges.length,
+      neverEarned: badges.filter((b) => b._count.userBadges === 0).length,
+      activeNeverEarned: badges.filter((b) => b.isActive && b._count.userBadges === 0).length,
+      inactive: badges.filter((b) => !b.isActive).length,
+      mostEarned: top && top._count.userBadges > 0 ? { name: top.name, count: top._count.userBadges } : null,
+    };
+  } catch {
+    summary = null;
+  }
+
   return {
     props: {
+      summary,
       badges: badges.map((b) => ({
         id: b.id,
         key: b.key,

@@ -6,6 +6,15 @@ import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import type { NextPageWithLayout } from "@/types/next";
+import { InsightPanel, StatStrip } from "@/components/dashboard/parts";
+import {
+  bookOrderInsights,
+  bookOrderMonthStats,
+  bookOrderTiles,
+  shippingBacklog,
+  type BookOrderMonthStats,
+} from "@/lib/insights/book-orders";
+import { startOfMonth } from "@/lib/admin-stats";
 
 interface OrderRow {
   id: string;
@@ -21,6 +30,8 @@ interface OrderRow {
 
 interface Props {
   orders: OrderRow[];
+  monthStats: BookOrderMonthStats;
+  loadedAt: string;
 }
 
 // BookOrder is a new model the local Prisma client doesn't know about yet
@@ -52,7 +63,7 @@ const STATUS_COLOR: Record<string, string> = {
   CANCELED: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
 };
 
-const AdminBookOrdersPage: NextPageWithLayout<Props> = ({ orders: initialOrders }) => {
+const AdminBookOrdersPage: NextPageWithLayout<Props> = ({ orders: initialOrders, monthStats, loadedAt }) => {
   const [orders, setOrders] = useState(initialOrders);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
@@ -75,6 +86,9 @@ const AdminBookOrdersPage: NextPageWithLayout<Props> = ({ orders: initialOrders 
     }
   }
 
+  // "Awaiting shipment" is counted from the list on screen, so it drops as orders are marked shipped.
+  const backlog = shippingBacklog(orders, new Date(loadedAt).getTime());
+
   return (
     <div>
       <div className="mb-6 flex items-start justify-between gap-4">
@@ -90,7 +104,10 @@ const AdminBookOrdersPage: NextPageWithLayout<Props> = ({ orders: initialOrders 
         </Link>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-navy/8 bg-white dark:border-slate-700 dark:bg-slate-800">
+      <StatStrip tiles={bookOrderTiles(monthStats, backlog)} />
+      <InsightPanel insights={bookOrderInsights(backlog)} />
+
+      <div id="book-orders-table" className="overflow-hidden rounded-2xl border border-navy/8 bg-white dark:border-slate-700 dark:bg-slate-800">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
@@ -177,8 +194,18 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
     },
   });
 
+  const rows = orders.map((o) => ({
+    status: o.status,
+    source: o.source,
+    amountPaid: o.amountPaid,
+    createdAt: o.createdAt.toISOString(),
+  }));
+  const monthStats = bookOrderMonthStats(rows, startOfMonth());
+
   return {
     props: {
+      monthStats,
+      loadedAt: new Date().toISOString(),
       orders: orders.map((o) => ({
         id: o.id,
         bookName: o.product.name,

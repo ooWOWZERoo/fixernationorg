@@ -3,9 +3,12 @@ import dynamic from "next/dynamic";
 import { GetServerSideProps } from "next";
 import { getServerSession } from "next-auth";
 import Link from "next/link";
+import { useRouter } from "next/router";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { StatStrip, InsightPanel } from "@/components/dashboard/parts";
+import { automationInsights } from "@/lib/insights/automation-detail";
 import type { NextPageWithLayout } from "@/types/next";
 
 // Import canvas client-only (React Flow doesn't support SSR)
@@ -91,6 +94,7 @@ interface Props {
 }
 
 const AutomationDetailPage: NextPageWithLayout<Props> = ({ journey: initial, templates, statusCounts: initialStatusCounts }) => {
+  const router = useRouter();
   const [journey, setJourney] = useState(initial);
   const [steps, setSteps] = useState<Step[]>(initial.steps);
   const [editingMeta, setEditingMeta] = useState(false);
@@ -98,12 +102,16 @@ const AutomationDetailPage: NextPageWithLayout<Props> = ({ journey: initial, tem
   const [metaDesc, setMetaDesc] = useState(initial.description ?? "");
   const [savingMeta, setSavingMeta] = useState(false);
   const [togglingActive, setTogglingActive] = useState(false);
-  const [activeTab, setActiveTab] = useState<"steps" | "enrollments">("steps");
+  const [activeTab, setActiveTab] = useState<"steps" | "enrollments">(
+    router.query.tab === "enrollments" ? "enrollments" : "steps"
+  );
   const [enrollments, setEnrollments] = useState<EnrollmentRow[]>([]);
   const [loadingEnrollments, setLoadingEnrollments] = useState(false);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [statusCounts, setStatusCounts] = useState<StatusCounts>(initialStatusCounts);
-  const [statusFilter, setStatusFilter] = useState<keyof StatusCounts | "ALL">("ALL");
+  const [statusFilter, setStatusFilter] = useState<keyof StatusCounts | "ALL">(
+    router.query.status === "FAILED" ? "FAILED" : "ALL"
+  );
   const [editingTriggerConfig, setEditingTriggerConfig] = useState(false);
   const [triggerConfigValue, setTriggerConfigValue] = useState<string>(
     initial.triggerConfig?.role ?? initial.triggerConfig?.tag ??
@@ -152,6 +160,12 @@ const AutomationDetailPage: NextPageWithLayout<Props> = ({ journey: initial, tem
     }
     setLoadingEnrollments(false);
   };
+
+  // The "Show failed enrollments" insight link lands on this same page with a new query, so follow it.
+  useEffect(() => {
+    if (router.query.tab === "enrollments") setActiveTab("enrollments");
+    if (router.query.status === "FAILED") setStatusFilter("FAILED");
+  }, [router.query.tab, router.query.status]);
 
   // Refetches whenever the tab is opened or the status filter changes —
   // filtering by status (e.g. Failed) queries that status directly rather
@@ -319,6 +333,22 @@ const AutomationDetailPage: NextPageWithLayout<Props> = ({ journey: initial, tem
           </button>
         </div>
       </div>
+
+      {/* Summary strip */}
+      <InsightPanel insights={automationInsights(journey.id, statusCounts.FAILED)} />
+      <StatStrip
+        tiles={[
+          { label: "Active", value: statusCounts.ACTIVE, hint: "Still moving through the steps" },
+          { label: "Completed", value: statusCounts.COMPLETED, hint: "Finished every step" },
+          {
+            label: "Failed",
+            value: statusCounts.FAILED,
+            hint: statusCounts.FAILED > 0 ? "Stopped with an error" : "None",
+            tone: statusCounts.FAILED > 0 ? "action" : undefined,
+          },
+          { label: "Total enrolled", value: journey._count.enrollments, hint: "All time" },
+        ]}
+      />
 
       {/* Tabs */}
       <div className="mb-5 flex gap-1 border-b border-slate-200 dark:border-slate-700">

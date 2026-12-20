@@ -6,6 +6,13 @@ import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { AdminLayout } from "@/components/layout/AdminLayout"
+import { InsightPanel, StatStrip } from "@/components/dashboard/parts"
+import {
+  enrollmentInsights,
+  enrollmentTiles,
+  summarizeEnrollment,
+  type EnrollmentStatusCounts,
+} from "@/lib/insights/enrollment-admin"
 
 type PathwayRow = {
   id: string
@@ -18,7 +25,7 @@ type PathwayRow = {
   _count: { stages: number; enrollments: number }
 }
 
-type Props = { pathways: PathwayRow[] }
+type Props = { pathways: PathwayRow[]; statusCounts: EnrollmentStatusCounts | null }
 
 type PathwaysDb = {
   growthPathway: {
@@ -26,7 +33,7 @@ type PathwaysDb = {
   }
 }
 
-const AdminPathwaysPage: NextPageWithLayout<Props> = ({ pathways: initial }) => {
+const AdminPathwaysPage: NextPageWithLayout<Props> = ({ pathways: initial, statusCounts }) => {
   const [pathways, setPathways] = useState(initial)
   const [deactivating, setDeactivating] = useState<string | null>(null)
 
@@ -53,6 +60,20 @@ const AdminPathwaysPage: NextPageWithLayout<Props> = ({ pathways: initial }) => 
           New pathway
         </Link>
       </div>
+
+      {statusCounts && (() => {
+        const nouns = { one: "pathway", many: "pathways" }
+        const summary = summarizeEnrollment(
+          pathways.map((x) => ({ id: x.id, title: x.title, active: x.active, enrollments: x._count.enrollments })),
+          statusCounts,
+        )
+        return (
+          <>
+            <StatStrip tiles={enrollmentTiles(summary, nouns)} />
+            <InsightPanel insights={enrollmentInsights(summary, nouns, "/admin/pathways")} />
+          </>
+        )
+      })()}
 
       <div className="overflow-x-auto rounded-xl bg-white shadow dark:bg-slate-800">
         <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
@@ -138,7 +159,17 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
     include: { _count: { select: { stages: true, enrollments: true } } },
   })
 
-  return { props: { pathways: JSON.parse(JSON.stringify(pathways)) } }
+  // Enrolment counts by status for the summary cards: a failure hides the cards, never the page.
+  let statusCounts: EnrollmentStatusCounts | null = null
+  try {
+    const groups = await db.pathwayEnrollment.groupBy({ by: ["status"], _count: { _all: true } })
+    statusCounts = {}
+    for (const g of groups) statusCounts[g.status] = g._count._all
+  } catch {
+    statusCounts = null
+  }
+
+  return { props: { pathways: JSON.parse(JSON.stringify(pathways)), statusCounts } }
 }
 
 export default AdminPathwaysPage

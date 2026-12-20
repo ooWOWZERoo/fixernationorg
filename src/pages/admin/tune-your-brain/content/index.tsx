@@ -1,11 +1,14 @@
 import Head from "next/head";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/router";
 import { GetServerSideProps } from "next";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { StatStrip, InsightPanel } from "@/components/dashboard/parts";
+import { tbContentInsights } from "@/lib/insights/tune-your-brain-content";
 import { TB_GAME_REGISTRY, CORE_GAME_KEYS } from "@/lib/tuneBrain/registry";
 import type { NextPageWithLayout } from "@/types/next";
 
@@ -22,7 +25,17 @@ interface ContentRow {
   updatedAt: string;
 }
 
-interface Props { items: ContentRow[] }
+interface ContentSummary {
+  total: number;
+  active: number;
+  drafts: number;
+  validationFailed: number;
+  validationPending: number;
+  // Item counts per game, most items first (label already resolved).
+  byGame: { gameKey: string; count: number }[];
+}
+
+interface Props { items: ContentRow[]; summary: ContentSummary | null }
 
 const STATUS_STYLES: Record<string, string> = {
   DRAFT: "bg-navy/8 text-navy dark:text-sky-300",
@@ -33,8 +46,14 @@ const STATUS_STYLES: Record<string, string> = {
 
 const STATUSES = ["ALL", "DRAFT", "ACTIVE", "INACTIVE", "REJECTED"];
 
-const AdminTuneBrainContentPage: NextPageWithLayout<Props> = ({ items: initial }) => {
+const AdminTuneBrainContentPage: NextPageWithLayout<Props> = ({ items: initial, summary }) => {
+  const router = useRouter();
   const [items] = useState(initial);
+  // The "Show failed items" insight link opens the list on failed validation only.
+  const [failedOnly, setFailedOnly] = useState(router.query.validation === "FAILED");
+  useEffect(() => {
+    if (router.query.validation === "FAILED") setFailedOnly(true);
+  }, [router.query.validation]);
   const [gameFilter, setGameFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [q, setQ] = useState("");
@@ -42,6 +61,7 @@ const AdminTuneBrainContentPage: NextPageWithLayout<Props> = ({ items: initial }
   const visible = items.filter((i) => {
     if (gameFilter !== "ALL" && i.gameKey !== gameFilter) return false;
     if (statusFilter !== "ALL" && i.status !== statusFilter) return false;
+    if (failedOnly && i.validationStatus !== "FAILED") return false;
     if (q && !i.prompt.toLowerCase().includes(q.toLowerCase())) return false;
     return true;
   });
@@ -76,6 +96,36 @@ const AdminTuneBrainContentPage: NextPageWithLayout<Props> = ({ items: initial }
         </div>
       </div>
 
+      {summary && summary.total > 0 && (
+        <>
+          <InsightPanel insights={tbContentInsights({ validationFailed: summary.validationFailed })} />
+          <StatStrip
+            tiles={[
+              {
+                label: "Active items",
+                value: summary.active,
+                hint: summary.byGame[0]
+                  ? `Most items: ${TB_GAME_REGISTRY[summary.byGame[0].gameKey]?.label ?? summary.byGame[0].gameKey} (${summary.byGame[0].count})`
+                  : undefined,
+              },
+              { label: "Drafts", value: summary.drafts, hint: "Not live yet" },
+              {
+                label: "Failed validation",
+                value: summary.validationFailed,
+                hint: summary.validationFailed > 0 ? "Fix the wording and save again" : "Nothing to fix",
+                tone: summary.validationFailed > 0 ? "action" : undefined,
+              },
+              {
+                label: "Validation pending",
+                value: summary.validationPending,
+                hint: "Not checked yet",
+                tone: summary.validationPending > 0 ? "watch" : undefined,
+              },
+            ]}
+          />
+        </>
+      )}
+
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <label htmlFor="tb-content-game-filter" className="sr-only">
           Filter by game
@@ -105,6 +155,15 @@ const AdminTuneBrainContentPage: NextPageWithLayout<Props> = ({ items: initial }
             </button>
           ))}
         </div>
+        {failedOnly && (
+          <button
+            type="button"
+            onClick={() => setFailedOnly(false)}
+            className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-slate-700"
+          >
+            Failed validation only ✕ Clear
+          </button>
+        )}
         <label htmlFor="tb-content-search" className="sr-only">
           Search prompts
         </label>
@@ -191,8 +250,27 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
     include: { _count: { select: { options: true, sessions: true } } },
   });
 
+  let summary: ContentSummary | null = null;
+  try {
+    const byGameMap = new Map<string, number>();
+    for (const i of items) byGameMap.set(i.gameKey, (byGameMap.get(i.gameKey) ?? 0) + 1);
+    summary = {
+      total: items.length,
+      active: items.filter((i) => i.status === "ACTIVE").length,
+      drafts: items.filter((i) => i.status === "DRAFT").length,
+      validationFailed: items.filter((i) => i.validationStatus === "FAILED").length,
+      validationPending: items.filter((i) => i.validationStatus === "PENDING").length,
+      byGame: [...byGameMap.entries()]
+        .map(([gameKey, count]) => ({ gameKey, count }))
+        .sort((a, b) => b.count - a.count),
+    };
+  } catch {
+    summary = null;
+  }
+
   return {
     props: {
+      summary,
       items: items.map((i) => ({
         id: i.id,
         gameKey: i.gameKey,

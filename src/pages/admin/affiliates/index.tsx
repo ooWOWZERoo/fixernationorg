@@ -6,6 +6,9 @@ import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { isTestEmail } from "@/lib/testContacts";
+import { StatStrip, InsightPanel } from "@/components/dashboard/parts";
+import { affiliateInsights, summarizeAffiliates } from "@/lib/insights/affiliates";
+import { money } from "@/lib/admin-stats";
 import type { NextPageWithLayout } from "@/types/next";
 
 type AffiliateRow = {
@@ -54,6 +57,20 @@ const AffiliatePage: NextPageWithLayout<Props> = ({ affiliates: allAffiliates })
   const [showTest, setShowTest] = useState(false);
   const affiliates = showTest ? allAffiliates : allAffiliates.filter((a) => !isTestEmail(a.user.email));
   const byStatus = (s: string) => affiliates.filter((a) => a.status === s).length;
+  // Summary follows the Show test/QA toggle, so the cards always match the table.
+  const summary = summarizeAffiliates(
+    affiliates.map((a) => ({
+      affiliateType: a.affiliateType,
+      status: a.status,
+      taxOnboardingDone: a.taxOnboardingDone,
+      payoutOnboardingDone: a.payoutOnboardingDone,
+      totalOwed: a.totalOwed,
+      totalPaid: a.totalPaid,
+      name: a.user.name ?? a.user.email,
+      territory: a.user.ambassadorProfile?.territory ?? null,
+      referrals: a.affiliateType === "AMBASSADOR" ? (a.user.ambassadorProfile?._count.referrals ?? null) : null,
+    })),
+  );
 
   return (
     <div>
@@ -74,6 +91,40 @@ const AffiliatePage: NextPageWithLayout<Props> = ({ affiliates: allAffiliates })
           Show test/QA
         </label>
       </div>
+
+      {affiliates.length > 0 && (
+        <>
+          <InsightPanel insights={affiliateInsights(summary)} />
+          <StatStrip
+            tiles={[
+              {
+                label: "Owed",
+                value: money(summary.owed),
+                hint: "Approved, not yet paid",
+                tone: summary.owed > 0 ? "action" : undefined,
+              },
+              { label: "Paid out", value: money(summary.paid), hint: "All time" },
+              {
+                label: "Setup incomplete",
+                value: summary.setupIncomplete,
+                hint: "Active or pending",
+                tone: summary.setupIncomplete > 0 ? "watch" : undefined,
+              },
+              {
+                label: "No territory",
+                value: summary.activeNoTerritory,
+                hint: "Active ambassadors",
+                tone: summary.activeNoTerritory > 0 ? "watch" : undefined,
+              },
+              {
+                label: "Top referrer",
+                value: summary.topReferrer ? summary.topReferrer.referrals : "None yet",
+                hint: summary.topReferrer ? `${summary.topReferrer.name}, referrals` : "No referrals recorded",
+              },
+            ]}
+          />
+        </>
+      )}
 
       {affiliates.length === 0 ? (
         <div className="rounded-xl border border-slate-200 bg-white py-16 text-center dark:border-slate-700 dark:bg-slate-800">

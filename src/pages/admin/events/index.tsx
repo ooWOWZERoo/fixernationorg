@@ -4,6 +4,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { InsightPanel, StatStrip } from "@/components/dashboard/parts";
+import { eventsInsights, eventsTiles, summarizeEvents, type EventsSummary } from "@/lib/insights/events-admin";
 import type { NextPageWithLayout } from "@/types/next";
 
 interface EventRow {
@@ -21,9 +23,10 @@ interface EventRow {
 
 interface Props {
   events: EventRow[];
+  summary: EventsSummary | null;
 }
 
-const AdminEventsPage: NextPageWithLayout<Props> = ({ events }) => {
+const AdminEventsPage: NextPageWithLayout<Props> = ({ events, summary }) => {
   return (
     <div>
       <div className="mb-6 flex items-center justify-between">
@@ -35,6 +38,13 @@ const AdminEventsPage: NextPageWithLayout<Props> = ({ events }) => {
           + New event
         </Link>
       </div>
+
+      {summary && (
+        <>
+          <StatStrip tiles={eventsTiles(summary)} />
+          <InsightPanel insights={eventsInsights(summary)} />
+        </>
+      )}
 
       {events.length === 0 ? (
         <div className="rounded-2xl border border-navy/8 bg-white p-12 text-center dark:border-slate-700 dark:bg-slate-800">
@@ -110,8 +120,25 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
     include: { _count: { select: { rsvps: { where: { status: "REGISTERED" } } } } },
   });
 
+  let summary: EventsSummary | null = null;
+  try {
+    summary = summarizeEvents(
+      events.map((ev) => ({
+        id: ev.id,
+        title: ev.title,
+        startsAt: ev.startsAt,
+        publishedAt: ev.publishedAt,
+        capacity: ev.capacity,
+        rsvpCount: ev._count.rsvps,
+      })),
+    );
+  } catch {
+    summary = null;
+  }
+
   return {
     props: {
+      summary,
       events: events.map((ev) => ({
         id: ev.id, title: ev.title, slug: ev.slug,
         startsAt: ev.startsAt.toISOString(),

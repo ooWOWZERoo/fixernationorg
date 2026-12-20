@@ -7,6 +7,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { StatStrip } from "@/components/dashboard/parts";
+import { contactEngagementTiles } from "@/lib/insights/contact-detail";
 import type { NextPageWithLayout } from "@/types/next";
 
 const TOPICS = ["MORNING_BOOST", "CAMPAIGNS", "NEWSLETTERS", "PRODUCT_UPDATES"] as const;
@@ -152,7 +154,10 @@ const ACTIVITY_ICONS: Record<string, string> = {
 
 type Tab = "activity" | "notes" | "lists" | "consent" | "campaigns" | "addresses" | "custom-fields" | "identities";
 
+interface EmailEngagement { received: number; opened: number; clicked: number }
+
 interface Props {
+  engagement: EmailEngagement | null;
   contact: {
     id: string; email: string; email2: string | null;
     firstName: string | null; lastName: string | null;
@@ -173,7 +178,7 @@ interface Props {
 
 const AdminContactDetailPage: NextPageWithLayout<Props> = ({
   contact: initial, allLists, customFieldDefs, customFieldValues: initialCfv, activeSuppression: initialSuppression,
-  identities: initialIdentities, membership,
+  identities: initialIdentities, membership, engagement,
 }) => {
   const router = useRouter();
   const [contact, setContact] = useState(initial);
@@ -679,6 +684,23 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
           </div>
         )}
       </div>
+
+      {/* Engagement summary */}
+      {engagement && (
+        <StatStrip
+          tiles={contactEngagementTiles({
+            lists: contact.lists.length,
+            tags: contact.tags.length,
+            lastActivityAt: contact.lastActivityAt,
+            received: engagement.received,
+            opened: engagement.opened,
+            clicked: engagement.clicked,
+            suppressionType: suppression?.type ?? null,
+            consentsOptedIn: contact.consents.filter((c) => c.optedIn).length,
+            consentsTotal: contact.consents.length,
+          })}
+        />
+      )}
 
       {/* Membership */}
       {contact.userId && (
@@ -1401,8 +1423,22 @@ export const getServerSideProps: GetServerSideProps = async (ctx) => {
 
   if (!contact) return { notFound: true };
 
+  // Email counts across every campaign, not just the 20 sends shown. A failure shows no cards.
+  let engagement: EmailEngagement | null = null;
+  try {
+    const [received, opened, clicked] = await Promise.all([
+      db.campaignSend.count({ where: { contactId: id, sentAt: { not: null } } }),
+      db.campaignSend.count({ where: { contactId: id, openedAt: { not: null } } }),
+      db.campaignSend.count({ where: { contactId: id, clickedAt: { not: null } } }),
+    ]);
+    engagement = { received, opened, clicked };
+  } catch {
+    engagement = null;
+  }
+
   return {
     props: {
+      engagement,
       contact: {
         id: contact.id,
         email: contact.email,

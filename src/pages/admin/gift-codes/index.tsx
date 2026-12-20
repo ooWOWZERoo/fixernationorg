@@ -4,6 +4,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { StatStrip, InsightPanel } from "@/components/dashboard/parts";
+import { summarizeGiftCodes, giftCodeInsights } from "@/lib/insights/gift-codes";
 import type { NextPageWithLayout } from "@/types/next";
 
 interface GiftCodeRow {
@@ -20,6 +22,7 @@ interface GiftCodeRow {
 
 interface Props {
   codes: GiftCodeRow[];
+  loadedAt: string;
 }
 
 const ROLE_OPTIONS = [
@@ -28,7 +31,7 @@ const ROLE_OPTIONS = [
   { value: "AMBASSADOR", label: "Ambassador" },
 ];
 
-const AdminGiftCodesPage: NextPageWithLayout<Props> = ({ codes: initialCodes }) => {
+const AdminGiftCodesPage: NextPageWithLayout<Props> = ({ codes: initialCodes, loadedAt }) => {
   const [codes, setCodes] = useState(initialCodes);
   const [generating, setGenerating] = useState(false);
   const [genError, setGenError] = useState<string | null>(null);
@@ -77,6 +80,7 @@ const AdminGiftCodesPage: NextPageWithLayout<Props> = ({ codes: initialCodes }) 
 
   const available = codes.filter((c) => !c.redeemedAt);
   const redeemed = codes.filter((c) => c.redeemedAt);
+  const summary = summarizeGiftCodes(codes, new Date(loadedAt).getTime());
 
   return (
     <div>
@@ -84,6 +88,25 @@ const AdminGiftCodesPage: NextPageWithLayout<Props> = ({ codes: initialCodes }) 
         <h1 className="text-2xl font-extrabold text-navy dark:text-sky-300">Gift codes</h1>
         <p className="mt-1 text-sm text-ink-soft dark:text-slate-300">{available.length} available, {redeemed.length} redeemed</p>
       </div>
+
+      {summary.total > 0 && (
+        <>
+          <InsightPanel insights={giftCodeInsights(summary)} />
+          <StatStrip
+            tiles={[
+              { label: "Unredeemed", value: summary.unredeemed, hint: "Still waiting to be used" },
+              { label: "Redeemed", value: summary.redeemed },
+              { label: "Redemption rate", value: summary.rate, hint: `${summary.redeemed} of ${summary.total} codes` },
+              {
+                label: "Expiring in 14 days",
+                value: summary.expiringSoon,
+                hint: "Unredeemed codes only",
+                tone: summary.expiringSoon > 0 ? "watch" : undefined,
+              },
+            ]}
+          />
+        </>
+      )}
 
       {/* Generate form */}
       <div className="mb-8 rounded-2xl border border-navy/8 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
@@ -127,7 +150,7 @@ const AdminGiftCodesPage: NextPageWithLayout<Props> = ({ codes: initialCodes }) 
 
       {/* Available codes */}
       {available.length > 0 && (
-        <div className="mb-8">
+        <div id="available-codes" className="mb-8">
           <h2 className="mb-3 text-sm font-extrabold uppercase tracking-widest text-ink-soft dark:text-slate-300">Available ({available.length})</h2>
           <div className="overflow-hidden rounded-2xl border border-navy/8 bg-white dark:border-slate-700 dark:bg-slate-800">
             <div className="overflow-x-auto">
@@ -233,6 +256,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
 
   return {
     props: {
+      loadedAt: new Date().toISOString(),
       codes: codes.map((c) => ({
         id: c.id, code: c.code, grantedRole: c.grantedRole, description: c.description,
         expiresAt: c.expiresAt?.toISOString() ?? null,

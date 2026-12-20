@@ -4,6 +4,9 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { StatStrip, InsightPanel } from "@/components/dashboard/parts";
+import { daysAgoDate } from "@/lib/admin-stats";
+import { auditInsights, SENSITIVE_AUDIT_ACTIONS } from "@/lib/insights/admin-audit";
 import type { NextPageWithLayout } from "@/types/next";
 
 const SUPER_ADMIN_ROLES = ["SUPER_ADMIN"];
@@ -20,7 +23,17 @@ interface LogEntry {
   createdAt: string;
 }
 
+interface AuditSummary {
+  events24h: number;
+  actors7d: number;
+  topActor: { email: string; count: number } | null;
+  sensitive7d: number;
+  sensitive24h: number;
+  sensitiveLabels: string[];
+}
+
 interface Props {
+  summary: AuditSummary | null;
   entries: LogEntry[];
   total: number;
   category: string;
@@ -77,7 +90,7 @@ function metaSummary(metadata: unknown): string {
   return parts.join(" · ");
 }
 
-const AdminAuditPage: NextPageWithLayout<Props> = ({ entries, total, category, range }) => {
+const AdminAuditPage: NextPageWithLayout<Props> = ({ summary, entries, total, category, range }) => {
   const router = useRouter();
 
   function applyFilter(key: string, value: string) {
@@ -90,6 +103,31 @@ const AdminAuditPage: NextPageWithLayout<Props> = ({ entries, total, category, r
         <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Audit log</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Admin actions and security events, logged.</p>
       </div>
+
+      {summary && (
+        <>
+          <InsightPanel
+            insights={auditInsights({ sensitive24h: summary.sensitive24h, sensitiveLabels: summary.sensitiveLabels })}
+          />
+          <StatStrip
+            tiles={[
+              { label: "Events, last 24 hours", value: summary.events24h },
+              { label: "Active admins", value: summary.actors7d, hint: "Distinct people, last 7 days" },
+              {
+                label: "Top actor",
+                value: summary.topActor ? summary.topActor.count : 0,
+                hint: summary.topActor ? `${summary.topActor.email}, last 7 days` : "No named actors in 7 days",
+              },
+              {
+                label: "Sensitive actions",
+                value: summary.sensitive7d,
+                hint: "Last 7 days: MFA off, deletes, role changes, resets",
+                tone: summary.sensitive24h > 0 ? "watch" : undefined,
+              },
+            ]}
+          />
+        </>
+      )}
 
       {/* Filters */}
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -225,8 +263,44 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
     db.auditLog.count({ where }),
   ]);
 
+  // Summary numbers ignore the filters above. A failure shows no cards.
+  let summary: AuditSummary | null = null;
+  try {
+    const day = daysAgoDate(1);
+    const week = daysAgoDate(7);
+    const [events24h, actorGroups, sensitive7d, sensitive24hGroups] = await Promise.all([
+      db.auditLog.count({ where: { createdAt: { gte: day } } }),
+      db.auditLog.groupBy({
+        by: ["actorEmail"],
+        where: { createdAt: { gte: week }, actorEmail: { not: null } },
+        _count: { _all: true },
+      }),
+      db.auditLog.count({ where: { createdAt: { gte: week }, action: { in: SENSITIVE_AUDIT_ACTIONS } } }),
+      db.auditLog.groupBy({
+        by: ["action"],
+        where: { createdAt: { gte: day }, action: { in: SENSITIVE_AUDIT_ACTIONS } },
+        _count: { _all: true },
+      }),
+    ]);
+    const top = actorGroups.reduce<(typeof actorGroups)[number] | null>(
+      (best, g) => (!best || g._count._all > best._count._all ? g : best),
+      null,
+    );
+    summary = {
+      events24h,
+      actors7d: actorGroups.length,
+      topActor: top && top.actorEmail ? { email: top.actorEmail, count: top._count._all } : null,
+      sensitive7d,
+      sensitive24h: sensitive24hGroups.reduce((n, g) => n + g._count._all, 0),
+      sensitiveLabels: sensitive24hGroups.map((g) => actionDisplay(g.action).label),
+    };
+  } catch {
+    summary = null;
+  }
+
   return {
     props: {
+      summary,
       entries: JSON.parse(JSON.stringify(entries)),
       total,
       category,

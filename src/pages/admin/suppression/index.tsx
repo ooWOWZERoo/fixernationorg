@@ -6,6 +6,14 @@ import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import type { NextPageWithLayout } from "@/types/next";
+import { InsightPanel, StatStrip } from "@/components/dashboard/parts";
+import { DAY_MS } from "@/lib/admin-stats";
+import {
+  EMPTY_SUPPRESSION_SUMMARY,
+  suppressionInsights,
+  suppressionTiles,
+  type SuppressionSummary,
+} from "@/lib/insights/suppression";
 
 const TYPE_LABELS: Record<string, string> = {
   BOUNCE: "Bounce",
@@ -32,9 +40,9 @@ interface SuppressionRow {
   active: boolean;
 }
 
-interface Props { records: SuppressionRow[]; total: number }
+interface Props { records: SuppressionRow[]; total: number; summary: SuppressionSummary; loadedAt: string }
 
-const SuppressionPage: NextPageWithLayout<Props> = ({ records: initial, total }) => {
+const SuppressionPage: NextPageWithLayout<Props> = ({ records: initial, total, summary, loadedAt }) => {
   const [records, setRecords] = useState<SuppressionRow[]>(initial);
   const [q, setQ] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
@@ -111,6 +119,9 @@ const SuppressionPage: NextPageWithLayout<Props> = ({ records: initial, total })
           {adding ? "Cancel" : "+ Add suppression"}
         </button>
       </div>
+
+      <StatStrip tiles={suppressionTiles(summary, new Date(loadedAt).getTime())} />
+      <InsightPanel insights={suppressionInsights(summary)} />
 
       {/* Add form */}
       {adding && (
@@ -239,16 +250,48 @@ export const getServerSideProps: GetServerSideProps = async (ctx) => {
         source: string | null; suppressedAt: Date; liftedAt: Date | null;
       }[]>;
       count: (a: unknown) => Promise<number>;
+      groupBy: (a: unknown) => Promise<{ type: string; _count: { _all: number } }[]>;
     };
   };
   const supDb = db as never as SupDb;
 
-  const [records, total] = await Promise.all([
+  // Summary numbers for the cards above the list. Wrapped so a failure here
+  // leaves the cards at zero instead of breaking the page.
+  const loadSummary = async (): Promise<SuppressionSummary> => {
+    try {
+      const now = Date.now();
+      const [activeByType, addedLast7Days, failures24h, lastFailure, lastSuccessSetting] = await Promise.all([
+        supDb.suppressionRecord.groupBy({ by: ["type"], where: { liftedAt: null }, _count: { _all: true } }),
+        supDb.suppressionRecord.count({ where: { suppressedAt: { gte: new Date(now - 7 * DAY_MS) } } }),
+        db.emailFailure.count({ where: { occurredAt: { gte: new Date(now - DAY_MS) } } }),
+        db.emailFailure.findFirst({ orderBy: { occurredAt: "desc" }, select: { occurredAt: true } }),
+        db.setting.findUnique({ where: { key: "last_successful_send_at" } }),
+      ]);
+      const countOf = (type: string) => activeByType.find((r) => r.type === type)?._count._all ?? 0;
+      const lastSuccess = lastSuccessSetting ? new Date(lastSuccessSetting.value) : null;
+      return {
+        active: activeByType.reduce((sum, r) => sum + r._count._all, 0),
+        addedLast7Days,
+        bounces: countOf("BOUNCE"),
+        complaints: countOf("COMPLAINT"),
+        unsubscribes: countOf("UNSUBSCRIBE"),
+        manual: countOf("ADMIN"),
+        failures24h,
+        lastFailureAt: lastFailure?.occurredAt.toISOString() ?? null,
+        lastSuccessAt: lastSuccess && !Number.isNaN(lastSuccess.getTime()) ? lastSuccess.toISOString() : null,
+      };
+    } catch {
+      return EMPTY_SUPPRESSION_SUMMARY;
+    }
+  };
+
+  const [records, total, summary] = await Promise.all([
     supDb.suppressionRecord.findMany({
       orderBy: { suppressedAt: "desc" } as never,
       take: 200,
     } as never),
     supDb.suppressionRecord.count({} as never),
+    loadSummary(),
   ]);
 
   return {
@@ -264,6 +307,8 @@ export const getServerSideProps: GetServerSideProps = async (ctx) => {
         active: r.liftedAt === null,
       })),
       total,
+      summary,
+      loadedAt: new Date().toISOString(),
     },
   };
 };

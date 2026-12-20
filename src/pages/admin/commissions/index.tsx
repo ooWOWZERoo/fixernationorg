@@ -6,6 +6,16 @@ import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import type { NextPageWithLayout } from "@/types/next";
+import { HeroCard, InsightPanel, StatStrip } from "@/components/dashboard/parts";
+import { startOfMonth } from "@/lib/admin-stats";
+import {
+  commissionHero,
+  commissionInsights,
+  commissionTiles,
+  PAYOUT_QUEUE_ID,
+  summarizeCommissions,
+  type PaidThisMonth,
+} from "@/lib/insights/commissions";
 
 type EntryRow = {
   id: string;
@@ -39,6 +49,8 @@ type SummaryRow = {
 interface Props {
   groups: AffiliateGroup[];
   summary: SummaryRow[];
+  paidThisMonth: PaidThisMonth;
+  loadedAt: string;
 }
 
 const LEDGER_BADGE: Record<string, string> = {
@@ -54,13 +66,23 @@ function fmt(n: number) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n);
 }
 
-const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, summary }) => {
+const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, summary, paidThisMonth, loadedAt }) => {
   const [groups, setGroups] = useState(initialGroups);
   const [transitioning, setTransitioning] = useState<Set<string>>(new Set());
   const [batchId, setBatchId] = useState("");
 
   const totalApproved = groups.reduce((sum, g) => sum + g.totalApproved, 0);
   const approvedCount = groups.reduce((sum, g) => sum + g.entries.length, 0);
+
+  // Counted from the entries on screen, so the cards follow as entries are paid or put on hold.
+  const allApproved = groups.flatMap((g) => g.entries.filter((e) => e.status === "APPROVED"));
+  const payable = summarizeCommissions(
+    allApproved,
+    groups.filter((g) => g.entries.some((e) => e.status === "APPROVED")).length,
+    paidThisMonth,
+    new Date(loadedAt).getTime()
+  );
+  const hero = commissionHero(payable);
 
   const transition = async (
     entryId: string,
@@ -120,6 +142,17 @@ const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, sum
         </p>
       </div>
 
+      <HeroCard
+        eyebrow="Payable now"
+        value={payable.approvedCount}
+        line={hero.line}
+        href={hero.href}
+        linkLabel={hero.linkLabel}
+        needsAction={hero.needsAction}
+      />
+      <InsightPanel insights={commissionInsights(payable)} />
+      <StatStrip tiles={commissionTiles(payable)} />
+
       {/* Summary bar */}
       {summary.length > 0 && (
         <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -161,7 +194,7 @@ const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, sum
           </Link>
         </div>
       ) : (
-        <div className="space-y-6">
+        <div id={PAYOUT_QUEUE_ID} className="space-y-6">
           {groups.map((g) => {
             const approvedEntries = g.entries.filter((e) => e.status === "APPROVED");
             if (approvedEntries.length === 0) return null;
@@ -270,7 +303,20 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
   }
 
   // Load all non-terminal ledger entries for the summary + all APPROVED for the queue
-  const [allEntries, affiliates] = await Promise.all([
+  const loadPaidThisMonth = async (): Promise<PaidThisMonth> => {
+    try {
+      const agg = await db.commissionLedger.aggregate({
+        where: { status: "PAID", paidAt: { gte: startOfMonth() } },
+        _sum: { commissionAmount: true },
+        _count: { _all: true },
+      });
+      return { amount: Number(agg._sum.commissionAmount ?? 0), count: agg._count._all };
+    } catch {
+      return { amount: 0, count: 0 };
+    }
+  };
+
+  const [allEntries, affiliates, paidThisMonth] = await Promise.all([
     db.commissionLedger.findMany({
       where: { status: { notIn: ["CANCELLED"] } },
       select: { status: true, commissionAmount: true },
@@ -299,6 +345,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
         },
       },
     }),
+    loadPaidThisMonth(),
   ]);
 
   // Summary across all statuses
@@ -335,7 +382,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
       })),
     }));
 
-  return { props: { groups, summary } };
+  return { props: { groups, summary, paidThisMonth, loadedAt: new Date().toISOString() } };
 };
 
 export default CommissionsPage;

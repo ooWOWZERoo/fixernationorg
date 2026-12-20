@@ -6,6 +6,13 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { InsightPanel, StatStrip } from "@/components/dashboard/parts";
+import {
+  positivityInsights,
+  positivityTiles,
+  summarizePositivity,
+  type PositivitySummary,
+} from "@/lib/insights/positivity-admin";
 import { POSITIVITY_BOOST_CATEGORIES } from "@/lib/positivityBoostCategories";
 import type { NextPageWithLayout } from "@/types/next";
 
@@ -21,7 +28,7 @@ interface BoostRow {
   updatedAt: string;
 }
 
-interface Props { boosts: BoostRow[] }
+interface Props { boosts: BoostRow[]; summary: PositivitySummary | null }
 
 const STATUS_STYLES: Record<string, string> = {
   DRAFT: "bg-navy/8 text-navy dark:text-sky-300",
@@ -33,7 +40,7 @@ const STATUS_STYLES: Record<string, string> = {
 
 const STATUSES = ["ALL", "DRAFT", "APPROVED", "ACTIVE", "INACTIVE", "REJECTED"];
 
-const AdminPositivityBoostsPage: NextPageWithLayout<Props> = ({ boosts: initial }) => {
+const AdminPositivityBoostsPage: NextPageWithLayout<Props> = ({ boosts: initial, summary }) => {
   const [boosts] = useState(initial);
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
@@ -61,6 +68,13 @@ const AdminPositivityBoostsPage: NextPageWithLayout<Props> = ({ boosts: initial 
           + New message
         </Link>
       </div>
+
+      {summary && (
+        <>
+          <StatStrip tiles={positivityTiles(summary)} />
+          <InsightPanel insights={positivityInsights(summary)} />
+        </>
+      )}
 
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <div className="flex gap-1.5">
@@ -168,8 +182,24 @@ export const getServerSideProps: GetServerSideProps = async (ctx) => {
 
   const boosts = await db.positivityBoost.findMany({ orderBy: { updatedAt: "desc" } });
 
+  let summary: PositivitySummary | null = null;
+  try {
+    summary = summarizePositivity(
+      boosts.map((b) => ({
+        id: b.id,
+        status: b.status,
+        validationStatus: b.validationStatus,
+        displayCount: b.displayCount,
+        lastDisplayedAt: b.lastDisplayedAt ? b.lastDisplayedAt.toISOString() : null,
+      })),
+    );
+  } catch {
+    summary = null;
+  }
+
   return {
     props: {
+      summary,
       boosts: boosts.map((b) => ({
         id: b.id,
         content: b.content,

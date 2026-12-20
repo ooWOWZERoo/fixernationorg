@@ -6,6 +6,13 @@ import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { AdminLayout } from "@/components/layout/AdminLayout"
+import { InsightPanel, StatStrip } from "@/components/dashboard/parts"
+import {
+  enrollmentInsights,
+  enrollmentTiles,
+  summarizeEnrollment,
+  type EnrollmentStatusCounts,
+} from "@/lib/insights/enrollment-admin"
 
 type ChallengeRow = {
   id: string
@@ -20,7 +27,7 @@ type ChallengeRow = {
   _count: { steps: number; enrollments: number }
 }
 
-type Props = { challenges: ChallengeRow[] }
+type Props = { challenges: ChallengeRow[]; statusCounts: EnrollmentStatusCounts | null }
 
 type ChallengesDb = {
   challenge: {
@@ -28,7 +35,7 @@ type ChallengesDb = {
   }
 }
 
-const AdminChallengesPage: NextPageWithLayout<Props> = ({ challenges: initial }) => {
+const AdminChallengesPage: NextPageWithLayout<Props> = ({ challenges: initial, statusCounts }) => {
   const [challenges, setChallenges] = useState(initial)
   const [deactivating, setDeactivating] = useState<string | null>(null)
 
@@ -55,6 +62,20 @@ const AdminChallengesPage: NextPageWithLayout<Props> = ({ challenges: initial })
           New challenge
         </Link>
       </div>
+
+      {statusCounts && (() => {
+        const nouns = { one: "challenge", many: "challenges" }
+        const summary = summarizeEnrollment(
+          challenges.map((x) => ({ id: x.id, title: x.title, active: x.active, enrollments: x._count.enrollments })),
+          statusCounts,
+        )
+        return (
+          <>
+            <StatStrip tiles={enrollmentTiles(summary, nouns)} />
+            <InsightPanel insights={enrollmentInsights(summary, nouns, "/admin/challenges")} />
+          </>
+        )
+      })()}
 
       <div className="overflow-x-auto rounded-xl bg-white shadow dark:bg-slate-800">
         <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
@@ -144,7 +165,17 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
     include: { _count: { select: { steps: true, enrollments: true } } },
   })
 
-  return { props: { challenges: JSON.parse(JSON.stringify(challenges)) } }
+  // Enrolment counts by status for the summary cards: a failure hides the cards, never the page.
+  let statusCounts: EnrollmentStatusCounts | null = null
+  try {
+    const groups = await db.challengeEnrollment.groupBy({ by: ["status"], _count: { _all: true } })
+    statusCounts = {}
+    for (const g of groups) statusCounts[g.status] = g._count._all
+  } catch {
+    statusCounts = null
+  }
+
+  return { props: { challenges: JSON.parse(JSON.stringify(challenges)), statusCounts } }
 }
 
 export default AdminChallengesPage

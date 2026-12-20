@@ -5,6 +5,8 @@ import Link from "next/link";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { InsightPanel } from "@/components/dashboard/parts";
+import { automationInsights } from "@/lib/insights/automations";
 import type { NextPageWithLayout } from "@/types/next";
 
 const TRIGGER_LABELS: Record<string, string> = {
@@ -568,6 +570,8 @@ const AutomationsPage: NextPageWithLayout<Props> = ({ journeys: initial }) => {
           </button>
         </div>
       </div>
+
+      <InsightPanel insights={automationInsights(journeys)} />
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">

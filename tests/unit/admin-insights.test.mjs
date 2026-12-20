@@ -59,3 +59,24 @@ test("action comes first and the list is capped", () => {
   assert.equal(out.length, MAX_INSIGHTS);
   assert.equal(out[0].id, "needs-review");
 });
+
+test("new fields are optional: old-style input still works", () => {
+  assert.deepEqual(dashboardInsights(base()), []);
+});
+
+test("new rules fire on counts above zero, with singular and plural wording", () => {
+  const one = { ...base(), emailFailures24h: 1, pastDueMemberships: 1, pendingTerritoryRequests: 1, unreadContactMessages: 1 };
+  const out = dashboardInsights(one);
+  assert.deepEqual(out.map((o) => o.id), ["email-failing", "memberships-past-due", "territory-requests-pending"]);
+  assert.match(out[0].text, /1 send has failed/);
+  assert.match(out[1].text, /^1 membership is past due/);
+  const many = { ...base(), unreadContactMessages: 3 };
+  assert.match(dashboardInsights(many)[0].text, /^3 contact messages have not been opened/);
+});
+
+test("new rules come before the original ones, in order of importance", () => {
+  const i = { ...base(), unreadContactMessages: 2, pastDueMemberships: 2 };
+  i.funnel = { needsReview: 5, paymentPending: 0, territoryPending: 0 };
+  const out = dashboardInsights(i);
+  assert.deepEqual(out.map((o) => o.id), ["memberships-past-due", "contact-messages-unread", "needs-review"]);
+});

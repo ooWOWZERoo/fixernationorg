@@ -5,6 +5,9 @@ import type { Product } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { StatStrip, InsightPanel } from "@/components/dashboard/parts";
+import { productInsights } from "@/lib/insights/products";
+import { daysAgoDate, plural } from "@/lib/admin-stats";
 import type { NextPageWithLayout } from "@/types/next";
 
 const TYPE_LABEL: Record<string, string> = {
@@ -16,11 +19,22 @@ const TYPE_LABEL: Record<string, string> = {
 
 type ProductWithCount = Product & { _count: { prices: number } };
 
-interface Props {
-  products: ProductWithCount[];
+interface Summary {
+  active: number;
+  inactive: number;
+  // Paid sales in the last 30 days, per product id.
+  salesByProduct: Record<string, number>;
+  sales30: number;
+  topSeller: { name: string; sales: number } | null;
+  incomplete: number;
 }
 
-const AdminProductsPage: NextPageWithLayout<Props> = ({ products }) => {
+interface Props {
+  products: ProductWithCount[];
+  summary: Summary | null;
+}
+
+const AdminProductsPage: NextPageWithLayout<Props> = ({ products, summary }) => {
   return (
     <div>
       <div className="mb-6 flex items-center justify-between">
@@ -37,6 +51,31 @@ const AdminProductsPage: NextPageWithLayout<Props> = ({ products }) => {
           + New Product
         </Link>
       </div>
+
+      {summary && products.length > 0 && (
+        <>
+          <InsightPanel insights={productInsights({ incomplete: summary.incomplete })} />
+          <StatStrip
+            tiles={[
+              { label: "Active", value: summary.active, hint: "On sale or shown on the site" },
+              { label: "Inactive", value: summary.inactive, hint: "Switched off" },
+              {
+                label: "Sales, last 30 days",
+                value: summary.sales30,
+                hint: summary.topSeller
+                  ? `Top: ${summary.topSeller.name} (${summary.topSeller.sales})`
+                  : "Paid book orders and new memberships",
+              },
+              {
+                label: "Missing setup",
+                value: summary.incomplete,
+                hint: "Active, no price or no image",
+                tone: summary.incomplete > 0 ? "watch" : undefined,
+              },
+            ]}
+          />
+        </>
+      )}
 
       {products.length === 0 ? (
         <div className="rounded-xl border border-slate-200 bg-white p-12 text-center dark:border-slate-700 dark:bg-slate-800">
@@ -59,6 +98,9 @@ const AdminProductsPage: NextPageWithLayout<Props> = ({ products }) => {
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Type</th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Active</th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Prices</th>
+                {summary && (
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Sales (30 days)</th>
+                )}
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Sort</th>
                 <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Actions</th>
               </tr>
@@ -83,6 +125,11 @@ const AdminProductsPage: NextPageWithLayout<Props> = ({ products }) => {
                     </span>
                   </td>
                   <td className="px-4 py-3 text-sm text-slate-700 dark:text-slate-200">{product._count.prices}</td>
+                  {summary && (
+                    <td className="px-4 py-3 text-sm text-slate-700 dark:text-slate-200">
+                      {plural(summary.salesByProduct[product.id] ?? 0, "sale")}
+                    </td>
+                  )}
                   <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">{product.sortOrder}</td>
                   <td className="px-4 py-3 text-right">
                     <Link
@@ -116,7 +163,59 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
     include: { _count: { select: { prices: true } } },
   });
 
-  return { props: { products: JSON.parse(JSON.stringify(products)) } };
+  // Summary cards: a failure here shows no cards rather than breaking the page.
+  let summary: Summary | null = null;
+  try {
+    const since = daysAgoDate(30);
+    const [bookSales, membershipSales, setupRows] = await Promise.all([
+      // `source` was added to BookOrder by a recent migration; the generated client
+      // types may lag, so the filter is passed through untyped.
+      db.bookOrder.findMany({
+        where: {
+          createdAt: { gte: since },
+          source: "STRIPE",
+          status: { in: ["PAID", "SHIPPED", "DELIVERED"] },
+        } as never,
+        select: { productId: true },
+      }),
+      db.userMembership.findMany({
+        where: { createdAt: { gte: since }, source: "STRIPE" },
+        select: { price: { select: { productId: true } } },
+      }),
+      db.product.findMany({
+        where: { active: true },
+        select: { id: true, type: true, imageUrl: true, _count: { select: { prices: true, bookFormats: true } } },
+      }),
+    ]);
+    const salesByProduct: Record<string, number> = {};
+    for (const b of bookSales) salesByProduct[b.productId] = (salesByProduct[b.productId] ?? 0) + 1;
+    for (const m of membershipSales) {
+      const pid = m.price.productId;
+      salesByProduct[pid] = (salesByProduct[pid] ?? 0) + 1;
+    }
+    const sales30 = Object.values(salesByProduct).reduce((a, b) => a + b, 0);
+    let top: { name: string; sales: number } | null = null;
+    for (const p of products) {
+      const n = salesByProduct[p.id] ?? 0;
+      if (n > 0 && (!top || n > top.sales)) top = { name: p.name, sales: n };
+    }
+    const incomplete = setupRows.filter(
+      (p) =>
+        (p._count.prices === 0 && p._count.bookFormats === 0) || (p.type === "BOOK" && !p.imageUrl),
+    ).length;
+    summary = {
+      active: products.filter((p) => p.active).length,
+      inactive: products.filter((p) => !p.active).length,
+      salesByProduct,
+      sales30,
+      topSeller: top,
+      incomplete,
+    };
+  } catch {
+    summary = null;
+  }
+
+  return { props: { products: JSON.parse(JSON.stringify(products)), summary } };
 };
 
 export default AdminProductsPage;

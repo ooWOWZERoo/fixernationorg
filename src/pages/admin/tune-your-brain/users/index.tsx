@@ -7,6 +7,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { StatStrip } from "@/components/dashboard/parts";
+import { daysAgoDate, pctOf } from "@/lib/admin-stats";
 import type { NextPageWithLayout } from "@/types/next";
 
 const ADMIN_ROLES = ["ADMIN", "SUPER_ADMIN"];
@@ -20,13 +22,21 @@ interface UserRow {
   sessionCount: number;
 }
 
+interface PlaySummary {
+  activePlayers7d: number;
+  sessions7d: number;
+  completed7d: number;
+  playersTotal: number;
+}
+
 interface Props {
   users: UserRow[];
   total: number;
   q: string;
+  summary: PlaySummary | null;
 }
 
-const AdminTuneBrainUsersPage: NextPageWithLayout<Props> = ({ users, total, q: initialQ }) => {
+const AdminTuneBrainUsersPage: NextPageWithLayout<Props> = ({ users, total, q: initialQ, summary }) => {
   const router = useRouter();
   const [q, setQ] = useState(initialQ);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -55,6 +65,20 @@ const AdminTuneBrainUsersPage: NextPageWithLayout<Props> = ({ users, total, q: i
           Look up a member&apos;s Brain Builder record, and reset their progress if needed.
         </p>
       </div>
+
+      {summary && summary.playersTotal > 0 && (
+        <StatStrip
+          tiles={[
+            { label: "Active players", value: summary.activePlayers7d, hint: "Played in the last 7 days" },
+            {
+              label: "Sessions this week",
+              value: summary.sessions7d,
+              hint: `${pctOf(summary.completed7d, summary.sessions7d)} finished, last 7 days`,
+            },
+            { label: "Players in total", value: summary.playersTotal, hint: "Members who have played at least once" },
+          ]}
+        />
+      )}
 
       <div className="mb-4">
         <label htmlFor="tb-member-search" className="sr-only">
@@ -125,8 +149,23 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
 
   const q = typeof ctx.query.q === "string" ? ctx.query.q.trim() : "";
 
+  // Summary numbers are independent of the search. A failure shows no cards.
+  let summary: PlaySummary | null = null;
+  try {
+    const weekAgo = daysAgoDate(7);
+    const [activePlayers7d, sessions7d, completed7d, playersTotal] = await Promise.all([
+      db.user.count({ where: { tbGameSessions: { some: { startedAt: { gte: weekAgo } } } } }),
+      db.tbGameSession.count({ where: { startedAt: { gte: weekAgo } } }),
+      db.tbGameSession.count({ where: { startedAt: { gte: weekAgo }, completedAt: { not: null } } }),
+      db.user.count({ where: { tbGameSessions: { some: {} } } }),
+    ]);
+    summary = { activePlayers7d, sessions7d, completed7d, playersTotal };
+  } catch {
+    summary = null;
+  }
+
   if (!q) {
-    return { props: { users: [], total: 0, q } };
+    return { props: { users: [], total: 0, q, summary } };
   }
 
   const where = {
@@ -164,6 +203,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
       })),
       total,
       q,
+      summary,
     },
   };
 };

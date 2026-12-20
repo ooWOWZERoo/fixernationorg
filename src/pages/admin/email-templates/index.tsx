@@ -6,6 +6,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { StatStrip, InsightPanel } from "@/components/dashboard/parts";
+import { summarizeTemplates, templateInsights } from "@/lib/insights/email-templates";
 import type { NextPageWithLayout } from "@/types/next";
 
 interface TemplateRow {
@@ -19,7 +21,7 @@ interface TemplateRow {
   updatedAt: string;
 }
 
-interface Props { templates: TemplateRow[] }
+interface Props { templates: TemplateRow[]; loadedAt: string }
 
 const STATUS_STYLES: Record<string, string> = {
   DRAFT:    "bg-navy/8 text-navy dark:text-sky-300",
@@ -27,7 +29,7 @@ const STATUS_STYLES: Record<string, string> = {
   RETIRED:  "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300",
 };
 
-const EmailTemplatesPage: NextPageWithLayout<Props> = ({ templates: initial }) => {
+const EmailTemplatesPage: NextPageWithLayout<Props> = ({ templates: initial, loadedAt }) => {
   const [templates, setTemplates] = useState(initial);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [q, setQ] = useState("");
@@ -42,6 +44,9 @@ const EmailTemplatesPage: NextPageWithLayout<Props> = ({ templates: initial }) =
     }
     return true;
   });
+
+  // Follows the live list, so a clone or delete here is counted at once.
+  const summary = summarizeTemplates(templates, new Date(loadedAt).getTime());
 
   async function handleClone(id: string) {
     setCloning(id);
@@ -94,6 +99,28 @@ const EmailTemplatesPage: NextPageWithLayout<Props> = ({ templates: initial }) =
           + New template
         </Link>
       </div>
+
+      {summary.total > 0 && (
+        <>
+          <InsightPanel insights={templateInsights(summary)} />
+          <StatStrip
+            tiles={[
+              { label: "Templates", value: summary.total },
+              {
+                label: "Last edited",
+                value: summary.lastEdited ? (summary.lastEdited.daysAgo === 0 ? "Today" : `${summary.lastEdited.daysAgo}d ago`) : "—",
+                hint: summary.lastEdited?.name,
+              },
+              {
+                label: "Not used by a campaign",
+                value: summary.unused,
+                hint: "Retired templates left out",
+                tone: summary.unused > 0 ? "watch" : undefined,
+              },
+            ]}
+          />
+        </>
+      )}
 
       {/* Filters */}
       <div className="mb-6 flex flex-wrap items-center gap-3">
@@ -186,6 +213,7 @@ export const getServerSideProps: GetServerSideProps = async (ctx) => {
 
   return {
     props: {
+      loadedAt: new Date().toISOString(),
       templates: templates.map(t => ({
         id: t.id,
         name: t.name,

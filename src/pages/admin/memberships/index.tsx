@@ -5,6 +5,9 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { StatStrip, InsightPanel } from "@/components/dashboard/parts";
+import { membershipInsights } from "@/lib/insights/memberships";
+import { moneyCents, startOfMonth } from "@/lib/admin-stats";
 import type { NextPageWithLayout } from "@/types/next";
 
 type MembershipDb = {
@@ -34,9 +37,20 @@ type MembershipRow = {
   ltv: number;
 };
 
+interface Summary {
+  newThisMonth: number;
+  // Memberships now canceled whose record last changed this month.
+  canceledThisMonth: number;
+  pastDue: number;
+  // Monthly value of past-due memberships, in cents.
+  pastDueMonthlyCents: number;
+}
+
 interface Props {
   memberships: MembershipRow[];
   counts: Record<string, number>;
+  summary: Summary | null;
+  initialStatus: string;
 }
 
 const STATUS_COLORS: Record<string, string> = {
@@ -74,8 +88,8 @@ function fmtDate(iso: string | null) {
   return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
-const AdminMembershipsPage: NextPageWithLayout<Props> = ({ memberships, counts }) => {
-  const [statusFilter, setStatusFilter] = useState("");
+const AdminMembershipsPage: NextPageWithLayout<Props> = ({ memberships, counts, summary, initialStatus }) => {
+  const [statusFilter, setStatusFilter] = useState(initialStatus);
 
   const renewingSoonCount = memberships.filter(isRenewingSoon).length;
   const tabCounts: Record<string, number> = { ...counts, RENEWING_SOON: renewingSoonCount };
@@ -109,6 +123,29 @@ const AdminMembershipsPage: NextPageWithLayout<Props> = ({ memberships, counts }
           Grant a membership →
         </Link>
       </div>
+
+      {summary && (
+        <>
+          <InsightPanel
+            insights={membershipInsights({
+              pastDue: summary.pastDue,
+              pastDueMonthlyValue: summary.pastDueMonthlyCents / 100,
+            })}
+          />
+          <StatStrip
+            tiles={[
+              { label: "New this month", value: summary.newThisMonth, hint: "Memberships started since the 1st" },
+              { label: "Canceled this month", value: summary.canceledThisMonth, hint: "Canceled and last changed this month" },
+              {
+                label: "Past due at risk",
+                value: moneyCents(summary.pastDueMonthlyCents),
+                hint: `A month, across ${summary.pastDue} past due`,
+                tone: summary.pastDue > 0 ? "action" : undefined,
+              },
+            ]}
+          />
+        </>
+      )}
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
         {[
@@ -251,6 +288,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
     cancelAtPeriodEnd: boolean;
     trialEnd: Date | null;
     createdAt: Date;
+    updatedAt?: Date;
     user: { id: string; name: string | null; email: string };
     price: { id: string; amount: number; interval: string; product: { id: string; name: string } };
   }>;
@@ -285,7 +323,29 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
     counts[m.status] = (counts[m.status] ?? 0) + 1;
   }
 
-  return { props: { memberships, counts } };
+  // Summary cards: a failure here shows no cards rather than breaking the page.
+  let summary: Summary | null = null;
+  try {
+    const monthStart = startOfMonth(new Date(nowMs)).getTime();
+    const pastDueRows = rows.filter((r) => r.status === "PAST_DUE");
+    const monthlyOf = (r: (typeof rows)[number]) =>
+      r.price.interval === "ANNUAL" ? r.price.amount / 12 : r.price.amount;
+    summary = {
+      newThisMonth: rows.filter((r) => r.createdAt.getTime() >= monthStart).length,
+      canceledThisMonth: rows.filter(
+        (r) => r.status === "CANCELED" && r.updatedAt && r.updatedAt.getTime() >= monthStart,
+      ).length,
+      pastDue: pastDueRows.length,
+      pastDueMonthlyCents: Math.round(pastDueRows.reduce((sum, r) => sum + monthlyOf(r), 0)),
+    };
+  } catch {
+    summary = null;
+  }
+
+  const statusParam = Array.isArray(context.query.status) ? context.query.status[0] : context.query.status;
+  const initialStatus = STATUS_TABS.some((t) => t.value && t.value === statusParam) ? (statusParam as string) : "";
+
+  return { props: { memberships, counts, summary, initialStatus } };
 };
 
 export default AdminMembershipsPage;

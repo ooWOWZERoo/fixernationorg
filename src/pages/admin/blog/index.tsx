@@ -4,6 +4,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { InsightPanel, StatStrip } from "@/components/dashboard/parts";
+import { contentInsights, contentTiles, summarizeContent, type ContentSummary } from "@/lib/insights/content-admin";
 import type { NextPageWithLayout } from "@/types/next";
 
 interface PostRow {
@@ -17,9 +19,10 @@ interface PostRow {
 
 interface Props {
   posts: PostRow[];
+  summary: ContentSummary | null;
 }
 
-const AdminBlogPage: NextPageWithLayout<Props> = ({ posts }) => {
+const AdminBlogPage: NextPageWithLayout<Props> = ({ posts, summary }) => {
   return (
     <div>
       <div className="mb-6 flex items-center justify-between">
@@ -34,6 +37,13 @@ const AdminBlogPage: NextPageWithLayout<Props> = ({ posts }) => {
           + New Post
         </Link>
       </div>
+
+      {summary && (
+        <>
+          <StatStrip tiles={contentTiles(summary, { basePath: "/admin/blog" })} />
+          <InsightPanel insights={contentInsights(summary, { basePath: "/admin/blog", noun: "blog post" })} />
+        </>
+      )}
 
       {posts.length === 0 ? (
         <div className="rounded-xl border border-slate-200 bg-white p-12 text-center dark:border-slate-700 dark:bg-slate-800">
@@ -122,10 +132,17 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
 
   const posts = await db.blogPost.findMany({
     orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
-    select: { id: true, slug: true, title: true, category: true, publishedAt: true, createdAt: true },
+    select: { id: true, slug: true, title: true, category: true, publishedAt: true, createdAt: true, updatedAt: true },
   });
 
-  return { props: { posts: JSON.parse(JSON.stringify(posts)) } };
+  let summary: ContentSummary | null = null;
+  try {
+    summary = summarizeContent(posts);
+  } catch {
+    summary = null;
+  }
+
+  return { props: { posts: JSON.parse(JSON.stringify(posts)), summary } };
 };
 
 export default AdminBlogPage;

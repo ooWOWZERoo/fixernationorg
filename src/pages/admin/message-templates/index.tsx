@@ -4,6 +4,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { StatStrip } from "@/components/dashboard/parts";
+import { summarizeTemplates, templateTiles, type TemplateSummary } from "@/lib/insights/message-templates-admin";
 import type { NextPageWithLayout } from "@/types/next";
 
 interface TemplateRow {
@@ -16,6 +18,7 @@ interface TemplateRow {
 
 interface Props {
   templates: TemplateRow[];
+  summary: TemplateSummary | null;
 }
 
 const KEY_LABELS: Record<string, string> = {
@@ -41,7 +44,7 @@ const KEY_LABELS: Record<string, string> = {
 
 const ORDERED_KEYS = Object.keys(KEY_LABELS);
 
-const MessageTemplatesPage: NextPageWithLayout<Props> = ({ templates }) => {
+const MessageTemplatesPage: NextPageWithLayout<Props> = ({ templates, summary }) => {
   const byKey = Object.fromEntries(templates.map((t) => [t.key, t]));
 
   return (
@@ -53,6 +56,8 @@ const MessageTemplatesPage: NextPageWithLayout<Props> = ({ templates }) => {
           text here; changes take effect on the next send.
         </p>
       </div>
+
+      {summary && <StatStrip tiles={templateTiles(summary, (key) => KEY_LABELS[key] ?? key)} />}
 
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
         <div className="overflow-x-auto">
@@ -132,9 +137,17 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
     select: { key: true, description: true, subject: true, updatedBy: true, updatedAt: true },
   });
 
+  let summary: TemplateSummary | null = null;
+  try {
+    summary = summarizeTemplates(templates, ORDERED_KEYS);
+  } catch {
+    summary = null;
+  }
+
   return {
     props: {
       templates: JSON.parse(JSON.stringify(templates)),
+      summary,
     },
   };
 };

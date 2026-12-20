@@ -5,6 +5,8 @@ import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { AdminLayout } from "@/components/layout/AdminLayout"
+import { InsightPanel, StatStrip } from "@/components/dashboard/parts"
+import { issueTopicsInsights, issueTopicsTiles, summarizeIssueTopics } from "@/lib/insights/issue-topics-admin"
 
 type TopicRow = {
   id: string
@@ -26,6 +28,15 @@ type IssueTopicsDb = {
 }
 
 const AdminIssueTopicsPage: NextPageWithLayout<Props> = ({ topics }) => {
+  const summary = summarizeIssueTopics(
+    topics.map((t) => ({
+      id: t.id,
+      title: t.title,
+      active: t.active,
+      recommendations: t._count.recommendationMaps,
+      loggedByMembers: t._count.memberIssues,
+    })),
+  )
   return (
     <div>
       <div className="mb-6 flex items-center justify-between">
@@ -37,6 +48,9 @@ const AdminIssueTopicsPage: NextPageWithLayout<Props> = ({ topics }) => {
           New topic
         </Link>
       </div>
+
+      <StatStrip tiles={issueTopicsTiles(summary)} />
+      <InsightPanel insights={issueTopicsInsights(summary)} />
 
       <div className="overflow-x-auto rounded-xl bg-white shadow dark:bg-slate-800">
         <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700">

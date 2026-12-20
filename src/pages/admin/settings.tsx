@@ -4,6 +4,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { InsightPanel, Panel, StatusChip } from "@/components/dashboard/parts";
+import { setupInsights, setupItems } from "@/lib/insights/admin-settings";
 import type { NextPageWithLayout } from "@/types/next";
 
 interface SettingRow {
@@ -16,6 +18,8 @@ interface Props {
   settings: SettingRow[];
   adminRole: string;
   currentLogoUrl: string | null;
+  // True when every SMTP environment variable is present. The values never leave the server.
+  smtpConfigured: boolean | null;
 }
 
 type BackfillResult = {
@@ -36,6 +40,7 @@ const AdminSettingsPage: NextPageWithLayout<Props> = ({
   settings: initialSettings,
   adminRole,
   currentLogoUrl,
+  smtpConfigured,
 }) => {
   const [settings, setSettings] = useState(initialSettings);
   const [agreementValues, setAgreementValues] = useState<Record<string, string>>(() => {
@@ -67,6 +72,19 @@ const AdminSettingsPage: NextPageWithLayout<Props> = ({
   const [logoUrl, setLogoUrl] = useState<string | null>(currentLogoUrl);
   const [logoSaving, setLogoSaving] = useState(false);
   const [logoError, setLogoError] = useState<string | null>(null);
+
+  // Setup checklist follows the page state, so it updates after a save, upload or remove.
+  const agreementSet = (key: string) => (settings.find((x) => x.key === key)?.value ?? "").trim().length > 0;
+  const checklist =
+    smtpConfigured === null
+      ? []
+      : setupItems({
+          smtpConfigured,
+          logoSet: !!logoUrl,
+          accuracyTextSet: agreementSet("agreement_accuracy_text"),
+          policyTextSet: agreementSet("agreement_policy_text"),
+          contactTextSet: agreementSet("agreement_contact_text"),
+        });
 
   async function runBackfill() {
     if (!confirm("Run Morning Boost consent backfill? This creates Contact + MORNING_BOOST consent rows for all verified users that don't have one yet. Safe to run multiple times.")) return;
@@ -257,8 +275,34 @@ const AdminSettingsPage: NextPageWithLayout<Props> = ({
         </p>
       </div>
 
+      {checklist.length > 0 && (
+        <>
+          <InsightPanel insights={setupInsights(checklist)} />
+          <div id="setup-checklist">
+            <Panel
+              title="Setup checklist"
+              action={
+                <span className="text-xs text-slate-600 dark:text-slate-300">
+                  {checklist.filter((c) => c.done).length} of {checklist.length} done
+                </span>
+              }
+            >
+              <ul className="divide-y divide-slate-100 dark:divide-slate-700">
+                {checklist.map((c) => (
+                  <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
+                    <StatusChip tone={c.done ? "ok" : "watch"}>{c.done ? "Done" : "Missing"}</StatusChip>
+                    <span className="min-w-0 flex-1 text-sm text-slate-800 dark:text-slate-100">{c.label}</span>
+                    {!c.done && <span className="text-xs text-slate-600 dark:text-slate-300">{c.fix}</span>}
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          </div>
+        </>
+      )}
+
       {/* Branding */}
-      <div className="mb-8 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
+      <div id="branding" className="mb-8 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
         <h2 className="mb-4 text-sm font-semibold text-slate-700 dark:text-slate-200">Branding</h2>
         <div className="flex items-start gap-6">
           <div className="flex h-16 w-32 shrink-0 items-center justify-center rounded-lg border-2 border-dashed border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900">
@@ -308,7 +352,7 @@ const AdminSettingsPage: NextPageWithLayout<Props> = ({
       </div>
 
       {/* Application agreement content */}
-      <div className="mb-8 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
+      <div id="agreement-content" className="mb-8 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
         <h2 className="mb-1 text-sm font-semibold text-slate-700 dark:text-slate-200">Application Agreement Content</h2>
         <p className="mb-4 text-xs text-slate-500 dark:text-slate-400">
           Shown to applicants on the affiliate, ambassador, and provider apply forms as a &quot;Read full text&quot; disclosure next to the matching agreement checkbox. Leave a field blank to hide its disclosure until filled in.
@@ -520,11 +564,22 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
   const settings = await db.setting.findMany({ orderBy: { key: "asc" } });
   const logoSetting = settings.find((s) => s.key === "site_logo_url");
 
+  // Booleans only: never the values themselves.
+  let smtpConfigured: boolean | null = null;
+  try {
+    smtpConfigured = ["SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASS", "SMTP_FROM"].every(
+      (k) => !!process.env[k]?.trim(),
+    );
+  } catch {
+    smtpConfigured = null;
+  }
+
   return {
     props: {
       settings: JSON.parse(JSON.stringify(settings)),
       adminRole: session.user.adminRole,
       currentLogoUrl: logoSetting?.value || null,
+      smtpConfigured,
     },
   };
 };

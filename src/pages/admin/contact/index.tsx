@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { GetServerSideProps } from "next";
 import { getServerSession } from "next-auth";
 import type { ContactMessage } from "@prisma/client";
@@ -6,6 +6,8 @@ import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import type { NextPageWithLayout } from "@/types/next";
+import { InsightPanel, StatStrip } from "@/components/dashboard/parts";
+import { contactInsights, contactTiles, summarizeContact } from "@/lib/insights/contact";
 
 const STATUS_LABEL: Record<string, string> = {
   NEW: "New",
@@ -19,14 +21,20 @@ const STATUS_COLORS: Record<string, string> = {
   ARCHIVED: "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300",
 };
 
+type ContactFilter = "ALL" | "NEW" | "READ" | "ARCHIVED";
+
 interface Props {
   messages: ContactMessage[];
+  loadedAt: string;
+  initialFilter: ContactFilter;
 }
 
-const AdminContactPage: NextPageWithLayout<Props> = ({ messages: initial }) => {
+const AdminContactPage: NextPageWithLayout<Props> = ({ messages: initial, loadedAt, initialFilter }) => {
   const [messages, setMessages] = useState(initial);
   const [expanded, setExpanded] = useState<string | null>(null);
-  const [filter, setFilter] = useState<"ALL" | "NEW" | "READ" | "ARCHIVED">("ALL");
+  const [filter, setFilter] = useState<ContactFilter>(initialFilter);
+  // The "Show new messages" link on the insight card arrives as ?filter=NEW.
+  useEffect(() => setFilter(initialFilter), [initialFilter]);
 
   const updateStatus = async (id: string, status: string) => {
     await fetch(`/api/admin/contact/${id}`, {
@@ -53,6 +61,11 @@ const AdminContactPage: NextPageWithLayout<Props> = ({ messages: initial }) => {
 
   const filtered = filter === "ALL" ? messages : messages.filter((m) => m.status === filter);
   const newCount = messages.filter((m) => m.status === "NEW").length;
+  // Counted from the list on screen, so the cards follow as messages are opened or archived.
+  const summary = summarizeContact(
+    messages.map((m) => ({ status: m.status, createdAt: String(m.createdAt) })),
+    new Date(loadedAt).getTime()
+  );
 
   return (
     <div>
@@ -85,6 +98,9 @@ const AdminContactPage: NextPageWithLayout<Props> = ({ messages: initial }) => {
           ))}
         </div>
       </div>
+
+      <StatStrip tiles={contactTiles(summary)} />
+      <InsightPanel insights={contactInsights(summary)} />
 
       {filtered.length === 0 ? (
         <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-slate-500 dark:text-slate-400 dark:border-slate-700 dark:bg-slate-800">
@@ -182,7 +198,9 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
   }
 
   const messages = await db.contactMessage.findMany({ orderBy: { createdAt: "desc" } });
-  return { props: { messages: JSON.parse(JSON.stringify(messages)) } };
+  const requested = context.query.filter;
+  const initialFilter: ContactFilter = requested === "NEW" || requested === "READ" || requested === "ARCHIVED" ? requested : "ALL";
+  return { props: { messages: JSON.parse(JSON.stringify(messages)), loadedAt: new Date().toISOString(), initialFilter } };
 };
 
 export default AdminContactPage;

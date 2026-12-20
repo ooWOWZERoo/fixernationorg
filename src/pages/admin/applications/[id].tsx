@@ -6,6 +6,9 @@ import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { applicationRoleLabel } from "@/lib/application-labels";
+import { StatStrip, StatusChip } from "@/components/dashboard/parts";
+import { ageLabel } from "@/lib/admin-stats";
+import { applicationDays, applicationNextStep, stageStartedAt } from "@/lib/insights/application-detail";
 import type { NextPageWithLayout } from "@/types/next";
 
 // ── types ─────────────────────────────────────────────────────────────────────
@@ -1041,6 +1044,13 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
 
   const displayName = application.name ?? application.email;
 
+  // Summary strip numbers come from data already on the page.
+  const stageDays = applicationDays(
+    stageStartedAt(events, application.submittedAt, application.createdAt),
+    application.submittedAt,
+  );
+  const nextStep = applicationNextStep(application.status, application.markedSpam);
+
   return (
     <div>
       {/* Breadcrumb */}
@@ -1080,6 +1090,28 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
             {application.referralCode && <span>Referral code: {application.referralCode}</span>}
           </div>
         </div>
+      </div>
+
+      {/* Summary strip */}
+      <StatStrip
+        className="!mb-3"
+        tiles={[
+          {
+            label: "In this stage",
+            value: ageLabel(stageDays.inStage),
+            hint: `Since it became "${STATUS_LABEL[application.status] ?? application.status}"`,
+          },
+          {
+            label: "Since submitted",
+            value: application.submittedAt ? ageLabel(stageDays.sinceSubmitted) : "Not submitted",
+            hint: application.submittedAt ? undefined : "No submission date yet",
+          },
+          { label: "Application type", value: TYPE_ACTIVE_LABEL[application.type] ?? application.type },
+        ]}
+      />
+      <div className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-800">
+        <StatusChip tone={nextStep.tone}>Next step</StatusChip>
+        <p className="min-w-0 flex-1 text-sm text-slate-800 dark:text-slate-100">{nextStep.text}</p>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">

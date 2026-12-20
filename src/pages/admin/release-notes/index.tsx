@@ -5,6 +5,8 @@ import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import type { NextPageWithLayout } from "@/types/next";
+import { InsightPanel, StatStrip } from "@/components/dashboard/parts";
+import { contentInsights, contentTiles, summarizeContent, type ContentSummary } from "@/lib/insights/content-admin";
 import { AUDIENCE_LABELS, type ReleaseNoteAudienceValue } from "@/lib/release-notes";
 
 interface NoteRow {
@@ -18,12 +20,13 @@ interface NoteRow {
 
 interface Props {
   notes: NoteRow[];
+  summary: ContentSummary | null;
 }
 
 const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
-const AdminReleaseNotesPage: NextPageWithLayout<Props> = ({ notes }) => {
+const AdminReleaseNotesPage: NextPageWithLayout<Props> = ({ notes, summary }) => {
   return (
     <div>
       <div className="mb-6 flex items-center justify-between">
@@ -40,6 +43,26 @@ const AdminReleaseNotesPage: NextPageWithLayout<Props> = ({ notes }) => {
           + New Note
         </Link>
       </div>
+
+      {summary && (
+        <>
+          <StatStrip
+            tiles={contentTiles(summary, {
+              basePath: "/admin/release-notes",
+              draftsNeedAction: true,
+              draftsLabel: "Drafts to publish",
+              draftsHint: "waiting for a super admin to publish",
+            })}
+          />
+          <InsightPanel
+            insights={contentInsights(summary, {
+              basePath: "/admin/release-notes",
+              noun: "release note",
+              finishVerb: "Publish the oldest or remove it.",
+            })}
+          />
+        </>
+      )}
 
       {notes.length === 0 ? (
         <div className="rounded-xl border border-slate-200 bg-white p-12 text-center dark:border-slate-700 dark:bg-slate-800">
@@ -124,7 +147,14 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
     select: { id: true, slug: true, title: true, audience: true, publishedAt: true, updatedAt: true },
   });
 
-  return { props: { notes: JSON.parse(JSON.stringify(notes)) } };
+  let summary: ContentSummary | null = null;
+  try {
+    summary = summarizeContent(notes);
+  } catch {
+    summary = null;
+  }
+
+  return { props: { notes: JSON.parse(JSON.stringify(notes)), summary } };
 };
 
 export default AdminReleaseNotesPage;

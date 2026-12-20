@@ -5,6 +5,13 @@ import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatUtcTimeOfDayLocal } from "@/lib/timeOfDay";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { InsightPanel, StatStrip } from "@/components/dashboard/parts";
+import {
+  morningBoostInsights,
+  morningBoostTiles,
+  summarizeMorningBoost,
+  type MorningBoostSummary,
+} from "@/lib/insights/morning-boost-admin";
 import type { NextPageWithLayout } from "@/types/next";
 
 interface EntryRow {
@@ -25,9 +32,10 @@ interface SendTemplate {
 interface Props {
   entries: EntryRow[];
   sendTemplate: SendTemplate | null;
+  summary: MorningBoostSummary | null;
 }
 
-const AdminMorningBoostPage: NextPageWithLayout<Props> = ({ entries, sendTemplate }) => {
+const AdminMorningBoostPage: NextPageWithLayout<Props> = ({ entries, sendTemplate, summary }) => {
   return (
     <div>
       <div className="mb-6 flex items-center justify-between">
@@ -42,6 +50,13 @@ const AdminMorningBoostPage: NextPageWithLayout<Props> = ({ entries, sendTemplat
           + New Entry
         </Link>
       </div>
+
+      {summary && (
+        <>
+          <StatStrip tiles={morningBoostTiles(summary)} />
+          <InsightPanel insights={morningBoostInsights(summary)} />
+        </>
+      )}
 
       <div className="mb-6 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
         {sendTemplate ? (
@@ -166,7 +181,14 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
       : ("SCHEDULED" as const),
   }));
 
-  return { props: { entries: JSON.parse(JSON.stringify(entriesWithStatus)), sendTemplate } };
+  let summary: MorningBoostSummary | null = null;
+  try {
+    summary = summarizeMorningBoost(entries);
+  } catch {
+    summary = null;
+  }
+
+  return { props: { entries: JSON.parse(JSON.stringify(entriesWithStatus)), sendTemplate, summary } };
 };
 
 export default AdminMorningBoostPage;

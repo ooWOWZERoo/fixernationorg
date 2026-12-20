@@ -6,6 +6,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { StatStrip, InsightPanel } from "@/components/dashboard/parts";
+import { listInsights, summarizeLists } from "@/lib/insights/lists";
 import type { NextPageWithLayout } from "@/types/next";
 
 interface ListRow {
@@ -42,6 +44,9 @@ const AdminListsPage: NextPageWithLayout<Props> = ({ lists }) => {
     } finally { setSaving(false); }
   }
 
+  // Follows the live list, so a list created here is counted at once.
+  const summary = summarizeLists(allLists);
+
   return (
     <>
       <Head><title>Contact Lists — Admin</title></Head>
@@ -52,6 +57,28 @@ const AdminListsPage: NextPageWithLayout<Props> = ({ lists }) => {
           + New list
         </button>
       </div>
+
+      {summary.total > 0 && (
+        <>
+          <InsightPanel insights={listInsights(summary)} />
+          <StatStrip
+            tiles={[
+              { label: "Lists", value: summary.total },
+              {
+                label: "Largest list",
+                value: summary.largest ? summary.largest.memberCount : "None yet",
+                hint: summary.largest ? `${summary.largest.name}, contacts` : "No list has contacts",
+              },
+              {
+                label: "Empty lists",
+                value: summary.empty.length,
+                hint: "No contacts yet",
+                tone: summary.empty.length > 0 ? "watch" : undefined,
+              },
+            ]}
+          />
+        </>
+      )}
 
       {showNew && (
         <form onSubmit={createList} className="mb-6 rounded-2xl border border-navy/15 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">

@@ -7,6 +7,8 @@ import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { StateCountySelect } from "@/components/territory/StateCountySelect";
 import { US_STATES } from "@/lib/us-geo";
+import { StatStrip, InsightPanel } from "@/components/dashboard/parts";
+import { summarizeTerritories, territoryInsights } from "@/lib/insights/territories";
 import type { NextPageWithLayout } from "@/types/next";
 
 // ── types ─────────────────────────────────────────────────────────────────────
@@ -108,6 +110,11 @@ const TerritoriesPage: NextPageWithLayout<Props> = ({ territories: initial }) =>
     return true;
   });
 
+  // Summary follows the live list, so a territory created here is counted at once.
+  const summary = summarizeTerritories(
+    territories.map((t) => ({ status: t.status, state: t.state, activeAssignments: t._count.assignments })),
+  );
+
   const set = (k: string, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }));
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -162,6 +169,29 @@ const TerritoriesPage: NextPageWithLayout<Props> = ({ territories: initial }) =>
           {showCreate ? "Cancel" : "+ New territory"}
         </button>
       </div>
+
+      {summary.activeTotal > 0 && (
+        <>
+          <InsightPanel insights={territoryInsights(summary)} />
+          <StatStrip
+            tiles={[
+              { label: "Coverage", value: summary.coverage, hint: `${summary.covered} of ${summary.activeTotal} active territories` },
+              {
+                label: "Uncovered",
+                value: summary.uncovered,
+                hint: "Active, no active ambassador",
+                tone: summary.uncovered > 0 ? "watch" : undefined,
+              },
+              {
+                label: "States uncovered",
+                value: summary.statesUncovered,
+                hint: "No ambassador in any active territory",
+                tone: summary.statesUncovered > 0 ? "watch" : undefined,
+              },
+            ]}
+          />
+        </>
+      )}
 
       {/* Create form */}
       {showCreate && (
