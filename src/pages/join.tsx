@@ -1,3 +1,4 @@
+import { ProductGallery, type GalleryItem } from "@/components/ProductGallery";
 import Head from "next/head";
 import Link from "next/link";
 import Image from "next/image";
@@ -23,6 +24,7 @@ interface ProductData {
   description: string | null;
   features: string[];
   imageUrl: string | null;
+  media: GalleryItem[];
   prices: PriceData[];
 }
 
@@ -152,6 +154,12 @@ const JoinPage: NextPageWithLayout<Props> = ({ freeWithBook, consumerMembership,
                   </div>
                 )}
 
+                {freeWithBook.media.length > 0 && (
+                  <div className="-mt-2 mb-5">
+                    <ProductGallery items={freeWithBook.media} name={freeWithBook.name} />
+                  </div>
+                )}
+
                 <h3 className="text-lg font-extrabold text-navy">{freeWithBook.name}</h3>
                 <p className="mt-2 text-sm text-ink-soft">{freeWithBook.description}</p>
 
@@ -193,6 +201,12 @@ const JoinPage: NextPageWithLayout<Props> = ({ freeWithBook, consumerMembership,
                       height={144}
                       className="h-full w-auto max-w-full object-contain"
                     />
+                  </div>
+                )}
+
+                {consumerMembership.media.length > 0 && (
+                  <div className="-mt-2 mb-5">
+                    <ProductGallery items={consumerMembership.media} name={consumerMembership.name} />
                   </div>
                 )}
 
@@ -335,6 +349,10 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
       description: true,
       features: true,
       imageUrl: true,
+      media: {
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        select: { id: true, kind: true, url: true },
+      },
       prices: {
         where: { active: true },
         select: { id: true, interval: true, amount: true, trialDays: true, stripePriceId: true },
