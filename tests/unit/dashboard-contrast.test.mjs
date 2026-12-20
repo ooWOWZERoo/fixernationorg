@@ -72,6 +72,12 @@ const PAIRS = [
   ["plan done item title ink-soft on cream panel", "#5C6470", "#EDEAE3", 4.5],
   ["plan done label ink-soft on cream page", "#5C6470", "#FAF9F6", 4.5],
   ["plan dialog error red-700 on white", "#b91c1c", "#ffffff", 4.5],
+  // Account navigation (light only)
+  ["nav selected section white on navy", "#ffffff", "#1F3A54", 4.5],
+  ["nav unselected section ink-soft on tinted pill", "#5C6470", "#EFEFEE", 4.5],
+  ["nav active chip navy on white", "#1F3A54", "#ffffff", 4.5],
+  ["nav inactive chip ink-soft on white", "#5C6470", "#ffffff", 4.5],
+  ["nav active chip border navy on cream (graphic)", "#1F3A54", "#FAF9F6", 3],
   // Admin Users list
   ["users message green-700 on white", "#15803d", "#ffffff", 4.5],
   ["users message red-700 on white", "#b91c1c", "#ffffff", 4.5],

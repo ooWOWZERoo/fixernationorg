@@ -1,0 +1,47 @@
+// Run: node --test tests/unit/account-nav.test.mjs
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { navGroups, isLinkActive, activeGroupId } from "../../src/lib/account-nav.ts";
+
+const hrefs = (role) => navGroups(role).flatMap((g) => g.links.map((l) => l.href));
+
+test("everyone gets Journey and Account; a role adds exactly one more group", () => {
+  assert.deepEqual(navGroups("CONSUMER").map((g) => g.id), ["journey", "account"]);
+  assert.deepEqual(navGroups("MEMBER").map((g) => g.id), ["journey", "account"]);
+  assert.deepEqual(navGroups("PROVIDER").map((g) => g.id), ["journey", "account", "business"]);
+  assert.deepEqual(navGroups("AMBASSADOR").map((g) => g.id), ["journey", "account", "ambassador"]);
+  assert.deepEqual(navGroups("AFFILIATE").map((g) => g.id), ["journey", "account", "affiliate"]);
+});
+
+test("no link was lost from the old navigation", () => {
+  const old = [
+    "/account/profile", "/account", "/account/security", "/account/billing", "/account/points",
+    "/account/home", "/account/focus", "/account/my-plan", "/account/pathways", "/account/challenges",
+    "/account/checkin", "/account/reflections", "/account/progress", "/tune-your-brain",
+  ];
+  for (const h of old) assert.ok(hrefs("MEMBER").includes(h), h);
+  assert.ok(hrefs("PROVIDER").includes("/account/provider/campaigns"));
+  assert.ok(hrefs("AMBASSADOR").includes("/account/ambassador/materials"));
+  assert.ok(hrefs("AFFILIATE").includes("/account/affiliate"));
+});
+
+test("Settings matches only /account, other links match their sub-pages", () => {
+  assert.equal(isLinkActive("/account", "/account"), true);
+  assert.equal(isLinkActive("/account", "/account/billing"), false);
+  assert.equal(isLinkActive("/account/ambassador", "/account/ambassador/materials"), true);
+  assert.equal(isLinkActive("/account/home", "/account/homestead"), false);
+});
+
+test("the group opens on the page being viewed", () => {
+  const g = navGroups("AMBASSADOR");
+  assert.equal(activeGroupId(g, "/account/pathways"), "journey");
+  assert.equal(activeGroupId(g, "/tune-your-brain"), "journey");
+  assert.equal(activeGroupId(g, "/account"), "account");
+  assert.equal(activeGroupId(g, "/account/billing"), "account");
+  assert.equal(activeGroupId(g, "/account/ambassador/materials"), "ambassador");
+});
+
+test("a page in no group falls back to Account", () => {
+  assert.equal(activeGroupId(navGroups("MEMBER"), "/account/book-orders/[id]"), "account");
+  assert.equal(activeGroupId(navGroups("MEMBER"), "/somewhere/else"), "account");
+});

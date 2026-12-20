@@ -1,92 +1,121 @@
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { useSession } from "next-auth/react";
+import { useEffect, useRef, useState } from "react";
+import { activeGroupId, isLinkActive, navGroups, type NavGroupId } from "@/lib/account-nav";
 
+// Small stroke icons, always shown next to the word and hidden from screen readers.
+const ICONS: Record<string, React.ReactNode> = {
+  home: <path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10" />,
+  target: (<><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></>),
+  list: <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />,
+  route: (<><circle cx="6" cy="19" r="2" /><circle cx="18" cy="5" r="2" /><path d="M8 19h8a3.5 3.5 0 000-7H8a3.5 3.5 0 010-7h8" /></>),
+  flag: <path d="M5 21V4M5 4h11l-2 4 2 4H5" />,
+  check: (<><circle cx="12" cy="12" r="9" /><path d="M8 12l3 3 5-6" /></>),
+  pencil: <path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4" />,
+  chart: <path d="M4 20h16M7 20v-6M12 20V6M17 20v-10" />,
+  user: (<><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0116 0" /></>),
+  gear: (<><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" /></>),
+  lock: (<><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 018 0v4" /></>),
+  card: (<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18" /></>),
+  star: <path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" />,
+  briefcase: (<><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2M3 13h18" /></>),
+  people: (<><circle cx="9" cy="8" r="3" /><path d="M3 20a6 6 0 0112 0" /><circle cx="17" cy="9" r="2.5" /><path d="M17 14a5 5 0 014 5" /></>),
+  megaphone: <path d="M3 11v2a1 1 0 001 1h2l7 4V6L6 10H4a1 1 0 00-1 1zM17 9a4 4 0 010 6" />,
+  badge: (<><circle cx="12" cy="9" r="6" /><path d="M8.5 14L7 22l5-3 5 3-1.5-8" /></>),
+  folder: <path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />,
+  share: (<><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="6" r="2.5" /><circle cx="18" cy="18" r="2.5" /><path d="M8.2 11l7.6-4M8.2 13l7.6 4" /></>),
+  coin: (<><circle cx="12" cy="12" r="9" /><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.4 0-2.5.7-2.5 1.8 0 2.7 5 1.2 5 3.9 0 1.1-1.1 1.8-2.5 1.8-1 0-2-.5-2.5-1.5M12 6v2M12 16v2" /></>),
+};
+
+function Icon({ name }: { name: string }) {
+  if (name === "brain") {
+    return <span aria-hidden="true" className="text-base leading-none">🧠</span>;
+  }
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className="h-4 w-4 shrink-0"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {ICONS[name]}
+    </svg>
+  );
+}
+
+// Two tiers: pick a section, then see only that section's pages. The section
+// opens on the page you are on, so "where am I" is always on screen.
 export function AccountNav() {
   const { data: session } = useSession();
   const router = useRouter();
   const role = session?.user?.role ?? "CONSUMER";
-  const isProvider = role === "PROVIDER";
-  const isAmbassador = role === "AMBASSADOR";
-  const isAffiliate = role === "AFFILIATE";
+  const groups = navGroups(role);
+  const currentGroup = activeGroupId(groups, router.pathname);
 
-  const cls = (href: string) => {
-    const active =
-      href === "/account"
-        ? router.pathname === "/account"
-        : router.pathname === href || router.pathname.startsWith(href + "/");
-    return active
-      ? "text-sm font-semibold text-navy no-underline"
-      : "text-sm font-semibold text-ink-soft no-underline hover:text-navy";
-  };
+  const [picked, setPicked] = useState<NavGroupId | null>(null);
+  // Moving to another page puts the choice back to that page's own section.
+  useEffect(() => setPicked(null), [router.pathname]);
 
-  const sectionLabel = "mb-1.5 block text-[10px] font-semibold uppercase tracking-widest text-ink-soft";
+  const shown = groups.find((g) => g.id === (picked ?? currentGroup)) ?? groups[0];
+
+  const activeRef = useRef<HTMLAnchorElement | null>(null);
+  useEffect(() => {
+    // On a phone the row scrolls sideways; bring the current page into view.
+    activeRef.current?.scrollIntoView({ inline: "center", block: "nearest" });
+  }, [router.pathname, shown.id]);
 
   return (
-    <div className="mb-6 flex flex-wrap items-start gap-x-8 gap-y-4 border-b border-navy/10 pb-5">
-      {/* Account */}
-      <div>
-        <span className={sectionLabel}>Account</span>
-        <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-          <Link href="/account/profile" className={cls("/account/profile")}>My Profile</Link>
-          <Link href="/account" className={cls("/account")}>Settings</Link>
-          <Link href="/account/security" className={cls("/account/security")}>Security</Link>
-          <Link href="/account/billing" className={cls("/account/billing")}>Billing</Link>
-          <Link href="/account/points" className={cls("/account/points")}>Points</Link>
+    <div className="mb-6 border-b border-navy/10 pb-5">
+      <nav aria-label="Account sections">
+        <div className="inline-flex max-w-full flex-wrap gap-1 rounded-full bg-navy/5 p-1">
+          {groups.map((g) => {
+            const on = g.id === shown.id;
+            return (
+              <button
+                key={g.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setPicked(g.id)}
+                className={`rounded-full px-4 py-1.5 text-sm font-bold transition-colors ${
+                  on ? "bg-navy text-white shadow-sm" : "text-ink-soft hover:text-navy"
+                }`}
+              >
+                {g.label}
+              </button>
+            );
+          })}
         </div>
-      </div>
+      </nav>
 
-      {/* My Journey */}
-      <div>
-        <span className={sectionLabel}>My Journey</span>
-        <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-          <Link href="/account/home" className={cls("/account/home")}>Home</Link>
-          <Link href="/account/focus" className={cls("/account/focus")}>Focus &amp; Goals</Link>
-          <Link href="/account/my-plan" className={cls("/account/my-plan")}>My Plan</Link>
-          <Link href="/account/pathways" className={cls("/account/pathways")}>My Pathways</Link>
-          <Link href="/account/challenges" className={cls("/account/challenges")}>My Challenges</Link>
-          <Link href="/account/checkin" className={cls("/account/checkin")}>Daily Check-In</Link>
-          <Link href="/account/reflections" className={cls("/account/reflections")}>Reflections</Link>
-          <Link href="/account/progress" className={cls("/account/progress")}>My Progress</Link>
-          <Link href="/tune-your-brain" className={cls("/tune-your-brain")}>🧠 Brain Builder</Link>
-        </div>
-      </div>
-
-      {/* Provider — Business */}
-      {isProvider && (
-        <div>
-          <span className={sectionLabel}>Business</span>
-          <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-            <Link href="/account/business" className={cls("/account/business")}>Business Profile</Link>
-            <Link href="/account/provider/contacts" className={cls("/account/provider/contacts")}>My Contacts</Link>
-            <Link href="/account/provider/campaigns" className={cls("/account/provider/campaigns")}>My Campaigns</Link>
-          </div>
-        </div>
-      )}
-
-      {/* Ambassador */}
-      {isAmbassador && (
-        <div>
-          <span className={sectionLabel}>Ambassador</span>
-          <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-            <Link href="/account/ambassador" className={cls("/account/ambassador")}>My Profile</Link>
-            <Link href="/account/ambassador/materials" className={cls("/account/ambassador/materials")}>Campaign Materials</Link>
-            <Link href="/account/referrals" className={cls("/account/referrals")}>Referrals</Link>
-            <Link href="/account/commissions" className={cls("/account/commissions")}>Commissions</Link>
-          </div>
-        </div>
-      )}
-
-      {/* Affiliate — no ambassador referral tooling */}
-      {isAffiliate && (
-        <div>
-          <span className={sectionLabel}>Affiliate</span>
-          <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-            <Link href="/account/affiliate" className={cls("/account/affiliate")}>My Profile</Link>
-            <Link href="/account/commissions" className={cls("/account/commissions")}>Commissions</Link>
-          </div>
-        </div>
-      )}
+      <nav aria-label={`${shown.label} pages`} className="mt-4">
+        <ul className="flex gap-2 overflow-x-auto pb-1 [mask-image:linear-gradient(to_right,black_calc(100%-28px),transparent)] md:flex-wrap md:overflow-visible md:[mask-image:none]">
+          {shown.links.map((l) => {
+            const active = isLinkActive(l.href, router.pathname);
+            return (
+              <li key={l.href} className="shrink-0">
+                <Link
+                  ref={active ? activeRef : undefined}
+                  href={l.href}
+                  aria-current={active ? "page" : undefined}
+                  className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full border px-3.5 py-2 text-sm font-semibold no-underline transition-colors ${
+                    active
+                      ? "border-navy bg-white text-navy shadow-[inset_0_-3px_0_0_#F2A93C]"
+                      : "border-navy/10 bg-white text-ink-soft hover:border-navy/30 hover:text-navy"
+                  }`}
+                >
+                  <Icon name={l.icon} />
+                  {l.label}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
     </div>
   );
 }
