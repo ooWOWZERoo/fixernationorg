@@ -78,6 +78,7 @@ const PAIRS = [
   ["nav active chip navy on white", "#1F3A54", "#ffffff", 4.5],
   ["nav inactive chip ink-soft on white", "#5C6470", "#ffffff", 4.5],
   ["nav active chip border navy on cream (graphic)", "#1F3A54", "#FAF9F6", 3],
+  ["settings notifications-blocked text red-700 on white", "#b91c1c", "#ffffff", 4.5],
   // Admin Users list
   ["users message green-700 on white", "#15803d", "#ffffff", 4.5],
   ["users message red-700 on white", "#b91c1c", "#ffffff", 4.5],
@@ -139,4 +140,8 @@ test("the checker can fail: slate-400 on white is rejected", () => {
 test("the old plan pending chip (amber-dark on amber/15) is rejected", () => {
   // amber/15 over white is about #FDF6EB
   assert.ok(ratio("#D98F1F", "#FDF6EB") < 4.5);
+});
+
+test("the old notifications-blocked text (red-500 on white) is rejected", () => {
+  assert.ok(ratio("#ef4444", "#ffffff") < 4.5);
 });

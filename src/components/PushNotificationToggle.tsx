@@ -105,7 +105,7 @@ export function PushNotificationToggle() {
       <span>
         <span className="block text-sm font-semibold text-ink">Browser notifications</span>
         {state === "denied" ? (
-          <span className="block text-sm text-red-500">
+          <span className="block text-sm text-red-700">
             Notifications blocked — reset permissions in your browser settings to enable.
           </span>
         ) : (

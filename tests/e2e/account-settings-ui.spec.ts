@@ -32,7 +32,8 @@ test("a failed email-preference save puts the checkbox back and says so", async 
   const box = page.getByRole("checkbox", { name: /Newsletter/i });
   const before = await box.isChecked();
   await box.click();
-  await expect(page.getByRole("alert")).toContainText("Nope.");
+  // Scoped to the page body: Next adds its own empty role="alert" route announcer outside it.
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Nope.");
   expect(await box.isChecked()).toBe(before);
 });
 
