@@ -100,7 +100,7 @@ const BillingPage: NextPageWithLayout<Props> = ({ membership, hasStripeCustomer,
 
           {checkoutSuccess && (
             <div role="status" className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm text-emerald-900">
-              Your membership is active. Welcome to Fixer Nation!
+              {membership && ["ACTIVE", "TRIALING"].includes(membership.status) ? "Your membership is active. Welcome to Fixer Nation!" : "Waiting for Stripe to confirm your membership. Refresh this page before starting another checkout."}
             </div>
           )}
 
@@ -269,3 +269,4 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
     },
   };
 };
+

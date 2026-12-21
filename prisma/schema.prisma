@@ -64,6 +64,7 @@ model User {
   stripeCustomerId         String?
   membership               UserMembership?
   bookOrders               BookOrder[]
+  bookCartCheckouts         BookCartCheckout[]
   providerContacts         ProviderContact[]  @relation("ProviderContacts")
   providerCampaigns        ProviderCampaign[] @relation("ProviderCampaigns")
   memberFocusAreas         MemberFocusArea[]
@@ -267,7 +268,10 @@ model BookOrder {
   priceId                 String
   status                  BookOrderStatus @default(PENDING)
   source                  BookOrderSource @default(STRIPE)
-  stripeCheckoutSessionId String          @unique
+  stripeCheckoutSessionId String?         @unique
+  cartCheckoutId          String?
+  quantity                Int             @default(1)
+  stripePriceAtCheckout   String?
   amountPaid              Int?            // cents, set once paid
   shippingName            String?
   shippingAddressLine1    String?
@@ -283,9 +287,27 @@ model BookOrder {
   user    User    @relation(fields: [userId], references: [id])
   product Product @relation(fields: [productId], references: [id])
   price   Price   @relation(fields: [priceId], references: [id])
+  cartCheckout BookCartCheckout? @relation(fields: [cartCheckoutId], references: [id])
 
   @@index([userId])
   @@index([status])
+  @@index([cartCheckoutId])
+}
+
+model BookCartCheckout {
+  id                      String          @id @default(cuid())
+  userId                  String
+  stripeCheckoutSessionId String?         @unique
+  status                  BookOrderStatus @default(PENDING)
+  currency                String
+  amountPaid              Int?
+  benefitsAppliedAt       DateTime?
+  createdAt               DateTime        @default(now())
+  updatedAt               DateTime        @updatedAt
+  user                    User            @relation(fields: [userId], references: [id])
+  orders                  BookOrder[]
+
+  @@index([userId])
 }
 
 model UserMembership {
@@ -3018,3 +3040,4 @@ model ProductMedia {
 
   @@index([productId, sortOrder])
 }
+

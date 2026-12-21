@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { money } from "@/lib/book-cart-rules";
 import Link from "next/link";
 import { GetServerSideProps } from "next";
 import { getServerSession } from "next-auth";
@@ -19,6 +20,10 @@ import { startOfMonth } from "@/lib/admin-stats";
 interface OrderRow {
   id: string;
   bookName: string;
+  format: string | null;
+  currency: string;
+  quantity: number;
+  cartCheckoutId: string | null;
   buyerName: string | null;
   buyerEmail: string;
   status: string;
@@ -41,6 +46,8 @@ type BookOrderDb = {
   bookOrder: {
     findMany: (a: unknown) => Promise<Array<{
       id: string;
+      quantity: number;
+      cartCheckoutId: string|null;
       status: string;
       source: string;
       amountPaid: number | null;
@@ -50,6 +57,7 @@ type BookOrderDb = {
       shippingPostalCode: string | null;
       createdAt: Date;
       product: { name: string };
+      price: { currency: string; bookFormat: { format: string } | null };
       user: { name: string | null; email: string };
     }>>;
   };
@@ -94,7 +102,7 @@ const AdminBookOrdersPage: NextPageWithLayout<Props> = ({ orders: initialOrders,
       <div className="mb-6 flex items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-display font-normal text-navy dark:text-sky-300">Book orders</h1>
-          <p className="mt-1 text-sm text-ink-soft dark:text-slate-300">{orders.length} orders</p>
+          <p className="mt-1 text-sm text-ink-soft dark:text-slate-300">{orders.length} fulfillment lines</p>
         </div>
         <Link
           href="/admin/book-orders/grant"
@@ -126,6 +134,7 @@ const AdminBookOrdersPage: NextPageWithLayout<Props> = ({ orders: initialOrders,
                 <tr key={o.id} className="border-b border-navy/5 last:border-0 hover:bg-cream-panel/50 dark:border-slate-700 dark:hover:bg-slate-700/50">
                   <td className="px-4 py-3 font-semibold text-navy dark:text-sky-300">
                     {o.bookName}
+                    <div className="mt-1 text-xs font-normal text-ink-soft dark:text-slate-300">{o.format ? o.format+" · " : ""}Qty {o.quantity}{o.cartCheckoutId? " · Cart "+o.cartCheckoutId.slice(-8):""}</div>
                     {o.source === "ADMIN_GRANT" && (
                       <span className="ml-2 inline-flex items-center rounded-full bg-amber/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300">
                         Test
@@ -142,7 +151,7 @@ const AdminBookOrdersPage: NextPageWithLayout<Props> = ({ orders: initialOrders,
                     </span>
                   </td>
                   <td className="px-4 py-3 text-ink-soft dark:text-slate-300">
-                    {o.amountPaid !== null ? `$${(o.amountPaid / 100).toFixed(2)}` : "—"}
+                    {o.amountPaid !== null ? money(o.amountPaid,o.currency) : "—"}
                   </td>
                   <td className="px-4 py-3 text-ink-soft dark:text-slate-300">{o.shippingAddress ?? "—"}</td>
                   <td className="px-4 py-3 text-ink-soft dark:text-slate-300">
@@ -190,6 +199,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
     orderBy: { createdAt: "desc" },
     include: {
       product: { select: { name: true } },
+      price: { select: { currency:true, bookFormat:{select:{format:true}} } },
       user: { select: { name: true, email: true } },
     },
   });
@@ -209,6 +219,10 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
       orders: orders.map((o) => ({
         id: o.id,
         bookName: o.product.name,
+        quantity:o.quantity,
+        format:o.price.bookFormat?.format??null,
+        currency:o.price.currency,
+        cartCheckoutId:o.cartCheckoutId,
         buyerName: o.user.name,
         buyerEmail: o.user.email,
         status: o.status,
@@ -222,3 +236,4 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
     },
   };
 };
+

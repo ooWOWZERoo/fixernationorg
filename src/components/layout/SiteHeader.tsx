@@ -1,3 +1,4 @@
+import { CartLink } from "@/components/cart/CartLink";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/router";
@@ -103,7 +104,7 @@ export function SiteHeader() {
           <img
             src={logoUrl}
             alt="Fixer Nation"
-            className="h-12 w-auto max-w-[calc(100vw-10rem)] object-contain sm:h-16 lg:h-20 xl:max-w-[440px]"
+            className="h-12 w-auto max-w-[calc(100vw-13rem)] object-contain sm:h-16 lg:h-20 xl:max-w-[440px]"
           />
         </Link>
 
@@ -168,7 +169,8 @@ export function SiteHeader() {
         </nav>
 
         {/* Auth CTAs + hamburger */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <CartLink />
           {session ? (
             <div className="relative hidden shrink-0 lg:block">
               <button
@@ -338,3 +340,4 @@ export function SiteHeader() {
     </header>
   );
 }
+

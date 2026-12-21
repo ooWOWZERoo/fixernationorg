@@ -1,3 +1,4 @@
+import { finalizeBookCart, expireBookCart } from "@/lib/book-cart-fulfillment";
 import { siteOrigin } from "@/lib/site-origin";
 import type { NextApiRequest, NextApiResponse } from "next";
 import type Stripe from "stripe";
@@ -318,6 +319,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             meta: { sessionId: cs.id, amountTotal: cs.amount_total, currency: cs.currency },
           },
         });
+      } else if (cs.metadata?.bookCartCheckoutId) {
+        await finalizeBookCart(stripe, cs);
       } else if (cs.metadata?.bookOrderId) {
         // Direct on-site book purchase (separate flow from the membership
         // subscription checkout — see create-book-session.ts).
@@ -387,6 +390,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     case "checkout.session.expired": {
       const cs = event.data.object as Stripe.Checkout.Session;
       const applicationId = cs.metadata?.applicationId;
+      if (cs.metadata?.bookCartCheckoutId) { await expireBookCart(cs); break; }
       if (!applicationId) break;
 
       await db.onboardingRecord.updateMany({
@@ -568,3 +572,4 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   return res.status(200).json({ received: true });
 }
+

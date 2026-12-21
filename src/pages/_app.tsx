@@ -1,3 +1,4 @@
+import { CartProvider } from "@/components/cart/CartProvider";
 import { useEffect } from "react";
 import type { AppProps } from "next/app";
 import type { NextComponentType, NextPageContext } from "next";
@@ -30,6 +31,7 @@ export default function App({ Component, pageProps: { session, ...pageProps } }:
 
   return (
     <SessionProvider session={session}>
+      <CartProvider>
       <div className="font-sans">
         <Head>
           <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -37,6 +39,8 @@ export default function App({ Component, pageProps: { session, ...pageProps } }:
         </Head>
         {getLayout(<Component {...pageProps} />)}
       </div>
+    </CartProvider>
     </SessionProvider>
   );
 }
+

@@ -1,9 +1,11 @@
+import { money } from "@/lib/book-cart-rules";
+import { reserveCheckoutWindow, navigateCheckout } from "@/lib/checkout-window";
 import { PublicPageHero } from "@/components/layout/PublicPageHero";
 import { ProductGallery, type GalleryItem } from "@/components/ProductGallery";
 import Head from "next/head";
 import Link from "next/link";
 import Image from "next/image";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useRouter } from "next/router";
 import type { GetServerSideProps } from "next";
 import { getServerSession } from "next-auth";
@@ -16,6 +18,7 @@ interface PriceData {
   id: string;
   interval: string;
   amount: number;
+  currency: string;
   trialDays: number | null;
   stripePriceId: string | null;
 }
@@ -33,6 +36,7 @@ interface Props {
   freeWithBook: ProductData | null;
   consumerMembership: ProductData | null;
   isSignedIn: boolean;
+  hasActiveMembership: boolean;
 }
 
 const FAQS = [
@@ -42,7 +46,7 @@ const FAQS = [
   },
   {
     q: "How does the free trial work?",
-    a: "Monthly and Annual plans both start with a 30-day free trial. Cancel before it ends and you won't be charged.",
+    a: "Available trial periods and the recurring price are shown with the selected plan and confirmed at secure checkout.",
   },
   {
     q: "I bought a book. How do I get my free membership?",
@@ -50,11 +54,13 @@ const FAQS = [
   },
 ];
 
-const JoinPage: NextPageWithLayout<Props> = ({ freeWithBook, consumerMembership, isSignedIn }) => {
+const JoinPage: NextPageWithLayout<Props> = ({ freeWithBook, consumerMembership, isSignedIn, hasActiveMembership }) => {
   const router = useRouter();
-  const [billing, setBilling] = useState<"MONTHLY" | "ANNUAL">("MONTHLY");
+  const [billing, setBilling] = useState<"MONTHLY" | "ANNUAL">(consumerMembership?.prices.some(p=>p.interval==="MONTHLY")?"MONTHLY":"ANNUAL");
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [checkoutOpened,setCheckoutOpened]=useState(false);
+  const checkoutWindow=useRef<Window|null>(null);
   // Seeded from a shareable affiliate/ambassador promo link (?promo=CODE),
   // but stays a normal controlled input the user can edit afterward.
   const [promoCode, setPromoCode] = useState(() =>
@@ -65,51 +71,31 @@ const JoinPage: NextPageWithLayout<Props> = ({ freeWithBook, consumerMembership,
   const annualPrice = consumerMembership?.prices.find((p) => p.interval === "ANNUAL");
   const selectedPrice = billing === "MONTHLY" ? monthlyPrice : annualPrice;
 
-  const priceDisplay = selectedPrice ? `$${selectedPrice.amount / 100}` : "—";
-  const priceNote = billing === "MONTHLY" ? "/mo intro" : "/yr";
-  const priceSub =
-    billing === "MONTHLY"
-      ? "30-day free trial, then $10/mo."
-      : "30-day free trial, then $60/yr — $5/mo, save 50%.";
-
+  const priceDisplay = selectedPrice ? money(selectedPrice.amount,selectedPrice.currency) : "—";
+  const priceNote = billing === "MONTHLY" ? "/mo" : "/yr";
+  const trialDays = selectedPrice?.trialDays ?? 0;
+  const priceSub = selectedPrice ? (trialDays>0 ? trialDays+"-day free trial, then "+priceDisplay+priceNote+"." : priceDisplay+priceNote+", billed "+(billing==="MONTHLY"?"monthly.":"annually.")) : "This plan is currently unavailable.";
+  const checkoutLabel = hasActiveMembership ? "Manage membership" : trialDays>0 ? "Start your "+trialDays+"-day free trial" : "Continue to secure checkout";
   async function startCheckout() {
-    if (!selectedPrice) return;
-
-    if (!isSignedIn) {
-      window.location.href = "/signin?callbackUrl=/join";
-      return;
-    }
-
-    if (!selectedPrice.stripePriceId) {
-      setCheckoutError("This plan isn't available for purchase yet. Please check back soon or contact support.");
-      return;
-    }
-
-    setCheckoutLoading(true);
-    setCheckoutError(null);
-    try {
-      const res = await fetch("/api/checkout/create-session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ priceId: selectedPrice.id, promoCode: promoCode.trim() || undefined }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        if (res.status === 401) {
-          window.location.href = "/signin?callbackUrl=/join";
-          return;
-        }
-        if (res.status === 409) {
-          window.location.href = "/account/billing";
-          return;
-        }
-        throw new Error(data.error ?? "Something went wrong");
+    if(hasActiveMembership){window.location.href="/account/billing";return;}
+    if(!selectedPrice)return;
+    if(!isSignedIn){window.location.href="/signin?callbackUrl="+encodeURIComponent(router.asPath);return;}
+    if(!selectedPrice.stripePriceId){setCheckoutError("This plan isn't available for purchase yet. Please check back soon or contact support.");return;}
+    if(checkoutWindow.current&&!checkoutWindow.current.closed){checkoutWindow.current.focus();return;}
+    const popup=reserveCheckoutWindow();checkoutWindow.current=popup;
+    setCheckoutLoading(true);setCheckoutError(null);
+    try{
+      const res=await fetch("/api/checkout/create-session",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({priceId:selectedPrice.id,promoCode:promoCode.trim()||undefined})});
+      const data=await res.json();
+      if(!res.ok){
+        popup?.close();
+        if(res.status===401){window.location.href="/signin?callbackUrl="+encodeURIComponent(router.asPath);return;}
+        if(res.status===409){window.location.href="/account/billing";return;}
+        throw new Error(data.error??"Something went wrong");
       }
-      window.location.href = data.url;
-    } catch (err) {
-      setCheckoutError(err instanceof Error ? err.message : "Something went wrong");
-      setCheckoutLoading(false);
-    }
+      navigateCheckout(popup,data.url);setCheckoutOpened(!!popup&&!popup.closed);
+    }catch(err){popup?.close();setCheckoutError(err instanceof Error?err.message:"Something went wrong");}
+    finally{setCheckoutLoading(false);}
   }
 
   return (
@@ -118,7 +104,7 @@ const JoinPage: NextPageWithLayout<Props> = ({ freeWithBook, consumerMembership,
         <title>Join Fixer Nation — Membership Plans</title>
         <meta
           name="description"
-          content="Choose your Fixer Nation membership. Free with any book purchase, or start a 30-day free trial on monthly or annual plans from $7/mo."
+          content="Explore current monthly and annual Fixer Nation membership options and discover what is included."
         />
       </Head>
 
@@ -215,6 +201,7 @@ const JoinPage: NextPageWithLayout<Props> = ({ freeWithBook, consumerMembership,
                 {/* Billing toggle */}
                 <div className="mt-4 flex rounded-lg bg-slate-100 p-1">
                   <button
+                    disabled={!monthlyPrice}
                     onClick={() => setBilling("MONTHLY")}
                     className={[
                       "flex-1 rounded-md py-1.5 text-xs font-bold transition-colors",
@@ -226,6 +213,7 @@ const JoinPage: NextPageWithLayout<Props> = ({ freeWithBook, consumerMembership,
                     Monthly
                   </button>
                   <button
+                    disabled={!annualPrice}
                     onClick={() => setBilling("ANNUAL")}
                     className={[
                       "flex-1 rounded-md py-1.5 text-xs font-bold transition-colors",
@@ -278,11 +266,14 @@ const JoinPage: NextPageWithLayout<Props> = ({ freeWithBook, consumerMembership,
 
                 <button
                   onClick={startCheckout}
-                  disabled={checkoutLoading}
+                  disabled={checkoutLoading || (!hasActiveMembership && !selectedPrice)}
                   className="mt-8 flex w-full items-center justify-center rounded-[10px] bg-amber px-6 py-3 text-sm font-bold text-navy-dark no-underline shadow-[0_12px_24px_-10px_rgba(242,169,60,0.65)] transition-all hover:-translate-y-0.5 hover:bg-amber-dark disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  {checkoutLoading ? "Opening checkout…" : "Start free trial"}
+                  {checkoutLoading ? "Opening checkout…" : checkoutLabel}
                 </button>
+                {!hasActiveMembership&&<p className="mt-3 text-xs text-ink-soft">Stripe Checkout opens in a separate tab when supported, so you can return here at any time.</p>}
+                {checkoutOpened&&<p role="status" className="mt-3 rounded-lg bg-cream-panel p-3 text-sm text-navy">Checkout opened in another tab. Return here or close it without paying to leave checkout.</p>}
+                {router.query.checkout==="cancelled"&&<p role="status" className="mt-3 text-sm text-navy">Checkout was not completed.</p>}
               </div>
             )}
           </div>
@@ -324,10 +315,10 @@ const JoinPage: NextPageWithLayout<Props> = ({ freeWithBook, consumerMembership,
           </p>
           <button
             onClick={startCheckout}
-            disabled={checkoutLoading}
+            disabled={checkoutLoading || (!hasActiveMembership && !selectedPrice)}
             className="mt-7 inline-flex items-center justify-center rounded-[10px] bg-amber px-8 py-3.5 text-sm font-bold text-navy-dark no-underline shadow-[0_12px_24px_-10px_rgba(242,169,60,0.65)] transition-all hover:-translate-y-0.5 hover:bg-amber-dark disabled:opacity-60"
           >
-            {checkoutLoading ? "Opening checkout…" : "Start your free trial"}
+            {checkoutLoading ? "Opening checkout…" : checkoutLabel}
           </button>
         </div>
       </section>
@@ -340,6 +331,7 @@ JoinPage.getLayout = (page) => <SiteLayout>{page}</SiteLayout>;
 export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
   const session = await getServerSession(ctx.req, ctx.res, authOptions);
 
+  const existing = session?.user?.id ? await db.userMembership.findUnique({where:{userId:session.user.id},select:{status:true}}) : null;
   const memberships = await db.product.findMany({
     where: { type: "MEMBERSHIP", active: true },
     select: {
@@ -354,7 +346,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
       },
       prices: {
         where: { active: true },
-        select: { id: true, interval: true, amount: true, trialDays: true, stripePriceId: true },
+        select: { id: true, interval: true, amount: true, currency: true, trialDays: true, stripePriceId: true },
       },
     },
     orderBy: { sortOrder: "asc" },
@@ -368,8 +360,10 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
       freeWithBook: freeWithBook ? JSON.parse(JSON.stringify(freeWithBook)) : null,
       consumerMembership: consumerMembership ? JSON.parse(JSON.stringify(consumerMembership)) : null,
       isSignedIn: !!session?.user?.id,
+      hasActiveMembership: ["ACTIVE","TRIALING"].includes(existing?.status??""),
     },
   };
 };
 
 export default JoinPage;
+

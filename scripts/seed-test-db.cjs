@@ -65,6 +65,29 @@ async function main() {
         id: id("annual-price"), productId: product.id, interval: "ANNUAL",
         amount: 6000, currency: "usd", membershipRole: "MEMBER",
       });
+      // Synthetic physical books are intentionally separate from the live catalog.
+      // Stripe prices are created only through the Preview admin sync workflow.
+      for (const [key,name,format,amount] of [
+        ["cart-book-one","Preview Book — One Positive Step","PAPERBACK",1200],
+        ["cart-book-two","Preview Book — Finding Answers","HARDCOVER",1800],
+      ]) {
+        const book=await put(tx.product,{slug:"preview-"+key},{
+          id:id(key),slug:"preview-"+key,type:"BOOK",name,
+          description:"Synthetic physical book for isolated cart testing. Not a production title.",
+          features:["Test edition only"],active:true,sortOrder:50,
+        });
+        const bookPrice=await put(tx.price,{id:id(key+"-price")},{
+          id:id(key+"-price"),productId:book.id,interval:"ONE_TIME",amount,currency:"usd",active:true,
+        });
+        await put(tx.bookFormat,{productId_format:{productId:book.id,format}},{
+          id:id(key+"-format"),productId:book.id,format,priceId:bookPrice.id,
+        });
+      }
+      const gift=await put(tx.product,{slug:"free-90-day-book-gift"},{
+        id:id("book-gift"),slug:"free-90-day-book-gift",type:"MEMBERSHIP",name:"Preview 90-day book gift",
+        description:"Synthetic purchase membership benefit.",features:[],active:true,sortOrder:51,
+      });
+      await put(tx.price,{id:id("book-gift-price")},{id:id("book-gift-price"),productId:gift.id,amount:0,interval:"FREE_TRIAL",trialDays:90,currency:"usd",membershipRole:"MEMBER",active:true});
       for (const key of ["member", "recipient", "mfa", "provider", "ambassador", "affiliate"]) {
         await put(tx.userMembership, { userId: id(key) }, {
           userId: id(key), priceId: price.id, status: "ACTIVE",
@@ -209,3 +232,4 @@ if (require.main === module) main().catch((error) => {
   if (error && typeof error.message === "string" && error.message.startsWith("[test-seed]")) console.error(error.message);
   process.exitCode = 1;
 });
+

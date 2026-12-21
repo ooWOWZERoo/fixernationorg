@@ -11,7 +11,9 @@ const pages = path.join(root, 'src/pages');
 const files = walk(pages).filter(f => /\.(tsx?|jsx?)$/.test(f));
 const actual = files.map(f => '/' + path.relative(pages, f).split(path.sep).join('/').replace(/\.(tsx?|jsx?)$/, '').replace(/(^|\/)index$/, '')).sort();
 function counts(values) {const m = new Map(); for (const x of values) m.set(x, (m.get(x) || 0) + 1); return m;}
-const old = counts(baseline.routes), current = counts(actual);
+// Explicit approved V6.2 cart extension; baseline remains unchanged.
+const cartRoutes = ["/cart", "/api/checkout/cart-quote", "/api/checkout/create-cart-session", "/account/book-orders/cart/[id]"];
+const old = counts([...baseline.routes,...cartRoutes]), current = counts(actual);
 const missing = [...old].filter(([route,count]) => (current.get(route) || 0) < count).map(([route,count]) => ({route, expected:count, actual:current.get(route)||0}));
 const added = [...current].filter(([route,count]) => (old.get(route) || 0) < count).map(([route,count]) => ({route, expected:old.get(route)||0, actual:count}));
 const duplicate = [...current].filter(([,count]) => count > 1).map(([route,count]) => ({route,count}));
@@ -69,7 +71,8 @@ for (const dir of ['src/pages','src/components']) {
 }
 const unresolved = references.filter(ref => ref.status === "unresolved literal");
 const statuses = Object.fromEntries(counts(references.map(ref => ref.status)));
-const report={baseline:baseline.commit,baselineEntries:baseline.routes.length,currentEntries:actual.length,missing,added,duplicate,referenceCount:references.length,statuses,unresolved,references};
+const report={baseline:baseline.commit,baselineEntries:baseline.routes.length,approvedAdditions:cartRoutes,currentEntries:actual.length,missing,added,duplicate,referenceCount:references.length,statuses,unresolved,references};
 const target=process.argv[2] || 'v62-route-audit.json';fs.writeFileSync(target,JSON.stringify(report,null,2)+'\n');
 console.log(JSON.stringify({baselineEntries:report.baselineEntries,currentEntries:report.currentEntries,missing:missing.length,added:added.length,duplicate,referenceCount:references.length,statuses,unresolved:unresolved.slice(0,60),report:target},null,2));
 if(missing.length||added.length) process.exitCode=1;
+

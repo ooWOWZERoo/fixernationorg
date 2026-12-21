@@ -1,3 +1,4 @@
+import { useBookCart } from "@/components/cart/CartProvider";
 import Head from "next/head";
 import Link from "next/link";
 import Image from "next/image";
@@ -29,11 +30,12 @@ interface Props {
   isSignedIn: boolean;
 }
 
-const BookDetailPage: NextPageWithLayout<Props> = ({ book, formats, media, isSignedIn }) => {
+const BookDetailPage: NextPageWithLayout<Props> = ({ book, formats, media }) => {
   const router = useRouter();
+  const cart = useBookCart();
+  const [added,setAdded]=useState(false);
   const isNewArrival = NEW_ARRIVAL_SLUGS.includes(book.slug);
   const hasInSitePrice = formats.some((f) => f.priceId);
-  const [buyLoading, setBuyLoading] = useState<string | null>(null);
   const [buyError, setBuyError] = useState<string | null>(null);
   // Seeded from a shareable affiliate/ambassador promo link (?promo=CODE),
   // but stays a normal controlled input the user can edit afterward.
@@ -41,33 +43,11 @@ const BookDetailPage: NextPageWithLayout<Props> = ({ book, formats, media, isSig
     typeof router.query.promo === "string" ? router.query.promo : ""
   );
 
-  async function buyNow(priceId: string) {
-    if (!isSignedIn) {
-      window.location.href = `/signin?callbackUrl=/books/${book.slug}`;
-      return;
-    }
-
-    setBuyLoading(priceId);
+  function addBook(priceId:string, review=false) {
     setBuyError(null);
-    try {
-      const res = await fetch("/api/checkout/create-book-session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ priceId, promoCode: promoCode.trim() || undefined }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        if (res.status === 401) {
-          window.location.href = `/signin?callbackUrl=/books/${book.slug}`;
-          return;
-        }
-        throw new Error(data.error ?? "Something went wrong");
-      }
-      window.location.href = data.url;
-    } catch (err) {
-      setBuyError(err instanceof Error ? err.message : "Something went wrong");
-      setBuyLoading(null);
-    }
+    if(!cart.add(priceId,promoCode)){setBuyError("Cart limit reached. Review your cart before adding more books.");return;}
+    setAdded(true);
+    if(review)router.push("/cart");
   }
 
   return (
@@ -181,13 +161,14 @@ const BookDetailPage: NextPageWithLayout<Props> = ({ book, formats, media, isSig
                       <span className="min-w-[88px] text-sm font-extrabold text-navy">{f.label}</span>
                       {f.priceId && f.amount !== null && (
                         <button
-                          onClick={() => buyNow(f.priceId!)}
-                          disabled={buyLoading !== null}
+                          onClick={() => addBook(f.priceId!)}
+                          disabled={!cart.ready}
                           className="inline-flex items-center justify-center rounded-[10px] bg-navy px-6 py-2.5 text-sm font-bold text-white no-underline shadow-[0_12px_24px_-10px_rgba(20,40,56,0.45)] transition-all hover:-translate-y-0.5 hover:bg-navy-dark disabled:opacity-60"
                         >
-                          {buyLoading === f.priceId ? "Redirecting…" : `Buy now — $${(f.amount / 100).toFixed(2)}`}
+                          { `Add to cart — $${(f.amount / 100).toFixed(2)}` }
                         </button>
                       )}
+                      {f.priceId && f.amount !== null && <button type="button" disabled={!cart.ready} onClick={()=>addBook(f.priceId!,true)} className="rounded-lg border border-navy/20 px-3 py-2 text-sm font-bold text-navy hover:bg-cream-panel">Buy now</button>}
                       {f.amazonUrl && (
                         <a
                           href={f.amazonUrl}
@@ -216,6 +197,7 @@ const BookDetailPage: NextPageWithLayout<Props> = ({ book, formats, media, isSig
                 </Link>
               </div>
 
+              {added&&<p role="status" className="mt-3 rounded-lg bg-cream-panel p-3 text-sm text-navy">Added to your cart. <Link href="/cart" className="font-bold underline">View cart ({cart.count})</Link></p>}
               {buyError && <p className="mt-3 text-sm text-red-600">{buyError}</p>}
 
               <p className="mt-5 text-xs text-ink-soft">
@@ -295,3 +277,4 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
 };
 
 export default BookDetailPage;
+
