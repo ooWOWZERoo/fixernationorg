@@ -223,7 +223,7 @@ export default BusinessProfilePage;
 export const getServerSideProps: GetServerSideProps = async (ctx) => {
   const session = await getServerSession(ctx.req, ctx.res, authOptions);
   if (!session) {
-    return { redirect: { destination: `/signin?callbackUrl=${encodeURIComponent("/account/business")}`, permanent: false } };
+    return { redirect: { destination: `/signin?callbackUrl=${encodeURIComponent(ctx.resolvedUrl)}`, permanent: false } };
   }
 
   if (session.user.role !== "PROVIDER") {

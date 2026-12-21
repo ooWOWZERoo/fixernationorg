@@ -461,7 +461,7 @@ PersonalizedHomePage.getLayout = (page) => <SiteLayout>{page}</SiteLayout>
 
 export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
   const session = await getServerSession(ctx.req, ctx.res, authOptions)
-  if (!session) return { redirect: { destination: "/signin", permanent: false } }
+  if (!session) return { redirect: { destination: `/signin?callbackUrl=${encodeURIComponent(ctx.resolvedUrl)}`, permanent: false } }
 
   const memberRoles = ["MEMBER", "PROVIDER", "AMBASSADOR"]
   if (!memberRoles.includes(session.user.role)) {

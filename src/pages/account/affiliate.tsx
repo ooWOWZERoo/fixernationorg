@@ -89,7 +89,7 @@ export default AffiliateProfilePage;
 export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
   const session = await getServerSession(ctx.req, ctx.res, authOptions);
   if (!session) {
-    return { redirect: { destination: `/signin?callbackUrl=${encodeURIComponent("/account/affiliate")}`, permanent: false } };
+    return { redirect: { destination: `/signin?callbackUrl=${encodeURIComponent(ctx.resolvedUrl)}`, permanent: false } };
   }
 
   if (session.user.role !== "AFFILIATE") {
