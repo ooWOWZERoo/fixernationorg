@@ -4,13 +4,16 @@ import { signInAsTestMember, signInAsTestAdmin, signInAsTestProvider, signInAsTe
 test("member journey has the real daily tools and no admin access", async ({ page }) => {
   await signInAsTestMember(page);
   await page.goto("/account/home");
-  await expect(page.locator("[data-v62-member-workspace]")).toContainText("Living the Fixer Life");
+  await expect(page.locator("[data-v62-member-shell]")).toContainText("Living the Fixer Life");
+  await expect(page.getByRole("navigation", {name:"Your daily practice"}).getByRole("link", { name:"My Journey" })).toBeVisible();
   for (const href of ["/account/actions", "/account/my-plan", "/account/checkin", "/account/focus", "/account/progress", "/tune-your-brain"]) {
     await expect(page.getByRole("navigation", { name: "My Journey pages" }).locator(`a[href="${href}"]`)).toHaveCount(1);
   }
   for (const href of ["/morning-boost", "/issues", "/network"]) {
     await expect(page.getByRole("main").locator(`a[href="${href}"]`).first()).toBeVisible();
   }
+  await page.getByRole("navigation", {name:"Your daily practice"}).getByRole("link", {name:"My Journey"}).click();
+  await expect(page.getByRole("heading", {level:1,name:"Living the Fixer Life™."})).toBeVisible();
   await page.goto("/admin");
   await expect(page).not.toHaveURL(/\/admin(?:\/|$)/);
   const denied = await page.request.get("/api/admin/nav-counts");
@@ -20,7 +23,7 @@ test("member journey has the real daily tools and no admin access", async ({ pag
 test("provider retains its own profile, contacts and campaigns", async ({ page }) => {
   await signInAsTestProvider(page);
   await page.goto("/account/business");
-  await expect(page.locator("[data-v62-member-workspace]")).toContainText("Even Fixers Need Fixers.");
+  await expect(page.locator("[data-v62-member-shell]")).toContainText("Even Fixers Need Fixers.");
   const nav = page.getByRole("navigation", { name: "Business pages" });
   for (const href of ["/account/business", "/account/provider/contacts", "/account/provider/campaigns"]) {
     await expect(nav.locator(`a[href="${href}"]`)).toHaveCount(1);
@@ -51,4 +54,14 @@ test("admin workspace groups preserve all existing admin navigation targets", as
   await page.getByRole("button", { name: "Switch to dark mode" }).click();
   await expect(page.getByRole("button", { name: "Switch to light mode" })).toBeVisible();
   await page.getByRole("button", { name: "Switch to light mode" }).click();
+});
+
+test("admin prototype workspace overviews have real management destinations", async ({ page }) => {
+  await signInAsTestAdmin(page);
+  for (const [key, title] of [["members","Member management"],["crm","CRM & contacts"],["content","Content Studio"],["growth","Growth Studio"],["marketing","Marketing Studio"],["community","Community & events"],["questions","Ask The Fixer inbox"],["applications","Applications & onboarding"],["partners","Partner management"],["commerce","Commerce & memberships"],["media","Media library"],["analytics","Analytics & intelligence"],["settings","System administration"],["audit","Audit & accountability"]]) {
+    await page.goto("/admin?workspace="+key);
+    await expect(page.locator("[data-v62-admin-panel='"+key+"']")).toBeVisible();
+    await expect(page.getByRole("heading",{level:1,name:title})).toBeVisible();
+    await expect(page.getByRole("heading",{name:"Management tools"})).toBeVisible();
+  }
 });

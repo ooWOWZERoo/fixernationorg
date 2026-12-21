@@ -1,4 +1,5 @@
 import Head from "next/head";
+import { useRouter } from "next/router";
 import Link from "next/link";
 import { AccountNav } from "@/components/account/AccountNav";
 import { useState } from "react";
@@ -41,6 +42,7 @@ const BusinessProfilePage: NextPageWithLayout<Props> = ({
   territoryRequests,
   commissionRules,
 }) => {
+  const router=useRouter();
   const [businessName, setBusinessName] = useState(initial.businessName ?? "");
   const [specialty, setSpecialty] = useState(initial.specialty ?? "");
   const [services, setServices] = useState(initial.services ?? "");
@@ -64,6 +66,7 @@ const BusinessProfilePage: NextPageWithLayout<Props> = ({
     setSaving(false);
   }
 
+  if(router.query.view==="directory") return <><Head><title>Directory presence — Fixer Nation</title></Head><section className="mx-auto max-w-6xl px-5 py-8 sm:px-8"><AccountNav/><p className="text-xs font-bold uppercase tracking-widest text-amber-dark">Service Provider workspace</p><h1 className="mt-2 font-display text-4xl font-normal text-navy">Directory presence</h1><p className="mt-3 text-sm text-ink-soft">Even Fixers Need Fixers. Review your saved business information and see how members can find providers.</p><div className="mt-6 grid items-start gap-4 md:grid-cols-2"><article className="rounded-2xl border border-navy/10 bg-white p-6"><p className="text-xs font-bold uppercase tracking-widest text-amber-dark">Saved profile information</p><h2 className="mt-3 font-display text-3xl font-normal text-navy">{initial.businessName || "Your business profile"}</h2><p className="mt-2 text-sm text-ink-soft">{initial.specialty || "No specialty entered"}</p><p className="mt-2 text-sm text-ink-soft">{initial.serviceArea || "No service area entered"}</p>{initial.services&&<p className="mt-4 whitespace-pre-wrap text-sm text-ink">{initial.services}</p>}<Link href="/account/business" className="mt-5 inline-block rounded-lg bg-amber px-4 py-2 text-sm font-bold text-navy-dark no-underline">Edit business profile →</Link></article><article className="rounded-2xl border border-navy/10 bg-white p-6"><h2 className="font-display text-2xl font-normal text-navy">Find a provider</h2><p className="mt-3 text-sm text-ink-soft">Open the real public directory to confirm your listing. Visibility follows the existing provider approval and directory rules.</p><Link href="/providers" className="mt-4 inline-block rounded-lg border border-navy/15 px-4 py-2 text-sm font-bold text-navy no-underline">Open provider directory →</Link></article></div></section></>;
   return (
     <>
       <Head>

@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { AdminWorkspace, MembershipTrendPanel } from "@/components/admin/AdminWorkspace";
+import { ADMIN_WORKSPACES, adminWorkspaceHref, getAdminWorkspace } from "@/lib/admin-workspaces";
+import { loadAdminWorkspace, loadMembershipTrend, type WorkspaceData, type MembershipTrend } from "@/lib/admin-workspace-data";
 import { useState } from "react";
 import { GetServerSideProps } from "next";
 import { getServerSession } from "next-auth";
@@ -92,6 +95,8 @@ interface Props {
   emailHealth: EmailHealth;
   affiliatesByState: Record<string, StateAffiliate[]>;
   loadedAt: string;
+  workspace?: WorkspaceData | null;
+  membershipTrend?: MembershipTrend | null;
 }
 
 const QUICK_ACTIONS = [
@@ -129,6 +134,8 @@ const AdminDashboard: NextPageWithLayout<Props> = ({
   emailHealth,
   affiliatesByState,
   loadedAt,
+  workspace,
+  membershipTrend,
 }) => {
   const [emailBannerDismissed, setEmailBannerDismissed] = useState(false);
   const [dismissing, setDismissing] = useState(false);
@@ -201,6 +208,22 @@ const AdminDashboard: NextPageWithLayout<Props> = ({
     },
   ];
 
+  if (workspace) return <AdminWorkspace key={workspace.key} data={workspace} loadedAt={loadedAt} trend={membershipTrend} metrics={workspace.key === "analytics" ? [
+    {label:"Active members",value:stats.activeMembers,href:"/admin/memberships"},
+    {label:"New users this week",value:stats.newThisWeek,href:"/admin/users"},
+    {label:"Application acceptance",value:pct(conversion.totalAccepted,conversion.totalSubmitted),href:"/admin/applications"},
+    {label:"Paid book sales this month",value:moneyCents(bookSales.monthCents),href:"/admin/book-orders"},
+  ] : workspace.key === "commerce" ? [
+    {label:"Active members",value:stats.activeMembers,href:"/admin/memberships"},
+    {label:"Active products",value:stats.activeProducts,href:"/admin/products"},
+    {label:"Paid book sales this month",value:moneyCents(bookSales.monthCents),href:"/admin/book-orders"},
+  ] : workspace.key==="partners" ? [
+    {label:"Active providers",value:activation.activeProviders,href:"/admin/applications"},
+    {label:"Active ambassadors",value:activation.activeAmbassadors,href:"/admin/applications"},
+    {label:"Active affiliate assignments",value:activation.totalActiveAffiliates,href:"/admin/affiliates"},
+    {label:"Pending territory requests",value:needs.pendingTerritoryRequests,href:"/admin/territory-requests"},
+  ] : []}/>;
+
   return (
     <div>
       <div className="mb-6 rounded-2xl border border-navy/10 bg-white px-5 py-6 shadow-[0_14px_32px_-28px_rgba(20,40,56,0.4)] dark:border-slate-700 dark:bg-slate-800 sm:px-7">
@@ -213,22 +236,7 @@ const AdminDashboard: NextPageWithLayout<Props> = ({
           <FreshnessBar loadedAt={loadedAt} />
         </div>
         <div className="mt-5 flex flex-wrap gap-2 border-t border-slate-200 pt-4 dark:border-slate-700" aria-label="Workspace shortcuts">
-          {[
-            { href: "/admin/users", label: "Member management" },
-            { href: "/admin/contacts", label: "CRM & contacts" },
-            { href: "/admin/morning-boost", label: "Content Studio" },
-            { href: "/admin/issue-topics", label: "Growth Studio" },
-            { href: "/admin/campaigns", label: "Marketing Studio" },
-            { href: "/admin/groups", label: "Community & events" },
-            { href: "/admin/questions", label: "Ask The Fixer inbox" },
-            { href: "/admin/applications", label: "Applications" },
-            { href: "/admin/affiliates", label: "Partner management" },
-            { href: "/admin/memberships", label: "Commerce & memberships" },
-            { href: "/admin/media", label: "Media library" },
-            { href: "#operational-performance", label: "Analytics & intelligence" },
-            { href: "/admin/settings", label: "System administration" },
-            { href: "/admin/audit", label: "Audit log" },
-          ].map((workspace) => (
+          {ADMIN_WORKSPACES.map(w=>({href:adminWorkspaceHref(w.key),label:w.label})).map((workspace) => (
             <Link key={workspace.href} href={workspace.href} className="rounded-lg border border-navy/15 bg-cream px-3 py-2 text-xs font-bold text-navy no-underline hover:border-navy/50 hover:bg-cream-panel dark:border-slate-600 dark:bg-slate-900 dark:text-sky-200 dark:hover:bg-slate-700">{workspace.label}</Link>
           ))}
         </div>
@@ -279,6 +287,8 @@ const AdminDashboard: NextPageWithLayout<Props> = ({
         needsAction={funnel.needsReview > 0}
       />
 
+      <StatStrip tiles={statTiles} className="!mb-8" />
+      <div className="grid items-start gap-5 xl:grid-cols-[1.35fr_1fr]"><MembershipTrendPanel trend={membershipTrend ?? null}/>
       <Panel title="Needs you">
         {needRows.length === 0 ? (
           <p className="flex items-center gap-3 px-5 py-4 text-sm text-slate-800 dark:text-slate-100">
@@ -304,7 +314,7 @@ const AdminDashboard: NextPageWithLayout<Props> = ({
             ))}
           </ul>
         )}
-      </Panel>
+      </Panel></div>
 
       {insights.length > 0 && (
         <Panel title="What to look at">
@@ -315,8 +325,6 @@ const AdminDashboard: NextPageWithLayout<Props> = ({
           </ul>
         </Panel>
       )}
-
-      <StatStrip tiles={statTiles} className="!mb-8" />
 
       <Panel title="Quick actions">
         <div className="flex flex-wrap gap-3 px-5 py-4">
@@ -495,6 +503,9 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
   if (!session || !["ADMIN", "SUPER_ADMIN"].includes(session.user.adminRole)) {
     return { redirect: { destination: `/signin?callbackUrl=${encodeURIComponent(context.resolvedUrl)}`, permanent: false } };
   }
+
+  const definition = getAdminWorkspace(context.query.workspace);
+  const [workspace, membershipTrend] = await Promise.all([definition ? loadAdminWorkspace(definition) : Promise.resolve(null), !definition || definition.key === "analytics" ? loadMembershipTrend() : Promise.resolve(null)]);
 
   const weekAgo = new Date();
   weekAgo.setDate(weekAgo.getDate() - 7);
@@ -780,6 +791,8 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
         },
         affiliatesByState,
         loadedAt: new Date().toISOString(),
+        workspace,
+        membershipTrend,
       },
     };
   } catch (e) {
@@ -801,6 +814,8 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
         emailHealth: { failureCount24h: 0, lastFailure: null, showBanner: false },
         affiliatesByState: {},
         loadedAt: new Date().toISOString(),
+        workspace,
+        membershipTrend,
       },
     };
   }

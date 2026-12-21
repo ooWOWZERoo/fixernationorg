@@ -2,6 +2,8 @@ import type { NextPageWithLayout } from "@/types/next"
 import type { GetServerSideProps } from "next"
 import Head from "next/head"
 import Link from "next/link"
+import { db } from "@/lib/db"
+import { useRouter } from "next/router"
 import { useState, useEffect } from "react"
 import { useSession } from "next-auth/react"
 import { getServerSession } from "next-auth"
@@ -44,6 +46,8 @@ interface TuneUpData {
 
 interface Props {
   firstName: string | null
+  boost: { title: string; slug: string; excerpt: string | null } | null
+  journey: { planTitle: string | null; completion: number; focusAreas: string[]; reflections: number; activeChallenges: number; activePathways: number; points: number; checkIns: number } | null
 }
 
 const TIER_LABELS: Record<string, string> = {
@@ -98,7 +102,10 @@ const QUICK_LINKS = [
   { label: "FN Network",    href: "/network" },
 ]
 
-const PersonalizedHomePage: NextPageWithLayout<Props> = ({ firstName }) => {
+const JourneyCard = ({ title, detail, href, action }: { title: string; detail: string; href: string; action: string }) => <article className="rounded-2xl border border-navy/10 bg-white p-6"><h2 className="font-display text-2xl font-normal text-navy">{title}</h2><p className="mt-3 text-sm leading-relaxed text-ink-soft">{detail}</p><Link className="mt-4 inline-block rounded-lg border border-navy/15 px-4 py-2 text-sm font-bold text-navy no-underline hover:bg-cream-panel" href={href}>{action} →</Link></article>;
+
+const PersonalizedHomePage: NextPageWithLayout<Props> = ({ firstName, boost, journey }) => {
+  const router = useRouter()
   const { data: session } = useSession()
   const [rec, setRec] = useState<RecommendationRow | null | undefined>(undefined)
   const [loading, setLoading] = useState(true)
@@ -180,6 +187,30 @@ const PersonalizedHomePage: NextPageWithLayout<Props> = ({ firstName }) => {
     savedHref: href,
   })
 
+  if (router.query.view === "journey" && journey) return <>
+    <Head><title>My Journey — Fixer Nation</title></Head>
+    <section className="mx-auto max-w-6xl px-5 py-8 sm:px-8">
+      <p className="text-xs font-bold uppercase tracking-widest text-amber-dark">My Journey</p>
+      <h1 className="mt-2 font-display text-4xl font-normal text-navy">Living the Fixer Life™.</h1>
+      <p className="mb-5 mt-3 text-sm text-ink-soft sm:text-base">Your journey. Your potential. Your possibilities. Your goals, habits, reflections and progress in one personal space.</p>
+      <AccountNav/>
+      <div className="grid gap-4 md:grid-cols-2">
+        <article className="rounded-2xl bg-forest p-6 text-white">
+          <p className="text-xs font-bold uppercase tracking-widest text-amber">Your Fixer Plan</p>
+          <h2 className="mt-3 font-display text-3xl font-normal text-white">{journey.planTitle ? journey.completion + "% complete" : "Make your first plan"}</h2>
+          <p className="mt-2 text-sm text-white/85">{journey.planTitle ?? "One step at a time. You decide what growth looks like."}</p>
+          <div role="progressbar" aria-label="Plan completion" aria-valuenow={journey.completion} aria-valuemin={0} aria-valuemax={100} className="mt-4 h-2 overflow-hidden rounded-full bg-white/20"><span className="block h-full rounded-full bg-amber" style={{width:journey.completion+"%"}}/></div>
+          <Link href="/account/my-plan" className="mt-5 inline-block rounded-lg bg-amber px-4 py-2 text-sm font-bold text-navy-dark no-underline">Continue my plan →</Link>
+        </article>
+        <JourneyCard title="Your focus areas" detail={journey.focusAreas.join(" · ") || "Choose a focus that matters to you."} href="/account/focus" action="Set my focus"/>
+        <JourneyCard title="Daily Check-In" detail={journey.checkIns ? journey.checkIns + " recorded check-ins. Make today's moment count." : "Give yourself a moment to notice how you feel."} href="/account/checkin" action="Check in"/>
+        <JourneyCard title="My Reflections" detail={journey.reflections + " private journal entries. Make space for your thoughts."} href="/account/reflections" action="Reflect"/>
+        <JourneyCard title="Challenges & Pathways" detail={journey.activeChallenges + " active challenges · " + journey.activePathways + " active pathways"} href="/account/challenges" action="Explore my programs"/>
+        <JourneyCard title="My Progress" detail={journey.points.toLocaleString("en-US") + " community points. Celebrate the positive steps you are taking."} href="/account/progress" action="See my progress"/>
+      </div>
+    </section>
+  </>;
+
   return (
     <>
       <Head>
@@ -199,17 +230,19 @@ const PersonalizedHomePage: NextPageWithLayout<Props> = ({ firstName }) => {
 
         <div className="mt-8">
           {/* Greeting */}
-          <h1 className="text-2xl font-display font-normal text-navy sm:text-3xl">
+          <p className="mb-2 text-xs font-bold uppercase tracking-widest text-amber-dark">Living the Fixer Life™</p>
+          <h1 className="text-3xl font-display font-normal text-navy sm:text-4xl">
             {greeting}{displayName ? `, ${displayName}` : ""}.
           </h1>
-          <p className="mt-1 text-sm text-ink-soft">You Are the Fixer. Today is another opportunity to grow. What will you do for yourself today?</p>
+          <p className="mt-2 text-sm text-ink-soft">Today is another opportunity to grow. What will you do for yourself today?</p>
+          <div className="mt-4 flex flex-wrap items-baseline gap-x-5 gap-y-1 rounded-xl bg-forest px-5 py-4 text-white"><strong className="font-display text-2xl font-normal">You Are the Fixer.</strong><span className="text-sm text-white/85">Believe in yourself. Make today count.</span></div>
 
           <section aria-label="Daily positivity and reflection" className="mt-5 grid gap-4 sm:grid-cols-2">
-            <Link href="/morning-boost" className="group rounded-2xl border border-navy/10 bg-white p-5 no-underline transition hover:border-amber-dark hover:bg-cream-panel">
-              <p className="text-xs font-bold uppercase tracking-wider text-amber-dark">Daily Positivity</p>
-              <p className="mt-2 font-display text-2xl font-normal text-navy">Morning Boost</p>
-              <p className="mt-1 text-sm leading-relaxed text-ink-soft">Start every day with a Fixer mindset.</p>
-              <span className="mt-3 inline-block text-sm font-bold text-navy">Explore Morning Boost →</span>
+            <Link href={boost ? `/morning-boost/${boost.slug}` : "/morning-boost"} className="group rounded-2xl bg-forest p-6 text-white no-underline transition hover:bg-[#34574c] hover:text-white">
+              <p className="text-xs font-bold uppercase tracking-wider text-amber">Today&apos;s Morning Boost</p>
+              <p className="mt-2 font-display text-2xl font-normal text-white">{boost?.title ?? "Start every day with a Fixer mindset."}</p>
+              <p className="mt-2 text-sm leading-relaxed text-white/85">{boost?.excerpt ?? "Take a moment to nourish your mind."}</p>
+              <span className="mt-4 inline-block rounded-lg bg-amber px-3 py-2 text-sm font-bold text-navy-dark">Read today&apos;s boost →</span>
             </Link>
             <Link href="/account/checkin" className="group rounded-2xl border border-navy/10 bg-white p-5 no-underline transition hover:border-amber-dark hover:bg-cream-panel">
               <p className="text-xs font-bold uppercase tracking-wider text-amber-dark">My Journey</p>
@@ -437,7 +470,21 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
 
   const firstName = session.user.name ? session.user.name.split(" ")[0] : null
 
-  return { props: { firstName } }
+  const tomorrow = new Date(); tomorrow.setUTCHours(24,0,0,0)
+  const id = session.user.id
+  const boost = await db.morningBoost.findFirst({where:{publishedAt:{not:null,lt:tomorrow}},orderBy:{publishedAt:"desc"},select:{title:true,slug:true,excerpt:true}})
+  let journey: Props["journey"] = null
+  if (ctx.query.view === "journey") {
+    const [plan, focus, reflections, activeChallenges, activePathways, points, checkIns] = await Promise.all([
+      db.fixerPlan.findFirst({where:{userId:id,status:"ACTIVE"},orderBy:{createdAt:"desc"},select:{title:true,items:{select:{status:true}}}}),
+      db.memberFocusArea.findMany({where:{userId:id},select:{focusArea:{select:{name:true}}}}),
+      db.reflectionEntry.count({where:{userId:id}}), db.challengeEnrollment.count({where:{userId:id,status:"ACTIVE"}}),
+      db.pathwayEnrollment.count({where:{userId:id,status:"ACTIVE"}}), db.loyaltyPoint.aggregate({where:{userId:id},_sum:{points:true}}),
+      db.dailyCheckIn.count({where:{userId:id}})
+    ])
+    journey = {planTitle:plan?.title ?? null,completion:plan?.items.length ? Math.round(plan.items.filter(i=>i.status==="COMPLETED").length / plan.items.length * 100) : 0,focusAreas:focus.map(f=>f.focusArea.name),reflections,activeChallenges,activePathways,points:points._sum.points ?? 0,checkIns}
+  }
+  return { props: { firstName, boost, journey } }
 }
 
 export default PersonalizedHomePage

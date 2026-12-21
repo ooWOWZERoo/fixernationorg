@@ -39,6 +39,7 @@ const PathwaysBrowsePage: NextPageWithLayout<Props> = ({ pathways }) => {
         >
           <Link href="/challenges" className="rounded-xl border border-white/50 px-5 py-3 text-sm font-bold text-white no-underline transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-white">Explore Fixer Challenges</Link>
         </PublicPageHero>
+        <nav aria-label="Growth programs" className="mb-6 flex flex-wrap gap-2"><Link href="/challenges" aria-current={false ? "page" : undefined} className="bg-white text-navy rounded-lg border border-navy/10 px-4 py-2 text-sm font-bold no-underline">Challenges</Link><Link href="/pathways" aria-current={true ? "page" : undefined} className="bg-forest text-white rounded-lg border border-navy/10 px-4 py-2 text-sm font-bold no-underline">Pathways</Link></nav>
 
         {pathways.length === 0 ? (
           <div className="rounded-2xl border border-navy/8 bg-white p-12 text-center">

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { useMemberWorkspace } from "@/components/layout/MemberWorkspace";
 import { useRouter } from "next/router";
 import { useSession } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
@@ -54,6 +55,7 @@ export function AccountNav() {
   const { data: session } = useSession();
   const router = useRouter();
   const role = session?.user?.role ?? "CONSUMER";
+  const inWorkspace = useMemberWorkspace();
   const groups = navGroups(role);
   const currentGroup = activeGroupId(groups, router.pathname);
 
@@ -78,6 +80,18 @@ export function AccountNav() {
         : shown.id === "affiliate"
           ? { title: "Affiliate", subtitle: "Help grow the Nation." }
           : { title: "Your account", subtitle: "Your preferences, profile and security." };
+
+  if (inWorkspace) {
+    // Preserve the full live section navigation as contextual secondary tabs,
+    // while the shared left navigation supplies the top-level destinations.
+    if (router.pathname === "/tune-your-brain") return null;
+    return <div className="mb-5 min-w-0"><nav aria-label="Account sections" className="mb-3"><div className="inline-flex max-w-full flex-wrap gap-1 rounded-xl bg-cream-panel p-1">{groups.map(g=><button type="button" key={g.id} aria-pressed={g.id===shown.id} onClick={()=>setPicked(g.id)} className={`rounded-lg px-3 py-2 text-xs font-bold ${g.id===shown.id ? "bg-navy text-white" : "text-navy hover:bg-white"}`}>{g.label}</button>)}</div></nav><nav aria-label={shown.label + " pages"}>
+      <ul className="flex gap-2 overflow-x-auto pb-1 md:flex-wrap md:overflow-visible">{shown.links.map(l => {
+        const active = isLinkActive(l.href, router.pathname);
+        return <li key={l.href} className="shrink-0"><Link ref={active ? activeRef : undefined} href={l.href} aria-current={active ? "page" : undefined} className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold no-underline ${active ? "border-forest bg-forest text-white" : "border-navy/10 bg-white text-navy hover:border-forest/50"}`}><Icon name={l.icon}/>{l.label}</Link></li>;
+      })}</ul>
+    </nav></div>;
+  }
 
   return (
     <div className="mb-6 rounded-2xl border border-navy/10 bg-white shadow-[0_10px_28px_-24px_rgba(20,40,56,0.4)]" data-v62-member-workspace>

@@ -25,6 +25,7 @@ const NAV_LINKS = [
     { href: "/ambassadors", label: "Find an Ambassador" },
   ]},
   { href: "/join", label: "Membership", dropdown: [
+    { href: "/service-provider#partner-programs", label: "Partner Programs" },
     { href: "/service-provider", label: "Service Provider Program" },
     { href: "/brand-ambassador", label: "Brand Ambassador Program" },
     { href: "/become-a-provider", label: "Become a Provider" },

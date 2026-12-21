@@ -207,6 +207,7 @@ const AccountSettingsPage: NextPageWithLayout<Props> = ({ user }) => {
           <h1 className="mt-4 text-3xl font-display font-normal tracking-normal text-navy">Account Settings</h1>
           <p className="mt-1 text-sm text-ink-soft">{user.email}</p>
 
+          <div className="mt-6 grid gap-4 sm:grid-cols-2"><article className="rounded-2xl border border-navy/10 bg-white p-5"><h2 className="font-display text-2xl font-normal text-navy">Your profile</h2><p className="mt-2 text-sm text-ink-soft">Manage your personal experience and directory presence.</p><Link href="/account/profile" className="mt-4 inline-block rounded-lg border border-navy/15 px-4 py-2 text-sm font-bold text-navy no-underline">My profile →</Link></article><article className="rounded-2xl border border-navy/10 bg-white p-5"><h2 className="font-display text-2xl font-normal text-navy">Membership &amp; billing</h2><p className="mt-2 text-sm text-ink-soft">Review your membership, subscription and payment preferences.</p><Link href="/account/billing" className="mt-4 inline-block rounded-lg border border-navy/15 px-4 py-2 text-sm font-bold text-navy no-underline">Manage billing →</Link></article></div>
           {/* Display name */}
           <form id="display-name" onSubmit={saveName} className="mt-10 scroll-mt-6 space-y-4 rounded-2xl border border-navy/8 bg-white p-6">
             <h2 id="display-name-heading" className="text-base font-extrabold text-navy">Display name</h2>

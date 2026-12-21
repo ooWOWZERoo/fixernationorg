@@ -36,6 +36,6 @@ test.describe("admin dashboard accessibility", () => {
   test("current page is marked in the navigation", async ({ page }) => {
     await signInAsTestAdmin(page);
     await page.goto("/admin");
-    await expect(page.locator('a[aria-current="page"]').first()).toHaveText("Dashboard");
+    await expect(page.locator('a[aria-current="page"]').first()).toHaveText("Command Center");
   });
 });

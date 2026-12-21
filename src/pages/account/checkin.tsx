@@ -167,7 +167,7 @@ const DailyCheckInPage: NextPageWithLayout<Props> = () => {
 
         <div className="mt-6">
           <div className="mb-2 flex items-center justify-between">
-            <h1 className="text-2xl font-display font-normal text-navy">Daily Check-In</h1>
+            <div><p className="mb-2 text-xs font-bold uppercase tracking-widest text-amber-dark">My Journey · Daily Check-In</p><h1 className="text-3xl font-display font-normal text-navy">How are you feeling today?</h1></div>
             {streak > 0 && (
               <span className="rounded-full bg-amber/20 px-3 py-1 text-sm font-bold text-amber-dark">
                 🔥 {streak} day streak
@@ -190,7 +190,7 @@ const DailyCheckInPage: NextPageWithLayout<Props> = () => {
               Loading...
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="rounded-2xl border border-navy/8 bg-white p-6 space-y-6">
+            <form onSubmit={handleSubmit} className="max-w-3xl rounded-2xl border border-navy/8 bg-white p-6 space-y-6">
               {/* Mood */}
               <div>
                 <label className="block text-sm font-bold text-navy mb-3">
@@ -207,7 +207,7 @@ const DailyCheckInPage: NextPageWithLayout<Props> = () => {
                           ? "border-amber bg-amber/10 shadow-sm"
                           : "border-navy/10 hover:border-amber/50 hover:bg-cream-panel"
                       }`}
-                      title={MOOD_LABELS[v]}
+                      title={MOOD_LABELS[v]} aria-pressed={mood === v} aria-label={MOOD_LABELS[v]}
                     >
                       {MOOD_EMOJIS[v]}
                     </button>
@@ -226,7 +226,7 @@ const DailyCheckInPage: NextPageWithLayout<Props> = () => {
                     <button
                       key={v}
                       type="button"
-                      onClick={() => setEnergy(v)}
+                      onClick={() => setEnergy(v)} aria-pressed={energy === v} aria-label={ENERGY_LABELS[v]}
                       className={`flex-1 rounded-xl border py-2.5 text-sm font-semibold transition-all ${
                         energy === v
                           ? "border-amber bg-amber/10 text-navy shadow-sm"
