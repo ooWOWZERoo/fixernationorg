@@ -48,14 +48,10 @@ export function SiteFooter() {
           <div className="col-span-2 sm:col-span-3 lg:col-span-2 lg:border-r lg:border-amber/25 lg:pr-8">
             <div className="flex flex-col items-center gap-4 text-center">
               <Link href="/" className="shrink-0 no-underline hover:no-underline">
-                {logoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={logoUrl} alt="Fixer Nation" className="h-28 w-auto max-w-[200px] object-contain brightness-0 invert" />
-                ) : (
-                  <span className="flex h-14 w-14 items-center justify-center rounded-[12px] bg-navy text-amber text-2xl font-extrabold">
-                    ✓
-                  </span>
-                )}
+                <span className="inline-flex max-w-full items-center rounded-lg bg-white px-3 py-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={logoUrl} alt="Fixer Nation" className="h-auto w-[230px] max-w-full object-contain" />
+                </span>
               </Link>
               <div>
                 <span className="block font-serif text-5xl leading-none text-amber opacity-40 select-none">&ldquo;</span>
