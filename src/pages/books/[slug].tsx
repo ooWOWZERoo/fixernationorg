@@ -125,7 +125,7 @@ const BookDetailPage: NextPageWithLayout<Props> = ({ book, formats, media, isSig
                 </span>
               )}
 
-              <h1 className="text-3xl font-extrabold leading-snug text-navy lg:text-4xl">
+              <h1 className="text-3xl font-display font-normal leading-snug text-navy lg:text-4xl">
                 {book.name}
               </h1>
               <p className="mt-2 text-sm font-semibold text-ink-soft">

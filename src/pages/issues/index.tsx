@@ -1,3 +1,4 @@
+import { PublicPageHero } from "@/components/layout/PublicPageHero";
 import type { NextPageWithLayout } from "@/types/next"
 import type { GetServerSideProps } from "next"
 import Head from "next/head"
@@ -27,12 +28,14 @@ const IssuesBrowsePage: NextPageWithLayout<Props> = ({ topics }) => {
         <title>What&apos;s going on? — Fixer Nation</title>
       </Head>
       <div className="mx-auto max-w-5xl xl:max-w-6xl 2xl:max-w-7xl px-4 py-12 sm:px-6 lg:px-8 xl:px-10">
-        <div className="mb-10 text-center">
-          <h1 className="text-3xl font-extrabold text-navy sm:text-4xl">What&apos;s going on?</h1>
-          <p className="mt-3 text-base text-ink-soft max-w-2xl mx-auto">
-            Pick the challenge that sounds most like yours and we&apos;ll point you to the resources, pathways, and challenges that can help.
-          </p>
-        </div>
+        <PublicPageHero
+          label="Issues &amp; Answers"
+          title="Life has issues. Let’s find answers."
+          description="The issue doesn’t have to be the end of your story. It’s just the beginning. Pick the issue that sounds most like yours and discover resources, pathways and challenges for a constructive next step."
+          contained
+        >
+          <Link href="/ask-the-fixer" className="rounded-xl border border-white/50 px-5 py-3 text-sm font-bold text-white no-underline transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-white">Ask The Fixer</Link>
+        </PublicPageHero>
 
         {topics.length === 0 ? (
           <div className="rounded-2xl border border-navy/8 bg-white p-12 text-center">

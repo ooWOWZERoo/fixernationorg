@@ -140,7 +140,7 @@ const IssueDetailPage: NextPageWithLayout<Props> = ({ topic, existingIssue: init
         </div>
 
         <div className="mb-8">
-          <h1 className="text-3xl font-extrabold text-navy">{topic.title}</h1>
+          <h1 className="text-3xl font-display font-normal text-navy">{topic.title}</h1>
           {topic.description && (
             <p className="mt-3 text-base text-ink-soft max-w-2xl">{topic.description}</p>
           )}

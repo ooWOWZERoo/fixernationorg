@@ -1,3 +1,4 @@
+import { PublicPageHero } from "@/components/layout/PublicPageHero";
 import { ProductGallery, type GalleryItem } from "@/components/ProductGallery";
 import Head from "next/head";
 import Link from "next/link";
@@ -122,17 +123,11 @@ const JoinPage: NextPageWithLayout<Props> = ({ freeWithBook, consumerMembership,
       </Head>
 
       {/* Hero */}
-      <section className="px-4 sm:px-6 pb-4 pt-16 text-center lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-2xl">
-          <span className="eyebrow">Membership</span>
-          <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-navy lg:text-5xl">
-            Choose your path into Fixer Nation
-          </h1>
-          <p className="mt-5 text-lg leading-relaxed text-ink-soft">
-            Instead of asking what a membership costs, think about what it could be worth. For about the price of a couple of cups of coffee a month, you get a daily habit, a positive community, and resources designed to help you grow.
-          </p>
-        </div>
-      </section>
+      <PublicPageHero
+        label="Membership"
+        title="You Are the Fixer. Your journey starts here."
+        description="The Health Club for Your Mind, Body &amp; Soul™. Build a positive daily habit, find a supportive community and discover tools for your personal growth. Begin your journey. Live the Fixer Life."
+      />
 
       {/* Pricing grid */}
       <section className="px-4 sm:px-6 py-10 sm:py-12 lg:py-14 lg:px-8 xl:px-10">

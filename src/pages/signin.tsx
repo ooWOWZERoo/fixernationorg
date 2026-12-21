@@ -99,9 +99,12 @@ export default function SignInPage() {
       >
         <div className="w-full max-w-sm">
           <div className="mb-8 text-center">
-            <span className="text-2xl font-bold text-brand-600 tracking-tight">
-              Fixer Nation
-            </span>
+            <Link href="/" className="inline-block no-underline">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/images/trial-landing/fixer-nation-logo.png" alt="Fixer Nation" className="mx-auto h-auto w-60 max-w-full object-contain" />
+            </Link>
+            <p className="mt-4 font-display text-2xl font-normal text-navy">You Are the Fixer.</p>
+            <p className="mt-1 text-sm text-ink-soft">Make today count.</p>
           </div>
 
           <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-8">

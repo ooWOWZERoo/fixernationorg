@@ -49,10 +49,10 @@ const ServiceProviderPage: NextPageWithLayout = () => {
         <section className="bg-navy px-4 sm:px-6 py-12 sm:py-16 lg:py-20 text-white lg:px-8 xl:px-10">
           <div className="mx-auto max-w-3xl md:max-w-4xl text-center">
             <p className="mb-3 text-sm font-bold uppercase tracking-widest text-amber">
-              For Professionals
+              For Professionals · Service Providers
             </p>
-            <h1 className="mb-5 text-4xl font-extrabold leading-tight lg:text-5xl">
-              Become a Fixer Nation Service Provider
+            <h1 className="mb-5 font-display text-4xl font-normal leading-tight text-white lg:text-5xl">
+              Even Fixers Need Fixers.
             </h1>
             <p className="mx-auto max-w-xl text-lg text-white/80">
               Join a vetted network of professionals who show up for their community.

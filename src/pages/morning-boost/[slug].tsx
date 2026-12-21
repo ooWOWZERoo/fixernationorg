@@ -64,7 +64,7 @@ const MorningBoostEntryPage: NextPageWithLayout<Props> = ({ entry, gated, favori
       <section className="px-4 sm:px-6 pt-8 pb-4 lg:px-8 xl:px-10">
         <div className="mx-auto max-w-2xl">
           <span className="eyebrow">Morning Boost</span>
-          <h1 className="mt-4 text-3xl font-extrabold leading-snug text-navy lg:text-4xl">
+          <h1 className="mt-4 text-3xl font-display font-normal leading-snug text-navy lg:text-4xl">
             {entry.title}
           </h1>
           <div className="mt-4 flex items-center gap-3">

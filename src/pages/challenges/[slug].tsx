@@ -101,7 +101,7 @@ const ChallengeDetailPage: NextPageWithLayout<Props> = ({ challenge, enrollmentI
         </div>
 
         <div className="mb-8">
-          <h1 className="text-3xl font-extrabold text-navy">{challenge.title}</h1>
+          <h1 className="text-3xl font-display font-normal text-navy">{challenge.title}</h1>
           <p className="mt-3 text-base text-ink-soft">{challenge.summary}</p>
           <div className="mt-4 flex flex-wrap gap-3 text-sm text-ink-soft">
             <span className="rounded-full bg-navy/8 px-3 py-1 font-medium">

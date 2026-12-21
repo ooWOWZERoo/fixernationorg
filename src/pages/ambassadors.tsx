@@ -1,3 +1,4 @@
+import { PublicPageHero } from "@/components/layout/PublicPageHero";
 import Head from "next/head";
 import Link from "next/link";
 import { useState } from "react";
@@ -43,15 +44,12 @@ const AmbassadorsPage: NextPageWithLayout<Props> = ({ ambassadors }) => {
         <meta name="description" content="Meet the Fixer Nation brand ambassadors in your area." />
       </Head>
       <main className="mx-auto max-w-5xl xl:max-w-6xl 2xl:max-w-7xl px-4 sm:px-6 py-12 lg:px-8 xl:px-10">
-        <div className="mb-8">
-          <p className="mb-2 text-sm font-bold uppercase tracking-widest text-amber-dark">
-            Brand Ambassadors
-          </p>
-          <h1 className="mb-3 text-3xl font-extrabold text-navy">Find an Ambassador</h1>
-          <p className="max-w-xl text-muted">
-            Ambassadors are members who represent Fixer Nation in their communities. They applied, got reviewed, and said yes to helping others find us.
-          </p>
-        </div>
+        <PublicPageHero
+          label="Find an Ambassador"
+          title="Fixers Helping Fixers."
+          description="Meet members who represent Fixer Nation in their communities. They applied, were reviewed, and said yes to helping others find us."
+          contained
+        />
 
         <div className="mb-6">
           <input

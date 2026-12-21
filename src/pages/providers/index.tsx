@@ -1,3 +1,4 @@
+import { PublicPageHero } from "@/components/layout/PublicPageHero";
 import Head from "next/head";
 import Link from "next/link";
 import { useState, useMemo } from "react";
@@ -67,18 +68,12 @@ const ProvidersPage: NextPageWithLayout<Props> = ({ providers, categories }) => 
         <div className="mx-auto max-w-5xl xl:max-w-6xl 2xl:max-w-7xl">
 
           {/* Header */}
-          <div className="mb-10">
-            <p className="text-xs font-bold uppercase tracking-widest text-amber-dark mb-2">
-              Provider directory
-            </p>
-            <h1 className="text-4xl font-extrabold tracking-tight text-navy lg:text-5xl">
-              Find a service provider
-            </h1>
-            <p className="mt-3 text-base text-ink-soft max-w-xl">
-              Every provider here has been vetted and accepted into the Fixer Nation network.
-              These are professionals members trust.
-            </p>
-          </div>
+          <PublicPageHero
+            label="Find a Service Provider"
+            title="Even Fixers Need Fixers."
+            description="Explore how the vetted Fixer Nation provider network connects people with relevant professional services."
+            contained
+          />
 
           {/* Filters */}
           <div className="mb-8 flex flex-col gap-3 sm:flex-row">
