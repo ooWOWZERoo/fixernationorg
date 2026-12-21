@@ -5,6 +5,8 @@ on:
 
 jobs:
   deploy:
+    # This legacy SSH workflow deploys to the live server. Never run it from Preview branches.
+    if: github.ref == 'refs/heads/main'
     name: Build and deploy
     runs-on: ubuntu-latest
 
