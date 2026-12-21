@@ -1,6 +1,7 @@
+import { isPreview } from "../../scripts/preview-safety.cjs";
 import { v2 as cloudinary } from "cloudinary";
 
-cloudinary.config({
+if (!isPreview()) cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
   api_key: process.env.CLOUDINARY_API_KEY,
   api_secret: process.env.CLOUDINARY_API_SECRET,
@@ -14,6 +15,7 @@ export async function uploadToR2(
   mimeType: string,
   folder = "social"
 ): Promise<string> {
+  if (isPreview()) throw new Error("[preview] Cloudinary uploads are disabled.");
   return new Promise((resolve, reject) => {
     cloudinary.uploader
       .upload_stream({ folder, resource_type: "image" }, (error, result) => {
@@ -36,6 +38,7 @@ export async function uploadToCloudinary(
   buffer: Buffer,
   folder = "campaign-assets"
 ): Promise<CloudinaryUploadResult> {
+  if (isPreview()) throw new Error("[preview] Cloudinary uploads are disabled.");
   return new Promise((resolve, reject) => {
     cloudinary.uploader
       .upload_stream({ folder, resource_type: "image" }, (error, result) => {

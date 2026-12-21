@@ -1,3 +1,4 @@
+import { siteOrigin } from "@/lib/site-origin";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { getServerSession } from "next-auth";
 import { z } from "zod";
@@ -85,7 +86,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   const stripe = getStripe();
-  const baseUrl = process.env.NEXTAUTH_URL ?? "https://fixernation.org";
+  const baseUrl = siteOrigin();
   const nnUser = user;
   const nnPrice = price;
   const nnPromo = promo;

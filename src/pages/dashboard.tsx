@@ -1,3 +1,4 @@
+import { siteOrigin } from "@/lib/site-origin";
 import Head from "next/head";
 import Link from "next/link";
 import { useState } from "react";
@@ -98,7 +99,7 @@ function fmt(n: number) {
 
 function AmbassadorDashboard({ data, email }: { data: AmbassadorData; email: string }) {
   const referralLink = data.referralCode
-    ? `https://fixernation.org/join?ref=${data.referralCode}`
+    ? `${siteOrigin("https://fixernation.org")}/join?ref=${data.referralCode}`
     : null;
 
   const affiliateBadge = data.affiliateStatus

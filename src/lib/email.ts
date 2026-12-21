@@ -1,3 +1,5 @@
+import { isPreview } from "../../scripts/preview-safety.cjs";
+import { siteOrigin } from "@/lib/site-origin";
 import nodemailer from "nodemailer";
 import { db } from "@/lib/db";
 
@@ -48,7 +50,7 @@ const morningBoostTransporter = process.env.MORNING_BOOST_SMTP_USER
 const FROM = process.env.SMTP_FROM ?? "Fixer Nation <noreply@fixernation.org>";
 const TRANSACTIONAL_FROM = process.env.TRANSACTIONAL_SMTP_FROM ?? FROM;
 const MORNING_BOOST_FROM = process.env.MORNING_BOOST_SMTP_FROM ?? FROM;
-const BASE_URL = process.env.NEXTAUTH_URL ?? "https://fixernation.org";
+const BASE_URL = siteOrigin();
 
 // A handful of fixed e2e test accounts (qa-member, qa-mfa-test, qa-admin,
 // etc.) are real User rows on the real production domain so they behave
@@ -125,6 +127,10 @@ async function deliver(
 }
 
 export async function sendEmail(args: SendArgs) {
+  if (isPreview()) {
+    console.info("[preview-email] Simulated sendEmail; no external email sent.");
+    return;
+  }
   if (!process.env.SMTP_USER) {
     console.warn("[email] SMTP_USER not set — skipping send to", args.to);
     return;
@@ -143,6 +149,10 @@ export async function sendEmail(args: SendArgs) {
 // degrading to "sends from the wrong mailbox" is far better than silently
 // dropping a password reset.
 export async function sendTransactionalEmail(args: SendArgs) {
+  if (isPreview()) {
+    console.info("[preview-email] Simulated sendTransactionalEmail; no external email sent.");
+    return;
+  }
   if (!transactionalTransporter) return sendEmail(args);
   if (isQaAccountOnRealDomain(args.to)) {
     console.warn("[email] Skipping send to fixed QA test account on the real domain:", args.to);
@@ -161,6 +171,10 @@ export async function sendTransactionalEmail(args: SendArgs) {
  * silently dropping the day's Boost.
  */
 export async function sendMorningBoostEmail(args: SendArgs) {
+  if (isPreview()) {
+    console.info("[preview-email] Simulated sendMorningBoostEmail; no external email sent.");
+    return;
+  }
   if (!morningBoostTransporter) return sendEmail(args);
   if (isQaAccountOnRealDomain(args.to)) {
     console.warn("[email] Skipping send to fixed QA test account on the real domain:", args.to);

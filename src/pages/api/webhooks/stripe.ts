@@ -1,3 +1,4 @@
+import { siteOrigin } from "@/lib/site-origin";
 import type { NextApiRequest, NextApiResponse } from "next";
 import type Stripe from "stripe";
 import { getStripe } from "@/lib/stripe";
@@ -19,7 +20,7 @@ import {
   attributeAffiliateCommissionForBookOrder,
 } from "@/lib/commission";
 
-const BASE_URL = process.env.NEXTAUTH_URL ?? "https://fixernation.org";
+const BASE_URL = siteOrigin();
 
 export const config = {
   api: {
@@ -264,6 +265,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(405).json({ error: "Method not allowed" });
   }
 
+  if (process.env.VERCEL_ENV === "preview" && !process.env.STRIPE_SECRET_KEY) {
+    return res.status(503).json({ error: "Stripe test mode is not configured." });
+  }
   const stripe = getStripe();
   const body = await getRawBody(req);
   const sig = req.headers["stripe-signature"];
@@ -286,6 +290,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
 
+  if (process.env.VERCEL_ENV === "preview" && event.livemode) {
+    return res.status(400).json({ error: "Live Stripe events are forbidden in Preview." });
+  }
   switch (event.type) {
     // ── Onboarding / SP+BA payment ────────────────────────────────────────────
     case "checkout.session.completed": {

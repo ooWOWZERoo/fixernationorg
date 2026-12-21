@@ -13,6 +13,8 @@ fi
 
 if [ "${VERCEL_ENV:-}" = "preview" ]; then
   # Fail before connecting if either database URL points outside the test project.
+  PREVIEW_ORIGIN=$(node scripts/preview-safety.cjs)
+  export NEXTAUTH_URL="$PREVIEW_ORIGIN" AUTH_URL="$PREVIEW_ORIGIN" NEXTAUTH_URL_INTERNAL="$PREVIEW_ORIGIN" NEXT_PUBLIC_APP_URL="$PREVIEW_ORIGIN"
   node scripts/test-db-guard.cjs
   DIRECT_URL=$(node -e 'process.stdout.write(require("./scripts/test-db-guard.cjs").testDatabaseUrls().directUrl)')
   export DIRECT_URL

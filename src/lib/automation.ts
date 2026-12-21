@@ -1,12 +1,13 @@
+import { siteOrigin } from "@/lib/site-origin";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
-import { webpush } from "@/lib/web-push";
+import { sendPushNotification } from "@/lib/web-push";
 import { reserveBulkSendSlot, BulkBudgetExhaustedError, nextBudgetWindow } from "@/lib/mailbox-budget";
 import { makeUnsubUrl } from "@/lib/unsub-token";
 import type { AutomationEnrollment, AutomationStep, AutomationTrigger } from "@prisma/client";
 
-const BASE_URL = process.env.NEXTAUTH_URL ?? "https://fixernation.org";
+const BASE_URL = siteOrigin();
 
 function substituteVars(template: string, vars: Record<string, string>): string {
   return template.replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] ?? "");
@@ -382,7 +383,7 @@ async function executeStepAction(step: StepWithConfig, enrollment: AutomationEnr
       });
       await Promise.allSettled(
         subs.map((sub) =>
-          webpush.sendNotification(
+          sendPushNotification(
             { endpoint: sub.endpoint, keys: { p256dh: sub.p256dhKey, auth: sub.authKey } },
             payload
           )

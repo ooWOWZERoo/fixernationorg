@@ -1,3 +1,4 @@
+import { siteOrigin } from "@/lib/site-origin";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { getServerSession } from "next-auth";
 import crypto from "crypto";
@@ -11,7 +12,7 @@ import { buildManualGrantWelcomeEmail } from "@/lib/emails/membership";
 import { ensureContactForUser, ensureDefaultMorningBoostConsent } from "@/lib/contacts";
 
 const ADMIN_ROLES = ["ADMIN", "SUPER_ADMIN"];
-const BASE_URL = process.env.NEXTAUTH_URL ?? "https://fixernation.org";
+const BASE_URL = siteOrigin();
 
 // Admin-initiated, first-time-access link with no urgency — matches the
 // window applications/invite/[id].ts uses, rather than the 1hr/24hr windows

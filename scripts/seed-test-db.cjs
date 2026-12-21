@@ -27,6 +27,8 @@ async function main() {
       const users = [
         ["visitor", "Preview Consumer", "CONSUMER", "NONE"],
         ["member", "Preview Member", "MEMBER", "NONE"],
+        ["recipient", "Preview Recipient", "MEMBER", "NONE"],
+        ["mfa", "Preview MFA", "MEMBER", "NONE"],
         ["provider", "Preview Provider", "PROVIDER", "NONE"],
         ["ambassador", "Preview Ambassador", "AMBASSADOR", "NONE"],
         ["affiliate", "Preview Affiliate", "AFFILIATE", "NONE"],
@@ -63,7 +65,7 @@ async function main() {
         id: id("annual-price"), productId: product.id, interval: "ANNUAL",
         amount: 6000, currency: "usd", membershipRole: "MEMBER",
       });
-      for (const key of ["member", "provider", "ambassador", "affiliate"]) {
+      for (const key of ["member", "recipient", "mfa", "provider", "ambassador", "affiliate"]) {
         await put(tx.userMembership, { userId: id(key) }, {
           userId: id(key), priceId: price.id, status: "ACTIVE",
           source: "MANUAL_GRANT", currentPeriodEnd: future,

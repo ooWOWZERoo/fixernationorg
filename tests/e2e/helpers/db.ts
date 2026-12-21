@@ -1,3 +1,4 @@
+import { assertE2ETarget } from "../../../scripts/preview-safety.cjs";
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 
@@ -8,6 +9,7 @@ import bcrypt from "bcryptjs";
 let prisma: PrismaClient | null = null;
 
 function client(): PrismaClient {
+  assertE2ETarget();
   if (!prisma) {
     const url = process.env.TEST_DATABASE_URL;
     if (!url) throw new Error("TEST_DATABASE_URL not set — see .env.test");

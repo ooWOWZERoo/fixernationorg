@@ -4,6 +4,7 @@
 export const TEST_CONTACT_EMAIL_OR = [
   { email: { endsWith: "@example.com" } },
   { email: { endsWith: "@fixernation-e2e.test" } },
+  { email: { endsWith: "@fixernation-preview.test" } },
   { AND: [{ email: { startsWith: "qa-" } }, { email: { endsWith: "@fixernation.org" } }] },
 ];
 
@@ -12,6 +13,7 @@ export function isTestEmail(email: string): boolean {
   return (
     e.endsWith("@example.com") ||
     e.endsWith("@fixernation-e2e.test") ||
+    e.endsWith("@fixernation-preview.test") ||
     (e.startsWith("qa-") && e.endsWith("@fixernation.org"))
   );
 }
@@ -32,6 +34,7 @@ export const E2E_AUDIENCE_FIXTURE_DOMAIN = "fixernation-e2e-audience.test";
 // tests/e2e/helpers/auth.ts). These must never be deleted -- only the
 // accumulated side-content they generate during test runs gets cleaned up.
 export const NAMED_FIXTURE_EMAILS = [
+  ...["visitor", "member", "recipient", "mfa", "provider", "ambassador", "affiliate", "admin", "superadmin"].map((name) => `${name}@fixernation-preview.test`),
   "qa-admin@fixernation.org",
   "qa-ambassador@fixernation.org",
   "qa-member@fixernation.org",

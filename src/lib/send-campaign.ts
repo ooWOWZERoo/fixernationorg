@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { sendEmail, sendMorningBoostEmail } from "@/lib/email";
 import { buildCampaignEmail } from "@/lib/campaign-email";
 import { resolveAudience, type AudienceDefinition } from "@/lib/audience";
-import { webpush } from "@/lib/web-push";
+import { sendPushNotification } from "@/lib/web-push";
 import { reserveSendSlot, bulkMailbox, morningBoostMailbox, isInfrastructureSendError } from "@/lib/mailbox-budget";
 
 // Extracted from the admin "send now" API route so the cron-driven paths
@@ -225,7 +225,7 @@ async function sendQueuedPushBatches(
         }
         try {
           await Promise.all(subs.map((sub) =>
-            webpush.sendNotification(
+            sendPushNotification(
               { endpoint: sub.endpoint, keys: { p256dh: sub.p256dhKey, auth: sub.authKey } },
               payload,
             )

@@ -36,7 +36,10 @@ function buildEnv() {
     }) as z.infer<typeof serverSchema> & z.infer<typeof clientSchema>;
   }
 
-  const server = serverSchema.safeParse(process.env);
+  const schema = process.env.VERCEL_ENV === "preview"
+    ? serverSchema.extend({ CRON_SECRET: z.string().min(16).optional() })
+    : serverSchema;
+  const server = schema.safeParse(process.env);
   if (!server.success && process.env.NODE_ENV === "production") {
     const errors = server.error.flatten().fieldErrors;
     console.error("[env] Invalid server environment:", errors);

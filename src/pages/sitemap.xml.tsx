@@ -1,7 +1,8 @@
+import { siteOrigin } from "@/lib/site-origin";
 import type { GetServerSideProps } from "next";
 import { db } from "@/lib/db";
 
-const BASE_URL = "https://fixernation.org";
+const BASE_URL = siteOrigin("https://fixernation.org");
 
 // Public marketing/informational pages only — no auth-gated, password-gated
 // (/design), or purely-functional pages (signin, register, dashboard, etc.).

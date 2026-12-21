@@ -1,6 +1,20 @@
+const { checkPreview } = require("./scripts/preview-safety.cjs");
+const preview = process.env.VERCEL_ENV === "preview";
+const origin = preview ? checkPreview() : undefined;
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
+  env: {
+    NEXT_PUBLIC_FNO_PREVIEW: preview ? "1" : "0",
+    ...(preview ? { NEXT_PUBLIC_FNO_PREVIEW_ORIGIN: origin, NEXT_PUBLIC_APP_URL: origin } : {}),
+  },
+  ...(preview ? {
+    webpack(config) {
+      config.resolve.alias["@heycatch/sdk"] = require("path").resolve(__dirname, "scripts/preview-analytics-stub.cjs");
+      return config;
+    },
+  } : {}),
   images: {
     unoptimized: true,
   },
@@ -10,6 +24,10 @@ const nextConfig = {
       {
         source: "/(.*)",
         headers: [
+          ...(preview ? [
+            { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
+            { key: "X-FNO-Preview", value: "isolated-development" },
+          ] : []),
           { key: "X-Frame-Options", value: "DENY" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-DNS-Prefetch-Control", value: "on" },
@@ -29,11 +47,11 @@ const nextConfig = {
             key: "Content-Security-Policy",
             value: [
               "default-src 'self'",
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://in.heycatch.ai",
+              preview ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'" : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://in.heycatch.ai",
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
               "img-src 'self' data: blob: https://res.cloudinary.com",
               "font-src 'self' data: https://fonts.gstatic.com",
-              "connect-src 'self' https://api.stripe.com https://api.cloudinary.com https://in.heycatch.ai",
+              preview ? "connect-src 'self' https://api.stripe.com" : "connect-src 'self' https://api.stripe.com https://api.cloudinary.com https://in.heycatch.ai",
               "frame-src https://js.stripe.com https://hooks.stripe.com",
               "worker-src 'self'",
               "media-src 'self' https://res.cloudinary.com",
