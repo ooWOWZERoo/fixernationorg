@@ -143,10 +143,9 @@ const FocusPage: NextPageWithLayout<Props> = ({ allAreas, myAreas, preferences }
       <section className="px-4 sm:px-6 py-8 lg:px-8 xl:px-10">
         <div className="mx-auto max-w-3xl md:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
           <AccountNav />
-          <h1 className="text-3xl font-extrabold tracking-tight text-navy">Focus &amp; Goals</h1>
+          <h1 className="text-3xl font-display font-normal tracking-normal text-navy">Focus &amp; Goals</h1>
           <p className="mt-2 text-sm text-ink-soft">
-            Tell us what you're working on so we can surface the most relevant content and
-            experiences for you.
+            What matters to you? Choose focus areas to guide your personal recommendations and activities.
           </p>
 
           <form onSubmit={handleSave} className="mt-10 space-y-10">

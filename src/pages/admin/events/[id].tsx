@@ -117,7 +117,7 @@ const EditEventPage: NextPageWithLayout<Props> = ({ event, attendees }) => {
           <Link href="/admin/events" className="text-sm font-semibold text-ink-soft no-underline hover:text-navy dark:text-slate-300 dark:hover:text-sky-300">
             ← Events
           </Link>
-          <h1 className="text-2xl font-extrabold text-navy dark:text-sky-300">{event.title}</h1>
+          <h1 className="text-2xl font-display font-normal text-navy dark:text-sky-300">{event.title}</h1>
           {form.publishedAt ? (
             <span className="rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-bold text-green-700 dark:bg-green-900 dark:text-green-400">Published</span>
           ) : (

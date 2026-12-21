@@ -100,9 +100,9 @@ const ActionsPage: NextPageWithLayout<Props> = ({ actions: initialActions }) => 
         <div className="mx-auto max-w-3xl md:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
           <AccountNav />
 
-          <h1 className="text-3xl font-extrabold tracking-tight text-navy">My Actions</h1>
+          <h1 className="text-3xl font-display font-normal tracking-normal text-navy">My Actions</h1>
           <p className="mt-2 text-sm text-ink-soft">
-            Small to-dos that don&apos;t need a full plan. Drop them here and knock them out.
+            Choose manageable actions that matter to you. Add small steps that don&apos;t need a full plan, and celebrate completing them.
           </p>
 
           {/* Add action form */}

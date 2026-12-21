@@ -62,7 +62,7 @@ const NewProviderCampaignPage: NextPageWithLayout = () => {
             </Link>
           </div>
 
-          <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-navy">Create a campaign</h1>
+          <h1 className="mt-4 text-3xl font-display font-normal tracking-normal text-navy">Create a campaign</h1>
           <p className="mt-1 text-sm text-ink-soft">
             This goes to all your contacts. Save it as a draft, then send when you're ready.
           </p>

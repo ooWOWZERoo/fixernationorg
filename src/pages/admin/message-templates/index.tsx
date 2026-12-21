@@ -50,7 +50,7 @@ const MessageTemplatesPage: NextPageWithLayout<Props> = ({ templates, summary })
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Email Templates</h1>
+        <h1 className="text-2xl font-display font-normal text-slate-900 dark:text-slate-100">Email Templates</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           Transactional emails sent during the application lifecycle. Edit subject and body
           text here; changes take effect on the next send.

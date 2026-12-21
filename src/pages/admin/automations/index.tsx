@@ -541,7 +541,7 @@ const AutomationsPage: NextPageWithLayout<Props> = ({ journeys: initial }) => {
     <div>
       <div className="mb-6 flex items-start justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Automation journeys</h1>
+          <h1 className="text-2xl font-display font-normal text-slate-900 dark:text-slate-100">Automation journeys</h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             {journeys.length} journey{journeys.length !== 1 ? "s" : ""} configured
           </p>

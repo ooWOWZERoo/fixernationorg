@@ -275,7 +275,7 @@ const AutomationDetailPage: NextPageWithLayout<Props> = ({ journey: initial, tem
             ) : (
               <div>
                 <div className="flex items-center gap-3">
-                  <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{journey.name}</h1>
+                  <h1 className="text-2xl font-display font-normal text-slate-900 dark:text-slate-100">{journey.name}</h1>
                   <button
                     onClick={() => setEditingMeta(true)}
                     className="text-xs font-semibold text-slate-500 hover:text-slate-700 dark:text-slate-400"

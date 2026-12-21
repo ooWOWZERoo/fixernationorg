@@ -15,6 +15,27 @@ const old = counts(baseline.routes), current = counts(actual);
 const missing = [...old].filter(([route,count]) => (current.get(route) || 0) < count).map(([route,count]) => ({route, expected:count, actual:current.get(route)||0}));
 const added = [...current].filter(([route,count]) => (old.get(route) || 0) < count).map(([route,count]) => ({route, expected:old.get(route)||0, actual:count}));
 const duplicate = [...current].filter(([,count]) => count > 1).map(([route,count]) => ({route,count}));
+// Resolve static local destinations against the full route manifest (including dynamic patterns),
+ // and report rather than silently discard candidates that require human review.
+const routeMatchers = [...new Set(actual)].map(route => {
+  const pattern = route.split("/").map(part => {
+    if (/^\[\[\.\.\..+\]\]$/.test(part)) return "(?:.*)?";
+    if (/^\[\.\.\..+\]$/.test(part)) return ".+";
+    if (/^\[.+\]$/.test(part)) return "[^/]+";
+    return part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }).join("/");
+  return new RegExp("^" + pattern + "/?$");
+});
+function classify(literal) {
+  if (!literal || literal.startsWith("//") || !literal.startsWith("/")) return "review required";
+  const pathname = literal.split(/[?#]/, 1)[0];
+  if (routeMatchers.some(re => re.test(pathname))) return "route mapped";
+  if (pathname === "/pricing-plans/plan-customization" || /^\/[a-z0-9]$/.test(pathname)) return "legacy redirect";
+  if (pathname.startsWith("/_next/")) return "framework asset";
+  const local = path.resolve(root, "public", "." + pathname);
+  if (local.startsWith(path.join(root, "public") + path.sep) && fs.existsSync(local)) return "public asset";
+  return "unresolved literal";
+}
 // Surface candidate linkage sites. Dynamic targets and delegated callbacks are intentionally not declared verified.
 const references=[];
 for (const dir of ['src/pages','src/components']) {
@@ -24,7 +45,7 @@ for (const dir of ['src/pages','src/components']) {
     function record(node,kind,expr) {
       const location=source.getLineAndCharacterOfPosition(node.getStart(source));
       const literal=expr && (ts.isStringLiteral(expr)||ts.isNoSubstitutionTemplateLiteral(expr)) ? expr.text : null;
-      references.push({file:path.relative(root,file),line:location.line+1,kind,literal:literal && /^(\/|#)/.test(literal) ? literal : null,status:'review required'});
+      references.push({file:path.relative(root,file),line:location.line+1,kind,literal:literal && /^(\/|#)/.test(literal) ? literal : null,status:classify(literal)});
     }
     function visit(node) {
       if(ts.isJsxAttribute(node)) {
@@ -32,6 +53,10 @@ for (const dir of ['src/pages','src/components']) {
         if(['href','action','onClick','onSubmit','onChange','onSelect'].includes(name)) {
           const init=node.initializer;record(node,name,init&&ts.isJsxExpression(init)?init.expression:init);
         }
+      }
+      if(ts.isPropertyAssignment(node)) {
+        const name=node.name.getText(source).replace(/^['"]|['"]$/g,"");
+        if(["href","destination","callbackUrl","action"].includes(name)) record(node,name,node.initializer);
       }
       if(ts.isCallExpression(node)) {
         const target=node.expression.getText(source);
@@ -42,7 +67,9 @@ for (const dir of ['src/pages','src/components']) {
     visit(source);
   }
 }
-const report={baseline:baseline.commit,baselineEntries:baseline.routes.length,currentEntries:actual.length,missing,added,duplicate,referenceCount:references.length,references};
+const unresolved = references.filter(ref => ref.status === "unresolved literal");
+const statuses = Object.fromEntries(counts(references.map(ref => ref.status)));
+const report={baseline:baseline.commit,baselineEntries:baseline.routes.length,currentEntries:actual.length,missing,added,duplicate,referenceCount:references.length,statuses,unresolved,references};
 const target=process.argv[2] || 'v62-route-audit.json';fs.writeFileSync(target,JSON.stringify(report,null,2)+'\n');
-console.log(JSON.stringify({baselineEntries:report.baselineEntries,currentEntries:report.currentEntries,missing:missing.length,added:added.length,duplicate,referenceCount:references.length,report:target},null,2));
+console.log(JSON.stringify({baselineEntries:report.baselineEntries,currentEntries:report.currentEntries,missing:missing.length,added:added.length,duplicate,referenceCount:references.length,statuses,unresolved:unresolved.slice(0,60),report:target},null,2));
 if(missing.length||added.length) process.exitCode=1;

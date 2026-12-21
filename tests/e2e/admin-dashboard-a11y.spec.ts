@@ -15,7 +15,7 @@ test.describe("admin dashboard accessibility", () => {
   test("has no serious violations in light mode", async ({ page }) => {
     await signInAsTestAdmin(page);
     await page.goto("/admin");
-    await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Fixer Nation Command Center", level: 1 })).toBeVisible();
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
     const serious = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
     expect(serious, summarize(serious)).toEqual([]);

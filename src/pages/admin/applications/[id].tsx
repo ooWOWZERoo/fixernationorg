@@ -1066,7 +1066,7 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{displayName}</h1>
+            <h1 className="text-2xl font-display font-normal text-slate-900 dark:text-slate-100">{displayName}</h1>
             <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide ${TYPE_BADGE[application.type] ?? "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300"}`}>
               {application.type}
             </span>

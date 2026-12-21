@@ -103,7 +103,7 @@ const ProviderCampaignDetailPage: NextPageWithLayout<Props> = ({ campaign, conta
           {/* Header */}
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h1 className="text-3xl font-extrabold tracking-tight text-navy">{campaign.name}</h1>
+              <h1 className="text-3xl font-display font-normal tracking-normal text-navy">{campaign.name}</h1>
               <p className="mt-1 text-sm text-ink-soft">{campaign.subject}</p>
             </div>
             <span className={`shrink-0 rounded-full px-3 py-1 text-sm font-semibold ${STATUS_BADGE[status] ?? "bg-slate-100 text-slate-600"}`}>

@@ -348,7 +348,7 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{displayName}</h1>
+            <h1 className="text-2xl font-display font-normal text-slate-900 dark:text-slate-100">{displayName}</h1>
             <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${affiliate.affiliateType === "AMBASSADOR" ? "bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300" : "bg-navy/10 text-navy dark:text-sky-300"}`}>
               {affiliate.affiliateType}
             </span>

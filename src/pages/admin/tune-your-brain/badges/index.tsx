@@ -61,7 +61,7 @@ const AdminTuneBrainBadgesPage: NextPageWithLayout<Props> = ({ badges, summary }
           <Link href="/admin/tune-your-brain/content" className="text-sm text-slate-500 no-underline hover:text-navy dark:text-slate-400 dark:hover:text-sky-300">
             ← Brain Builder
           </Link>
-          <h1 className="mt-2 text-2xl font-extrabold text-navy dark:text-sky-300">Badges</h1>
+          <h1 className="mt-2 text-2xl font-display font-normal text-navy dark:text-sky-300">Badges</h1>
           <p className="mt-1 text-sm text-ink-soft dark:text-slate-300">{badges.length} badge{badges.length !== 1 ? "s" : ""} configured.</p>
         </div>
         <div className="flex items-center gap-2">

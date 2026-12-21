@@ -157,7 +157,7 @@ const CustomFieldsPage: NextPageWithLayout<Props> = ({ fields: initial }) => {
 
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-extrabold text-navy dark:text-sky-300">Custom fields</h1>
+          <h1 className="text-2xl font-display font-normal text-navy dark:text-sky-300">Custom fields</h1>
           <p className="mt-1 text-sm text-ink-soft dark:text-slate-300">Define extra data fields that appear on every contact record.</p>
         </div>
         <button type="button" onClick={() => setCreating(v => !v)}

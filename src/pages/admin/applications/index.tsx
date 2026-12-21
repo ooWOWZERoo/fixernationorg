@@ -291,7 +291,7 @@ const AdminApplicationsPage: NextPageWithLayout<Props> = ({
       {/* Header */}
       <div className="mb-6 flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+          <h1 className="text-2xl font-display font-normal text-slate-900 dark:text-slate-100">
             Applications
             {localQueueCount > 0 && (
               <span className="ml-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-amber text-xs font-bold text-navy-dark">

@@ -71,7 +71,7 @@ const AdminContactPage: NextPageWithLayout<Props> = ({ messages: initial, loaded
     <div>
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+          <h1 className="text-2xl font-display font-normal text-slate-900 dark:text-slate-100">
             Contact Messages
             {newCount > 0 && (
               <span className="ml-2 rounded-full bg-amber/20 px-2 py-0.5 text-sm font-semibold text-amber-dark dark:text-amber-200">

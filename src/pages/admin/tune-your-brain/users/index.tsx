@@ -60,7 +60,7 @@ const AdminTuneBrainUsersPage: NextPageWithLayout<Props> = ({ users, total, q: i
         <Link href="/admin/tune-your-brain/content" className="text-sm text-slate-500 no-underline hover:text-navy dark:text-slate-400 dark:hover:text-sky-300">
           ← Brain Builder
         </Link>
-        <h1 className="mt-2 text-2xl font-extrabold text-navy dark:text-sky-300">Member progress &amp; resets</h1>
+        <h1 className="mt-2 text-2xl font-display font-normal text-navy dark:text-sky-300">Member progress &amp; resets</h1>
         <p className="mt-1 text-sm text-ink-soft dark:text-slate-300">
           Look up a member&apos;s Brain Builder record, and reset their progress if needed.
         </p>

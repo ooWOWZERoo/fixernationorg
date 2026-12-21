@@ -41,9 +41,9 @@ const AffiliateProfilePage: NextPageWithLayout<Props> = ({
           <AccountNav />
 
           <p className="mt-6 text-xs font-bold uppercase tracking-widest text-navy">Affiliate</p>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-navy">Your affiliate profile</h1>
+          <h1 className="mt-1 text-3xl font-display font-normal tracking-normal text-navy">Your affiliate profile</h1>
           <p className="mt-2 text-sm text-ink-soft">
-            Your promo code, assigned territory and commission rate, all in one place.
+            Help grow the Nation. Your promo code, assigned territory and commission rate, all in one place.
           </p>
 
           {!enrolled && (

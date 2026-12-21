@@ -42,7 +42,7 @@ const AdminNewContactPage: NextPageWithLayout = () => {
     <>
       <Head><title>New Contact — Admin</title></Head>
       <div className="mx-auto max-w-3xl">
-        <h1 className="mb-6 text-2xl font-extrabold text-navy dark:text-sky-300">New contact</h1>
+        <h1 className="mb-6 text-2xl font-display font-normal text-navy dark:text-sky-300">New contact</h1>
 
         {error && (
           <div className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{error}</div>

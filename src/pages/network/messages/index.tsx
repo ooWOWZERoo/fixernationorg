@@ -90,7 +90,7 @@ const NetworkMessagesPage: NextPageWithLayout<Props> = ({
       <section className="border-b border-navy/10 px-4 sm:px-6 pb-0 pt-14 lg:px-8 xl:px-10">
         <div className="mx-auto max-w-6xl xl:max-w-7xl 2xl:max-w-[88rem]">
           <span className="eyebrow">FN Network</span>
-          <h1 className="mt-3 text-4xl font-extrabold tracking-tight text-navy">Messages</h1>
+          <h1 className="mt-3 text-4xl font-display font-normal tracking-normal text-navy">Messages</h1>
           <p className="mt-2 text-base text-ink-soft">Private conversations with other members.</p>
           <NetworkTabBar />
         </div>

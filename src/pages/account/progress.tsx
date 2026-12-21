@@ -164,9 +164,9 @@ const ProgressPage: NextPageWithLayout<Props> = () => {
         <AccountNav />
 
         <div className="mt-6">
-          <h1 className="text-2xl font-extrabold text-navy mb-1">My Progress</h1>
+          <h1 className="text-2xl font-display font-normal text-navy mb-1">My Progress</h1>
           <p className="text-sm text-ink-soft mb-6">
-            A snapshot of where you stand: points, milestones and the people who have your back.
+            Every small step matters. Celebrate the habits you are building and see your points, milestones and the people who have your back.
           </p>
 
           {loading ? (

@@ -167,7 +167,7 @@ const DailyCheckInPage: NextPageWithLayout<Props> = () => {
 
         <div className="mt-6">
           <div className="mb-2 flex items-center justify-between">
-            <h1 className="text-2xl font-extrabold text-navy">Daily Check-In</h1>
+            <h1 className="text-2xl font-display font-normal text-navy">Daily Check-In</h1>
             {streak > 0 && (
               <span className="rounded-full bg-amber/20 px-3 py-1 text-sm font-bold text-amber-dark">
                 🔥 {streak} day streak
@@ -175,7 +175,7 @@ const DailyCheckInPage: NextPageWithLayout<Props> = () => {
             )}
           </div>
           <p className="text-sm text-ink-soft mb-6">
-            A quick pulse on how you&apos;re doing — takes 30 seconds and earns you 5 points.
+            Give yourself a moment to notice your mood and energy. Every positive step matters. A quick check-in takes about 30 seconds and earns you 5 points.
           </p>
 
           {last7.length > 0 && (

@@ -170,7 +170,7 @@ const AdminBlogNew: NextPageWithLayout = () => {
         <Link href="/admin/blog" className="text-sm text-slate-500 no-underline hover:text-navy dark:text-slate-400 dark:hover:text-sky-300">
           ← Blog
         </Link>
-        <h1 className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">New Post</h1>
+        <h1 className="mt-2 text-2xl font-display font-normal text-slate-900 dark:text-slate-100">New Post</h1>
       </div>
 
       <HowToVideo feature="blog-editor" />

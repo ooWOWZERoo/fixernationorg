@@ -36,7 +36,7 @@ const GratitudeQuestPage: NextPageWithLayout<Props> = ({ hasTimezone }) => {
 
           <div className="mb-2 flex items-center gap-2">
             <span className="text-2xl" aria-hidden="true">{gameDef.emoji}</span>
-            <h1 className="text-2xl font-extrabold text-navy">{gameDef.label}</h1>
+            <h1 className="text-2xl font-display font-normal text-navy">{gameDef.label}</h1>
           </div>
           <p className="text-sm text-ink-soft mb-6">{gameDef.shortDescription}</p>
 

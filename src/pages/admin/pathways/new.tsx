@@ -59,7 +59,7 @@ const NewPathwayPage: NextPageWithLayout<Props> = () => {
         <span className="text-sm font-semibold text-navy dark:text-sky-300">New pathway</span>
       </div>
 
-      <h1 className="mb-6 text-2xl font-extrabold text-navy dark:text-sky-300">New Growth Pathway</h1>
+      <h1 className="mb-6 text-2xl font-display font-normal text-navy dark:text-sky-300">New Growth Pathway</h1>
 
       <form onSubmit={handleSubmit} className="space-y-5">
         <div className="rounded-2xl border border-navy/8 bg-white p-6 space-y-5 dark:border-slate-700 dark:bg-slate-800">

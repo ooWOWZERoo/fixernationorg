@@ -79,7 +79,7 @@ const NewEventPage: NextPageWithLayout = () => {
         <Link href="/admin/events" className="text-sm font-semibold text-ink-soft no-underline hover:text-navy dark:text-slate-300 dark:hover:text-sky-300">
           ← Events
         </Link>
-        <h1 className="text-2xl font-extrabold text-navy dark:text-sky-300">New event</h1>
+        <h1 className="text-2xl font-display font-normal text-navy dark:text-sky-300">New event</h1>
       </div>
 
       <form onSubmit={handleSubmit} className="max-w-2xl space-y-5">

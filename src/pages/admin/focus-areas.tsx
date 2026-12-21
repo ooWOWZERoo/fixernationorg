@@ -126,7 +126,7 @@ const AdminFocusAreasPage: NextPageWithLayout<Props> = ({ initialAreas, memberSt
       <Head><title>Focus Areas — Admin</title></Head>
 
       <div className="mb-6">
-        <h1 className="text-2xl font-extrabold text-navy dark:text-sky-300">Focus Areas</h1>
+        <h1 className="text-2xl font-display font-normal text-navy dark:text-sky-300">Focus Areas</h1>
         <p className="mt-1 text-sm text-ink-soft dark:text-slate-300">
           These are the topics members can choose when setting up their focus at{" "}
           <code className="rounded bg-navy/8 px-1 text-xs">/account/focus</code>.

@@ -203,12 +203,35 @@ const AdminDashboard: NextPageWithLayout<Props> = ({
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Dashboard</h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Fixer Nation overview.</p>
+      <div className="mb-6 rounded-2xl border border-navy/10 bg-white px-5 py-6 shadow-[0_14px_32px_-28px_rgba(20,40,56,0.4)] dark:border-slate-700 dark:bg-slate-800 sm:px-7">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="mb-2 text-xs font-bold uppercase tracking-widest text-navy dark:text-sky-300">Organization management</p>
+            <h1 className="font-display text-3xl font-normal text-navy dark:text-slate-100 sm:text-4xl">Fixer Nation Command Center</h1>
+            <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">Membership, engagement, content and operational priorities.</p>
+          </div>
+          <FreshnessBar loadedAt={loadedAt} />
         </div>
-        <FreshnessBar loadedAt={loadedAt} />
+        <div className="mt-5 flex flex-wrap gap-2 border-t border-slate-200 pt-4 dark:border-slate-700" aria-label="Workspace shortcuts">
+          {[
+            { href: "/admin/users", label: "Member management" },
+            { href: "/admin/contacts", label: "CRM & contacts" },
+            { href: "/admin/morning-boost", label: "Content Studio" },
+            { href: "/admin/issue-topics", label: "Growth Studio" },
+            { href: "/admin/campaigns", label: "Marketing Studio" },
+            { href: "/admin/groups", label: "Community & events" },
+            { href: "/admin/questions", label: "Ask The Fixer inbox" },
+            { href: "/admin/applications", label: "Applications" },
+            { href: "/admin/affiliates", label: "Partner management" },
+            { href: "/admin/memberships", label: "Commerce & memberships" },
+            { href: "/admin/media", label: "Media library" },
+            { href: "#operational-performance", label: "Analytics & intelligence" },
+            { href: "/admin/settings", label: "System administration" },
+            { href: "/admin/audit", label: "Audit log" },
+          ].map((workspace) => (
+            <Link key={workspace.href} href={workspace.href} className="rounded-lg border border-navy/15 bg-cream px-3 py-2 text-xs font-bold text-navy no-underline hover:border-navy/50 hover:bg-cream-panel dark:border-slate-600 dark:bg-slate-900 dark:text-sky-200 dark:hover:bg-slate-700">{workspace.label}</Link>
+          ))}
+        </div>
       </div>
 
       {emailHealth.showBanner && !emailBannerDismissed && (
@@ -366,7 +389,7 @@ const AdminDashboard: NextPageWithLayout<Props> = ({
       </div>
 
       {/* Conversion rates */}
-      <div className="mb-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
+      <div id="operational-performance" className="mb-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
         <div className="border-b border-slate-100 dark:border-slate-700 px-5 py-4">
           <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-200">Conversion</h2>
         </div>

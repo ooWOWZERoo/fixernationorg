@@ -77,7 +77,7 @@ function resourceHref(rec: RecommendationRow): string {
     case "PATHWAY":
       return rec.resourceSlug ? `/pathways/${rec.resourceSlug}` : "/account/pathways"
     case "ISSUE":
-      return rec.resourceSlug ? `/issues/${rec.resourceSlug}` : "/account/issues"
+      return rec.resourceSlug ? `/issues/${rec.resourceSlug}` : "/issues"
     case "CONTENT":
       return rec.resourceSlug ? `/blog/${rec.resourceSlug}` : "/blog"
     default:
@@ -91,6 +91,11 @@ const QUICK_LINKS = [
   { label: "My Pathways",   href: "/account/pathways"   },
   { label: "Daily Check-In",href: "/account/checkin"    },
   { label: "Reflections",   href: "/account/reflections"},
+  { label: "My Actions",    href: "/account/actions" },
+  { label: "My Progress",   href: "/account/progress" },
+  { label: "Issues & Answers", href: "/issues" },
+  { label: "Morning Boost", href: "/morning-boost" },
+  { label: "FN Network",    href: "/network" },
 ]
 
 const PersonalizedHomePage: NextPageWithLayout<Props> = ({ firstName }) => {
@@ -194,13 +199,28 @@ const PersonalizedHomePage: NextPageWithLayout<Props> = ({ firstName }) => {
 
         <div className="mt-8">
           {/* Greeting */}
-          <h1 className="text-2xl font-extrabold text-navy sm:text-3xl">
+          <h1 className="text-2xl font-display font-normal text-navy sm:text-3xl">
             {greeting}{displayName ? `, ${displayName}` : ""}.
           </h1>
-          <p className="mt-1 text-sm text-ink-soft">Here's what we think you should focus on today.</p>
+          <p className="mt-1 text-sm text-ink-soft">You Are the Fixer. Today is another opportunity to grow. What will you do for yourself today?</p>
+
+          <section aria-label="Daily positivity and reflection" className="mt-5 grid gap-4 sm:grid-cols-2">
+            <Link href="/morning-boost" className="group rounded-2xl border border-navy/10 bg-white p-5 no-underline transition hover:border-amber-dark hover:bg-cream-panel">
+              <p className="text-xs font-bold uppercase tracking-wider text-amber-dark">Daily Positivity</p>
+              <p className="mt-2 font-display text-2xl font-normal text-navy">Morning Boost</p>
+              <p className="mt-1 text-sm leading-relaxed text-ink-soft">Start every day with a Fixer mindset.</p>
+              <span className="mt-3 inline-block text-sm font-bold text-navy">Explore Morning Boost →</span>
+            </Link>
+            <Link href="/account/checkin" className="group rounded-2xl border border-navy/10 bg-white p-5 no-underline transition hover:border-amber-dark hover:bg-cream-panel">
+              <p className="text-xs font-bold uppercase tracking-wider text-amber-dark">My Journey</p>
+              <p className="mt-2 font-display text-2xl font-normal text-navy">Daily Check-In</p>
+              <p className="mt-1 text-sm leading-relaxed text-ink-soft">Make space for how you feel today.</p>
+              <span className="mt-3 inline-block text-sm font-bold text-navy">Check in →</span>
+            </Link>
+          </section>
 
           {/* One Thing Today card */}
-          <div className="mt-6 rounded-2xl bg-navy p-6 text-white shadow-[0_16px_34px_-22px_rgba(20,40,56,0.5)] sm:p-8" aria-busy={loading}>
+          <div className="mt-6 rounded-2xl bg-gradient-to-br from-navy-dark via-navy to-[#34574c] p-6 text-white shadow-[0_16px_34px_-22px_rgba(20,40,56,0.5)] sm:p-8" aria-busy={loading}>
             <p className="mb-4 text-xs font-bold uppercase tracking-widest text-amber">
               One thing today
             </p>

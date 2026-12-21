@@ -13,42 +13,59 @@ const STANDALONE: NavItem = { href: "/admin", label: "Dashboard" };
 
 const NAV_GROUPS: NavGroup[] = [
   {
-    label: "Members",
+    label: "Member management",
     items: [
       { href: "/admin/users", label: "Users" },
+    ],
+  },
+  {
+    label: "Applications & onboarding",
+    items: [
       { href: "/admin/applications", label: "Applications" },
       { href: "/admin/message-templates", label: "Message templates" },
     ],
   },
   {
-    label: "Territories & affiliates",
+    label: "CRM & contacts",
     items: [
-      { href: "/admin/territories", label: "Territories" },
-      { href: "/admin/territory-requests", label: "Territory requests" },
-      { href: "/admin/affiliates", label: "Affiliates" },
-      { href: "/admin/commissions", label: "Commissions" },
+      { href: "/admin/contacts", label: "Contacts" },
+      { href: "/admin/custom-fields", label: "Custom fields" },
+      { href: "/admin/lists", label: "Lists" },
     ],
   },
   {
-    label: "Automations",
-    items: [
-      { href: "/admin/automations", label: "Journeys" },
-    ],
-  },
-  {
-    label: "Content",
+    label: "Content Studio",
     items: [
       { href: "/admin/blog", label: "Blog" },
       { href: "/admin/resources", label: "Resources" },
       { href: "/admin/morning-boost", label: "Morning Boost" },
       { href: "/admin/positivity-boosts", label: "Positivity Boost" },
-      { href: "/admin/tune-your-brain/content", label: "Brain Builder" },
-      { href: "/admin/questions", label: "Ask The Fixer" },
       { href: "/admin/release-notes", label: "Release notes" },
     ],
   },
   {
-    label: "Community",
+    label: "Growth Studio",
+    items: [
+      { href: "/admin/focus-areas", label: "Focus areas" },
+      { href: "/admin/issue-topics", label: "Issue topics" },
+      { href: "/admin/pathways", label: "Pathways" },
+      { href: "/admin/challenges", label: "Challenges" },
+      { href: "/admin/tune-your-brain/content", label: "Brain Builder" },
+      { href: "/admin/tune-your-brain/badges", label: "Brain Builder badges" },
+      { href: "/admin/tune-your-brain/users", label: "Brain Builder users" },
+    ],
+  },
+  {
+    label: "Marketing Studio",
+    items: [
+      { href: "/admin/campaigns", label: "Campaigns" },
+      { href: "/admin/email-templates", label: "Email templates" },
+      { href: "/admin/automations", label: "Journeys" },
+      { href: "/admin/suppression", label: "Suppression" },
+    ],
+  },
+  {
+    label: "Community & events",
     items: [
       { href: "/admin/groups", label: "Groups" },
       { href: "/admin/events", label: "Events" },
@@ -57,7 +74,22 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    label: "Commerce",
+    label: "Ask The Fixer inbox",
+    items: [
+      { href: "/admin/questions", label: "Ask The Fixer" },
+    ],
+  },
+  {
+    label: "Partner management",
+    items: [
+      { href: "/admin/territories", label: "Territories" },
+      { href: "/admin/territory-requests", label: "Territory requests" },
+      { href: "/admin/affiliates", label: "Affiliates" },
+      { href: "/admin/commissions", label: "Commissions" },
+    ],
+  },
+  {
+    label: "Commerce & memberships",
     items: [
       { href: "/admin/products", label: "Products" },
       { href: "/admin/gift-codes", label: "Gift codes" },
@@ -66,33 +98,23 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    label: "CRM",
+    label: "Media library",
     items: [
-      { href: "/admin/contacts", label: "Contacts" },
-      { href: "/admin/custom-fields", label: "Custom fields" },
-      { href: "/admin/lists", label: "Lists" },
-      { href: "/admin/campaigns", label: "Campaigns" },
-      { href: "/admin/email-templates", label: "Email templates" },
       { href: "/admin/media", label: "Media library" },
-      { href: "/admin/suppression", label: "Suppression" },
     ],
   },
   {
-    label: "Member Experience",
-    items: [
-      { href: "/admin/focus-areas", label: "Focus areas" },
-      { href: "/admin/pathways", label: "Pathways" },
-      { href: "/admin/challenges", label: "Challenges" },
-      { href: "/admin/issue-topics", label: "Issue topics" },
-    ],
-  },
-  {
-    label: "System",
+    label: "System administration",
     items: [
       { href: "/admin/team", label: "Invite admin" },
       { href: "/admin/settings", label: "Settings" },
-      { href: "/admin/audit", label: "Audit log" },
       { href: "/admin/blocked-emails", label: "Blocked emails" },
+    ],
+  },
+  {
+    label: "Audit & accountability",
+    items: [
+      { href: "/admin/audit", label: "Audit log" },
     ],
   },
 ];
@@ -177,6 +199,18 @@ export function AdminLayout({ children, darkReady = true }: AdminLayoutProps) {
     return open;
   });
 
+  // Next Pages Router may retain this layout during client navigation.
+  // Open the destination's group without collapsing manually opened groups.
+  useEffect(() => {
+    setOpenGroups((prev) => {
+      const next = new Set(prev);
+      for (const group of NAV_GROUPS) {
+        if (group.items.some((item) => isActive(item.href))) next.add(group.label);
+      }
+      return next;
+    });
+  }, [router.pathname]);
+
   const toggleGroup = (label: string) => {
     setOpenGroups((prev) => {
       const next = new Set(prev);
@@ -188,17 +222,17 @@ export function AdminLayout({ children, darkReady = true }: AdminLayoutProps) {
 
   const sidebarContent = (
     <>
-      <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-white/10 px-4">
-        <Link href="/" className="flex items-center gap-2 no-underline hover:no-underline">
+      <div className="flex min-h-20 shrink-0 items-center gap-2.5 border-b border-white/10 px-4 py-3">
+        <Link href="/" className="flex min-w-0 flex-1 flex-col items-start gap-1.5 no-underline hover:no-underline">
           {logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={logoUrl} alt="Fixer Nation" className="h-7 w-7 rounded-md bg-white object-contain p-0.5" />
+            <img src={logoUrl} alt="Fixer Nation" className="h-auto w-full max-w-[176px] rounded-md bg-white object-contain p-1.5" />
           ) : (
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-navy-dark text-amber text-sm font-extrabold">
               ✓
             </span>
           )}
-          <span className="text-sm font-extrabold text-white">Admin</span>
+          <span className="text-xs font-bold tracking-wide text-white">Organization management</span>
         </Link>
         <button
           onClick={() => setSidebarOpen(false)}
@@ -232,14 +266,14 @@ export function AdminLayout({ children, darkReady = true }: AdminLayoutProps) {
         </button>
       </div>
 
-      <nav className="flex-1 overflow-y-auto p-2">
+      <nav aria-label="Admin workspaces" className="flex-1 overflow-y-auto p-2">
         <Link
           href={STANDALONE.href}
           aria-current={isActive(STANDALONE.href, true) ? "page" : undefined}
           className={[
             "flex items-center rounded-lg px-3 py-2 text-sm font-bold no-underline transition-colors",
             isActive(STANDALONE.href, true)
-              ? "bg-white/15 text-white font-extrabold"
+              ? "border-l-4 border-amber bg-white/15 text-white font-extrabold"
               : "text-white/70 hover:bg-white/10 hover:text-white",
           ].join(" ")}
         >
@@ -255,6 +289,7 @@ export function AdminLayout({ children, darkReady = true }: AdminLayoutProps) {
             <div key={group.label} className="mb-0.5">
               <button
                 onClick={() => toggleGroup(group.label)}
+                aria-expanded={isOpen}
                 className={[
                   "flex w-full items-center gap-1.5 rounded-lg px-3 py-1.5 text-left text-xs font-semibold uppercase tracking-wide transition-colors",
                   hasActive && !isOpen
@@ -285,8 +320,8 @@ export function AdminLayout({ children, darkReady = true }: AdminLayoutProps) {
                       className={[
                         "flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-sm no-underline transition-colors",
                         isActive(item.href)
-                          ? "font-extrabold text-white"
-                          : "font-medium text-white/60 hover:bg-white/10 hover:text-white",
+                          ? "bg-white/10 font-extrabold text-white"
+                          : "font-medium text-white/75 hover:bg-white/10 hover:text-white",
                       ].join(" ")}
                     >
                       <span>{item.label}</span>
@@ -340,9 +375,9 @@ export function AdminLayout({ children, darkReady = true }: AdminLayoutProps) {
 
   return (
     <div className={themed ? "dark" : ""}>
-    <div className="flex h-screen overflow-hidden bg-slate-50 dark:bg-slate-900">
+    <div className="flex h-screen overflow-hidden bg-cream dark:bg-slate-900">
       {/* Desktop sidebar — in-flow, always visible at lg+ */}
-      <aside className="hidden w-56 shrink-0 flex-col border-r border-navy/10 bg-navy lg:flex">
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-navy/10 bg-navy-dark lg:flex">
         {sidebarContent}
       </aside>
 
@@ -354,7 +389,7 @@ export function AdminLayout({ children, darkReady = true }: AdminLayoutProps) {
             onClick={() => setSidebarOpen(false)}
             aria-hidden="true"
           />
-          <aside className="fixed inset-y-0 left-0 z-30 flex w-56 flex-col border-r border-navy/10 bg-navy">
+          <aside className="fixed inset-y-0 left-0 z-30 flex w-64 max-w-[90vw] flex-col border-r border-navy/10 bg-navy-dark">
             {sidebarContent}
           </aside>
         </>
@@ -373,9 +408,9 @@ export function AdminLayout({ children, darkReady = true }: AdminLayoutProps) {
               <path d="M2 4.5h14M2 9h14M2 13.5h14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
             </svg>
           </button>
-          <span className="text-sm font-extrabold text-navy dark:text-slate-100">Admin</span>
+          <span className="text-sm font-extrabold text-navy dark:text-slate-100">Fixer Nation Admin</span>
         </header>
-        <main className="flex-1 p-4 lg:p-8">{children}</main>
+        <main data-v62-admin-workspace className="flex-1 p-4 lg:p-8">{children}</main>
       </div>
     </div>
     <CommandPalette pages={PALETTE_PAGES} open={paletteOpen} onClose={() => setPaletteOpen(false)} />

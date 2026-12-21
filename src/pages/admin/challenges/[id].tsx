@@ -197,7 +197,7 @@ const AdminChallengeDetailPage: NextPageWithLayout<Props> = ({ challenge: initia
       </div>
 
       <div className="mb-6 flex items-start justify-between">
-        <h1 className="text-2xl font-extrabold text-navy dark:text-sky-300">{challenge.title}</h1>
+        <h1 className="text-2xl font-display font-normal text-navy dark:text-sky-300">{challenge.title}</h1>
         <span className="mt-1 text-xs text-ink-soft dark:text-slate-300">{challenge._count.enrollments} enrolled</span>
       </div>
 

@@ -96,7 +96,7 @@ const GroupPage: NextPageWithLayout<Props> = ({
         <div className="mx-auto max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-navy">{group.name}</h1>
+              <h1 className="mt-4 text-3xl font-display font-normal tracking-normal text-navy">{group.name}</h1>
               <p className="mt-1 text-sm text-ink-soft">
                 {group.visibility === "PRIVATE" ? "Private" : "Public"} group ·{" "}
                 {group.memberCount} member{group.memberCount !== 1 ? "s" : ""}

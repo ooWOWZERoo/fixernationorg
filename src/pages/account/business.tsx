@@ -76,12 +76,11 @@ const BusinessProfilePage: NextPageWithLayout<Props> = ({
           <p className="mt-6 text-xs font-bold uppercase tracking-widest text-amber-dark">
             Service Provider
           </p>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-navy">
+          <h1 className="mt-1 text-3xl font-display font-normal tracking-normal text-navy">
             Your business profile
           </h1>
           <p className="mt-2 text-sm text-ink-soft">
-            This is what shows up on your public provider listing. Fill in whatever&apos;s
-            relevant and come back to update it anytime.
+            Even Fixers Need Fixers. Keep your public provider listing up to date so members can discover your services.
           </p>
 
           <form onSubmit={handleSubmit} className="mt-8 space-y-5">

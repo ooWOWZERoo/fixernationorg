@@ -78,7 +78,7 @@ const BookOrderPage: NextPageWithLayout<Props> = ({ order, checkoutSuccess }) =>
         <div className="mx-auto max-w-3xl md:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
           <AccountNav />
 
-          <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-navy">Order confirmation</h1>
+          <h1 className="mt-4 text-3xl font-display font-normal tracking-normal text-navy">Order confirmation</h1>
 
           {checkoutSuccess && (
             <div className="mt-6 rounded-xl bg-emerald-50 border border-emerald-200 px-5 py-4 text-sm text-emerald-800">

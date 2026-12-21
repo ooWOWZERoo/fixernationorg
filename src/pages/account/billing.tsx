@@ -94,7 +94,7 @@ const BillingPage: NextPageWithLayout<Props> = ({ membership, hasStripeCustomer,
           <AccountNav />
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-3xl font-extrabold tracking-tight text-navy">Billing</h1>
+            <h1 className="text-3xl font-display font-normal tracking-normal text-navy">Billing</h1>
             <FreshnessBar loadedAt={loadedAt} />
           </div>
 

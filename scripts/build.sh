@@ -34,4 +34,9 @@ npx prisma generate
 if [ "${VERCEL_ENV:-}" = "preview" ] && [ "${FNO_SEED_TEST_DATA:-}" = "1" ]; then
   node scripts/seed-test-db.cjs
 fi
+# Read-only route reconciliation from the complete source tree; only for isolated Preview.
+if [ "${VERCEL_ENV:-}" = "preview" ]; then
+  node scripts/audit-v62-routes.mjs /tmp/v62-route-audit.json
+  node --test scripts/test-db-guard.test.cjs scripts/preview-safety.test.cjs scripts/signin-destination.test.cjs tests/unit/*.test.mjs
+fi
 npx next build

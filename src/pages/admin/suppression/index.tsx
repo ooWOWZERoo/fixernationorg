@@ -109,7 +109,7 @@ const SuppressionPage: NextPageWithLayout<Props> = ({ records: initial, total, s
 
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-extrabold text-navy dark:text-sky-300">Suppression list</h1>
+          <h1 className="text-2xl font-display font-normal text-navy dark:text-sky-300">Suppression list</h1>
           <p className="mt-1 text-sm text-ink-soft dark:text-slate-300">
             {total.toLocaleString()} total records — email addresses blocked from receiving campaigns.
           </p>

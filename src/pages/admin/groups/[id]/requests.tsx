@@ -57,7 +57,7 @@ const AdminGroupRequestsPage: NextPageWithLayout<Props> = ({ groupId, groupName,
           <span>/</span>
           <span>Join Requests</span>
         </div>
-        <h1 className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">Join Requests</h1>
+        <h1 className="mt-2 text-2xl font-display font-normal text-slate-900 dark:text-slate-100">Join Requests</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           {requests.length > 0
             ? `${requests.length} pending request${requests.length !== 1 ? "s" : ""} for ${groupName}.`

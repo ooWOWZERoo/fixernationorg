@@ -27,7 +27,7 @@ const AdminGroupEditPage: NextPageWithLayout<Props> = ({ group, pendingCount }) 
   <div>
     <div className="mb-6 flex items-start justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{group.name}</h1>
+        <h1 className="text-2xl font-display font-normal text-slate-900 dark:text-slate-100">{group.name}</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Edit group details and settings.</p>
       </div>
       {pendingCount > 0 && (

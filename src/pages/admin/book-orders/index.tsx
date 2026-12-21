@@ -93,7 +93,7 @@ const AdminBookOrdersPage: NextPageWithLayout<Props> = ({ orders: initialOrders,
     <div>
       <div className="mb-6 flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-navy dark:text-sky-300">Book orders</h1>
+          <h1 className="text-2xl font-display font-normal text-navy dark:text-sky-300">Book orders</h1>
           <p className="mt-1 text-sm text-ink-soft dark:text-slate-300">{orders.length} orders</p>
         </div>
         <Link

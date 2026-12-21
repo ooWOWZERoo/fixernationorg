@@ -44,7 +44,7 @@ const ReferralsPage: NextPageWithLayout<Props> = ({ referralCode, referrals, sit
           <p className="mt-6 text-xs font-bold uppercase tracking-widest text-amber-dark">
             Brand Ambassador
           </p>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-navy">Your referrals</h1>
+          <h1 className="mt-1 text-3xl font-display font-normal tracking-normal text-navy">Your referrals</h1>
 
           <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3">
             <div className="rounded-2xl border border-navy/8 bg-white p-5">

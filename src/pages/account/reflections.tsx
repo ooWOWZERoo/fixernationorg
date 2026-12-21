@@ -267,7 +267,7 @@ const ReflectionsPage: NextPageWithLayout<Props> = ({ initialEntries }) => {
 
         <div className="mt-6">
           <div className="flex items-center justify-between mb-2">
-            <h1 className="text-2xl font-extrabold text-navy">My Reflections</h1>
+            <h1 className="text-2xl font-display font-normal text-navy">My Reflections</h1>
             {!showForm && editingId === null && (
               <button
                 onClick={() => setShowForm(true)}
@@ -279,7 +279,7 @@ const ReflectionsPage: NextPageWithLayout<Props> = ({ initialEntries }) => {
           </div>
 
           <p className="text-sm text-ink-soft mb-6">
-            This space is yours alone. Nothing you write here is visible to anyone else.
+            Make space for your thoughts. Reflect on an issue, celebrate a positive moment or capture a new perspective. This space is yours alone. Nothing you write here is visible to anyone else.
           </p>
 
           {toast && (

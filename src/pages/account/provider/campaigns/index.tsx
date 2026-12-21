@@ -43,7 +43,7 @@ const ProviderCampaignsPage: NextPageWithLayout<Props> = ({ campaigns }) => {
 
           <div className="mt-4 flex items-start justify-between gap-4">
             <div>
-              <h1 className="text-3xl font-extrabold tracking-tight text-navy">My campaigns</h1>
+              <h1 className="text-3xl font-display font-normal tracking-normal text-navy">My campaigns</h1>
               <p className="mt-1 text-sm text-ink-soft">{campaigns.length} total</p>
             </div>
             <Link

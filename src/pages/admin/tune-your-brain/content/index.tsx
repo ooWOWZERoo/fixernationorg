@@ -71,7 +71,7 @@ const AdminTuneBrainContentPage: NextPageWithLayout<Props> = ({ items: initial, 
       <Head><title>Brain Builder — Admin</title></Head>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-navy dark:text-sky-300">Brain Builder</h1>
+          <h1 className="text-2xl font-display font-normal text-navy dark:text-sky-300">Brain Builder</h1>
           <p className="mt-1 text-sm text-ink-soft dark:text-slate-300">{items.length} content item{items.length !== 1 ? "s" : ""} across {CORE_GAME_KEYS.length} games.</p>
         </div>
         <div className="flex items-center gap-2">
