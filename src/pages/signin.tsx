@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Alert } from "@/components/ui/Alert";
+import { signInDestination } from "../../scripts/signin-destination.cjs";
 
 const ERROR_MESSAGES: Record<string, string> = {
   CredentialsSignin: "Your email or password is incorrect.",
@@ -70,11 +71,10 @@ export default function SignInPage() {
         setError(ERROR_MESSAGES[result.error] ?? ERROR_MESSAGES.Default);
         setIsLoading(false);
       } else {
-        const callbackUrl =
-          typeof router.query.callbackUrl === "string"
-            ? router.query.callbackUrl
-            : "/";
-        router.push(callbackUrl);
+        // Honour both canonical callbackUrl and legacy from deep links.
+        // Only same-origin destinations are allowed.
+        const destination = signInDestination(router.query.callbackUrl, router.query.from, window.location.origin);
+        router.push(destination);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unexpected error. Try again.");
@@ -228,3 +228,4 @@ export default function SignInPage() {
     </>
   );
 }
+
