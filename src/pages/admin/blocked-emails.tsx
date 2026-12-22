@@ -65,7 +65,7 @@ const BlockedEmailsPage: NextPageWithLayout<Props> = ({ initial, loadedAt }) => 
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Blocked emails</h1>
+        <h1 className="text-2xl font-display font-normal text-slate-900 dark:text-slate-100">Blocked emails</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           {rows.length} blocked &mdash; applications from these addresses are rejected at submission.
         </p>

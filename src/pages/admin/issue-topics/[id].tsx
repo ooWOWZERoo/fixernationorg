@@ -147,7 +147,7 @@ const AdminIssueTopicDetailPage: NextPageWithLayout<Props> = ({ topic: initial }
 
       {/* Edit topic */}
       <section>
-        <h1 className="mb-4 text-2xl font-extrabold text-navy dark:text-sky-300">Edit Topic</h1>
+        <h1 className="mb-4 text-2xl font-display font-normal text-navy dark:text-sky-300">Edit Topic</h1>
         <form onSubmit={handleSave} className="rounded-2xl border border-navy/8 bg-white p-6 space-y-5 dark:border-slate-700 dark:bg-slate-800">
           <div>
             <label className="mb-1.5 block text-sm font-semibold text-navy dark:text-sky-300">Title</label>

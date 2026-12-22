@@ -176,7 +176,7 @@ const TrialLandingPage: NextPageWithLayout = () => {
             </div>
             <div className="boost-visual">
               <div className="boost-sun" />
-              <a className="boost-card" href="https://fixernation.org/morning-boost">
+              <a className="boost-card" href={process.env.NEXT_PUBLIC_FNO_PREVIEW === "1" ? "/morning-boost" : "https://fixernation.org/morning-boost"}>
                 <img
                   src="https://res.cloudinary.com/x9ll3a3t/image/upload/c_crop,x_90,y_195,w_716,h_600/f_auto,q_auto/v1790595099/morning-boost/vchq4m4k1glumxuiplnl.png"
                   alt="Fixer Nation Positivity, Health and Wellness Network"

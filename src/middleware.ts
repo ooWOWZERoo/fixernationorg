@@ -64,7 +64,7 @@ export default async function middleware(req: NextRequest) {
     const token = await getToken({ req, secret: process.env.AUTH_SECRET });
     if (!token) {
       return NextResponse.redirect(
-        new URL(`/signin?from=${encodeURIComponent(pathname)}`, req.url)
+        new URL(`/signin?callbackUrl=${encodeURIComponent(pathname + req.nextUrl.search)}`, req.url)
       );
     }
     // Fallback for pre-SP45 JWTs where adminRole wasn't yet in the token:
@@ -114,3 +114,4 @@ export const config = {
     "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };
+

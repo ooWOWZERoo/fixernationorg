@@ -136,7 +136,7 @@ const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, sum
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Commission payout queue</h1>
+        <h1 className="text-2xl font-display font-normal text-slate-900 dark:text-slate-100">Commission payout queue</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           {approvedCount} entries ready &middot; {fmt(totalApproved)} total approved
         </p>

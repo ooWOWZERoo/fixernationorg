@@ -16,7 +16,7 @@ test("everyone gets Journey and Account; a role adds exactly one more group", ()
 test("no link was lost from the old navigation", () => {
   const old = [
     "/account/profile", "/account", "/account/security", "/account/billing", "/account/points",
-    "/account/home", "/account/focus", "/account/my-plan", "/account/pathways", "/account/challenges",
+    "/account/home", "/account/focus", "/account/my-plan", "/account/actions", "/account/pathways", "/account/challenges",
     "/account/checkin", "/account/reflections", "/account/progress", "/tune-your-brain",
   ];
   for (const h of old) assert.ok(hrefs("MEMBER").includes(h), h);

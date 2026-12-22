@@ -1,3 +1,4 @@
+import { siteOrigin } from "@/lib/site-origin";
 import Head from "next/head";
 import Link from "next/link";
 import { useState } from "react";
@@ -98,7 +99,7 @@ function fmt(n: number) {
 
 function AmbassadorDashboard({ data, email }: { data: AmbassadorData; email: string }) {
   const referralLink = data.referralCode
-    ? `https://fixernation.org/join?ref=${data.referralCode}`
+    ? `${siteOrigin("https://fixernation.org")}/join?ref=${data.referralCode}`
     : null;
 
   const affiliateBadge = data.affiliateStatus
@@ -325,11 +326,18 @@ const DashboardPage: NextPageWithLayout<Props> = ({ name, email, role, adminRole
       <div className="mx-auto max-w-3xl md:max-w-4xl xl:max-w-6xl 2xl:max-w-7xl">
 
         {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-extrabold text-navy">
+        <div className="mb-8 rounded-2xl bg-gradient-to-br from-navy-dark via-navy to-[#34574c] px-6 py-7 text-white sm:px-8 sm:py-9" data-v62-dashboard-hero>
+          <p className="mb-2 text-xs font-bold uppercase tracking-widest text-amber">{role === "AFFILIATE" ? "Affiliate" : isMember(role, adminRole) ? "Living the Fixer Life™" : "Fixer Nation"}</p>
+          <h1 className="font-display text-3xl font-normal text-white sm:text-4xl">
             Welcome back{name ? `, ${name.split(" ")[0]}` : ""}.
           </h1>
-          <p className="mt-1 text-sm text-ink-soft">{email}</p>
+          <p className="mt-1 text-sm text-white/80">{email}</p>
+          <p className="mt-4 max-w-2xl text-base leading-relaxed text-white/90">
+            {role === "PROVIDER" ? "Even Fixers Need Fixers. Help members find the support they need."
+              : role === "AMBASSADOR" ? "Make positivity contagious. Help others discover Fixer Nation."
+              : role === "AFFILIATE" ? "Help grow the Nation. Manage your referral and earnings tools."
+              : "You Are the Fixer. Today is another opportunity to grow."}
+          </p>
         </div>
 
         {/* Status cards: one column on phones, two from laptop width up */}
@@ -462,6 +470,18 @@ const DashboardPage: NextPageWithLayout<Props> = ({ name, email, role, adminRole
           </div>
         )}
 
+        {role === "AFFILIATE" && (
+          <div className="rounded-2xl border border-navy/10 bg-white p-5">
+            <p className="text-xs font-bold uppercase tracking-widest text-amber-dark">Affiliate program</p>
+            <p className="mt-1 font-bold text-navy">Help grow the Nation.</p>
+            <p className="mt-1 text-sm text-ink-soft">View your promo codes, territory requests and recorded commission activity.</p>
+            <div className="mt-3 flex flex-wrap gap-4">
+              <Link href="/account/affiliate" className="text-sm font-semibold text-navy underline underline-offset-2">Affiliate profile</Link>
+              <Link href="/account/commissions" className="text-sm font-semibold text-navy underline underline-offset-2">My earnings</Link>
+            </div>
+          </div>
+        )}
+
         {role === "AMBASSADOR" && ambassadorData && (
           <div className="lg:col-span-2">
             <div className="mb-4">
@@ -496,10 +516,12 @@ const DashboardPage: NextPageWithLayout<Props> = ({ name, email, role, adminRole
         {/* Feature tiles */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {[
-            { label: "My Home", desc: "Your daily recommendation and personalised starting point.", href: "/account/home", soon: false },
+            { label: "My Home", desc: "Living the Fixer Life: your daily recommendation and personal starting point.", href: "/account/home", soon: false },
+            { label: "Issues & Answers", desc: "The issue is just the beginning. Explore a constructive next step.", href: "/issues", soon: false },
+            { label: "FN Network", desc: "Fixers Helping Fixers. Connect with the community.", href: "/network", soon: false },
             { label: "Morning Boost", desc: "One short video every morning to reset, refocus, and move forward.", href: "/morning-boost", soon: false },
-            { label: "Ask The Fixer", desc: "Submit a question to our expert network.", href: "/ask-the-fixer", soon: false },
-            { label: "Blog", desc: "Full access to all articles.", href: "/blog", soon: false },
+            { label: "Ask The Fixer", desc: "Asking for help is a Fixer strength. Share a question with The Fixer.", href: "/ask-the-fixer", soon: false },
+            { label: "Blog", desc: "Explore perspectives on positivity, growth and wellness.", href: "/blog", soon: false },
             { label: "Resources Library", desc: "Guides, worksheets, and tools — members only.", href: "/resources", soon: false },
             { label: "Mobile App", desc: "Access Fixer Nation on the go.", soon: true },
           ].map((tile) => (

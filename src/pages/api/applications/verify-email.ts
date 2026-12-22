@@ -1,7 +1,8 @@
+import { siteOrigin } from "@/lib/site-origin";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { db } from "@/lib/db";
 
-const BASE_URL = process.env.NEXTAUTH_URL ?? "https://fixernation.org";
+const BASE_URL = siteOrigin();
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== "GET") {

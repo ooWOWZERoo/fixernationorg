@@ -1,3 +1,4 @@
+import { PublicPageHero } from "@/components/layout/PublicPageHero";
 import Head from "next/head";
 import Link from "next/link";
 import { useRouter } from "next/router";
@@ -418,17 +419,11 @@ const BecomeAnAmbassadorPage: NextPageWithLayout<Props> = ({ prefillEmail, prefi
         <meta name="description" content="Become a Fixer Nation Brand Ambassador. Share the mission, grow the community, and earn rewards for every member you bring in." />
       </Head>
 
-      <section className="px-4 sm:px-6 pb-10 pt-20 text-center lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-2xl">
-          <span className="eyebrow">Brand Ambassadors</span>
-          <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-navy lg:text-5xl">
-            Help people find Fixer Nation
-          </h1>
-          <p className="mt-5 text-lg leading-relaxed text-ink-soft">
-            Ambassadors believe the mission matters. If that's you and you want to represent us, this is where you start.
-          </p>
-        </div>
-      </section>
+      <PublicPageHero
+        label="Brand Ambassador Application"
+        title="Make positivity contagious."
+        description="Ambassadors believe the mission matters. Help others discover Fixer Nation and apply to represent us in your community."
+      />
 
       <section className="px-4 sm:px-6 py-10 sm:py-12 lg:py-14 lg:px-8 xl:px-10">
         <div ref={formSectionRef} className="mx-auto max-w-xl">

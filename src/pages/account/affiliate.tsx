@@ -1,4 +1,7 @@
 import Head from "next/head";
+import Link from "next/link";
+import { useRouter } from "next/router";
+import { useState } from "react";
 import { GetServerSideProps } from "next";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -31,6 +34,17 @@ const AffiliateProfilePage: NextPageWithLayout<Props> = ({
   commissionRules,
   siteUrl,
 }) => {
+  const router=useRouter();
+  const [copied,setCopied]=useState("");
+  const view=router.query.view;
+  if(view==="referrals" || view==="materials"){
+    const materials=view==="materials";
+    return <><Head><title>{materials?"Affiliate promotional materials":"Affiliate referrals"} — Fixer Nation</title></Head><section className="mx-auto max-w-6xl px-5 py-8 sm:px-8"><AccountNav/><p className="text-xs font-bold uppercase tracking-widest text-amber-dark">Affiliate workspace</p><h1 className="mt-2 font-display text-4xl font-normal text-navy">{materials?"Promotional materials":"Your referrals"}</h1><p className="mt-3 text-sm text-ink-soft">{materials?"Share your assigned Fixer Nation promotional codes and membership links.":"Review redemption activity for your own assigned promotional codes."}</p>
+    {!materials&&<div className="mt-5 grid gap-4 sm:grid-cols-2"><article className="rounded-xl border border-navy/10 bg-white p-5"><p className="text-3xl font-bold text-navy">{promoCodes.reduce((sum,c)=>sum+c.usedCount,0)}</p><p className="mt-2 text-sm text-ink-soft">Recorded promo-code redemptions</p></article><Link href="/account/commissions" className="rounded-xl border border-navy/10 bg-white p-5 no-underline"><h2 className="font-display text-2xl font-normal text-navy">My earnings →</h2><p className="mt-2 text-sm text-ink-soft">View recorded commission activity.</p></Link></div>}
+    <div className="mt-6 grid gap-4 sm:grid-cols-2">{promoCodes.length===0?<p className="rounded-xl border border-navy/10 bg-white p-5 text-sm text-ink-soft">No promotional codes have been assigned to your account yet. Contact the Fixer Nation team for assistance.</p>:promoCodes.map(pc=>{const url=siteUrl+"/join?promo="+encodeURIComponent(pc.code);return <article key={pc.id} className="min-w-0 rounded-xl border border-navy/10 bg-white p-5"><h2 className="font-display text-2xl font-normal text-navy">{pc.code}</h2><p className="mt-2 text-sm text-ink-soft">{pc.status} · {pc.usedCount} recorded redemptions</p>{materials&&pc.status==="ACTIVE"&&<><p className="mt-4 break-all rounded-lg bg-cream-panel p-3 text-sm text-navy">{url}</p><button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(url);setCopied(pc.id)}catch{setCopied("failed")}}} className="mt-3 rounded-lg bg-amber px-4 py-2 text-sm font-bold text-navy-dark">{copied===pc.id?"Copied":"Copy membership link"}</button><span role="status" className="ml-2 text-xs text-ink-soft">{copied==="failed"?"Could not copy; select the link above.":""}</span></>}</article>})}</div>
+    {materials&&<div className="mt-5 rounded-xl border border-navy/10 bg-white p-5"><h2 className="font-display text-2xl font-normal text-navy">Approved public resources</h2><p className="mt-2 text-sm text-ink-soft">Share the existing membership and partner information. Dedicated downloadable affiliate campaigns are not available in this workspace.</p><div className="mt-4 flex flex-wrap gap-3"><Link href="/join" className="rounded-lg border border-navy/15 px-4 py-2 text-sm font-bold text-navy no-underline">Membership</Link><Link href="/about" className="rounded-lg border border-navy/15 px-4 py-2 text-sm font-bold text-navy no-underline">Meet the Author</Link><Link href="/books" className="rounded-lg border border-navy/15 px-4 py-2 text-sm font-bold text-navy no-underline">Books</Link></div></div>}
+    <Link href="/account/affiliate" className="mt-5 inline-block text-sm font-bold text-navy underline">Back to affiliate profile</Link></section></>;
+  }
   return (
     <>
       <Head>
@@ -41,9 +55,9 @@ const AffiliateProfilePage: NextPageWithLayout<Props> = ({
           <AccountNav />
 
           <p className="mt-6 text-xs font-bold uppercase tracking-widest text-navy">Affiliate</p>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-navy">Your affiliate profile</h1>
+          <h1 className="mt-1 text-3xl font-display font-normal tracking-normal text-navy">Your affiliate profile</h1>
           <p className="mt-2 text-sm text-ink-soft">
-            Your promo code, assigned territory and commission rate, all in one place.
+            Help grow the Nation. Your promo code, assigned territory and commission rate, all in one place.
           </p>
 
           {!enrolled && (
@@ -75,7 +89,7 @@ export default AffiliateProfilePage;
 export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
   const session = await getServerSession(ctx.req, ctx.res, authOptions);
   if (!session) {
-    return { redirect: { destination: `/signin?callbackUrl=${encodeURIComponent("/account/affiliate")}`, permanent: false } };
+    return { redirect: { destination: `/signin?callbackUrl=${encodeURIComponent(ctx.resolvedUrl)}`, permanent: false } };
   }
 
   if (session.user.role !== "AFFILIATE") {

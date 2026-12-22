@@ -1,3 +1,4 @@
+import { assertE2ETarget } from "../../../scripts/preview-safety.cjs";
 import { PrismaClient } from "@prisma/client";
 import { TEST_CONTACT_EMAIL_OR, NAMED_FIXTURE_EMAILS, E2E_AUDIENCE_FIXTURE_DOMAIN } from "../../../src/lib/testContacts";
 
@@ -24,6 +25,7 @@ type CleanupTask = { name: string; run: () => Promise<number> };
 // — one task's failure can never block any other task from running, and
 // failures are reported by name instead of vanishing.
 export default async function globalTeardown() {
+  assertE2ETarget();
   const url = process.env.TEST_DATABASE_URL;
   const startedAtRaw = process.env.E2E_RUN_STARTED_AT;
   if (!url || !startedAtRaw) {

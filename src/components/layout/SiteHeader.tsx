@@ -1,3 +1,4 @@
+import { CartLink } from "@/components/cart/CartLink";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/router";
@@ -7,19 +8,27 @@ import { NotificationBell } from "@/components/notifications/NotificationBell";
 
 const NAV_LINKS = [
   { href: "/", label: "Home", dropdown: [
-    { href: "/about", label: "About" },
+    { href: "/about", label: "Meet the Author" },
+    { href: "/contact", label: "Contact" },
   ]},
+  { href: "/issues", label: "Issues & Answers", dropdown: [
+    { href: "/challenges", label: "Fixer Challenges" },
+    { href: "/pathways", label: "Growth Pathways" },
+  ]},
+  { href: "/morning-boost", label: "Morning Boost" },
   { href: "/books", label: "Books" },
-  { href: "/blog", label: "Blogs", dropdown: [
-    { href: "/morning-boost", label: "Morning Boost" },
+  { href: "/blog", label: "Insights", dropdown: [
+    { href: "/resources", label: "Resources" },
   ]},
-  { href: "/network", label: "Community" },
-  { href: "/events", label: "Events" },
-  { href: "/providers", label: "Providers", dropdown: [
+  { href: "/network", label: "Community", dropdown: [
+    { href: "/events", label: "Events" },
     { href: "/providers", label: "Find a Provider" },
     { href: "/ambassadors", label: "Find an Ambassador" },
   ]},
-  { href: "/join", label: "Join Fixer Nation", dropdown: [
+  { href: "/join", label: "Membership", dropdown: [
+    { href: "/service-provider#partner-programs", label: "Partner Programs" },
+    { href: "/service-provider", label: "Service Provider Program" },
+    { href: "/brand-ambassador", label: "Brand Ambassador Program" },
     { href: "/become-a-provider", label: "Become a Provider" },
     { href: "/become-an-ambassador", label: "Become an Ambassador" },
     { href: "/become-an-affiliate", label: "Become an Affiliate" },
@@ -91,21 +100,19 @@ export function SiteHeader() {
           href="/"
           className="flex shrink-0 items-center no-underline hover:no-underline"
         >
-          {logoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={logoUrl} alt="Fixer Nation" className="h-14 w-auto max-w-[calc(100vw-10rem)] object-contain sm:h-20 lg:h-24 xl:h-32 xl:max-w-[640px]" />
-          ) : (
-            <span className="flex h-14 w-14 items-center justify-center rounded-[16px] bg-navy text-amber text-2xl font-extrabold sm:h-20 sm:w-20 sm:text-4xl lg:h-24 lg:w-24 xl:h-32 xl:w-32 xl:text-5xl">
-              ✓
-            </span>
-          )}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={logoUrl}
+            alt="Fixer Nation"
+            className="h-12 w-auto max-w-[calc(100vw-13rem)] object-contain sm:h-16 lg:h-20 xl:max-w-[440px]"
+          />
         </Link>
 
         {/* Desktop nav -- one atomic flex item in the wrapping row above, so
             if it doesn't fit alongside the logo and account widget, the
             whole nav drops to its own line rather than any single label
             wrapping mid-word. */}
-        <nav className="hidden items-center gap-1.5 lg:flex">
+        <nav aria-label="Main navigation" className="hidden max-w-full flex-wrap items-center gap-1 lg:flex">
           {NAV_LINKS.map((link) => {
             if (link.dropdown) {
               return (
@@ -113,19 +120,25 @@ export function SiteHeader() {
                   <Link
                     href={link.href}
                     className={[
-                      "block whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-bold transition-colors no-underline",
-                      isActive(link.href) ? "text-amber-dark" : "text-navy hover:text-navy/70",
+                      "relative flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-bold transition-colors no-underline",
+                      (isActive(link.href) || link.dropdown.some((sub) => isActive(sub.href))) ? "text-amber-dark" : "text-navy hover:text-navy/70",
                     ].join(" ")}
                   >
                     {link.label}
+                    <span aria-hidden="true" className="text-[10px] text-ink-soft">▾</span>
+                    {link.href === "/network" && session && unreadCount > 0 && (
+                      <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber px-1 text-[10px] font-bold text-navy-dark">
+                        {unreadCount > 9 ? "9+" : unreadCount}
+                      </span>
+                    )}
                   </Link>
-                  <div className="absolute left-0 top-full hidden pt-1 group-hover:block z-20">
+                  <div className={["absolute top-full z-20 hidden pt-1 group-hover:block group-focus-within:block", ["/join", "/network"].includes(link.href) ? "right-0" : "left-0"].join(" ")}>
                     <div className="w-52 overflow-hidden rounded-2xl border border-navy/6 bg-white shadow-[0_24px_50px_-20px_rgba(20,40,56,0.35)]">
                       {link.dropdown.map((sub) => (
                         <Link
                           key={sub.href}
                           href={sub.href}
-                          className="block px-4 py-3 text-sm font-semibold text-ink no-underline hover:bg-cream-panel"
+                          className={["block px-4 py-3 text-sm font-semibold no-underline hover:bg-cream-panel", isActive(sub.href) ? "text-amber-dark" : "text-ink"].join(" ")}
                         >
                           {sub.label}
                         </Link>
@@ -156,7 +169,8 @@ export function SiteHeader() {
         </nav>
 
         {/* Auth CTAs + hamburger */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <CartLink />
           {session ? (
             <div className="relative hidden shrink-0 lg:block">
               <button
@@ -247,19 +261,24 @@ export function SiteHeader() {
 
       {/* Mobile menu */}
       {menuOpen && (
-        <div className="border-t border-navy/8 bg-white px-4 pb-4 pt-2 lg:hidden">
-          <nav className="flex flex-col">
+        <div className="max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain border-t border-navy/8 bg-white px-4 pb-4 pt-2 lg:hidden">
+          <nav aria-label="Mobile navigation" className="flex flex-col">
             {NAV_LINKS.map((link) => (
               <div key={link.href}>
                 <Link
                   href={link.href}
                   className={[
                     "block rounded-lg px-3 py-2.5 text-sm font-bold no-underline transition-colors",
-                    isActive(link.href) ? "text-amber-dark" : "text-navy hover:bg-cream-panel",
+                    (isActive(link.href) || link.dropdown?.some((sub) => isActive(sub.href))) ? "text-amber-dark" : "text-navy hover:bg-cream-panel",
                   ].join(" ")}
                   onClick={() => setMenuOpen(false)}
                 >
                   {link.label}
+                  {link.href === "/network" && session && unreadCount > 0 && (
+                    <span className="ml-2 inline-flex min-w-4 items-center justify-center rounded-full bg-amber px-1 text-[10px] font-bold text-navy-dark">
+                      {unreadCount > 9 ? "9+" : unreadCount}
+                    </span>
+                  )}
                 </Link>
                 {link.dropdown?.map((sub) => (
                   <Link
@@ -288,6 +307,9 @@ export function SiteHeader() {
                 </Link>
                 <Link href="/account/home" className="rounded-lg px-3 py-2.5 text-sm font-bold text-navy no-underline hover:bg-cream-panel" onClick={() => setMenuOpen(false)}>
                   My Journey
+                </Link>
+                <Link href="/account" className="rounded-lg px-3 py-2.5 text-sm font-bold text-navy no-underline hover:bg-cream-panel" onClick={() => setMenuOpen(false)}>
+                  Account Settings
                 </Link>
                 {ROLE_PROFILE_LINK[session.user?.role ?? ""] && (
                   <Link
@@ -318,3 +340,4 @@ export function SiteHeader() {
     </header>
   );
 }
+

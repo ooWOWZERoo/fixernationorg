@@ -347,7 +347,7 @@ const AdminContactImportPage: NextPageWithLayout<Props> = ({ batches }) => {
         <span>Import CSV</span>
       </div>
 
-      <h1 className="mb-6 text-2xl font-extrabold text-navy dark:text-sky-300">Import contacts</h1>
+      <h1 className="mb-6 text-2xl font-display font-normal text-navy dark:text-sky-300">Import contacts</h1>
 
       <div className="mx-auto max-w-3xl space-y-6">
 

@@ -294,7 +294,7 @@ const AdminCampaignDetailPage: NextPageWithLayout<Props> = ({ campaign: initial,
 
         <div className="mb-6 flex items-start justify-between">
           <div>
-            <h1 className="text-2xl font-extrabold text-navy dark:text-sky-300">{campaign.name}</h1>
+            <h1 className="text-2xl font-display font-normal text-navy dark:text-sky-300">{campaign.name}</h1>
             <p className="mt-1 text-sm text-ink-soft dark:text-slate-300">Recurring campaign — fires daily and creates a fresh occurrence each time.</p>
           </div>
           <button onClick={deleteCampaign} className="rounded-xl border border-red-200 px-4 py-2 text-sm font-bold text-red-600 hover:bg-red-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950">
@@ -462,7 +462,7 @@ const AdminCampaignDetailPage: NextPageWithLayout<Props> = ({ campaign: initial,
           <div className="rounded-2xl border border-navy/8 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
             <div className="mb-4 flex items-start justify-between">
               <div>
-                <h1 className="text-xl font-extrabold text-navy dark:text-sky-300">{campaign.name}</h1>
+                <h1 className="text-xl font-display font-normal text-navy dark:text-sky-300">{campaign.name}</h1>
                 <p className="mt-0.5 text-sm text-ink-soft dark:text-slate-300">{campaign.subject}</p>
               </div>
               <div className="flex items-center gap-2">

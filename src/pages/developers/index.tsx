@@ -1,3 +1,4 @@
+import { siteOrigin } from "@/lib/site-origin";
 import Head from "next/head";
 import Link from "next/link";
 import { useState, useEffect } from "react";
@@ -52,7 +53,7 @@ const AUTH_META: Record<AuthLevel, { label: string; color: string }> = {
   super_admin: { label: "Super Admin", color: "bg-violet-100 text-violet-800" },
 };
 
-const B = "https://fixernation.org";
+const B = siteOrigin("https://fixernation.org");
 const CK = "Cookie: __Secure-next-auth.session-token=<token>";
 
 // ─── API Spec ─────────────────────────────────────────────────────────────────

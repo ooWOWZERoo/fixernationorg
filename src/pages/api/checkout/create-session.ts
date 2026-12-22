@@ -1,3 +1,4 @@
+import { siteOrigin } from "@/lib/site-origin";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { getServerSession } from "next-auth";
 import { z } from "zod";
@@ -45,6 +46,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       id: true,
       interval: true,
       amount: true,
+      currency: true,
       trialDays: true,
       membershipRole: true,
       stripePriceId: true,
@@ -85,7 +87,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   const stripe = getStripe();
-  const baseUrl = process.env.NEXTAUTH_URL ?? "https://fixernation.org";
+  const baseUrl = siteOrigin();
   const nnUser = user;
   const nnPrice = price;
   const nnPromo = promo;
@@ -123,11 +125,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         : {}),
       metadata: { userId: nnUser.id, priceId: nnPrice.id },
       success_url: `${baseUrl}/account/billing?checkout=success`,
-      cancel_url: `${baseUrl}/join`,
+      cancel_url: `${baseUrl}/join?checkout=cancelled`,
     };
   }
 
   try {
+    const actualPrice=await stripe.prices.retrieve(nnPrice.stripePriceId!);
+    if(!actualPrice.active || actualPrice.unit_amount!==nnPrice.amount || actualPrice.currency!==nnPrice.currency.toLowerCase()) {
+      return res.status(400).json({error:"This plan price is being updated. Please contact support."});
+    }
     // Create or reuse Stripe Customer
     let stripeCustomerId = nnUser.stripeCustomerId ?? (await createFreshCustomer());
 
@@ -150,3 +156,4 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(500).json({ error: "Something went wrong starting checkout. Please try again or contact support." });
   }
 }
+

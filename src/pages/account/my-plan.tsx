@@ -228,9 +228,9 @@ const MyPlanPage: NextPageWithLayout<Props> = ({ activePlan: initialPlan, pastPl
 
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h1 className="text-3xl font-extrabold tracking-tight text-navy">My Fixer Plan</h1>
+              <h1 className="text-3xl font-display font-normal tracking-normal text-navy">My Fixer Plan</h1>
               <p className="mt-2 text-sm text-ink-soft">
-                Map out what you&apos;re working on, add the pieces that matter, and check things off as you go.
+                You Are the Fixer. Make your next step count: choose meaningful actions, build your plan and check things off at your own pace.
               </p>
             </div>
             <button

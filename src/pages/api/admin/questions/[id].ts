@@ -1,3 +1,4 @@
+import { siteOrigin } from "@/lib/site-origin";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { getServerSession } from "next-auth";
 import { z } from "zod";
@@ -71,7 +72,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         <blockquote style="border-left:3px solid #F2A93C;margin:16px 0;padding:8px 16px;color:#5C6470;">
           ${reply.replace(/\n/g, "<br>")}
         </blockquote>
-        <p>If you have a follow-up question, visit <a href="${process.env.NEXTAUTH_URL ?? "https://fixernation.org"}/ask-the-fixer">Ask The Fixer</a> anytime.</p>
+        <p>If you have a follow-up question, visit <a href="${siteOrigin()}/ask-the-fixer">Ask The Fixer</a> anytime.</p>
         <p>— The Fixer Nation Team</p>
       `,
       text: `Hi ${question.name},\n\nThanks for reaching out through Ask The Fixer. Here's a response to your question:\n\n${reply}\n\nIf you have a follow-up, visit https://fixernation.org/ask-the-fixer\n\n— The Fixer Nation Team`,

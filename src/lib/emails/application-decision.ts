@@ -1,4 +1,5 @@
-const BASE_URL = process.env.NEXTAUTH_URL ?? "https://fixernation.org";
+import { siteOrigin } from "@/lib/site-origin";
+const BASE_URL = siteOrigin();
 const BRAND_NAVY = "#0f2460";
 const BRAND_ORANGE = "#E8620A";
 

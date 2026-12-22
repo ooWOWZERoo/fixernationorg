@@ -98,7 +98,7 @@ const GrantMembershipPage: NextPageWithLayout<Props> = ({ plans }) => {
         <Link href="/admin/users" className="text-sm font-semibold text-ink-soft hover:text-navy dark:text-slate-300 dark:hover:text-sky-300">
           ← Back to users
         </Link>
-        <h1 className="mt-2 text-2xl font-extrabold text-navy dark:text-sky-300">Grant a membership</h1>
+        <h1 className="mt-2 text-2xl font-display font-normal text-navy dark:text-sky-300">Grant a membership</h1>
         <p className="mt-1 text-sm text-ink-soft dark:text-slate-300">
           For someone who already paid on the old site but has no account here. This builds the
           account and the membership record together, then emails them a link to set their password.

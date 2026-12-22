@@ -1,3 +1,4 @@
+import { siteOrigin } from "@/lib/site-origin";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -25,7 +26,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   const stripe = getStripe();
-  const baseUrl = process.env.NEXTAUTH_URL ?? "https://fixernation.org";
+  const baseUrl = siteOrigin();
 
   try {
     const portalSession = await stripe.billingPortal.sessions.create({

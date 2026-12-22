@@ -98,7 +98,7 @@ const EventPage: NextPageWithLayout<Props> = ({ event, myRsvp: initialRsvp, isSi
           <img src={event.coverUrl} alt={event.title} className="mt-6 w-full rounded-2xl object-cover max-h-72" />
         )}
 
-        <h1 className="mt-6 text-3xl font-extrabold text-navy leading-tight">{event.title}</h1>
+        <h1 className="mt-6 text-3xl font-display font-normal text-navy leading-tight">{event.title}</h1>
 
         <div className="mt-4 flex flex-wrap gap-3">
           <span className="rounded-full bg-amber/15 px-3 py-1 text-sm font-bold text-amber-dark">

@@ -568,7 +568,7 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
         ) : (
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <h1 className="text-xl font-extrabold text-navy dark:text-sky-300">{displayName}</h1>
+              <h1 className="text-xl font-display font-normal text-navy dark:text-sky-300">{displayName}</h1>
               <p className="text-sm text-ink-soft dark:text-slate-300">{contact.email}</p>
               {contact.email2 && <p className="text-sm text-ink-soft dark:text-slate-300">{contact.email2}</p>}
               {contact.company && <p className="text-sm text-ink-soft dark:text-slate-300">{contact.company}</p>}

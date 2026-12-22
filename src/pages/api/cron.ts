@@ -817,6 +817,9 @@ const JOBS: Record<string, JobHandler> = {
 };
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  if (process.env.VERCEL_ENV === "preview") {
+    return res.status(503).json({ error: "Scheduled jobs are disabled in Preview." });
+  }
   if (req.method !== "GET") {
     return res.status(405).json({ error: "Method not allowed" });
   }

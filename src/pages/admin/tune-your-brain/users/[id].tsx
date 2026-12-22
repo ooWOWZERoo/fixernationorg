@@ -166,7 +166,7 @@ const AdminTuneBrainUserDetailPage: NextPageWithLayout<Props> = ({
         <Link href="/admin/tune-your-brain/users" className="text-sm text-slate-500 no-underline hover:text-navy dark:text-slate-400 dark:hover:text-sky-300">
           ← Member search
         </Link>
-        <h1 className="mt-2 text-2xl font-extrabold text-navy dark:text-sky-300">{user.name ?? "(no name)"}</h1>
+        <h1 className="mt-2 text-2xl font-display font-normal text-navy dark:text-sky-300">{user.name ?? "(no name)"}</h1>
         <p className="mt-1 text-sm text-ink-soft dark:text-slate-300">{user.email} · {user.role} · Last TYB activity: {fmt(lastActivityAt)}</p>
       </div>
 

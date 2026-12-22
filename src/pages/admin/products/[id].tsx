@@ -206,7 +206,7 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats, med
         </Link>
         <div className="mt-2 flex items-start justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{product.name}</h1>
+            <h1 className="text-2xl font-display font-normal text-slate-900 dark:text-slate-100">{product.name}</h1>
             <span className="mt-1 inline-flex rounded-full bg-navy/10 px-2.5 py-0.5 text-xs font-medium text-navy dark:text-sky-300">
               {TYPE_LABEL[product.type] ?? product.type}
             </span>

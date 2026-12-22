@@ -112,7 +112,7 @@ const MediaLibraryPage: NextPageWithLayout<Props> = ({ assets: initial, summary 
       <Head><title>Media library — Admin</title></Head>
 
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-extrabold text-navy dark:text-sky-300">Media library</h1>
+        <h1 className="text-2xl font-display font-normal text-navy dark:text-sky-300">Media library</h1>
         <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading}
           className="rounded-xl bg-amber px-4 py-2 text-sm font-bold text-navy-dark hover:bg-amber-dark disabled:opacity-50">
           {uploading ? "Uploading…" : "+ Upload image"}

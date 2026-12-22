@@ -85,7 +85,7 @@ const AdminGiftCodesPage: NextPageWithLayout<Props> = ({ codes: initialCodes, lo
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-2xl font-extrabold text-navy dark:text-sky-300">Gift codes</h1>
+        <h1 className="text-2xl font-display font-normal text-navy dark:text-sky-300">Gift codes</h1>
         <p className="mt-1 text-sm text-ink-soft dark:text-slate-300">{available.length} available, {redeemed.length} redeemed</p>
       </div>
 

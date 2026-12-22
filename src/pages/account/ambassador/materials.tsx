@@ -55,9 +55,9 @@ const AmbassadorMaterialsPage: NextPageWithLayout<Props> = ({ materials }) => {
         <div className="mx-auto max-w-3xl md:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
           <AccountNav />
 
-          <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-navy">Campaign materials</h1>
+          <h1 className="mt-4 text-3xl font-display font-normal tracking-normal text-navy">Campaign materials</h1>
           <p className="mt-2 text-sm text-ink-soft">
-            Ready-to-use content from Fixer Nation. Copy the subject line and email body to use in your own outreach — don't send on behalf of FN directly.
+            Make positivity contagious with ready-to-use content from Fixer Nation. Copy the subject line and email body to use in your own outreach — don't send on behalf of FN directly.
           </p>
 
           {materials.length === 0 ? (

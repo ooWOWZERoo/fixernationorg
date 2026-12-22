@@ -17,6 +17,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!session || !ADMIN_ROLES.includes(session.user.adminRole)) {
     return res.status(403).json({ error: "Forbidden" });
   }
+  if (process.env.VERCEL_ENV === "preview") {
+    return res.status(503).json({ error: "Media uploads are disabled in Preview." });
+  }
   const timestamp = Math.round(Date.now() / 1000);
   const signature = cloudinary.utils.api_sign_request(
     { timestamp, folder: FOLDER },

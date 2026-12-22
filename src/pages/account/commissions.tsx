@@ -67,7 +67,7 @@ const CommissionsPage: NextPageWithLayout<Props> = ({ affiliate, totals, entries
           <p className="mt-6 text-xs font-bold uppercase tracking-widest text-amber-dark">
             Brand Ambassador
           </p>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-navy">My earnings</h1>
+          <h1 className="mt-1 text-3xl font-display font-normal tracking-normal text-navy">My earnings</h1>
           <p className="mt-2 text-sm text-ink-soft">
             Commission earned from referrals and other activity. Paid out {affiliate.payoutCycle.toLowerCase()}.
           </p>

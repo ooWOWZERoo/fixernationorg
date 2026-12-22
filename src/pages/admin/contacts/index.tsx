@@ -103,7 +103,7 @@ const AdminContactsPage: NextPageWithLayout<Props> = ({ summary, contacts, total
       <Head><title>Contacts — Admin</title></Head>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-y-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-navy dark:text-sky-300">Contacts</h1>
+          <h1 className="text-2xl font-display font-normal text-navy dark:text-sky-300">Contacts</h1>
           <p className="mt-0.5 text-sm text-ink-soft dark:text-slate-300">{total.toLocaleString()} total</p>
         </div>
         <div className="flex flex-wrap gap-2">

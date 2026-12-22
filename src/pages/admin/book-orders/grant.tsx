@@ -66,7 +66,7 @@ const GrantBookOrderPage: NextPageWithLayout<Props> = ({ books }) => {
         <Link href="/admin/book-orders" className="text-sm font-semibold text-ink-soft hover:text-navy dark:text-slate-300 dark:hover:text-sky-300">
           ← Back to book orders
         </Link>
-        <h1 className="mt-2 text-2xl font-extrabold text-navy dark:text-sky-300">Grant a test book order</h1>
+        <h1 className="mt-2 text-2xl font-display font-normal text-navy dark:text-sky-300">Grant a test book order</h1>
         <p className="mt-1 text-sm text-ink-soft dark:text-slate-300">
           Marks a book as purchased for an existing account — no Stripe, no charge — so you can test
           fulfillment, the free 90-day gift membership, and the purchase-receipt email without really

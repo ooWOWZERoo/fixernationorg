@@ -1,3 +1,4 @@
+import { PublicPageHero } from "@/components/layout/PublicPageHero";
 import Head from "next/head";
 import Link from "next/link";
 import { useRouter } from "next/router";
@@ -396,17 +397,11 @@ const BecomeAProviderPage: NextPageWithLayout<Props> = ({ prefillEmail, prefillN
         <meta name="description" content="Join the Fixer Nation Service Provider Network. Reach motivated clients who are already looking for the help you offer." />
       </Head>
 
-      <section className="px-4 sm:px-6 pb-10 pt-20 text-center lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-2xl">
-          <span className="eyebrow">Service Providers</span>
-          <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-navy lg:text-5xl">
-            Put your services in front of the right people
-          </h1>
-          <p className="mt-5 text-lg leading-relaxed text-ink-soft">
-            Fixer Nation members are working through real challenges. They need what you offer. Apply to join the verified provider network.
-          </p>
-        </div>
-      </section>
+      <PublicPageHero
+        label="Service Provider Application"
+        title="Even Fixers Need Fixers."
+        description="Fixer Nation members are working through real challenges. Apply to join the verified provider network and connect people with the services you offer."
+      />
 
       <section className="px-4 sm:px-6 py-10 sm:py-12 lg:py-14 lg:px-8 xl:px-10">
         <div ref={formSectionRef} className="mx-auto max-w-xl">

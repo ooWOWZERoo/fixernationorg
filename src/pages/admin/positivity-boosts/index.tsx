@@ -58,7 +58,7 @@ const AdminPositivityBoostsPage: NextPageWithLayout<Props> = ({ boosts: initial,
       <Head><title>Positivity Boost — Admin</title></Head>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-navy dark:text-sky-300">Your Daily Positivity Boost</h1>
+          <h1 className="text-2xl font-display font-normal text-navy dark:text-sky-300">Your Daily Positivity Boost</h1>
           <p className="mt-1 text-sm text-ink-soft dark:text-slate-300">{boosts.length} message{boosts.length !== 1 ? "s" : ""} in the library.</p>
         </div>
         <Link

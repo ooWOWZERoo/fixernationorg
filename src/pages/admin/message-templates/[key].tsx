@@ -80,7 +80,7 @@ const EditTemplatePage: NextPageWithLayout<Props> = ({ template }) => {
           ← Email templates
         </Link>
         <span className="text-slate-300">/</span>
-        <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+        <h1 className="text-xl font-display font-normal text-slate-900 dark:text-slate-100">
           {KEY_LABELS[template.key] ?? template.key}
         </h1>
       </div>

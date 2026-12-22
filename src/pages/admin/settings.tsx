@@ -269,7 +269,7 @@ const AdminSettingsPage: NextPageWithLayout<Props> = ({
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Site Settings</h1>
+        <h1 className="text-2xl font-display font-normal text-slate-900 dark:text-slate-100">Site Settings</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           Runtime configuration flags stored in the database — change behavior without a code deploy. Examples: <code className="rounded bg-slate-100 px-1 text-xs text-slate-800 dark:bg-slate-700 dark:text-slate-100">maintenance.mode</code>, <code className="rounded bg-slate-100 px-1 text-xs text-slate-800 dark:bg-slate-700 dark:text-slate-100">banner.message</code>.
         </p>

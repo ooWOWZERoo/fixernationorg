@@ -51,8 +51,8 @@ const BrandAmbassadorPage: NextPageWithLayout = () => {
             <p className="mb-3 text-sm font-bold uppercase tracking-widest text-amber">
               Brand Ambassadors
             </p>
-            <h1 className="mb-5 text-4xl font-extrabold leading-tight lg:text-5xl">
-              Represent Fixer Nation in your community
+            <h1 className="mb-5 font-display text-4xl font-normal leading-tight text-white lg:text-5xl">
+              Make positivity contagious.
             </h1>
             <p className="mx-auto max-w-xl text-lg text-white/80">
               Ambassadors are connectors. You know your community and the people in it.

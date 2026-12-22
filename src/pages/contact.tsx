@@ -1,3 +1,4 @@
+import { PublicPageHero } from "@/components/layout/PublicPageHero";
 import Head from "next/head";
 import { useState } from "react";
 import { SiteLayout } from "@/components/layout/SiteLayout";
@@ -53,15 +54,12 @@ const ContactPage: NextPageWithLayout = () => {
       </Head>
 
       <div className="mx-auto max-w-[680px] px-6 py-16 lg:px-8">
-        <div className="mb-10">
-          <span className="eyebrow">Get in touch</span>
-          <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-navy">
-            Contact us
-          </h1>
-          <p className="mt-4 text-lg leading-relaxed text-ink-soft">
-            Questions about membership, books, press inquiries, or anything else — send us a message and we'll get back to you.
-          </p>
-        </div>
+        <PublicPageHero
+          label="Contact"
+          title="Let’s connect."
+          description="Get in touch with Fixer Nation. Questions about membership, books, press inquiries or anything else? Send us a message and we'll get back to you."
+          contained
+        />
 
         {submitted ? (
           <div className="rounded-2xl border border-green-200 bg-green-50 px-8 py-10 text-center">

@@ -224,7 +224,7 @@ const AdminUsersPage: NextPageWithLayout<Props> = ({ users: initialUsers, myId, 
       <Head><title>Users — Admin</title></Head>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Users</h1>
+          <h1 className="text-2xl font-display font-normal text-slate-900 dark:text-slate-100">Users</h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
             {iAmSuperAdmin
               ? "Membership and staff access can be edited independently."

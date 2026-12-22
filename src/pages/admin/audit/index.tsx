@@ -100,7 +100,7 @@ const AdminAuditPage: NextPageWithLayout<Props> = ({ summary, entries, total, ca
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Audit log</h1>
+        <h1 className="text-2xl font-display font-normal text-slate-900 dark:text-slate-100">Audit log</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Admin actions and security events, logged.</p>
       </div>
 

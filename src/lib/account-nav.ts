@@ -22,6 +22,7 @@ const JOURNEY: NavGroupDef = {
     { href: "/account/home", label: "Home", icon: "home" },
     { href: "/account/focus", label: "Focus & Goals", icon: "target" },
     { href: "/account/my-plan", label: "My Plan", icon: "list" },
+    { href: "/account/actions", label: "My Actions", icon: "check" },
     { href: "/account/pathways", label: "My Pathways", icon: "route" },
     { href: "/account/challenges", label: "My Challenges", icon: "flag" },
     { href: "/account/checkin", label: "Daily Check-In", icon: "check" },

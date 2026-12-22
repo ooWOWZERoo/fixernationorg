@@ -1,3 +1,4 @@
+import { PublicPageHero } from "@/components/layout/PublicPageHero";
 import Head from "next/head";
 import Link from "next/link";
 import Image from "next/image";
@@ -40,17 +41,11 @@ const ResourcesPage: NextPageWithLayout<Props> = ({ resources, userIsMember }) =
       </Head>
 
       {/* Header */}
-      <section className="px-4 sm:px-6 pb-4 pt-16 text-center lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-2xl">
-          <span className="eyebrow">Member Library</span>
-          <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-navy lg:text-5xl">
-            Resources
-          </h1>
-          <p className="mt-4 text-lg leading-relaxed text-ink-soft">
-            Member-only guides, worksheets, tools, and templates — the practical side of what you're learning here.
-          </p>
-        </div>
-      </section>
+      <PublicPageHero
+        label="Resource Library"
+        title="Tools for a healthier mind."
+        description="Discover member-only practical guides, reflection prompts, worksheets, tools and templates."
+      />
 
       <section className="px-4 sm:px-6 pb-20 pt-10 lg:px-8 xl:px-10">
         <div className="mx-auto max-w-6xl xl:max-w-7xl 2xl:max-w-[88rem]">

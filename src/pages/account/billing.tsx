@@ -94,13 +94,13 @@ const BillingPage: NextPageWithLayout<Props> = ({ membership, hasStripeCustomer,
           <AccountNav />
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-3xl font-extrabold tracking-tight text-navy">Billing</h1>
+            <h1 className="text-3xl font-display font-normal tracking-normal text-navy">Billing</h1>
             <FreshnessBar loadedAt={loadedAt} />
           </div>
 
           {checkoutSuccess && (
             <div role="status" className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm text-emerald-900">
-              Your membership is active. Welcome to Fixer Nation!
+              {membership && ["ACTIVE", "TRIALING"].includes(membership.status) ? "Your membership is active. Welcome to Fixer Nation!" : "Waiting for Stripe to confirm your membership. Refresh this page before starting another checkout."}
             </div>
           )}
 
@@ -269,3 +269,4 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
     },
   };
 };
+

@@ -1,3 +1,4 @@
+import { PublicPageHero } from "@/components/layout/PublicPageHero";
 import Head from "next/head";
 import Link from "next/link";
 import Image from "next/image";
@@ -47,17 +48,11 @@ const BooksPage: NextPageWithLayout<Props> = ({ books }) => {
       </Head>
 
       {/* Hero */}
-      <section className="px-4 sm:px-6 pb-4 pt-16 text-center lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-2xl">
-          <span className="eyebrow">Short Story Book Series</span>
-          <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-navy lg:text-5xl">
-            Books from Fixer Nation
-          </h1>
-          <p className="mt-4 text-lg leading-relaxed text-ink-soft">
-            Four short story books by Anthony J. Placito, each grounded in real experience and built around the idea that every problem has an answer.
-          </p>
-        </div>
-      </section>
+      <PublicPageHero
+        label="The Fixer Library · Short Story Series"
+        title="Every Story Offers an Opportunity to Grow."
+        description="Discover the four short story books by Anthony J. Placito and perspectives that bring the Fixer Nation philosophy to life."
+      />
 
       {/* Books section */}
       <section className="px-4 sm:px-6 pb-20 pt-10 lg:px-8 xl:px-10">

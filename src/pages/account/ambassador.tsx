@@ -83,11 +83,11 @@ const AmbassadorProfilePage: NextPageWithLayout<Props> = ({
           <p className="mt-6 text-xs font-bold uppercase tracking-widest text-amber-dark">
             Brand Ambassador
           </p>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-navy">
+          <h1 className="mt-1 text-3xl font-display font-normal tracking-normal text-navy">
             Your ambassador profile
           </h1>
           <p className="mt-2 text-sm text-ink-soft">
-            This is what shows up on your public ambassador listing. Fill in whatever&apos;s useful.
+            Make positivity contagious. Keep your public ambassador listing up to date and help others discover Fixer Nation.
           </p>
 
           {/* Referral link card */}

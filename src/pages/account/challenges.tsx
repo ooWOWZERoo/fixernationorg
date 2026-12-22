@@ -59,7 +59,7 @@ const MyChallengesPage: NextPageWithLayout<Props> = ({ enrollments: initialEnrol
         <AccountNav />
         <div className="mt-6">
           <div className="mb-6 flex items-center justify-between">
-            <h1 className="text-2xl font-extrabold text-navy">My Challenges</h1>
+            <h1 className="text-2xl font-display font-normal text-navy">My Challenges</h1>
             <Link
               href="/challenges"
               className="rounded-xl border border-navy/15 px-4 py-2 text-sm font-bold text-ink-soft no-underline hover:bg-cream-panel"

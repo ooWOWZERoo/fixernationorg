@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { useMemberWorkspace } from "@/components/layout/MemberWorkspace";
 import { useRouter } from "next/router";
 import { useSession } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
@@ -54,6 +55,7 @@ export function AccountNav() {
   const { data: session } = useSession();
   const router = useRouter();
   const role = session?.user?.role ?? "CONSUMER";
+  const inWorkspace = useMemberWorkspace();
   const groups = navGroups(role);
   const currentGroup = activeGroupId(groups, router.pathname);
 
@@ -69,10 +71,40 @@ export function AccountNav() {
     activeRef.current?.scrollIntoView({ inline: "center", block: "nearest" });
   }, [router.pathname, shown.id]);
 
+  const workspace = shown.id === "journey"
+    ? { title: "Living the Fixer Life™", subtitle: "You Are the Fixer. Every positive step matters." }
+    : shown.id === "business"
+      ? { title: "Service Provider", subtitle: "Even Fixers Need Fixers." }
+      : shown.id === "ambassador"
+        ? { title: "Brand Ambassador", subtitle: "Make positivity contagious." }
+        : shown.id === "affiliate"
+          ? { title: "Affiliate", subtitle: "Help grow the Nation." }
+          : { title: "Your account", subtitle: "Your preferences, profile and security." };
+
+  if (inWorkspace) {
+    // Preserve the full live section navigation as contextual secondary tabs,
+    // while the shared left navigation supplies the top-level destinations.
+    if (router.pathname === "/tune-your-brain") return null;
+    return <div className="mb-5 min-w-0"><nav aria-label="Account sections" className="mb-3"><div className="inline-flex max-w-full flex-wrap gap-1 rounded-xl bg-cream-panel p-1">{groups.map(g=><button type="button" key={g.id} aria-pressed={g.id===shown.id} onClick={()=>setPicked(g.id)} className={`rounded-lg px-3 py-2 text-xs font-bold ${g.id===shown.id ? "bg-navy text-white" : "text-navy hover:bg-white"}`}>{g.label}</button>)}</div></nav><nav aria-label={shown.label + " pages"}>
+      <ul className="flex gap-2 overflow-x-auto pb-1 md:flex-wrap md:overflow-visible">{shown.links.map(l => {
+        const active = isLinkActive(l.href, router.pathname);
+        return <li key={l.href} className="shrink-0"><Link ref={active ? activeRef : undefined} href={l.href} aria-current={active ? "page" : undefined} className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold no-underline ${active ? "border-forest bg-forest text-white" : "border-navy/10 bg-white text-navy hover:border-forest/50"}`}><Icon name={l.icon}/>{l.label}</Link></li>;
+      })}</ul>
+    </nav></div>;
+  }
+
   return (
-    <div className="mb-6 border-b border-navy/10 pb-5">
+    <div className="mb-6 rounded-2xl border border-navy/10 bg-white shadow-[0_10px_28px_-24px_rgba(20,40,56,0.4)]" data-v62-member-workspace>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-2xl bg-gradient-to-br from-navy-dark via-navy to-[#34574c] px-5 py-5 text-white sm:px-6">
+        <div>
+          <p className="font-display text-2xl font-normal leading-tight text-white sm:text-3xl">{workspace.title}</p>
+          <p className="mt-1 text-sm leading-relaxed text-white/90">{workspace.subtitle}</p>
+        </div>
+        <Link href="/dashboard" className="rounded-lg border border-white/40 px-3 py-2 text-sm font-semibold text-white no-underline hover:bg-white/10 hover:text-white focus-visible:outline-white">Dashboard</Link>
+      </div>
+      <div className="px-4 py-4 sm:px-5">
       <nav aria-label="Account sections">
-        <div className="inline-flex max-w-full flex-wrap gap-1 rounded-full bg-navy/5 p-1">
+        <div className="inline-flex max-w-full flex-wrap gap-1 rounded-xl bg-cream-panel p-1">
           {groups.map((g) => {
             const on = g.id === shown.id;
             return (
@@ -81,7 +113,7 @@ export function AccountNav() {
                 type="button"
                 aria-pressed={on}
                 onClick={() => setPicked(g.id)}
-                className={`rounded-full px-4 py-1.5 text-sm font-bold transition-colors ${
+                className={`rounded-lg px-4 py-2 text-sm font-bold transition-colors ${
                   on ? "bg-navy text-white shadow-sm" : "text-ink-soft hover:text-navy"
                 }`}
               >
@@ -102,9 +134,9 @@ export function AccountNav() {
                   ref={active ? activeRef : undefined}
                   href={l.href}
                   aria-current={active ? "page" : undefined}
-                  className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full border px-3.5 py-2 text-sm font-semibold no-underline transition-colors ${
+                  className={`inline-flex items-center gap-2 whitespace-nowrap rounded-xl border px-3.5 py-2 text-sm font-semibold no-underline transition-colors ${
                     active
-                      ? "border-navy bg-white text-navy shadow-[inset_0_-3px_0_0_#F2A93C]"
+                      ? "border-navy bg-navy text-white shadow-[inset_0_-3px_0_0_#F2A93C]"
                       : "border-navy/10 bg-white text-ink-soft hover:border-navy/30 hover:text-navy"
                   }`}
                 >
@@ -116,6 +148,7 @@ export function AccountNav() {
           })}
         </ul>
       </nav>
+      </div>
     </div>
   );
 }

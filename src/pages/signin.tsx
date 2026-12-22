@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Alert } from "@/components/ui/Alert";
+import { signInDestination } from "../../scripts/signin-destination.cjs";
 
 const ERROR_MESSAGES: Record<string, string> = {
   CredentialsSignin: "Your email or password is incorrect.",
@@ -70,11 +71,10 @@ export default function SignInPage() {
         setError(ERROR_MESSAGES[result.error] ?? ERROR_MESSAGES.Default);
         setIsLoading(false);
       } else {
-        const callbackUrl =
-          typeof router.query.callbackUrl === "string"
-            ? router.query.callbackUrl
-            : "/";
-        router.push(callbackUrl);
+        // Honour both canonical callbackUrl and legacy from deep links.
+        // Only same-origin destinations are allowed.
+        const destination = signInDestination(router.query.callbackUrl, router.query.from, window.location.origin);
+        router.push(destination);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unexpected error. Try again.");
@@ -99,9 +99,12 @@ export default function SignInPage() {
       >
         <div className="w-full max-w-sm">
           <div className="mb-8 text-center">
-            <span className="text-2xl font-bold text-brand-600 tracking-tight">
-              Fixer Nation
-            </span>
+            <Link href="/" className="inline-block no-underline">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/images/trial-landing/fixer-nation-logo.png" alt="Fixer Nation" className="mx-auto h-auto w-60 max-w-full object-contain" />
+            </Link>
+            <p className="mt-4 font-display text-2xl font-normal text-navy">You Are the Fixer.</p>
+            <p className="mt-1 text-sm text-ink-soft">Make today count.</p>
           </div>
 
           <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-8">
@@ -228,3 +231,4 @@ export default function SignInPage() {
     </>
   );
 }
+

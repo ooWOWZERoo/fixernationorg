@@ -93,7 +93,7 @@ const EmailTemplatesPage: NextPageWithLayout<Props> = ({ templates: initial, loa
     <>
       <Head><title>Email templates — Admin</title></Head>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-extrabold text-navy dark:text-sky-300">Email templates</h1>
+        <h1 className="text-2xl font-display font-normal text-navy dark:text-sky-300">Email templates</h1>
         <Link href="/admin/email-templates/new"
           className="rounded-xl bg-amber px-4 py-2 text-sm font-bold text-navy-dark no-underline hover:bg-amber-dark">
           + New template

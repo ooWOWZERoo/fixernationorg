@@ -1,3 +1,4 @@
+import { PublicPageHero } from "@/components/layout/PublicPageHero";
 import Head from "next/head";
 import Link from "next/link";
 import { useRouter } from "next/router";
@@ -411,18 +412,11 @@ const BecomeAnAffiliatePage: NextPageWithLayout<Props> = ({ prefillEmail, prefil
         <meta name="description" content="Share Fixer Nation with your network and earn a commission on everyone who joins through your link. You don't need a business or a service listing." />
       </Head>
 
-      <section className="px-4 sm:px-6 pb-10 pt-20 text-center lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-2xl">
-          <span className="eyebrow">Affiliates</span>
-          <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-navy lg:text-5xl">
-            Get paid for who you already know.
-          </h1>
-          <p className="mt-5 text-lg leading-relaxed text-ink-soft">
-            You don&apos;t need a business, a service listing, or a territory. Just a network.
-            Share your link, and everyone who joins through it puts money in your pocket automatically.
-          </p>
-        </div>
-      </section>
+      <PublicPageHero
+        label="Affiliate Application"
+        title="Make positivity contagious."
+        description="Share Fixer Nation with your network and earn a commission on memberships through your referral link. You don't need a business, service listing or territory."
+      />
 
       <section className="px-4 sm:px-6 pb-14 lg:px-8 xl:px-10">
         <div className="mx-auto max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">

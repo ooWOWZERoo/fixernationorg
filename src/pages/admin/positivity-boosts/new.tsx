@@ -66,7 +66,7 @@ const AdminPositivityBoostNew: NextPageWithLayout = () => {
         <Link href="/admin/positivity-boosts" className="text-sm text-slate-500 no-underline hover:text-navy dark:text-slate-400 dark:hover:text-sky-300">
           ← Positivity Boost
         </Link>
-        <h1 className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">New message</h1>
+        <h1 className="mt-2 text-2xl font-display font-normal text-slate-900 dark:text-slate-100">New message</h1>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-5 rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">

@@ -1,3 +1,5 @@
+import { finalizeBookCart, expireBookCart } from "@/lib/book-cart-fulfillment";
+import { siteOrigin } from "@/lib/site-origin";
 import type { NextApiRequest, NextApiResponse } from "next";
 import type Stripe from "stripe";
 import { getStripe } from "@/lib/stripe";
@@ -19,7 +21,7 @@ import {
   attributeAffiliateCommissionForBookOrder,
 } from "@/lib/commission";
 
-const BASE_URL = process.env.NEXTAUTH_URL ?? "https://fixernation.org";
+const BASE_URL = siteOrigin();
 
 export const config = {
   api: {
@@ -264,6 +266,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(405).json({ error: "Method not allowed" });
   }
 
+  if (process.env.VERCEL_ENV === "preview" && !process.env.STRIPE_SECRET_KEY) {
+    return res.status(503).json({ error: "Stripe test mode is not configured." });
+  }
   const stripe = getStripe();
   const body = await getRawBody(req);
   const sig = req.headers["stripe-signature"];
@@ -286,6 +291,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
 
+  if (process.env.VERCEL_ENV === "preview" && event.livemode) {
+    return res.status(400).json({ error: "Live Stripe events are forbidden in Preview." });
+  }
   switch (event.type) {
     // ── Onboarding / SP+BA payment ────────────────────────────────────────────
     case "checkout.session.completed": {
@@ -311,6 +319,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             meta: { sessionId: cs.id, amountTotal: cs.amount_total, currency: cs.currency },
           },
         });
+      } else if (cs.metadata?.bookCartCheckoutId) {
+        await finalizeBookCart(stripe, cs);
       } else if (cs.metadata?.bookOrderId) {
         // Direct on-site book purchase (separate flow from the membership
         // subscription checkout — see create-book-session.ts).
@@ -380,6 +390,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     case "checkout.session.expired": {
       const cs = event.data.object as Stripe.Checkout.Session;
       const applicationId = cs.metadata?.applicationId;
+      if (cs.metadata?.bookCartCheckoutId) { await expireBookCart(cs); break; }
       if (!applicationId) break;
 
       await db.onboardingRecord.updateMany({
@@ -561,3 +572,4 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   return res.status(200).json({ received: true });
 }
+

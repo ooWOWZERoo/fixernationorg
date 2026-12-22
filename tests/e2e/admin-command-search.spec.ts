@@ -9,7 +9,7 @@ test.describe("admin command search", () => {
   test("opens with Ctrl+K, finds a page, and Esc closes it and returns focus", async ({ page }) => {
     await signInAsTestAdmin(page);
     await page.goto("/admin");
-    await page.getByRole("heading", { name: "Dashboard", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: "Fixer Nation Command Center", level: 1 }).waitFor();
 
     await page.keyboard.press("Control+k");
     const dialog = page.getByRole("dialog", { name: "Search the admin" });

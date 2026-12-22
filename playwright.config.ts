@@ -1,3 +1,4 @@
+import { assertE2ETarget } from "./scripts/preview-safety.cjs";
 import { defineConfig, devices } from "@playwright/test";
 import dotenv from "dotenv";
 import path from "path";
@@ -7,6 +8,8 @@ import path from "path";
 // present in the shell's ambient environment instead of the file's.
 dotenv.config({ path: path.resolve(__dirname, ".env.test"), override: true });
 
+const baseURL = assertE2ETarget();
+
 export default defineConfig({
   testDir: "./tests/e2e",
   globalSetup: "./tests/e2e/helpers/global-setup.ts",
@@ -15,7 +18,7 @@ export default defineConfig({
   retries: 1,
   reporter: "list",
   use: {
-    baseURL: process.env.PLAYWRIGHT_BASE_URL || "https://fixernation.org",
+    baseURL,
     screenshot: "only-on-failure",
   },
   projects: [

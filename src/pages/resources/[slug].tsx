@@ -57,7 +57,7 @@ const ResourcePage: NextPageWithLayout<Props> = ({ resource }) => {
               {resource.type}
             </span>
           )}
-          <h1 className="text-3xl font-extrabold leading-snug text-navy lg:text-4xl">
+          <h1 className="text-3xl font-display font-normal leading-snug text-navy lg:text-4xl">
             {resource.title}
           </h1>
           <div className="mt-4 flex items-center gap-3">

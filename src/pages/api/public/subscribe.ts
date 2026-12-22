@@ -1,3 +1,4 @@
+import { siteOrigin } from "@/lib/site-origin";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -149,7 +150,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     try {
       const welcome = buildMorningBoostWelcomeEmail(
         contact.firstName ?? firstName,
-        makeUnsubUrl(contact.id, process.env.NEXTAUTH_URL ?? "https://fixernation.org", "MORNING_BOOST")
+        makeUnsubUrl(contact.id, siteOrigin(), "MORNING_BOOST")
       );
       // Failures are recorded centrally by sendEmail's deliver(); the visitor is
       // still signed up, so don't fail the request over a delivery problem.

@@ -138,7 +138,7 @@ const AdminListDetailPage: NextPageWithLayout<Props> = ({ list, members: initial
           </div>
         ) : (
           <div>
-            <h1 className="text-2xl font-extrabold text-navy dark:text-sky-300">{listInfo.name}</h1>
+            <h1 className="text-2xl font-display font-normal text-navy dark:text-sky-300">{listInfo.name}</h1>
             {listInfo.description && <p className="mt-0.5 text-sm text-ink-soft dark:text-slate-300">{listInfo.description}</p>}
             <div className="mt-1 flex items-center gap-3">
               <p className="text-xs text-ink-soft dark:text-slate-300">{members.length} contact{members.length !== 1 ? "s" : ""}</p>

@@ -94,7 +94,7 @@ const ProviderContactsPage: NextPageWithLayout<Props> = ({ initialContacts }) =>
 
           <div className="mt-4 flex items-start justify-between gap-4">
             <div>
-              <h1 className="text-3xl font-extrabold tracking-tight text-navy">My contacts</h1>
+              <h1 className="text-3xl font-display font-normal tracking-normal text-navy">My contacts</h1>
               <p className="mt-1 text-sm text-ink-soft">{contacts.length} contact{contacts.length !== 1 ? "s" : ""}</p>
             </div>
             {!showForm && (

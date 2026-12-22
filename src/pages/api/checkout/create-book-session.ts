@@ -1,3 +1,4 @@
+import { siteOrigin } from "@/lib/site-origin";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { getServerSession } from "next-auth";
 import { z } from "zod";
@@ -94,7 +95,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!user) return res.status(404).json({ error: "User not found" });
 
   const stripe = getStripe();
-  const baseUrl = process.env.NEXTAUTH_URL ?? "https://fixernation.org";
+  const baseUrl = siteOrigin();
   const bookOrderDb = db as never as BookOrderDb;
   const nnUser = user;
   const nnPrice = price;

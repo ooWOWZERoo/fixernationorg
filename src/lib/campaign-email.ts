@@ -1,6 +1,7 @@
+import { siteOrigin } from "@/lib/site-origin";
 import { makeUnsubUrl } from "@/lib/unsub-token";
 
-const BASE_URL = process.env.NEXTAUTH_URL ?? "https://fixernation.org";
+const BASE_URL = siteOrigin();
 
 function substituteVars(template: string, vars: Record<string, string>): string {
   return template.replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] ?? "");

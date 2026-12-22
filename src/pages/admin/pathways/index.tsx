@@ -52,7 +52,7 @@ const AdminPathwaysPage: NextPageWithLayout<Props> = ({ pathways: initial, statu
   return (
     <div>
       <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-white">Growth Pathways</h1>
+        <h1 className="text-2xl font-display font-normal text-white">Growth Pathways</h1>
         <Link
           href="/admin/pathways/new"
           className="rounded-lg bg-amber px-4 py-2 text-sm font-semibold text-navy no-underline hover:bg-amber/80"

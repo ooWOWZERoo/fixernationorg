@@ -236,7 +236,7 @@ const AdminNewCampaignPage: NextPageWithLayout<Props> = ({ lists, templates, exi
           <span>New campaign</span>
         </div>
 
-        <h1 className="mb-6 text-2xl font-extrabold text-navy dark:text-sky-300">New campaign</h1>
+        <h1 className="mb-6 text-2xl font-display font-normal text-navy dark:text-sky-300">New campaign</h1>
 
         {/* Step indicator — scrollable on mobile */}
         <div className="mb-8 overflow-x-auto">

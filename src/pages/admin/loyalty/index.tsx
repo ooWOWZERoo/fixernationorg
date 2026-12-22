@@ -118,7 +118,7 @@ const AdminLoyaltyPage: NextPageWithLayout<Props> = ({ users: initialUsers, tota
     <div>
       <div className="mb-6 flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-navy dark:text-sky-300">Loyalty points</h1>
+          <h1 className="text-2xl font-display font-normal text-navy dark:text-sky-300">Loyalty points</h1>
           <p className="mt-0.5 text-sm text-ink-soft dark:text-slate-300">{totalUsers.toLocaleString()} members &middot; {grandTotal.toLocaleString()} pts awarded total</p>
         </div>
       </div>

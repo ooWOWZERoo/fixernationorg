@@ -152,7 +152,7 @@ async function unenrollLaunchCareerIfPresent(page: import("@playwright/test").Pa
 test("loop 3: ambassador referral link attribution credits the ambassador on registration", async ({ page }) => {
   test.setTimeout(90000);
 
-  const referralCode = await getAmbassadorReferralCode("qa-ambassador@fixernation.org");
+  const referralCode = await getAmbassadorReferralCode(process.env.TEST_AMBASSADOR_EMAIL!);
   expect(referralCode, "qa-ambassador should have an AmbassadorProfile with a referralCode").toBeTruthy();
 
   const referredEmail = `qa-loop-referred-${STAMP}@fixernation-e2e.test`;

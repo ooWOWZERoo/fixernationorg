@@ -45,7 +45,7 @@ const PointsPage: NextPageWithLayout<Props> = ({ total, history }) => {
         <div className="mx-auto max-w-3xl md:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
           <AccountNav />
 
-          <h1 className="text-3xl font-extrabold tracking-tight text-navy">Community points</h1>
+          <h1 className="text-3xl font-display font-normal tracking-normal text-navy">Community points</h1>
 
           <div className="mt-6 rounded-2xl border border-navy/10 bg-white p-6">
             <p className="text-xs font-bold uppercase tracking-widest text-amber-dark">Your total</p>

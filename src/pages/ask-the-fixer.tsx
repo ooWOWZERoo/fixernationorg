@@ -1,3 +1,4 @@
+import { PublicPageHero } from "@/components/layout/PublicPageHero";
 import Head from "next/head";
 import Link from "next/link";
 import { useState } from "react";
@@ -71,17 +72,11 @@ const AskTheFixerPage: NextPageWithLayout = () => {
       </Head>
 
       {/* Hero */}
-      <section className="px-4 sm:px-6 pb-4 pt-16 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-3xl md:max-w-4xl">
-          <span className="eyebrow">Member Support</span>
-          <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-navy lg:text-5xl">
-            Ask The Fixer
-          </h1>
-          <p className="mt-4 text-lg leading-relaxed text-ink-soft">
-            Submit what's on your mind. Every message gets a real, personal response — no bots, no canned replies.
-          </p>
-        </div>
-      </section>
+      <PublicPageHero
+        label="Ask The Fixer"
+        title="Asking for Help Is a Fixer Strength."
+        description="Share a question with The Fixer. You do not have to work through every issue alone. Every message gets a real, personal response, not a canned reply."
+      />
 
       {/* Form panel */}
       <section className="bg-cream-panel px-4 sm:px-6 py-10 sm:py-14 lg:py-16 lg:px-8 xl:px-10">

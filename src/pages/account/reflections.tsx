@@ -220,7 +220,7 @@ function EntryForm({ initial, onSave, onCancel, editId }: EntryFormProps) {
 
 const ReflectionsPage: NextPageWithLayout<Props> = ({ initialEntries }) => {
   const [entries, setEntries] = useState<ReflectionEntry[]>(initialEntries)
-  const [showForm, setShowForm] = useState(false)
+  const [showForm, setShowForm] = useState(true)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null)
 
@@ -267,7 +267,7 @@ const ReflectionsPage: NextPageWithLayout<Props> = ({ initialEntries }) => {
 
         <div className="mt-6">
           <div className="flex items-center justify-between mb-2">
-            <h1 className="text-2xl font-extrabold text-navy">My Reflections</h1>
+            <h1 className="text-2xl font-display font-normal text-navy">My Reflections</h1>
             {!showForm && editingId === null && (
               <button
                 onClick={() => setShowForm(true)}
@@ -279,7 +279,7 @@ const ReflectionsPage: NextPageWithLayout<Props> = ({ initialEntries }) => {
           </div>
 
           <p className="text-sm text-ink-soft mb-6">
-            This space is yours alone. Nothing you write here is visible to anyone else.
+            Make space for your thoughts. Reflect on an issue, celebrate a positive moment or capture a new perspective. This space is yours alone. Nothing you write here is visible to anyone else.
           </p>
 
           {toast && (
@@ -294,6 +294,7 @@ const ReflectionsPage: NextPageWithLayout<Props> = ({ initialEntries }) => {
             </div>
           )}
 
+          <div className="grid items-start gap-5 lg:grid-cols-2"><div className="min-w-0"><h2 className="mb-3 font-display text-2xl font-normal text-navy">New reflection</h2>
           {showForm && (
             <EntryForm
               onSave={handleCreated}
@@ -301,7 +302,8 @@ const ReflectionsPage: NextPageWithLayout<Props> = ({ initialEntries }) => {
             />
           )}
 
-          {entries.length === 0 && !showForm ? (
+          {!showForm && <button type="button" onClick={()=>{setShowForm(true);setEditingId(null)}} className="w-full rounded-2xl border border-navy/10 bg-white p-5 text-left text-sm font-bold text-navy hover:border-amber">Write a new reflection →</button>}</div><div className="min-w-0"><h2 className="mb-3 font-display text-2xl font-normal text-navy">My reflections</h2>
+          {entries.length === 0 ? (
             <div className="rounded-2xl border border-navy/8 bg-white p-10 text-center">
               <p className="text-sm text-ink-soft">
                 Nothing here yet. Start writing — it stays between you and the page.
@@ -382,6 +384,7 @@ const ReflectionsPage: NextPageWithLayout<Props> = ({ initialEntries }) => {
             </div>
           )}
 
+          </div></div>
           <div className="mt-8 text-center">
             <Link href="/account" className="text-sm font-semibold text-amber hover:underline">
               Back to account

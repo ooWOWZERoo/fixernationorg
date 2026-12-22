@@ -1,3 +1,4 @@
+import { PublicPageHero } from "@/components/layout/PublicPageHero";
 import Head from "next/head";
 import Link from "next/link";
 import Image from "next/image";
@@ -106,17 +107,11 @@ const MorningBoostPage: NextPageWithLayout<Props> = ({ featured, archive, isActi
       </Head>
 
       {/* Hero */}
-      <section className="px-4 sm:px-6 pb-4 pt-16 text-center lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-2xl">
-          <span className="eyebrow">Daily Inspiration</span>
-          <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-navy lg:text-5xl">
-            Morning Boost
-          </h1>
-          <p className="mt-4 text-lg leading-relaxed text-ink-soft">
-            A short video every morning to help you reset, refocus, and move forward.
-          </p>
-        </div>
-      </section>
+      <PublicPageHero
+        label="Morning Boost · Daily Positivity"
+        title="Start Every Day With a Fixer Mindset."
+        description="Start your day believing in yourself. Take a moment to nourish your mind with a short daily video. You Are the Fixer. Make today count."
+      />
 
       <section className="px-4 sm:px-6 pb-20 pt-10 lg:px-8 xl:px-10">
         <div className="mx-auto max-w-3xl md:max-w-4xl">
