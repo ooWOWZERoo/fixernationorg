@@ -6,15 +6,14 @@ type FooterLink = { href: string; label: string; external?: boolean };
 const FOOTER_LINKS: Record<string, FooterLink[]> = {
   Books: [
     { href: "/books", label: "Short Story Series" },
-    { href: "/books", label: "Library" },
   ],
   Resources: [
     { href: "/issues", label: "Issues & Answers" },
-    { href: "/blog", label: "Insights" },
     { href: "/challenges", label: "Fixer Challenges" },
     { href: "/pathways", label: "Growth Pathways" },
-    { href: "/morning-boost", label: "Morning Boost" },
     { href: "/resources", label: "Member Library" },
+    { href: "/blog", label: "Insights" },
+    { href: "/morning-boost", label: "Morning Boost" },
     { href: "/ask-the-fixer", label: "Ask The Fixer" },
     { href: "/release-notes", label: "Release Notes" },
     { href: "https://fixernationeducation.com", label: "Explore Fixer Nation Education", external: true },
@@ -24,15 +23,15 @@ const FOOTER_LINKS: Record<string, FooterLink[]> = {
     { href: "/events", label: "Events" },
     { href: "/providers", label: "Find a Provider" },
     { href: "/ambassadors", label: "Find an Ambassador" },
+  ],
+  Membership: [
+    { href: "/join", label: "Plans & Pricing" },
+    { href: "/books", label: "Free w/ Book" },
     { href: "/service-provider", label: "Service Provider Program" },
     { href: "/brand-ambassador", label: "Brand Ambassador Program" },
     { href: "/become-a-provider", label: "Become a Provider" },
     { href: "/become-an-ambassador", label: "Become an Ambassador" },
     { href: "/become-an-affiliate", label: "Become an Affiliate" },
-  ],
-  Membership: [
-    { href: "/join", label: "Plans & Pricing" },
-    { href: "/books", label: "Free w/ Book" },
   ],
   Support: [
     { href: "/about", label: "Meet the Author" },

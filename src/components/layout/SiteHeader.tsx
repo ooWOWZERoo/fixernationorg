@@ -14,19 +14,17 @@ const NAV_LINKS = [
   { href: "/issues", label: "Issues & Answers", dropdown: [
     { href: "/challenges", label: "Fixer Challenges" },
     { href: "/pathways", label: "Growth Pathways" },
+    { href: "/resources", label: "Resources" },
   ]},
   { href: "/morning-boost", label: "Morning Boost" },
   { href: "/books", label: "Books" },
-  { href: "/blog", label: "Insights", dropdown: [
-    { href: "/resources", label: "Resources" },
-  ]},
+  { href: "/blog", label: "Insights" },
   { href: "/network", label: "Community", dropdown: [
     { href: "/events", label: "Events" },
     { href: "/providers", label: "Find a Provider" },
     { href: "/ambassadors", label: "Find an Ambassador" },
   ]},
   { href: "/join", label: "Membership", dropdown: [
-    { href: "/service-provider#partner-programs", label: "Partner Programs" },
     { href: "/service-provider", label: "Service Provider Program" },
     { href: "/brand-ambassador", label: "Brand Ambassador Program" },
     { href: "/become-a-provider", label: "Become a Provider" },
