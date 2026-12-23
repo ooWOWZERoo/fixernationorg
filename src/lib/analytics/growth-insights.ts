@@ -292,7 +292,7 @@ export function affiliateRules(input: GrowthInput): Finding[] {
     evidence: gaps.slice(0, 5).map((a) => ({ label: a.code.toUpperCase(), value: `${int(a.visits)} visits, 0 referral records` })),
     hypotheses: [
       "The visitors may simply not have signed up yet.",
-      "The code may be dropped on the way to sign-up. The membership page reads a promo code but not a referral code, so a link that goes through it can lose the code. Test an affiliate link end to end.",
+      "The code may be dropped on the way to sign-up. Ambassador links copied before the dashboard link was corrected point at the membership page, which does not pass a referral code on. Test an affiliate link end to end.",
     ],
     sample: gaps.reduce((a, g) => a + g.visits, 0), link: { href: "/admin/insights/campaigns", label: "Open Campaigns & Affiliates" },
   }];

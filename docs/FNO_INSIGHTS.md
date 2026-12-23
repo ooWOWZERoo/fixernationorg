@@ -105,9 +105,9 @@ Each outcome step shows how many real records exist for the dates (from `User`, 
 - **Affiliates and ambassadors**: visits come from the code on the link; "Referral records" are rows in `Referral` created in the dates; commission columns are `CommissionLedger` rows created in the dates, US dollars only. A code here is traffic, not credit. Insights reads these tables and changes none of them.
 - **Cost per signup and per membership are not available.** No marketing spend is recorded anywhere in Fixer Nation, so Insights does not show a cost, an estimate or a zero.
 
-### Known issue found, not changed
+### Referral link fix
 
-The ambassador dashboard builds share links as `/join?ref=CODE`, but `join.tsx` reads only `promo`, so the code is dropped before registration. Referral records and "Accounts from tracked visits" for a code therefore undercount until that is fixed. It affects commissions, so it is a separate approved change, not part of Insights. `attributionWindowDays` is stored but enforced nowhere, so Insights does not imply a window.
+The ambassador dashboard used to show share links as `/join?ref=CODE`. `join.tsx` reads only `promo`, so the code was dropped before registration and no referral record was created. On 2026-12-24 the owner approved changing the dashboard link to `/register?ref=CODE`, which matches `/account/ambassador` and `/account/referrals` and is read correctly. Links copied before the fix still point at `/join` and still lose the code, so ambassadors should re-copy theirs. `join.tsx` itself is unchanged. `attributionWindowDays` is stored but enforced nowhere, so Insights does not imply a window.
 
 ## What Phase 4 adds
 

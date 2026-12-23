@@ -99,7 +99,7 @@ function fmt(n: number) {
 
 function AmbassadorDashboard({ data, email }: { data: AmbassadorData; email: string }) {
   const referralLink = data.referralCode
-    ? `${siteOrigin("https://fixernation.org")}/join?ref=${data.referralCode}`
+    ? `${siteOrigin("https://fixernation.org")}/register?ref=${data.referralCode}`
     : null;
 
   const affiliateBadge = data.affiliateStatus
