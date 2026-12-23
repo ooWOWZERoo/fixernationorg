@@ -14,7 +14,7 @@ type Props={id:string;status:string;currency:string;amountPaid:number|null;lines
 const CartConfirmation:NextPageWithLayout<Props>=({id,status,currency,amountPaid,lines})=>{
   const cart=useBookCart();
   useEffect(()=>{if(cart.ready&&status==="PAID")cart.removePurchased(id,lines);},[id,status,cart.ready,cart.removePurchased,lines]);
-  return <><Head><title>Book Order — Fixer Nation</title></Head><section className="mx-auto max-w-3xl px-4 py-10">
+  return <><Head><title>Book Order — Fixer Nation</title></Head><section className="w-full px-4 py-10">
     <h1 className="font-display text-4xl text-navy">{status==="PAID"?"Thank you for your order":status==="CANCELED"?"Checkout expired":"Payment confirmation pending"}</h1>
     <p className="mt-3 text-ink-soft">{status==="PAID"?"Your payment is confirmed. Your books will be fulfilled through the existing book order process.":status==="CANCELED"?"This checkout was not completed. Return to the cart to start again.":"We are waiting for payment confirmation from Stripe. Refresh this page to check status before starting a new checkout."}</p>
     <div className="mt-6 space-y-3 rounded-2xl border border-navy/10 bg-white p-6">

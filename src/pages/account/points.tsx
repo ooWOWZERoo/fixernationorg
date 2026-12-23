@@ -42,7 +42,7 @@ const PointsPage: NextPageWithLayout<Props> = ({ total, history }) => {
       </Head>
 
       <section className="px-4 sm:px-6 py-10 sm:py-12 lg:py-14 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-3xl md:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+        <div className="w-full">
           <AccountNav />
 
           <h1 className="text-3xl font-display font-normal tracking-normal text-navy">Community points</h1>

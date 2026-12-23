@@ -163,7 +163,7 @@ const AdminQuestionsPage: NextPageWithLayout<Props> = ({ questions: initial, loa
                       <div className="flex items-center justify-end gap-3">
                         <button
                           onClick={() => setExpanded(expanded === q.id ? null : q.id)}
-                          className="text-xs font-medium text-navy hover:text-navy-dark dark:text-sky-300 dark:hover:text-sky-200"
+                          className="text-xs font-medium text-navy hover:text-navy/80 dark:text-sky-300 dark:hover:text-sky-200"
                         >
                           {expanded === q.id ? "Hide" : "View"}
                         </button>
@@ -219,7 +219,7 @@ const AdminQuestionsPage: NextPageWithLayout<Props> = ({ questions: initial, loa
                             <button
                               onClick={() => sendReply(q)}
                               disabled={sendingReply === q.id || !replyText[q.id]?.trim()}
-                              className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-navy-dark disabled:opacity-40 dark:bg-sky-700 dark:hover:bg-sky-800"
+                              className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-navy/90 disabled:opacity-40 dark:bg-sky-700 dark:hover:bg-sky-800"
                             >
                               {sendingReply === q.id ? "Sending…" : "Send Reply"}
                             </button>

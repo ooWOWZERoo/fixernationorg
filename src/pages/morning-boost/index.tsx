@@ -114,7 +114,7 @@ const MorningBoostPage: NextPageWithLayout<Props> = ({ featured, archive, isActi
       />
 
       <section className="px-4 sm:px-6 pb-20 pt-10 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-3xl md:max-w-4xl">
+        <div className="w-full">
 
           {/* No content yet */}
           {!featured && (
@@ -150,7 +150,7 @@ const MorningBoostPage: NextPageWithLayout<Props> = ({ featured, archive, isActi
             <article className="relative mb-12 overflow-hidden rounded-2xl bg-white shadow-[0_20px_45px_-20px_rgba(20,40,56,0.3)]">
               {starFor(featured, "absolute right-4 top-4 z-10")}
               {featured.imageUrl && (
-                <div className="aspect-[2/1] overflow-hidden bg-white p-4">
+                <div className="rounded-xl aspect-[2/1] overflow-hidden bg-white p-4">
                   <Image
                     src={trimmed(featured.imageUrl)}
                     alt={featured.title}

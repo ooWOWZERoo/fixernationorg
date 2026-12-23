@@ -293,7 +293,7 @@ const EditPositivityBoostPage: NextPageWithLayout<Props> = ({ boost: initial }) 
                 Close
               </button>
             </div>
-            <div className="flex-1 overflow-auto bg-slate-100 p-4 dark:bg-slate-700">
+            <div className="rounded-xl flex-1 overflow-auto bg-slate-100 p-4 dark:bg-slate-700">
               {previewLoading ? (
                 <p className="py-8 text-center text-sm text-ink-soft dark:text-slate-300">Loading preview…</p>
               ) : (

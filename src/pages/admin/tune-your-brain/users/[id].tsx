@@ -360,7 +360,7 @@ const AdminTuneBrainUserDetailPage: NextPageWithLayout<Props> = ({
               type="button"
               onClick={fetchPreview}
               disabled={previewLoading || (scope === "BADGE" && badges.length === 0)}
-              className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy-dark disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800"
+              className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800"
             >
               {previewLoading ? "Loading preview..." : "Preview impact"}
             </button>

@@ -177,7 +177,7 @@ const EmailTemplatesPage: NextPageWithLayout<Props> = ({ templates: initial, loa
 
               <div className="mt-auto flex items-center gap-2 border-t border-navy/8 pt-3 dark:border-slate-700">
                 <Link href={`/admin/email-templates/${t.id}`}
-                  className="flex-1 rounded-lg bg-navy px-3 py-1.5 text-center text-xs font-bold text-white no-underline hover:bg-navy-dark dark:bg-sky-700 dark:hover:bg-sky-800">
+                  className="flex-1 rounded-lg bg-navy px-3 py-1.5 text-center text-xs font-bold text-white no-underline hover:bg-navy/90 dark:bg-sky-700 dark:hover:bg-sky-800">
                   Edit
                 </Link>
                 <button type="button" onClick={() => handleClone(t.id)} disabled={cloning === t.id}

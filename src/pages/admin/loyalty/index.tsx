@@ -140,7 +140,7 @@ const AdminLoyaltyPage: NextPageWithLayout<Props> = ({ users: initialUsers, tota
         />
         <button
           type="submit"
-          className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy-dark dark:bg-sky-700 dark:hover:bg-sky-800"
+          className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy/90 dark:bg-sky-700 dark:hover:bg-sky-800"
         >
           Search
         </button>
@@ -237,7 +237,7 @@ const AdminLoyaltyPage: NextPageWithLayout<Props> = ({ users: initialUsers, tota
                           <button
                             type="submit"
                             disabled={awardSaving}
-                            className="rounded-lg bg-navy px-4 py-1.5 text-sm font-semibold text-white hover:bg-navy-dark disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800"
+                            className="rounded-lg bg-navy px-4 py-1.5 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800"
                           >
                             {awardSaving ? "Saving..." : "Award"}
                           </button>

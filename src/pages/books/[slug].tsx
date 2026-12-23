@@ -62,7 +62,7 @@ const BookDetailPage: NextPageWithLayout<Props> = ({ book, formats, media }) => 
 
       {/* Back nav */}
       <div className="px-4 pt-6 sm:px-6 sm:pt-8 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-5xl xl:max-w-6xl 2xl:max-w-7xl">
+        <div className="w-full">
           <Link
             href="/books"
             className="inline-flex items-center gap-1.5 text-sm font-bold text-navy no-underline hover:opacity-70"
@@ -74,7 +74,7 @@ const BookDetailPage: NextPageWithLayout<Props> = ({ book, formats, media }) => 
 
       {/* Main content */}
       <section className="px-4 sm:px-6 py-8 sm:py-10 lg:py-12 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-5xl xl:max-w-6xl 2xl:max-w-7xl">
+        <div className="w-full">
           <div className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:items-start">
 
             {/* Cover + gallery */}
@@ -163,7 +163,7 @@ const BookDetailPage: NextPageWithLayout<Props> = ({ book, formats, media }) => 
                         <button
                           onClick={() => addBook(f.priceId!)}
                           disabled={!cart.ready}
-                          className="inline-flex items-center justify-center rounded-[10px] bg-navy px-6 py-2.5 text-sm font-bold text-white no-underline shadow-[0_12px_24px_-10px_rgba(20,40,56,0.45)] transition-all hover:-translate-y-0.5 hover:bg-navy-dark disabled:opacity-60"
+                          className="inline-flex items-center justify-center rounded-[10px] bg-navy px-6 py-2.5 text-sm font-bold text-white no-underline shadow-[0_12px_24px_-10px_rgba(20,40,56,0.45)] transition-all hover:-translate-y-0.5 hover:bg-navy/90 disabled:opacity-60"
                         >
                           { `Add to cart — $${(f.amount / 100).toFixed(2)}` }
                         </button>

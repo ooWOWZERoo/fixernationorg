@@ -110,7 +110,7 @@ export function InsightCard({
       <p className="min-w-0 flex-1 text-sm text-slate-800 dark:text-slate-100">{text}</p>
       <Link
         href={href}
-        className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy-dark dark:text-sky-300 dark:hover:text-sky-200"
+        className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy/80 dark:text-sky-300 dark:hover:text-sky-200"
       >
         {linkLabel}
       </Link>
@@ -179,7 +179,7 @@ export function NudgeList({
             <StatusChip tone="watch">Heads up</StatusChip>
             <p className="min-w-0 flex-1 text-sm text-ink">{i.text}</p>
             {i.href && i.linkLabel && (
-              <Link href={i.href} className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy-dark">
+              <Link href={i.href} className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy/80">
                 {i.linkLabel}
               </Link>
             )}

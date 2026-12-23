@@ -160,7 +160,7 @@ const ProgressPage: NextPageWithLayout<Props> = () => {
     <>
       <Head><title>My Progress — Fixer Nation</title></Head>
       <section className="px-4 sm:px-6 py-8 lg:px-8 xl:px-10">
-      <div className="mx-auto max-w-3xl md:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+      <div className="w-full">
         <AccountNav />
 
         <div className="mt-6">
@@ -216,7 +216,7 @@ const ProgressPage: NextPageWithLayout<Props> = () => {
                 <div className="mb-8">
                   <div className="mb-3 flex items-center justify-between">
                     <h2 className="text-lg font-bold text-navy">Brain Builder Progress</h2>
-                    <Link href="/tune-your-brain" className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy-dark">
+                    <Link href="/tune-your-brain" className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy/80">
                       View all →
                     </Link>
                   </div>
@@ -393,7 +393,7 @@ const ProgressPage: NextPageWithLayout<Props> = () => {
               </div>
 
               <div className="text-center">
-                <Link href="/account" className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy-dark">
+                <Link href="/account" className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy/80">
                   ← Back to account
                 </Link>
               </div>

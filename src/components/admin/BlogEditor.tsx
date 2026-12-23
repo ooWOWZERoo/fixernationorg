@@ -147,7 +147,7 @@ export function BlogEditor({ value, onChange }: BlogEditorProps) {
       </div>
       {uploadError && <p className="px-3 pt-2 text-xs text-red-600 dark:text-red-300">{uploadError}</p>}
       <div className="px-4 py-4">
-        <div className="mx-auto max-w-3xl">
+        <div className="w-full">
           <EditorContent editor={editor} />
         </div>
       </div>

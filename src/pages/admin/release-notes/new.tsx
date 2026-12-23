@@ -44,7 +44,7 @@ const AdminReleaseNoteNew: NextPageWithLayout = () => {
   };
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="w-full">
       <div className="mb-6">
         <Link href="/admin/release-notes" className="text-sm text-slate-500 no-underline hover:text-navy dark:text-slate-400 dark:hover:text-sky-300">
           ← Release notes

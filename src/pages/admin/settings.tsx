@@ -373,7 +373,7 @@ const AdminSettingsPage: NextPageWithLayout<Props> = ({
                   <button
                     onClick={() => saveAgreementText(key)}
                     disabled={agreementSaving === key}
-                    className="rounded-lg bg-navy px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-navy-dark disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800"
+                    className="rounded-lg bg-navy px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-navy/90 disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800"
                   >
                     {agreementSaving === key ? "Saving…" : "Save"}
                   </button>
@@ -416,7 +416,7 @@ const AdminSettingsPage: NextPageWithLayout<Props> = ({
           <button
             type="submit"
             disabled={addSaving}
-            className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-navy-dark disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800"
+            className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-navy/90 disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800"
           >
             {addSaving ? "Adding…" : "Add"}
           </button>
@@ -528,7 +528,7 @@ const AdminSettingsPage: NextPageWithLayout<Props> = ({
                         <button
                           onClick={() => saveSetting(s.key)}
                           disabled={saving === s.key || !isDirty}
-                          className="rounded-md bg-navy px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-navy-dark disabled:opacity-40 dark:bg-sky-700 dark:hover:bg-sky-800"
+                          className="rounded-md bg-navy px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-navy/90 disabled:opacity-40 dark:bg-sky-700 dark:hover:bg-sky-800"
                         >
                           {saving === s.key ? "Saving…" : "Save"}
                         </button>

@@ -47,7 +47,7 @@ const ServiceProviderPage: NextPageWithLayout = () => {
       <main>
         {/* Hero */}
         <section className="bg-navy px-4 sm:px-6 py-12 sm:py-16 lg:py-20 text-white lg:px-8 xl:px-10">
-          <div className="mx-auto max-w-3xl md:max-w-4xl text-center">
+          <div className="w-full text-center">
             <p className="mb-3 text-sm font-bold uppercase tracking-widest text-amber">
               For Professionals · Service Providers
             </p>
@@ -76,13 +76,13 @@ const ServiceProviderPage: NextPageWithLayout = () => {
         </section>
 
       <section id="partner-programs" className="bg-cream-panel px-4 py-12 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-6xl"><p className="text-xs font-bold uppercase tracking-widest text-amber-dark">Partner programs</p><h2 className="mt-2 font-display text-3xl font-normal text-navy">Help others discover the Fixer within.</h2><div className="mt-6 grid gap-4 sm:grid-cols-3">
+        <div className="w-full"><p className="text-xs font-bold uppercase tracking-widest text-amber-dark">Partner programs</p><h2 className="mt-2 font-display text-3xl font-normal text-navy">Help others discover the Fixer within.</h2><div className="mt-6 grid gap-4 sm:grid-cols-3">
           {[{role:"Service Provider",title:"Help others find answers",text:"Support members with qualified professional services.",href:"/service-provider",apply:"/become-a-provider"},{role:"Brand Ambassador",title:"Spread positivity",text:"Connect people and represent the Fixer Nation philosophy.",href:"/brand-ambassador",apply:"/become-an-ambassador"},{role:"Affiliate",title:"Help grow the Nation",text:"Introduce others to the Fixer Nation community.",href:"/become-an-affiliate",apply:"/become-an-affiliate"}].map(p=><article key={p.role} className="rounded-2xl border border-navy/10 bg-white p-6"><p className="text-xs font-bold uppercase tracking-widest text-amber-dark">{p.role}</p><h3 className="mt-2 font-display text-2xl font-normal text-navy">{p.title}</h3><p className="mt-3 text-sm leading-relaxed text-ink-soft">{p.text}</p><div className="mt-5 flex flex-wrap gap-2"><Link href={p.href} className="rounded-lg border border-navy/15 px-3 py-2 text-sm font-bold text-navy no-underline">Learn more</Link>{p.href!==p.apply && <Link href={p.apply} className="rounded-lg bg-amber px-3 py-2 text-sm font-bold text-navy-dark no-underline">Apply</Link>}</div></article>)}
         </div></div>
       </section>
         {/* Benefits */}
         <section className="bg-white px-4 sm:px-6 py-10 sm:py-14 lg:py-16 lg:px-8 xl:px-10">
-          <div className="mx-auto max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+          <div className="w-full">
             <h2 className="mb-10 text-center text-2xl font-extrabold text-navy">
               What you get as a provider
             </h2>
@@ -103,7 +103,7 @@ const ServiceProviderPage: NextPageWithLayout = () => {
 
         {/* Eligibility */}
         <section className="bg-slate-50 px-4 sm:px-6 py-10 sm:py-14 lg:py-16 lg:px-8 xl:px-10">
-          <div className="mx-auto max-w-2xl text-center">
+          <div className="w-full text-center">
             <h2 className="mb-5 text-2xl font-extrabold text-navy">What we look for</h2>
             <p className="text-base leading-relaxed text-ink-soft">
               We accept licensed or credentialed professionals in financial services, legal,
@@ -115,7 +115,7 @@ const ServiceProviderPage: NextPageWithLayout = () => {
 
         {/* How it works */}
         <section className="bg-white px-4 sm:px-6 py-10 sm:py-14 lg:py-16 lg:px-8 xl:px-10">
-          <div className="mx-auto max-w-2xl">
+          <div className="w-full">
             <h2 className="mb-10 text-center text-2xl font-extrabold text-navy">
               How it works
             </h2>
@@ -141,7 +141,7 @@ const ServiceProviderPage: NextPageWithLayout = () => {
             </p>
             <Link
               href="/become-a-provider"
-              className="inline-block rounded-xl bg-navy px-8 py-3 text-sm font-bold text-white no-underline transition-colors hover:bg-navy-dark"
+              className="inline-block rounded-xl bg-navy px-8 py-3 text-sm font-bold text-white no-underline transition-colors hover:bg-navy/90"
             >
               Start your application
             </Link>

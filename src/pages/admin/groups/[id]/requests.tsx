@@ -102,7 +102,7 @@ const AdminGroupRequestsPage: NextPageWithLayout<Props> = ({ groupId, groupName,
                       <button
                         onClick={() => review(r.id, "APPROVE")}
                         disabled={busy === r.id}
-                        className="rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-navy-dark disabled:opacity-40 dark:bg-sky-700 dark:hover:bg-sky-800"
+                        className="rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-navy/90 disabled:opacity-40 dark:bg-sky-700 dark:hover:bg-sky-800"
                       >
                         {busy === r.id ? "…" : "Approve"}
                       </button>

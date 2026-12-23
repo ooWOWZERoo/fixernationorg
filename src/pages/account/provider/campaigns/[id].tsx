@@ -92,7 +92,7 @@ const ProviderCampaignDetailPage: NextPageWithLayout<Props> = ({ campaign, conta
       </Head>
 
       <section className="px-4 sm:px-6 py-10 sm:py-12 lg:py-14 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-2xl space-y-6">
+        <div className="w-full space-y-6">
 
           <div className="mb-2 flex flex-wrap items-center gap-3">
             <Link href="/account/provider/campaigns" className="text-sm font-semibold text-ink-soft no-underline hover:text-navy">
@@ -179,7 +179,7 @@ const ProviderCampaignDetailPage: NextPageWithLayout<Props> = ({ campaign, conta
               <button
                 onClick={handleSend}
                 disabled={sending || contactCount === 0}
-                className="mt-4 rounded-xl bg-navy px-6 py-2.5 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-50"
+                className="mt-4 rounded-xl bg-navy px-6 py-2.5 text-sm font-bold text-white hover:bg-navy/90 disabled:opacity-50"
               >
                 {sending ? "Sending…" : `Send to ${contactCount} contact${contactCount !== 1 ? "s" : ""}`}
               </button>

@@ -53,7 +53,7 @@ const config: Config = {
         },
         navy: {
           DEFAULT: "#1F3A54",
-          dark: "#142838",
+          dark: "#1F3A54",
         },
         amber: {
           DEFAULT: "#F2A93C",

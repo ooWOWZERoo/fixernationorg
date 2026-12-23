@@ -300,7 +300,7 @@ export function AffiliateSnapshotSections({
           <button
             type="button"
             onClick={() => openRequest(activeAssignments.length === 0 ? "INITIAL" : "ADD")}
-            className="mt-4 rounded-lg bg-navy px-5 py-2.5 text-sm font-bold text-white transition hover:bg-navy-dark"
+            className="mt-4 rounded-lg bg-navy px-5 py-2.5 text-sm font-bold text-white transition hover:bg-navy/90"
           >
             {activeAssignments.length === 0 ? "Request a territory" : "Request another territory"}
           </button>
@@ -339,7 +339,7 @@ export function AffiliateSnapshotSections({
               <button
                 type="submit"
                 disabled={submitting || !place.state || !place.county}
-                className="rounded-[10px] bg-navy px-6 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-navy-dark disabled:opacity-50"
+                className="rounded-[10px] bg-navy px-6 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-navy/90 disabled:opacity-50"
               >
                 {submitting ? "Sending..." : "Submit for approval"}
               </button>

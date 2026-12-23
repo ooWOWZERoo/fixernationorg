@@ -85,7 +85,7 @@ const GroupPage: NextPageWithLayout<Props> = ({
         {group.coverUrl ? (
           <div className="h-40 overflow-hidden bg-navy/20 lg:h-56">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={group.coverUrl} alt={group.name} className="h-full w-full object-cover" />
+            <img src={group.coverUrl} alt={group.name} className="rounded-xl h-full w-full object-cover" />
           </div>
         ) : (
           <div className="h-32 bg-gradient-to-br from-navy to-navy-dark lg:h-44" />
@@ -93,7 +93,7 @@ const GroupPage: NextPageWithLayout<Props> = ({
       </div>
 
       <div className="border-b border-navy/10 px-4 pb-6 sm:px-6 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+        <div className="w-full">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h1 className="mt-4 text-3xl font-display font-normal tracking-normal text-navy">{group.name}</h1>
@@ -118,7 +118,7 @@ const GroupPage: NextPageWithLayout<Props> = ({
               {!currentUser ? (
                 <Link
                   href="/signin"
-                  className="rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white no-underline hover:bg-navy-dark transition-colors"
+                  className="rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white no-underline hover:bg-navy/90 transition-colors"
                 >
                   Sign in to join
                 </Link>
@@ -126,7 +126,7 @@ const GroupPage: NextPageWithLayout<Props> = ({
                 <button
                   onClick={requestJoin}
                   disabled={requestBusy}
-                  className="rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navy-dark disabled:opacity-50 transition-colors"
+                  className="rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-50 transition-colors"
                 >
                   {requestBusy ? "Sending…" : "Request to Join"}
                 </button>
@@ -171,7 +171,7 @@ const GroupPage: NextPageWithLayout<Props> = ({
       </div>
 
       <section className="px-4 sm:px-6 py-10 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-2xl space-y-4">
+        <div className="w-full space-y-4">
           {!canSee ? (
             <div className="rounded-2xl border border-navy/10 bg-white p-10 text-center">
               <p className="text-sm font-semibold text-navy">This is a private group.</p>

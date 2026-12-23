@@ -61,7 +61,7 @@ const GrantBookOrderPage: NextPageWithLayout<Props> = ({ books }) => {
   }
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="w-full">
       <div className="mb-6">
         <Link href="/admin/book-orders" className="text-sm font-semibold text-ink-soft hover:text-navy dark:text-slate-300 dark:hover:text-sky-300">
           ← Back to book orders

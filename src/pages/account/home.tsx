@@ -189,7 +189,7 @@ const PersonalizedHomePage: NextPageWithLayout<Props> = ({ firstName, boost, jou
 
   if (router.query.view === "journey" && journey) return <>
     <Head><title>My Journey — Fixer Nation</title></Head>
-    <section className="mx-auto max-w-6xl px-5 py-8 sm:px-8">
+    <section className="w-full px-5 py-8 sm:px-8">
       <p className="text-xs font-bold uppercase tracking-widest text-amber-dark">My Journey</p>
       <h1 className="mt-2 font-display text-4xl font-normal text-navy">Living the Fixer Life™.</h1>
       <p className="mb-5 mt-3 text-sm text-ink-soft sm:text-base">Your journey. Your potential. Your possibilities. Your goals, habits, reflections and progress in one personal space.</p>
@@ -225,7 +225,7 @@ const PersonalizedHomePage: NextPageWithLayout<Props> = ({ firstName, boost, jou
       )}
 
       <section className="px-4 sm:px-6 py-8 lg:px-8 xl:px-10">
-      <div className="mx-auto max-w-3xl md:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+      <div className="w-full">
         <AccountNav />
 
         <div className="mt-8">

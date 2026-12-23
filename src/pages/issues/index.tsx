@@ -27,7 +27,7 @@ const IssuesBrowsePage: NextPageWithLayout<Props> = ({ topics }) => {
       <Head>
         <title>What&apos;s going on? — Fixer Nation</title>
       </Head>
-      <div className="mx-auto max-w-5xl xl:max-w-6xl 2xl:max-w-7xl px-4 py-12 sm:px-6 lg:px-8 xl:px-10">
+      <div className="w-full px-4 py-12 sm:px-6 lg:px-8 xl:px-10">
         <PublicPageHero
           label="Issues &amp; Answers"
           title="Life has issues. Let’s find answers."

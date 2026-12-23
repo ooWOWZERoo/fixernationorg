@@ -38,7 +38,7 @@ const ReferralsPage: NextPageWithLayout<Props> = ({ referralCode, referrals, sit
         <title>My Referrals — Fixer Nation</title>
       </Head>
       <section className="px-4 sm:px-6 py-10 sm:py-12 lg:py-14 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-3xl md:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+        <div className="w-full">
           <AccountNav />
 
           <p className="mt-6 text-xs font-bold uppercase tracking-widest text-amber-dark">

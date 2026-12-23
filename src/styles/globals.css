@@ -7,7 +7,7 @@
     --font-jakarta: 'Plus Jakarta Sans', sans-serif;
     --font-display: 'DM Serif Display', Georgia, serif;
     --color-navy: #1F3A54;
-    --color-navy-dark: #142838;
+    --color-navy-dark: #1f3a54;
     --color-amber: #F2A93C;
     --color-amber-dark: #D98F1F;
     --color-coral: #FF7A59;
@@ -44,7 +44,7 @@
   }
 
   a {
-    @apply text-navy hover:text-navy-dark transition-colors;
+    @apply text-navy hover:text-navy/80 transition-colors;
   }
 
   :focus-visible {
@@ -53,6 +53,18 @@
 }
 
 @layer components {
+  /* Every form control and button is rounded; a utility class can still override. */
+  button,
+  [type="button"],
+  [type="submit"],
+  [type="reset"],
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  select,
+  textarea,
+  summary {
+    border-radius: 0.5rem;
+  }
+
   .skip-link {
     @apply sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50
            focus:px-4 focus:py-2 focus:bg-navy focus:text-cream focus:rounded-md focus:shadow-lg;
@@ -88,7 +100,7 @@
   }
 
   .prose-legal a {
-    @apply font-semibold text-navy underline underline-offset-2 hover:text-navy-dark;
+    @apply font-semibold text-navy underline underline-offset-2 hover:text-navy/80;
   }
 }
 

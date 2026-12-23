@@ -49,7 +49,7 @@ function EventCardComponent({ event }: { event: EventCard }) {
     >
       {event.coverUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={event.coverUrl} alt={event.title} className="h-44 w-full object-cover" />
+        <img src={event.coverUrl} alt={event.title} className="rounded-xl h-44 w-full object-cover" />
       ) : (
         <div className="h-44 w-full bg-navy/6 flex items-center justify-center">
           <span className="text-4xl font-extrabold text-navy/20">{event.title[0]}</span>
@@ -88,7 +88,7 @@ const EventsPage: NextPageWithLayout<Props> = ({ upcoming, past }) => {
         <title>Events — Fixer Nation</title>
         <meta name="description" content="Upcoming Fixer Nation workshops, meetups, and community events." />
       </Head>
-      <main className="mx-auto max-w-5xl xl:max-w-6xl 2xl:max-w-7xl px-4 sm:px-6 py-12 lg:px-8 xl:px-10">
+      <main className="w-full px-4 sm:px-6 py-12 lg:px-8 xl:px-10">
         <PublicPageHero
           label="Community Events"
           title="Good things grow together."

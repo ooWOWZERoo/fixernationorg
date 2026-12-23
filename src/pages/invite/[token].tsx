@@ -121,7 +121,7 @@ export default function InvitePage() {
               <p className="text-sm text-slate-500">This invite has already been used to create an account.</p>
               <Link
                 href="/signin"
-                className="inline-block rounded-lg bg-navy px-5 py-2.5 text-sm font-semibold text-white hover:bg-navy-dark transition-colors no-underline"
+                className="inline-block rounded-lg bg-navy px-5 py-2.5 text-sm font-semibold text-white hover:bg-navy/90 transition-colors no-underline"
               >
                 Sign in
               </Link>
@@ -139,7 +139,7 @@ export default function InvitePage() {
               <p className="text-sm text-slate-500">Your Fixer Nation account is ready. Sign in to get started.</p>
               <Link
                 href="/signin"
-                className="inline-block rounded-lg bg-navy px-5 py-2.5 text-sm font-semibold text-white hover:bg-navy-dark transition-colors no-underline"
+                className="inline-block rounded-lg bg-navy px-5 py-2.5 text-sm font-semibold text-white hover:bg-navy/90 transition-colors no-underline"
               >
                 Sign in to your account
               </Link>
@@ -224,7 +224,7 @@ export default function InvitePage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full rounded-lg bg-navy px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-navy-dark disabled:opacity-50"
+                  className="w-full rounded-lg bg-navy px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-navy/90 disabled:opacity-50"
                 >
                   {submitting ? "Creating account…" : "Create my account"}
                 </button>

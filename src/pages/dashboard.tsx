@@ -285,7 +285,7 @@ function AmbassadorDashboard({ data, email }: { data: AmbassadorData; email: str
       <div className="flex items-center gap-4 flex-wrap">
         <Link
           href="/account/ambassador"
-          className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy-dark"
+          className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy/80"
         >
           Edit your profile →
         </Link>
@@ -323,7 +323,7 @@ const DashboardPage: NextPageWithLayout<Props> = ({ name, email, role, adminRole
       <title>Dashboard — Fixer Nation</title>
     </Head>
     <div className="min-h-screen bg-cream px-4 py-8 sm:px-6 sm:py-12 lg:px-8 xl:px-10">
-      <div className="mx-auto max-w-3xl md:max-w-4xl xl:max-w-6xl 2xl:max-w-7xl">
+      <div className="w-full">
 
         {/* Header */}
         <div className="mb-8 rounded-2xl bg-gradient-to-br from-navy-dark via-navy to-[#34574c] px-6 py-7 text-white sm:px-8 sm:py-9" data-v62-dashboard-hero>
@@ -366,13 +366,13 @@ const DashboardPage: NextPageWithLayout<Props> = ({ name, email, role, adminRole
             <div className="mt-3 flex flex-wrap items-center gap-4">
               <Link
                 href="/blog?view=favorites"
-                className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy-dark"
+                className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy/80"
               >
                 Saved posts
               </Link>
               <Link
                 href="/morning-boost?view=favorites"
-                className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy-dark"
+                className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy/80"
               >
                 Saved boosts
               </Link>
@@ -412,7 +412,7 @@ const DashboardPage: NextPageWithLayout<Props> = ({ name, email, role, adminRole
           <div className="rounded-2xl border border-amber/40 bg-amber/8 p-5">
             <p className="text-sm font-semibold text-navy">
               You have admin access.{" "}
-              <Link href="/admin" className="underline underline-offset-2 hover:text-navy-dark">
+              <Link href="/admin" className="underline underline-offset-2 hover:text-navy/80">
                 Go to Admin Dashboard →
               </Link>
             </p>
@@ -442,7 +442,7 @@ const DashboardPage: NextPageWithLayout<Props> = ({ name, email, role, adminRole
             <p className="font-bold text-navy">Your business profile</p>
             <p className="mt-1 text-sm text-ink-soft">
               Add your specialty, services, and contact info so members can find you on the{" "}
-              <Link href="/providers" className="underline underline-offset-2 hover:text-navy-dark">
+              <Link href="/providers" className="underline underline-offset-2 hover:text-navy/80">
                 provider directory
               </Link>
               .
@@ -450,7 +450,7 @@ const DashboardPage: NextPageWithLayout<Props> = ({ name, email, role, adminRole
             <div className="mt-3 flex flex-wrap items-center gap-4">
               <Link
                 href="/account/business"
-                className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy-dark"
+                className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy/80"
               >
                 Set up your listing →
               </Link>
@@ -541,7 +541,7 @@ const DashboardPage: NextPageWithLayout<Props> = ({ name, email, role, adminRole
               {tile.href && (
                 <Link
                   href={tile.href}
-                  className="mt-3 inline-block text-xs font-semibold text-navy underline underline-offset-2 hover:text-navy-dark no-underline"
+                  className="mt-3 inline-block text-xs font-semibold text-navy underline underline-offset-2 hover:text-navy/80 no-underline"
                 >
                   Go →
                 </Link>

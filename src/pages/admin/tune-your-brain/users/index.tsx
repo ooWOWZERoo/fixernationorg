@@ -121,7 +121,7 @@ const AdminTuneBrainUsersPage: NextPageWithLayout<Props> = ({ users, total, q: i
                     <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">{u.role}</td>
                     <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">{u.sessionCount}</td>
                     <td className="px-4 py-3 text-right">
-                      <Link href={`/admin/tune-your-brain/users/${u.id}`} className="text-sm font-medium text-navy no-underline hover:text-navy-dark dark:text-sky-300 dark:hover:text-sky-200">
+                      <Link href={`/admin/tune-your-brain/users/${u.id}`} className="text-sm font-medium text-navy no-underline hover:text-navy/80 dark:text-sky-300 dark:hover:text-sky-200">
                         View record
                       </Link>
                     </td>

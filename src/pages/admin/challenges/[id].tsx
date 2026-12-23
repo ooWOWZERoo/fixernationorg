@@ -187,7 +187,7 @@ const AdminChallengeDetailPage: NextPageWithLayout<Props> = ({ challenge: initia
   const days = Object.keys(stepsByDay).map(Number).sort((a, b) => a - b)
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="w-full">
       <div className="mb-6 flex items-center gap-3">
         <Link href="/admin/challenges" className="text-sm text-ink-soft hover:text-navy no-underline dark:text-slate-300 dark:hover:text-sky-300">
           ← Challenges

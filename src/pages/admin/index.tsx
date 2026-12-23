@@ -306,7 +306,7 @@ const AdminDashboard: NextPageWithLayout<Props> = ({
                 <StatusChip tone={r.tone}>{r.tone === "action" ? "Act now" : "Waiting"}</StatusChip>
                 <Link
                   href={r.href}
-                  className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy-dark dark:text-sky-300 dark:hover:text-sky-200"
+                  className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy/80 dark:text-sky-300 dark:hover:text-sky-200"
                 >
                   {r.linkLabel}
                 </Link>
@@ -346,7 +346,7 @@ const AdminDashboard: NextPageWithLayout<Props> = ({
                 className={[
                   "rounded-lg px-4 py-2 text-sm font-semibold no-underline transition-colors",
                   a.primary
-                    ? "bg-navy text-white hover:bg-navy-dark dark:bg-amber dark:text-navy-dark dark:hover:bg-amber-dark"
+                    ? "bg-navy text-white hover:bg-navy/90 dark:bg-amber dark:text-navy-dark dark:hover:bg-amber-dark"
                     : "border border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-slate-700",
                 ].join(" ")}
               >
@@ -365,7 +365,7 @@ const AdminDashboard: NextPageWithLayout<Props> = ({
             <span className="text-xs text-slate-500 dark:text-slate-400">
               {funnel.totalProviders}P / {funnel.totalAmbassadors}A total
             </span>
-            <Link href="/admin/applications" className="text-xs font-medium text-navy dark:text-sky-300 no-underline hover:text-navy-dark dark:hover:text-sky-200">
+            <Link href="/admin/applications" className="text-xs font-medium text-navy dark:text-sky-300 no-underline hover:text-navy/80 dark:hover:text-sky-200">
               View all →
             </Link>
           </div>
@@ -454,7 +454,7 @@ const AdminDashboard: NextPageWithLayout<Props> = ({
       <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 px-5 py-4">
           <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-200">Recent Sign-ups</h2>
-          <Link href="/admin/users" className="text-xs font-medium text-navy dark:text-sky-300 no-underline hover:text-navy-dark dark:hover:text-sky-200">
+          <Link href="/admin/users" className="text-xs font-medium text-navy dark:text-sky-300 no-underline hover:text-navy/80 dark:hover:text-sky-200">
             View all →
           </Link>
         </div>

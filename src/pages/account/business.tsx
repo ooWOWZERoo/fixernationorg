@@ -66,14 +66,14 @@ const BusinessProfilePage: NextPageWithLayout<Props> = ({
     setSaving(false);
   }
 
-  if(router.query.view==="directory") return <><Head><title>Directory presence — Fixer Nation</title></Head><section className="mx-auto max-w-6xl px-5 py-8 sm:px-8"><AccountNav/><p className="text-xs font-bold uppercase tracking-widest text-amber-dark">Service Provider workspace</p><h1 className="mt-2 font-display text-4xl font-normal text-navy">Directory presence</h1><p className="mt-3 text-sm text-ink-soft">Even Fixers Need Fixers. Review your saved business information and see how members can find providers.</p><div className="mt-6 grid items-start gap-4 md:grid-cols-2"><article className="rounded-2xl border border-navy/10 bg-white p-6"><p className="text-xs font-bold uppercase tracking-widest text-amber-dark">Saved profile information</p><h2 className="mt-3 font-display text-3xl font-normal text-navy">{initial.businessName || "Your business profile"}</h2><p className="mt-2 text-sm text-ink-soft">{initial.specialty || "No specialty entered"}</p><p className="mt-2 text-sm text-ink-soft">{initial.serviceArea || "No service area entered"}</p>{initial.services&&<p className="mt-4 whitespace-pre-wrap text-sm text-ink">{initial.services}</p>}<Link href="/account/business" className="mt-5 inline-block rounded-lg bg-amber px-4 py-2 text-sm font-bold text-navy-dark no-underline">Edit business profile →</Link></article><article className="rounded-2xl border border-navy/10 bg-white p-6"><h2 className="font-display text-2xl font-normal text-navy">Find a provider</h2><p className="mt-3 text-sm text-ink-soft">Open the real public directory to confirm your listing. Visibility follows the existing provider approval and directory rules.</p><Link href="/providers" className="mt-4 inline-block rounded-lg border border-navy/15 px-4 py-2 text-sm font-bold text-navy no-underline">Open provider directory →</Link></article></div></section></>;
+  if(router.query.view==="directory") return <><Head><title>Directory presence — Fixer Nation</title></Head><section className="w-full px-5 py-8 sm:px-8"><AccountNav/><p className="text-xs font-bold uppercase tracking-widest text-amber-dark">Service Provider workspace</p><h1 className="mt-2 font-display text-4xl font-normal text-navy">Directory presence</h1><p className="mt-3 text-sm text-ink-soft">Even Fixers Need Fixers. Review your saved business information and see how members can find providers.</p><div className="mt-6 grid items-start gap-4 md:grid-cols-2"><article className="rounded-2xl border border-navy/10 bg-white p-6"><p className="text-xs font-bold uppercase tracking-widest text-amber-dark">Saved profile information</p><h2 className="mt-3 font-display text-3xl font-normal text-navy">{initial.businessName || "Your business profile"}</h2><p className="mt-2 text-sm text-ink-soft">{initial.specialty || "No specialty entered"}</p><p className="mt-2 text-sm text-ink-soft">{initial.serviceArea || "No service area entered"}</p>{initial.services&&<p className="mt-4 whitespace-pre-wrap text-sm text-ink">{initial.services}</p>}<Link href="/account/business" className="mt-5 inline-block rounded-lg bg-amber px-4 py-2 text-sm font-bold text-navy-dark no-underline">Edit business profile →</Link></article><article className="rounded-2xl border border-navy/10 bg-white p-6"><h2 className="font-display text-2xl font-normal text-navy">Find a provider</h2><p className="mt-3 text-sm text-ink-soft">Open the real public directory to confirm your listing. Visibility follows the existing provider approval and directory rules.</p><Link href="/providers" className="mt-4 inline-block rounded-lg border border-navy/15 px-4 py-2 text-sm font-bold text-navy no-underline">Open provider directory →</Link></article></div></section></>;
   return (
     <>
       <Head>
         <title>Business Profile — Fixer Nation</title>
       </Head>
       <section className="px-4 sm:px-6 py-10 sm:py-12 lg:py-14 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-3xl md:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+        <div className="w-full">
           <AccountNav />
 
           <p className="mt-6 text-xs font-bold uppercase tracking-widest text-amber-dark">
@@ -197,7 +197,7 @@ const BusinessProfilePage: NextPageWithLayout<Props> = ({
             <button
               type="submit"
               disabled={saving}
-              className="rounded-[10px] bg-navy px-6 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-navy-dark disabled:opacity-50"
+              className="rounded-[10px] bg-navy px-6 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-navy/90 disabled:opacity-50"
             >
               {saving ? "Saving..." : "Save profile"}
             </button>

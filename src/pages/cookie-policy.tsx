@@ -11,7 +11,7 @@ const CookiePolicyPage: NextPageWithLayout = () => {
         <meta name="description" content="What cookies Fixer Nation uses and how to control them." />
       </Head>
 
-      <div className="mx-auto max-w-[760px] px-6 py-16 lg:px-8">
+      <div className="w-full px-6 py-16 lg:px-8">
         <div className="mb-10">
           <span className="text-xs font-extrabold uppercase tracking-[0.08em] text-ink-soft">Legal</span>
           <h1 className="mt-2 text-4xl font-extrabold text-navy">Cookie policy</h1>

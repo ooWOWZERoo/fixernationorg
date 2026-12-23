@@ -87,7 +87,7 @@ const AdminEditCampaignPage: NextPageWithLayout<Props> = ({ campaign, lists }) =
   return (
     <>
       <Head><title>Edit {campaign.name} — Admin</title></Head>
-      <div className="mx-auto max-w-3xl">
+      <div className="w-full">
         <div className="mb-4 flex items-center gap-2 text-sm text-ink-soft dark:text-slate-300">
           <a href="/admin/campaigns" className="hover:underline">Campaigns</a>
           <span>/</span>
@@ -175,7 +175,7 @@ const AdminEditCampaignPage: NextPageWithLayout<Props> = ({ campaign, lists }) =
 
           <div className="flex gap-3 pt-2">
             <button type="submit" disabled={saving}
-              className="rounded-xl bg-navy px-5 py-2.5 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
+              className="rounded-xl bg-navy px-5 py-2.5 text-sm font-bold text-white hover:bg-navy/90 disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
               {saving ? "Saving…" : "Save changes"}
             </button>
             <a href={`/admin/campaigns/${campaign.id}`}

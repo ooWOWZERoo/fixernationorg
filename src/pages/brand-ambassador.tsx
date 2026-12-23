@@ -47,7 +47,7 @@ const BrandAmbassadorPage: NextPageWithLayout = () => {
       <main>
         {/* Hero */}
         <section className="bg-navy px-4 sm:px-6 py-12 sm:py-16 lg:py-20 text-white lg:px-8 xl:px-10">
-          <div className="mx-auto max-w-3xl md:max-w-4xl text-center">
+          <div className="w-full text-center">
             <p className="mb-3 text-sm font-bold uppercase tracking-widest text-amber">
               Brand Ambassadors
             </p>
@@ -78,7 +78,7 @@ const BrandAmbassadorPage: NextPageWithLayout = () => {
 
         {/* Benefits */}
         <section className="bg-white px-4 sm:px-6 py-10 sm:py-14 lg:py-16 lg:px-8 xl:px-10">
-          <div className="mx-auto max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+          <div className="w-full">
             <h2 className="mb-10 text-center text-2xl font-extrabold text-navy">
               What ambassadors get
             </h2>
@@ -99,7 +99,7 @@ const BrandAmbassadorPage: NextPageWithLayout = () => {
 
         {/* Territory info */}
         <section className="bg-slate-50 px-4 sm:px-6 py-10 sm:py-14 lg:py-16 lg:px-8 xl:px-10">
-          <div className="mx-auto max-w-2xl">
+          <div className="w-full">
             <h2 className="mb-5 text-center text-2xl font-extrabold text-navy">
               How territories work
             </h2>
@@ -124,7 +124,7 @@ const BrandAmbassadorPage: NextPageWithLayout = () => {
 
         {/* Eligibility */}
         <section className="bg-white px-4 sm:px-6 py-10 sm:py-14 lg:py-16 lg:px-8 xl:px-10">
-          <div className="mx-auto max-w-2xl text-center">
+          <div className="w-full text-center">
             <h2 className="mb-5 text-2xl font-extrabold text-navy">What we look for</h2>
             <p className="text-base leading-relaxed text-ink-soft">
               We look for people with a real presence in their community, whether that&apos;s
@@ -137,7 +137,7 @@ const BrandAmbassadorPage: NextPageWithLayout = () => {
 
         {/* How it works */}
         <section className="bg-slate-50 px-4 sm:px-6 py-10 sm:py-14 lg:py-16 lg:px-8 xl:px-10">
-          <div className="mx-auto max-w-2xl">
+          <div className="w-full">
             <h2 className="mb-10 text-center text-2xl font-extrabold text-navy">
               How it works
             </h2>
@@ -163,7 +163,7 @@ const BrandAmbassadorPage: NextPageWithLayout = () => {
             </p>
             <Link
               href="/become-an-ambassador"
-              className="inline-block rounded-xl bg-navy px-8 py-3 text-sm font-bold text-white no-underline transition-colors hover:bg-navy-dark"
+              className="inline-block rounded-xl bg-navy px-8 py-3 text-sm font-bold text-white no-underline transition-colors hover:bg-navy/90"
             >
               Start your application
             </Link>

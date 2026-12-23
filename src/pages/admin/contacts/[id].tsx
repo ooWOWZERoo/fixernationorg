@@ -124,7 +124,7 @@ function AddressForm({ initial, saving, onSave, onCancel }: {
       </label>
       <div className="flex gap-2 pt-1">
         <button onClick={() => onSave(form)} disabled={saving}
-          className="rounded-xl bg-navy px-4 py-1.5 text-xs font-bold text-white hover:bg-navy-dark disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
+          className="rounded-xl bg-navy px-4 py-1.5 text-xs font-bold text-white hover:bg-navy/90 disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
           {saving ? "Saving…" : "Save address"}
         </button>
         <button onClick={onCancel}
@@ -556,7 +556,7 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
             </div>
             <div className="flex gap-2">
               <button onClick={saveEdit} disabled={editSaving}
-                className="rounded-xl bg-navy px-4 py-1.5 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
+                className="rounded-xl bg-navy px-4 py-1.5 text-sm font-bold text-white hover:bg-navy/90 disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
                 {editSaving ? "Saving…" : "Save"}
               </button>
               <button onClick={() => { setEditing(false); setEditError(null); }}
@@ -643,7 +643,7 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
                     <button
                       onClick={saveAttribution}
                       disabled={attrSaving}
-                      className="rounded-lg bg-navy px-3 py-1 text-xs font-bold text-white hover:bg-navy-dark disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
+                      className="rounded-lg bg-navy px-3 py-1 text-xs font-bold text-white hover:bg-navy/90 disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
                       {attrSaving ? "…" : "Save"}
                     </button>
                     <button
@@ -842,7 +842,7 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
               className="mb-2 w-full rounded-xl border border-navy/15 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40"
             />
             <button onClick={addNote} disabled={noteSaving || !newNote.trim()}
-              className="rounded-xl bg-navy px-4 py-1.5 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
+              className="rounded-xl bg-navy px-4 py-1.5 text-sm font-bold text-white hover:bg-navy/90 disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
               {noteSaving ? "Saving…" : "Save note"}
             </button>
           </div>
@@ -1162,7 +1162,7 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
                 </div>
                 <div className="flex gap-2 pt-1">
                   <button onClick={addIdentity} disabled={idSaving || !idForm.value.trim()}
-                    className="rounded-xl bg-navy px-4 py-1.5 text-xs font-bold text-white hover:bg-navy-dark disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
+                    className="rounded-xl bg-navy px-4 py-1.5 text-xs font-bold text-white hover:bg-navy/90 disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
                     {idSaving ? "Saving…" : "Save"}
                   </button>
                   <button onClick={() => { setAddingIdentity(false); setIdForm({ type: "EMAIL", value: "", label: "", isPrimary: false }); }}
@@ -1308,7 +1308,7 @@ const AdminContactDetailPage: NextPageWithLayout<Props> = ({
 
             <div className="flex gap-3">
               <button onClick={doMerge} disabled={!mergeTarget || merging}
-                className="rounded-xl bg-navy px-5 py-2 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800">
+                className="rounded-xl bg-navy px-5 py-2 text-sm font-bold text-white hover:bg-navy/90 disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800">
                 {merging ? "Merging…" : "Confirm merge"}
               </button>
               <button onClick={() => setMergeOpen(false)}

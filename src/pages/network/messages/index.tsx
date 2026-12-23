@@ -88,7 +88,7 @@ const NetworkMessagesPage: NextPageWithLayout<Props> = ({
 
       {/* Page header */}
       <section className="border-b border-navy/10 px-4 sm:px-6 pb-0 pt-14 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-6xl xl:max-w-7xl 2xl:max-w-[88rem]">
+        <div className="w-full">
           <span className="eyebrow">FN Network</span>
           <h1 className="mt-3 text-4xl font-display font-normal tracking-normal text-navy">Messages</h1>
           <p className="mt-2 text-base text-ink-soft">Private conversations with other members.</p>
@@ -97,7 +97,7 @@ const NetworkMessagesPage: NextPageWithLayout<Props> = ({
       </section>
 
       <section className="px-4 sm:px-6 py-10 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-2xl">
+        <div className="w-full">
           <div className="mb-6 flex items-center justify-between">
             <p className="text-sm text-ink-soft">
               {conversations.length === 0
@@ -106,7 +106,7 @@ const NetworkMessagesPage: NextPageWithLayout<Props> = ({
             </p>
             <button
               onClick={() => setShowNew(true)}
-              className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy-dark transition-colors"
+              className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy/90 transition-colors"
             >
               New Message
             </button>
@@ -120,7 +120,7 @@ const NetworkMessagesPage: NextPageWithLayout<Props> = ({
               </p>
               <button
                 onClick={() => setShowNew(true)}
-                className="mt-4 inline-block rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navy-dark transition-colors"
+                className="mt-4 inline-block rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navy/90 transition-colors"
               >
                 New Message
               </button>

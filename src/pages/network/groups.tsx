@@ -47,7 +47,7 @@ const NetworkGroupsPage: NextPageWithLayout<Props> = ({ groups, isSignedIn }) =>
       </Head>
 
       <section className="border-b border-navy/10 px-4 sm:px-6 pb-0 pt-14 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-6xl xl:max-w-7xl 2xl:max-w-[88rem]">
+        <div className="w-full">
           <span className="eyebrow">FN Network</span>
           <h1 className="mt-3 text-4xl font-display font-normal tracking-normal text-navy">Community Groups</h1>
           <p className="mt-2 text-base text-ink-soft">
@@ -58,7 +58,7 @@ const NetworkGroupsPage: NextPageWithLayout<Props> = ({ groups, isSignedIn }) =>
       </section>
 
       <section className="px-4 sm:px-6 py-8 sm:py-10 lg:py-12 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-6xl xl:max-w-7xl 2xl:max-w-[88rem]">
+        <div className="w-full">
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {groups.map((g) => {
               const status = statuses[g.id];
@@ -70,7 +70,7 @@ const NetworkGroupsPage: NextPageWithLayout<Props> = ({ groups, isSignedIn }) =>
                   <div className="aspect-video overflow-hidden bg-cream-panel">
                     {g.coverUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={g.coverUrl} alt={g.name} className="h-full w-full object-cover" />
+                      <img src={g.coverUrl} alt={g.name} className="rounded-xl h-full w-full object-cover" />
                     ) : (
                       <div className="flex h-full items-center justify-center">
                         <span className="text-4xl opacity-20">👥</span>
@@ -91,7 +91,7 @@ const NetworkGroupsPage: NextPageWithLayout<Props> = ({ groups, isSignedIn }) =>
                     {status === "member" ? (
                       <Link
                         href={`/network/groups/${g.slug}`}
-                        className="mt-4 block w-full rounded-[8px] bg-navy py-2 text-center text-xs font-bold text-white no-underline hover:bg-navy-dark transition-colors"
+                        className="mt-4 block w-full rounded-[8px] bg-navy py-2 text-center text-xs font-bold text-white no-underline hover:bg-navy/90 transition-colors"
                       >
                         View Group
                       </Link>

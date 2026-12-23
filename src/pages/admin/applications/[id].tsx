@@ -496,7 +496,7 @@ function SendPreviewPanel({
             <button
               onClick={onSend}
               disabled={sending}
-              className="flex-1 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-navy-dark disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800"
+              className="flex-1 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-navy/90 disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800"
             >
               {sending ? "Sending…" : "Send email & update status"}
             </button>
@@ -1334,7 +1334,7 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                   <button
                     onClick={saveFieldEdits}
                     disabled={saving}
-                    className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-navy-dark disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800"
+                    className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-navy/90 disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800"
                   >
                     {saving ? "Saving…" : "Save changes"}
                   </button>
@@ -2054,7 +2054,7 @@ const ApplicationDetailPage: NextPageWithLayout<Props> = ({
                 <button
                   onClick={sendInvite}
                   disabled={inviting || revoking2}
-                  className="w-full rounded-lg bg-navy px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-navy-dark disabled:opacity-40 dark:bg-sky-700 dark:hover:bg-sky-800"
+                  className="w-full rounded-lg bg-navy px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-navy/90 disabled:opacity-40 dark:bg-sky-700 dark:hover:bg-sky-800"
                 >
                   {inviting ? "Sending…" : inviteHasToken ? "Resend invite" : "Send invite"}
                 </button>

@@ -266,7 +266,7 @@ const AdminUsersPage: NextPageWithLayout<Props> = ({ users: initialUsers, myId, 
               <button
                 type="button"
                 onClick={() => (n.id === "unverified" ? changeFilter("unverified") : changeShowTest(true))}
-                className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy-dark dark:text-sky-300 dark:hover:text-sky-200"
+                className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy/80 dark:text-sky-300 dark:hover:text-sky-200"
               >
                 {n.linkLabel}
               </button>
@@ -311,7 +311,7 @@ const AdminUsersPage: NextPageWithLayout<Props> = ({ users: initialUsers, myId, 
             <button
               type="button"
               onClick={clearView}
-              className="ml-3 font-semibold text-navy underline underline-offset-2 hover:text-navy-dark dark:text-sky-300"
+              className="ml-3 font-semibold text-navy underline underline-offset-2 hover:text-navy/80 dark:text-sky-300"
             >
               Clear
             </button>

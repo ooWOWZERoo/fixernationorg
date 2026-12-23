@@ -48,7 +48,7 @@ const ResourcesPage: NextPageWithLayout<Props> = ({ resources, userIsMember }) =
       />
 
       <section className="px-4 sm:px-6 pb-20 pt-10 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-6xl xl:max-w-7xl 2xl:max-w-[88rem]">
+        <div className="w-full">
 
           {/* Non-member gate */}
           {!userIsMember && (
@@ -61,7 +61,7 @@ const ResourcesPage: NextPageWithLayout<Props> = ({ resources, userIsMember }) =
                       <div key={r.id} className="flex flex-col overflow-hidden rounded-2xl bg-white shadow-[0_16px_34px_-22px_rgba(20,40,56,0.25)]">
                         <div className="aspect-video overflow-hidden bg-cream-panel">
                           {r.imageUrl && (
-                            <Image src={r.imageUrl} alt={r.title} width={480} height={270} className="h-full w-full object-cover blur-sm" />
+                            <Image src={r.imageUrl} alt={r.title} width={480} height={270} className="rounded-xl h-full w-full object-cover blur-sm" />
                           )}
                         </div>
                         <div className="flex flex-1 flex-col p-5">
@@ -134,7 +134,7 @@ const ResourcesPage: NextPageWithLayout<Props> = ({ resources, userIsMember }) =
                       <div key={r.id} className="flex flex-col overflow-hidden rounded-2xl bg-white shadow-[0_16px_34px_-22px_rgba(20,40,56,0.25)] transition-transform hover:-translate-y-1.5">
                         <div className="aspect-video overflow-hidden bg-cream-panel">
                           {r.imageUrl && (
-                            <Image src={r.imageUrl} alt={r.title} width={480} height={270} className="h-full w-full object-cover" />
+                            <Image src={r.imageUrl} alt={r.title} width={480} height={270} className="rounded-xl h-full w-full object-cover" />
                           )}
                         </div>
                         <div className="flex flex-1 flex-col p-5">

@@ -159,7 +159,7 @@ const MediaLibraryPage: NextPageWithLayout<Props> = ({ assets: initial, summary 
                     selected?.id === a.id ? "border-navy" : "border-transparent hover:border-navy/30"
                   }`}>
                   <div className="aspect-square bg-slate-100 overflow-hidden dark:bg-slate-700">
-                    <img src={a.url} alt={a.alt ?? a.name} className="h-full w-full object-cover" />
+                    <img src={a.url} alt={a.alt ?? a.name} className="rounded-xl h-full w-full object-cover" />
                   </div>
                   <div className="px-2 py-1.5 text-left">
                     <p className="truncate text-xs font-medium text-navy dark:text-sky-300">{a.name}</p>
@@ -226,7 +226,7 @@ const MediaLibraryPage: NextPageWithLayout<Props> = ({ assets: initial, summary 
                           const el = document.getElementById("alt-textarea") as HTMLTextAreaElement;
                           saveAlt(selected.id, el.value);
                         }}
-                        className="flex-1 rounded-lg bg-navy px-2 py-1 text-xs font-bold text-white hover:bg-navy-dark dark:bg-sky-700 dark:hover:bg-sky-800">
+                        className="flex-1 rounded-lg bg-navy px-2 py-1 text-xs font-bold text-white hover:bg-navy/90 dark:bg-sky-700 dark:hover:bg-sky-800">
                         Save
                       </button>
                       <button type="button" onClick={() => setEditingAlt(null)}

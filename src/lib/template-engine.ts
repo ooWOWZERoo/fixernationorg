@@ -2,7 +2,7 @@ import { siteOrigin } from "@/lib/site-origin";
 import { db } from "@/lib/db";
 
 const BASE_URL = siteOrigin();
-const BRAND_NAVY = "#0f2460";
+const BRAND_NAVY = "#1f3a54";
 const BRAND_ORANGE = "#E8620A";
 
 function substitute(str: string, vars: Record<string, string>): string {

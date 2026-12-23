@@ -287,7 +287,7 @@ const EditEmailTemplatePage: NextPageWithLayout<Props> = ({ template: initial })
                 Close
               </button>
             </div>
-            <div className="flex-1 overflow-auto bg-slate-100 p-4 dark:bg-slate-700">
+            <div className="rounded-xl flex-1 overflow-auto bg-slate-100 p-4 dark:bg-slate-700">
               <iframe
                 srcDoc={htmlRef.current}
                 title="Email preview"
@@ -349,7 +349,7 @@ function MediaPickerModal({ onSelect, onClose }: { onSelect: (url: string) => vo
               {filtered.map(a => (
                 <button key={a.id} type="button" onClick={() => onSelect(a.url)}
                   className="group overflow-hidden rounded-lg border border-navy/8 hover:border-navy/30 dark:border-slate-700">
-                  <img src={a.url} alt={a.name} className="h-24 w-full object-cover" />
+                  <img src={a.url} alt={a.name} className="rounded-xl h-24 w-full object-cover" />
                   <p className="truncate px-1.5 py-1 text-xs text-ink-soft group-hover:text-navy dark:text-slate-300">{a.name}</p>
                 </button>
               ))}

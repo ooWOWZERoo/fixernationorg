@@ -88,7 +88,7 @@ const ProviderContactsPage: NextPageWithLayout<Props> = ({ initialContacts }) =>
       </Head>
 
       <section className="px-4 sm:px-6 py-10 sm:py-12 lg:py-14 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-3xl md:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+        <div className="w-full">
 
           <AccountNav />
 
@@ -168,7 +168,7 @@ const ProviderContactsPage: NextPageWithLayout<Props> = ({ initialContacts }) =>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-xl bg-navy px-5 py-2 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-50"
+                  className="rounded-xl bg-navy px-5 py-2 text-sm font-bold text-white hover:bg-navy/90 disabled:opacity-50"
                 >
                   {saving ? "Adding…" : "Add contact"}
                 </button>

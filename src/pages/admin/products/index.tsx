@@ -46,7 +46,7 @@ const AdminProductsPage: NextPageWithLayout<Props> = ({ products, summary }) => 
         </div>
         <Link
           href="/admin/products/new"
-          className="inline-flex items-center gap-2 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white no-underline hover:bg-navy-dark transition-colors dark:bg-sky-700 dark:hover:bg-sky-800"
+          className="inline-flex items-center gap-2 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white no-underline hover:bg-navy/90 transition-colors dark:bg-sky-700 dark:hover:bg-sky-800"
         >
           + New Product
         </Link>
@@ -83,7 +83,7 @@ const AdminProductsPage: NextPageWithLayout<Props> = ({ products, summary }) => 
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Create your first product to get started.</p>
           <Link
             href="/admin/products/new"
-            className="mt-4 inline-flex items-center gap-1 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white no-underline hover:bg-navy-dark dark:bg-sky-700 dark:hover:bg-sky-800"
+            className="mt-4 inline-flex items-center gap-1 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white no-underline hover:bg-navy/90 dark:bg-sky-700 dark:hover:bg-sky-800"
           >
             + New Product
           </Link>
@@ -134,7 +134,7 @@ const AdminProductsPage: NextPageWithLayout<Props> = ({ products, summary }) => 
                   <td className="px-4 py-3 text-right">
                     <Link
                       href={`/admin/products/${product.id}`}
-                      className="text-sm font-medium text-navy no-underline hover:text-navy-dark dark:text-sky-300 dark:hover:text-sky-200"
+                      className="text-sm font-medium text-navy no-underline hover:text-navy/80 dark:text-sky-300 dark:hover:text-sky-200"
                     >
                       Edit
                     </Link>

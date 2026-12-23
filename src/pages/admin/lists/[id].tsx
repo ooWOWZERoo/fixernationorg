@@ -127,7 +127,7 @@ const AdminListDetailPage: NextPageWithLayout<Props> = ({ list, members: initial
             />
             <div className="flex gap-2">
               <button onClick={saveHeader} disabled={saving || !editName.trim()}
-                className="rounded-xl bg-navy px-4 py-1.5 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
+                className="rounded-xl bg-navy px-4 py-1.5 text-sm font-bold text-white hover:bg-navy/90 disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
                 {saving ? "Saving…" : "Save"}
               </button>
               <button onClick={() => { setEditName(listInfo.name); setEditDesc(listInfo.description ?? ""); setEditingHeader(false); }}

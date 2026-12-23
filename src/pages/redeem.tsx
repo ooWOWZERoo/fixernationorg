@@ -52,7 +52,7 @@ const RedeemPage: NextPageWithLayout<Props> = ({ isSignedIn }) => {
             <p className="mt-2 text-sm text-green-700">Head to your dashboard to see what you now have access to.</p>
             <a
               href="/dashboard"
-              className="mt-4 inline-block rounded-xl bg-navy px-5 py-2.5 text-sm font-bold text-white no-underline hover:bg-navy-dark"
+              className="mt-4 inline-block rounded-xl bg-navy px-5 py-2.5 text-sm font-bold text-white no-underline hover:bg-navy/90"
             >
               Go to dashboard
             </a>

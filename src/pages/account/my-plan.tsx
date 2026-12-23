@@ -223,7 +223,7 @@ const MyPlanPage: NextPageWithLayout<Props> = ({ activePlan: initialPlan, pastPl
       </Head>
 
       <section className="px-4 sm:px-6 py-8 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-3xl md:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+        <div className="w-full">
           <AccountNav />
 
           <div className="flex items-start justify-between gap-4">
@@ -235,7 +235,7 @@ const MyPlanPage: NextPageWithLayout<Props> = ({ activePlan: initialPlan, pastPl
             </div>
             <button
               onClick={() => setShowNewPlanModal(true)}
-              className="shrink-0 rounded-[10px] bg-navy px-4 py-2.5 text-sm font-bold text-white shadow-[0_8px_20px_-10px_rgba(20,40,56,0.4)] hover:bg-navy-dark transition-colors"
+              className="shrink-0 rounded-[10px] bg-navy px-4 py-2.5 text-sm font-bold text-white shadow-[0_8px_20px_-10px_rgba(20,40,56,0.4)] hover:bg-navy/90 transition-colors"
             >
               New plan
             </button>
@@ -370,7 +370,7 @@ const MyPlanPage: NextPageWithLayout<Props> = ({ activePlan: initialPlan, pastPl
               </p>
               <button
                 onClick={() => setShowNewPlanModal(true)}
-                className="mt-6 rounded-[10px] bg-navy px-6 py-2.5 text-sm font-bold text-white shadow-[0_8px_20px_-10px_rgba(20,40,56,0.4)] hover:bg-navy-dark transition-colors"
+                className="mt-6 rounded-[10px] bg-navy px-6 py-2.5 text-sm font-bold text-white shadow-[0_8px_20px_-10px_rgba(20,40,56,0.4)] hover:bg-navy/90 transition-colors"
               >
                 Start my first plan
               </button>
@@ -453,7 +453,7 @@ const MyPlanPage: NextPageWithLayout<Props> = ({ activePlan: initialPlan, pastPl
                 <button
                   type="submit"
                   disabled={creatingPlan || !newPlanTitle.trim()}
-                  className="flex-1 rounded-[10px] bg-navy py-2.5 text-sm font-bold text-white shadow-[0_8px_20px_-10px_rgba(20,40,56,0.4)] hover:bg-navy-dark disabled:opacity-50 transition-colors"
+                  className="flex-1 rounded-[10px] bg-navy py-2.5 text-sm font-bold text-white shadow-[0_8px_20px_-10px_rgba(20,40,56,0.4)] hover:bg-navy/90 disabled:opacity-50 transition-colors"
                 >
                   {creatingPlan ? "Creating…" : "Create plan"}
                 </button>
@@ -524,7 +524,7 @@ const MyPlanPage: NextPageWithLayout<Props> = ({ activePlan: initialPlan, pastPl
                 <button
                   type="submit"
                   disabled={addingItem || !itemTitle.trim()}
-                  className="flex-1 rounded-[10px] bg-navy py-2.5 text-sm font-bold text-white shadow-[0_8px_20px_-10px_rgba(20,40,56,0.4)] hover:bg-navy-dark disabled:opacity-50 transition-colors"
+                  className="flex-1 rounded-[10px] bg-navy py-2.5 text-sm font-bold text-white shadow-[0_8px_20px_-10px_rgba(20,40,56,0.4)] hover:bg-navy/90 disabled:opacity-50 transition-colors"
                 >
                   {addingItem ? "Adding…" : "Add to plan"}
                 </button>

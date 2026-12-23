@@ -199,7 +199,7 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats, med
   };
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="w-full">
       <div className="mb-6">
         <Link href="/admin/products" className="text-sm text-slate-500 no-underline hover:text-navy dark:text-slate-400 dark:hover:text-sky-300">
           ← Products
@@ -314,7 +314,7 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats, med
           <button
             type="submit"
             disabled={saving}
-            className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy-dark disabled:opacity-50 transition-colors dark:bg-sky-700 dark:hover:bg-sky-800"
+            className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-50 transition-colors dark:bg-sky-700 dark:hover:bg-sky-800"
           >
             {saving ? "Saving…" : "Save Changes"}
           </button>
@@ -481,7 +481,7 @@ const AdminProductEdit: NextPageWithLayout<Props> = ({ product, bookFormats, med
             <button
               type="submit"
               disabled={addingPrice}
-              className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy-dark disabled:opacity-50 transition-colors dark:bg-sky-700 dark:hover:bg-sky-800"
+              className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-50 transition-colors dark:bg-sky-700 dark:hover:bg-sky-800"
             >
               {addingPrice ? "Adding…" : "+ Add Price"}
             </button>

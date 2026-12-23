@@ -42,7 +42,7 @@ const ResourcePage: NextPageWithLayout<Props> = ({ resource }) => {
 
       {/* Back nav */}
       <div className="px-6 pt-8 lg:px-8">
-        <div className="mx-auto max-w-3xl">
+        <div className="w-full">
           <Link href="/resources" className="inline-flex items-center gap-1.5 text-sm font-bold text-navy no-underline hover:opacity-70">
             ← Resources
           </Link>
@@ -51,7 +51,7 @@ const ResourcePage: NextPageWithLayout<Props> = ({ resource }) => {
 
       {/* Header */}
       <section className="px-4 sm:px-6 pt-8 pb-4 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-3xl md:max-w-4xl">
+        <div className="w-full">
           {resource.type && (
             <span className="mb-3 inline-block text-xs font-extrabold uppercase tracking-wider text-amber-dark">
               {resource.type}
@@ -83,15 +83,15 @@ const ResourcePage: NextPageWithLayout<Props> = ({ resource }) => {
       {/* Cover image */}
       {resource.imageUrl && (
         <div className="px-6 py-6 lg:px-8">
-          <div className="mx-auto max-w-3xl overflow-hidden rounded-2xl">
-            <Image src={resource.imageUrl} alt={resource.title} width={800} height={450} className="h-auto w-full object-cover" />
+          <div className="w-full overflow-hidden rounded-2xl">
+            <Image src={resource.imageUrl} alt={resource.title} width={800} height={450} className="rounded-xl h-auto w-full object-cover" />
           </div>
         </div>
       )}
 
       {/* Body */}
       <section className="px-4 sm:px-6 pb-20 pt-4 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-3xl md:max-w-4xl">
+        <div className="w-full">
           {resource.body.split("\n\n").map((paragraph, i) => (
             <p key={i} className="mb-5 text-base leading-relaxed text-ink">{paragraph}</p>
           ))}

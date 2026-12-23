@@ -83,7 +83,7 @@ const BlogPage: NextPageWithLayout<Props> = ({ featured, posts, categories, user
       />
 
       <section className="px-4 sm:px-6 pb-20 pt-10 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-6xl xl:max-w-7xl 2xl:max-w-[88rem]">
+        <div className="w-full">
 
           {!hasPosts && (
             <div className="rounded-2xl bg-white p-14 text-center shadow-[0_16px_34px_-22px_rgba(20,40,56,0.25)]">
@@ -111,7 +111,7 @@ const BlogPage: NextPageWithLayout<Props> = ({ featured, posts, categories, user
                     alt={featured.title}
                     width={640}
                     height={420}
-                    className="h-full w-full object-cover"
+                    className="rounded-xl h-full w-full object-cover"
                   />
                 ) : (
                   <div className="h-full min-h-[260px] bg-cream-panel" />
@@ -210,7 +210,7 @@ const BlogPage: NextPageWithLayout<Props> = ({ featured, posts, categories, user
                             alt={post.title}
                             width={480}
                             height={270}
-                            className={`h-full w-full object-cover${locked ? " blur-sm" : ""}`}
+                            className={`rounded-xl h-full w-full object-cover${locked ? " blur-sm" : ""}`}
                           />
                         )}
                       </div>

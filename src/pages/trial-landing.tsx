@@ -94,7 +94,7 @@ const TrialLandingPage: NextPageWithLayout = () => {
           name="description"
           content="Start your 30-day Fixer Nation journey with a daily Morning Boost, personal goals, growth pathways, challenges, and a supportive community."
         />
-        <meta name="theme-color" content="#0d347a" />
+        <meta name="theme-color" content="#1f3a54" />
         <link
           href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap"
           rel="stylesheet"
@@ -348,7 +348,7 @@ const TrialLandingPage: NextPageWithLayout = () => {
       )}
 
       <style jsx global>{`
-        .fn-trial-landing{--blue:#0b347b;--navy:#102b4d;--gold:#f6ac31;--cream:#f9f7f3;--muted:#637084;--line:#e4e7eb;margin:0;font:16px/1.65 'DM Sans',Arial,sans-serif;color:var(--navy);background:#fff}
+        .fn-trial-landing{--blue:#1f3a54;--navy:#1f3a54;--gold:#f6ac31;--cream:#f9f7f3;--muted:#637084;--line:#e4e7eb;margin:0;font:16px/1.65 'DM Sans',Arial,sans-serif;color:var(--navy);background:#fff}
         .fn-trial-landing *{box-sizing:border-box}
         .fn-trial-landing h1,.fn-trial-landing h2,.fn-trial-landing h3,.fn-trial-landing .btn{font-family:Manrope,Arial,sans-serif}
         .fn-trial-landing h1,.fn-trial-landing h2,.fn-trial-landing h3{line-height:1.18;letter-spacing:-.035em}
@@ -357,7 +357,7 @@ const TrialLandingPage: NextPageWithLayout = () => {
         .fn-trial-landing h3{font-size:1.22rem}
         .fn-trial-landing .hero h1,.fn-trial-landing .community h2,.fn-trial-landing .last-word h2{color:#fff}
         .fn-trial-landing main p{margin:0 0 17px}
-        .fn-trial-landing .wrap{width:min(1160px,calc(100% - 48px));margin:auto}
+        .fn-trial-landing .wrap{width:min(100%,calc(100% - 48px));margin:auto}
         .fn-trial-landing .skip{position:absolute;left:-9999px}
         .fn-trial-landing .skip:focus{left:12px;top:10px;background:white;z-index:1000}
         .fn-trial-landing .site-header{background:#fff;position:relative;z-index:5;border-bottom:1px solid #edf0f4}
@@ -369,9 +369,9 @@ const TrialLandingPage: NextPageWithLayout = () => {
         .fn-trial-landing .btn:hover{transform:translateY(-2px);filter:brightness(1.07)}
         .fn-trial-landing .btn:focus-visible,.fn-trial-landing a:focus-visible,.fn-trial-landing input:focus-visible{outline:3px solid #e49b11;outline-offset:3px}
         .fn-trial-landing .btn-sm{padding:13px 18px;white-space:nowrap}
-        .fn-trial-landing .btn-gold{background:var(--gold);color:#122944}
+        .fn-trial-landing .btn-gold{background:var(--gold);color:#1f3a54}
         .fn-trial-landing .full{width:100%}
-        .fn-trial-landing .hero{position:relative;overflow:hidden;background:linear-gradient(117deg,#0a2a66 0%,#11438e 54%,#1c6ea2 100%);color:#fff}
+        .fn-trial-landing .hero{position:relative;overflow:hidden;background:linear-gradient(117deg,#1f3a54 0%,#1f3a54 54%,#1c6ea2 100%);color:#fff}
         .fn-trial-landing .hero:after{content:'';position:absolute;width:660px;height:660px;border:1px solid #ffffff18;border-radius:50%;right:-170px;top:-210px}
         .fn-trial-landing .sun-glow{position:absolute;width:500px;height:500px;right:16%;bottom:-380px;background:#f2c46c33;filter:blur(80px);border-radius:50%}
         .fn-trial-landing .hero-grid{position:relative;z-index:1;display:grid;grid-template-columns:1.1fr .9fr;align-items:center;min-height:670px;gap:60px;padding:80px 0}
@@ -394,13 +394,13 @@ const TrialLandingPage: NextPageWithLayout = () => {
         .fn-trial-landing .sun-icon{font-size:65px;line-height:1.4}
         .fn-trial-landing .morning-card strong{font-family:Manrope;font-size:30px;line-height:1.2}
         .fn-trial-landing .mini{color:#647082;font-size:13px;margin-top:12px}
-        .fn-trial-landing .play-shape{margin-top:20px;padding:11px 16px;border-radius:9px;background:#f7b03f;color:#112c56;font-size:11px;font-weight:800}
+        .fn-trial-landing .play-shape{margin-top:20px;padding:11px 16px;border-radius:9px;background:#f7b03f;color:#1f3a54;font-size:11px;font-weight:800}
         .fn-trial-landing .goals-card{right:-8px;bottom:38px;width:264px;padding:23px;transform:rotate(4deg)}
         .fn-trial-landing .goals-card strong{display:block;margin-top:12px;font-size:18px}
         .fn-trial-landing .progress-line{height:9px;background:#e8ecf3;border-radius:5px;margin-top:18px;overflow:hidden}
         .fn-trial-landing .progress-line i{display:block;background:#f5b038;width:68%;height:100%;border-radius:5px}
-        .fn-trial-landing .floating-pill{position:absolute;bottom:10px;left:18px;background:#fff1cf;color:#17386a;border-radius:30px;padding:11px 17px;font-weight:800;font-size:12px;box-shadow:0 9px 25px #071d4e44}
-        .fn-trial-landing .trust-strip{background:#fff7e8;color:#29446d}
+        .fn-trial-landing .floating-pill{position:absolute;bottom:10px;left:18px;background:#fff1cf;color:#1f3a54;border-radius:30px;padding:11px 17px;font-weight:800;font-size:12px;box-shadow:0 9px 25px #071d4e44}
+        .fn-trial-landing .trust-strip{background:#fff7e8;color:#1f3a54}
         .fn-trial-landing .trust-inner{display:flex;justify-content:space-around;gap:20px;align-items:center;padding:22px 0;font-size:11px;font-weight:800;letter-spacing:.14em}
         .fn-trial-landing .star{color:#e9a22a}
         .fn-trial-landing .section{padding:105px 0}
@@ -435,13 +435,13 @@ const TrialLandingPage: NextPageWithLayout = () => {
         .fn-trial-landing .screen-tile.wide img{height:320px}
         .fn-trial-landing .screen-tile figcaption{padding:18px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px}
         .fn-trial-landing .screen-tile figcaption span{color:#617188;font-size:13px}
-        .fn-trial-landing .community{background:linear-gradient(125deg,#102a59,#0e4786);color:#fff}
+        .fn-trial-landing .community{background:linear-gradient(125deg,#1f3a54,#1f3a54);color:#fff}
         .fn-trial-landing .community-grid{display:grid;grid-template-columns:1fr 1fr;gap:80px;align-items:center}
         .fn-trial-landing .community h2 em{color:#ffc86c}
         .fn-trial-landing .community p{color:#d6e3f1}
         .fn-trial-landing .community-art{min-height:370px;position:relative;display:flex;justify-content:center;align-items:center;background:radial-gradient(circle,#67afda50,transparent 65%)}
         .fn-trial-landing .community-spark{font-size:160px;color:#eab54f;opacity:.25}
-        .fn-trial-landing .community-bubble{position:absolute;max-width:255px;border-radius:19px;padding:19px 22px;background:#fff;color:#16395e;font-size:15px;font-weight:700;box-shadow:0 12px 25px #06244e77}
+        .fn-trial-landing .community-bubble{position:absolute;max-width:255px;border-radius:19px;padding:19px 22px;background:#fff;color:#1f3a54;font-size:15px;font-weight:700;box-shadow:0 12px 25px #06244e77}
         .fn-trial-landing .community-bubble.one{top:30px;left:0}
         .fn-trial-landing .community-bubble.two{right:7px;top:140px}
         .fn-trial-landing .community-bubble.three{bottom:17px;left:52px}
@@ -452,7 +452,7 @@ const TrialLandingPage: NextPageWithLayout = () => {
         .fn-trial-landing .timeline>div{display:flex;gap:23px;margin-bottom:22px;align-items:start}
         .fn-trial-landing .timeline span{background:#f8b745;flex:0 0 44px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:800}
         .fn-trial-landing .timeline p{color:#637187}
-        .fn-trial-landing .timeline strong{color:#173c6a}
+        .fn-trial-landing .timeline strong{color:#1f3a54}
         .fn-trial-landing .signup-section{background:#edf4f8}
         .fn-trial-landing .signup-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:25px}
         .fn-trial-landing .signup-card{background:#fff;border-radius:24px;border:1px solid #dfe6ed;padding:40px;display:flex;flex-direction:column;box-shadow:0 15px 35px #173e5b13}
@@ -460,7 +460,7 @@ const TrialLandingPage: NextPageWithLayout = () => {
         .fn-trial-landing .card-tag{font-weight:800;color:#9a5f0f;font-size:11px;letter-spacing:.12em}
         .fn-trial-landing .signup-card h3{font-size:26px;margin:16px 0}
         .fn-trial-landing .signup-card p{color:#5a687a}
-        .fn-trial-landing .signup-card ul{list-style:disc;padding-left:23px;margin:10px 0 34px;line-height:2;color:#243c5c}
+        .fn-trial-landing .signup-card ul{list-style:disc;padding-left:23px;margin:10px 0 34px;line-height:2;color:#1f3a54}
         .fn-trial-landing .signup-card.primary .btn{margin-top:auto}
         .fn-trial-landing .signup-card form{display:flex;flex-direction:column;gap:10px;margin-top:8px}
         .fn-trial-landing .signup-card label{font-weight:700;font-size:13px}
@@ -469,11 +469,11 @@ const TrialLandingPage: NextPageWithLayout = () => {
         .fn-trial-landing .check input{margin-top:5px}
         .fn-trial-landing .check span{font-size:12px;color:#546579}
         .fn-trial-landing .form-status{font-size:13px;margin:0}
-        .fn-trial-landing .last-word{background:#0d2b60;color:#fff;text-align:center;padding:82px 20px}
+        .fn-trial-landing .last-word{background:#1f3a54;color:#fff;text-align:center;padding:82px 20px}
         .fn-trial-landing .last-word h2{font-size:clamp(1.9rem,3vw,3rem)}
         .fn-trial-landing .last-word p{color:#e6edf5}
         .fn-trial-landing .tiny-star{font-size:35px;color:#edb03c}
-        .fn-trial-landing .setup-alert{position:fixed;z-index:10;bottom:20px;right:20px;background:#102d53;color:#fff;max-width:390px;padding:22px 40px 20px 20px;border:2px solid #ffcf76;border-radius:14px;box-shadow:0 14px 45px #0006}
+        .fn-trial-landing .setup-alert{position:fixed;z-index:10;bottom:20px;right:20px;background:#1f3a54;color:#fff;max-width:390px;padding:22px 40px 20px 20px;border:2px solid #ffcf76;border-radius:14px;box-shadow:0 14px 45px #0006}
         .fn-trial-landing .setup-alert p{font-size:13px;margin:8px 0 0}
         .fn-trial-landing .setup-alert button{position:absolute;right:10px;top:5px;border:0;background:transparent;color:white;font-size:25px;cursor:pointer}
         @media(max-width:1000px){

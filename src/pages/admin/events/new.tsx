@@ -82,7 +82,7 @@ const NewEventPage: NextPageWithLayout = () => {
         <h1 className="text-2xl font-display font-normal text-navy dark:text-sky-300">New event</h1>
       </div>
 
-      <form onSubmit={handleSubmit} className="max-w-2xl space-y-5">
+      <form onSubmit={handleSubmit} className="w-full space-y-5">
         <div className="rounded-2xl border border-navy/8 bg-white p-6 space-y-4 dark:border-slate-700 dark:bg-slate-800">
           <div>
             <label className="block text-xs font-bold uppercase tracking-wide text-ink-soft mb-1 dark:text-slate-300">Title *</label>

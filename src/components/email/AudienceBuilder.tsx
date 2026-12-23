@@ -258,7 +258,7 @@ function AddRuleForm({ lists, fields, groups, events, onAdd, onCancel }: AddRule
             (ruleType === "event_rsvp" && !eventId) ||
             (ruleType === "custom_field" && (!cfFieldId || (valueRequired && !cfValue.trim())))
           }
-          className="rounded-lg bg-navy px-3 py-1.5 text-sm font-semibold text-white hover:bg-navy-dark disabled:opacity-40"
+          className="rounded-lg bg-navy px-3 py-1.5 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-40"
         >
           Add
         </button>

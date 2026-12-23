@@ -115,13 +115,13 @@ const JoinPage: NextPageWithLayout<Props> = ({ freeWithBook, consumerMembership,
         description="The Health Club for Your Mind, Body &amp; Soul™. Build a positive daily habit, find a supportive community and discover tools for your personal growth. Begin your journey. Live the Fixer Life."
       />
 
-      <section className="mx-auto grid max-w-6xl gap-4 px-4 pt-10 sm:px-6 lg:grid-cols-[1.35fr_1fr] lg:px-8">
+      <section className="w-full grid gap-4 px-4 pt-10 sm:px-6 lg:grid-cols-[1.35fr_1fr] lg:px-8">
         <article className="rounded-2xl bg-forest p-7 text-white sm:p-9"><p className="text-xs font-bold uppercase tracking-widest text-amber">Personal growth membership</p><h2 className="mt-3 font-display text-3xl font-normal text-white sm:text-4xl">Give your mind the same care you give your body.</h2><p className="mt-4 max-w-xl text-white/85">Start each day believing in yourself. Discover Issues &amp; Answers, practice mental fitness and find a supportive community.</p><a href="#membership-options" className="mt-6 inline-block rounded-lg bg-amber px-5 py-3 text-sm font-bold text-navy-dark no-underline">Explore membership options →</a></article>
         <article className="rounded-2xl border border-navy/10 bg-white p-7"><h2 className="font-display text-2xl font-normal text-navy">Living the Fixer Life™</h2><ul className="mt-4 space-y-3 text-sm text-ink-soft"><li><strong className="text-navy">Exercise your mind</strong> — Brain Builder and Morning Boost.</li><li><strong className="text-navy">Discover your answers</strong> — practical resources and guided growth.</li><li><strong className="text-navy">Grow together</strong> — Fixers Helping Fixers.</li><li><strong className="text-navy">Celebrate growth</strong> — your personal journey and daily habits.</li></ul></article>
       </section>
       {/* Pricing grid */}
       <section id="membership-options" className="scroll-mt-20 px-4 sm:px-6 py-10 sm:py-12 lg:py-14 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-3xl md:max-w-4xl">
+        <div className="w-full">
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
 
             {/* Free with Book card */}
@@ -282,7 +282,7 @@ const JoinPage: NextPageWithLayout<Props> = ({ freeWithBook, consumerMembership,
 
       {/* FAQ */}
       <section className="px-4 sm:px-6 pb-20 pt-4 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-2xl">
+        <div className="w-full">
           <h2 className="mb-8 text-center text-3xl font-extrabold text-navy">Common questions</h2>
           <div className="space-y-4">
             {FAQS.map((item) => (

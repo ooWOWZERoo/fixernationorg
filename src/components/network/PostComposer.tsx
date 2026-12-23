@@ -107,7 +107,7 @@ export function PostComposer({ groupSlug, authorName, onPosted }: Props) {
           <button
             type="submit"
             disabled={!body.trim() || submitting || uploading}
-            className="rounded-lg bg-navy px-5 py-1.5 text-xs font-semibold text-white hover:bg-navy-dark disabled:opacity-40 transition-colors"
+            className="rounded-lg bg-navy px-5 py-1.5 text-xs font-semibold text-white hover:bg-navy/90 disabled:opacity-40 transition-colors"
           >
             {submitting ? "Posting…" : "Post"}
           </button>

@@ -1,6 +1,6 @@
 import { siteOrigin } from "@/lib/site-origin";
 const BASE_URL = siteOrigin();
-const BRAND_NAVY = "#0f2460";
+const BRAND_NAVY = "#1f3a54";
 const BRAND_ORANGE = "#E8620A";
 
 type ApplicationType = "PROVIDER" | "AMBASSADOR" | "AFFILIATE";

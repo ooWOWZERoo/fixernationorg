@@ -136,7 +136,7 @@ const AdminReleaseNoteEdit: NextPageWithLayout<Props> = ({ note: initial, isSupe
   };
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="w-full">
       <div className="mb-6">
         <Link href="/admin/release-notes" className="text-sm text-slate-500 no-underline hover:text-navy dark:text-slate-400 dark:hover:text-sky-300">
           ← Release notes
@@ -159,7 +159,7 @@ const AdminReleaseNoteEdit: NextPageWithLayout<Props> = ({ note: initial, isSupe
               href={`/release-notes/${note.slug}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-sm font-medium text-navy no-underline hover:text-navy-dark dark:text-sky-300 dark:hover:text-sky-200"
+              className="text-sm font-medium text-navy no-underline hover:text-navy/80 dark:text-sky-300 dark:hover:text-sky-200"
             >
               {published ? "View live" : "Preview draft"} ↗
             </a>

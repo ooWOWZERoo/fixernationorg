@@ -229,7 +229,7 @@ const AdminNewCampaignPage: NextPageWithLayout<Props> = ({ lists, templates, exi
   return (
     <>
       <Head><title>New Campaign — Admin</title></Head>
-      <div className="mx-auto max-w-3xl">
+      <div className="w-full">
         <div className="mb-4 flex items-center gap-2 text-sm text-ink-soft dark:text-slate-300">
           <a href="/admin/campaigns" className="hover:underline">Campaigns</a>
           <span>/</span>
@@ -486,7 +486,7 @@ const AdminNewCampaignPage: NextPageWithLayout<Props> = ({ lists, templates, exi
                       className="flex-1 rounded-xl border border-navy/15 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/30 dark:border-slate-700 dark:focus:ring-sky-400/40" />
                     <button type="button" onClick={sendTest}
                       disabled={testSending || !testEmail.trim()}
-                      className="rounded-xl bg-navy px-5 py-2 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-40 dark:bg-sky-700 dark:hover:bg-sky-800">
+                      className="rounded-xl bg-navy px-5 py-2 text-sm font-bold text-white hover:bg-navy/90 disabled:opacity-40 dark:bg-sky-700 dark:hover:bg-sky-800">
                       {testSending ? "Sending…" : "Send test"}
                     </button>
                   </div>
@@ -652,12 +652,12 @@ const AdminNewCampaignPage: NextPageWithLayout<Props> = ({ lists, templates, exi
 
           {step < STEPS.length - 1 ? (
             <button type="button" disabled={!canAdvance()} onClick={() => setStep(s => s + 1)}
-              className="rounded-xl bg-navy px-5 py-2.5 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-40 dark:bg-sky-700 dark:hover:bg-sky-800">
+              className="rounded-xl bg-navy px-5 py-2.5 text-sm font-bold text-white hover:bg-navy/90 disabled:opacity-40 dark:bg-sky-700 dark:hover:bg-sky-800">
               Next: {STEPS[step + 1]}
             </button>
           ) : (
             <button type="button" disabled={saving || !canAdvance()} onClick={handleSubmit}
-              className="rounded-xl bg-navy px-5 py-2.5 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
+              className="rounded-xl bg-navy px-5 py-2.5 text-sm font-bold text-white hover:bg-navy/90 disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
               {saving ? "Saving…" : isRecurring ? "Save recurring campaign" : scheduledAt ? "Save and schedule" : "Save as draft"}
             </button>
           )}

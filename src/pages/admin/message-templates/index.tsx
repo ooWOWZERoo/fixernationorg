@@ -104,7 +104,7 @@ const MessageTemplatesPage: NextPageWithLayout<Props> = ({ templates, summary })
                   <td className="px-5 py-4 text-right">
                     <Link
                       href={`/admin/message-templates/${key}`}
-                      className="text-xs font-semibold text-navy no-underline hover:text-navy-dark dark:text-sky-300 dark:hover:text-sky-200"
+                      className="text-xs font-semibold text-navy no-underline hover:text-navy/80 dark:text-sky-300 dark:hover:text-sky-200"
                     >
                       Edit →
                     </Link>

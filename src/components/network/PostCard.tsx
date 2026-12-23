@@ -207,7 +207,7 @@ export function PostCard({ post, currentUserId, showGroup = false, onDeleted }: 
               <button
                 type="submit"
                 disabled={submittingComment || !commentBody.trim()}
-                className="rounded-full bg-navy px-4 py-1.5 text-xs font-semibold text-white hover:bg-navy-dark disabled:opacity-40 transition-colors"
+                className="rounded-full bg-navy px-4 py-1.5 text-xs font-semibold text-white hover:bg-navy/90 disabled:opacity-40 transition-colors"
               >
                 Post
               </button>

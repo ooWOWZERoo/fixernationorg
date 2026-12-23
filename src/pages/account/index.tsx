@@ -202,7 +202,7 @@ const AccountSettingsPage: NextPageWithLayout<Props> = ({ user }) => {
       </Head>
 
       <section className="px-4 sm:px-6 py-10 sm:py-12 lg:py-14 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-3xl md:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+        <div className="w-full">
           <AccountNav />
           <h1 className="mt-4 text-3xl font-display font-normal tracking-normal text-navy">Account Settings</h1>
           <p className="mt-1 text-sm text-ink-soft">{user.email}</p>
@@ -230,7 +230,7 @@ const AccountSettingsPage: NextPageWithLayout<Props> = ({ user }) => {
             <button
               type="submit"
               disabled={nameSaving}
-              className="rounded-[10px] bg-navy px-5 py-2.5 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-50 transition-colors"
+              className="rounded-[10px] bg-navy px-5 py-2.5 text-sm font-bold text-white hover:bg-navy/90 disabled:opacity-50 transition-colors"
             >
               {nameSaving ? "Saving…" : "Save name"}
             </button>
@@ -366,7 +366,7 @@ const AccountSettingsPage: NextPageWithLayout<Props> = ({ user }) => {
               <button
                 type="submit"
                 disabled={pwSaving}
-                className="rounded-[10px] bg-navy px-5 py-2.5 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-50 transition-colors"
+                className="rounded-[10px] bg-navy px-5 py-2.5 text-sm font-bold text-white hover:bg-navy/90 disabled:opacity-50 transition-colors"
               >
                 {pwSaving ? "Saving…" : "Update password"}
               </button>
@@ -385,17 +385,17 @@ const AccountSettingsPage: NextPageWithLayout<Props> = ({ user }) => {
             <p className="mb-3 text-xs font-bold uppercase tracking-widest text-navy">Also in your account</p>
             <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
               <li>
-                <Link href="/account/security" className="font-semibold text-navy underline underline-offset-2 hover:text-navy-dark">
+                <Link href="/account/security" className="font-semibold text-navy underline underline-offset-2 hover:text-navy/80">
                   Security and two-step sign-in
                 </Link>
               </li>
               <li>
-                <Link href="/account/billing" className="font-semibold text-navy underline underline-offset-2 hover:text-navy-dark">
+                <Link href="/account/billing" className="font-semibold text-navy underline underline-offset-2 hover:text-navy/80">
                   Billing and plan
                 </Link>
               </li>
               <li>
-                <Link href="/account/profile" className="font-semibold text-navy underline underline-offset-2 hover:text-navy-dark">
+                <Link href="/account/profile" className="font-semibold text-navy underline underline-offset-2 hover:text-navy/80">
                   My profile
                 </Link>
               </li>

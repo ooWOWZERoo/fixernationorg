@@ -50,7 +50,7 @@ const NewPathwayPage: NextPageWithLayout<Props> = () => {
   }
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="w-full">
       <div className="mb-6 flex items-center gap-3">
         <Link href="/admin/pathways" className="text-sm text-ink-soft hover:text-navy no-underline dark:text-slate-300 dark:hover:text-sky-300">
           ← Pathways

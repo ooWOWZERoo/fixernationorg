@@ -225,7 +225,7 @@ const CustomFieldsPage: NextPageWithLayout<Props> = ({ fields: initial }) => {
           </div>
           <div className="mt-4 flex gap-3">
             <button type="submit" disabled={savingNew || !newForm.label.trim()}
-              className="rounded-xl bg-navy px-4 py-2 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800">
+              className="rounded-xl bg-navy px-4 py-2 text-sm font-bold text-white hover:bg-navy/90 disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800">
               {savingNew ? "Creating…" : "Create field"}
             </button>
             <button type="button" onClick={() => { setCreating(false); setNewForm(blankForm); setNewError(""); }}

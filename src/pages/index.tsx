@@ -75,7 +75,7 @@ const HomePage: NextPageWithLayout<Props> = ({ positivityBoost }) => {
 <section className="section footer-cta dark"><div className="wrap"><div className="eyebrow">Your next chapter starts here</div><h2>Your past doesn’t define you. Your future is still yours to create.</h2><p className="closing-affirm">You Are the Fixer. Believe in yourself.</p><p>Take the next step toward discovering your potential, strengthening your well-being and becoming the best version of yourself.</p><div className="actions"><Link className="btn primary" href="/join">Join Fixer Nation ↗</Link><a className="btn outline" href="#discover">Explore your options ↑</a></div></div></section>
 <section className="newsletter section"><div className="wrap"><div><div className="eyebrow">Keep a little positivity in your inbox</div><h2>Good things are worth sharing.</h2><p className="lead">Stay connected with book news, mindset prompts and insights from Fixer Nation.</p></div><NewsletterForm /></div></section>
     </div>
-    <style jsx global>{`.fn-v62{--navy:#1f3a54;--deep:#102635;--gold:#f2a93c;--cream:#faf9f6;--forest:#2c4238;--muted:#566675;--line:#dfdfd8;--white:#fff;--serif:Georgia,"Times New Roman",serif}
+    <style jsx global>{`.fn-v62{--navy:#1f3a54;--deep:#1f3a54;--gold:#f2a93c;--cream:#faf9f6;--forest:#2c4238;--muted:#566675;--line:#dfdfd8;--white:#fff;--serif:Georgia,"Times New Roman",serif}
 .fn-v62 *{box-sizing:border-box}
 .fn-v62{margin:0;background:var(--cream);font-family:Arial,Helvetica,sans-serif;color:var(--deep);line-height:1.55}
 .fn-v62 a{color:inherit}
@@ -88,7 +88,7 @@ const HomePage: NextPageWithLayout<Props> = ({ positivityBoost }) => {
 .fn-v62 h2{font-size:clamp(2.25rem,4.5vw,4rem)}
 .fn-v62 h3{line-height:1.2}
 .fn-v62 p{line-height:1.65}
-.fn-v62 .wrap{max-width:1260px;margin:auto;padding-inline:clamp(20px,5vw,70px)}
+.fn-v62 .wrap{max-width:none;margin:auto;padding-inline:clamp(20px,5vw,70px)}
 .fn-v62 .btn{display:inline-flex;justify-content:center;align-items:center;gap:9px;text-decoration:none;border:0;border-radius:6px;padding:14px 20px;font-size:14px;font-weight:800;transition:background .15s;color:var(--deep)}
 .fn-v62 .primary{background:var(--gold)}
 .fn-v62 .primary:hover{background:#ffbf5b}
@@ -104,7 +104,7 @@ const HomePage: NextPageWithLayout<Props> = ({ positivityBoost }) => {
 .fn-v62 .hero p{max-width:515px;color:#d7e3e7;font-size:17px}
 .fn-v62 .actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px}
 .fn-v62 .tagline{font-size:12px;color:#b5c6cd;margin-top:24px}
-.fn-v62 .hero-art{position:relative;min-height:380px;border:1px solid #ffffff28;border-radius:150px 150px 12px 12px;overflow:hidden;background:linear-gradient(155deg,#152e42,#2c4238 68%,#b18b55)}
+.fn-v62 .hero-art{position:relative;min-height:380px;border:1px solid #ffffff28;border-radius:150px 150px 12px 12px;overflow:hidden;background:linear-gradient(155deg,#1f3a54,#2c4238 68%,#b18b55)}
 .fn-v62 .hero-art:before{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#1f3a54d9,transparent 75%),url("/images/hero-wellness.jpg") center/cover;opacity:.83}
 .fn-v62 .hero-art:after{content:"";position:absolute;width:240px;height:240px;top:38px;left:calc(50% - 120px);border:1px solid #ffffff35;border-radius:50%;box-shadow:0 0 0 30px #ffffff08,0 0 0 60px #ffffff06}
 .fn-v62 .art-copy{position:absolute;z-index:1;bottom:24px;left:25px;right:25px}
@@ -140,7 +140,7 @@ const HomePage: NextPageWithLayout<Props> = ({ positivityBoost }) => {
 .fn-v62 .feature-head{display:flex;justify-content:space-between;gap:20px;align-items:end}
 .fn-v62 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:28px}
 .fn-v62 .feature{display:block;background:#fff;border:1px solid var(--line);border-radius:9px;padding:23px;text-decoration:none}
-.fn-v62 .feature:hover{border-color:#9a650e;box-shadow:0 6px 20px #1026350d}
+.fn-v62 .feature:hover{border-color:#9a650e;box-shadow:0 6px 20px #1f3a540d}
 .fn-v62 .feature .symbol{font:27px/1 Georgia;color:#a46512;display:block;margin-bottom:20px}
 .fn-v62 .feature h3{font-size:19px;margin-bottom:8px}
 .fn-v62 .feature p{color:var(--muted);font-size:14px}

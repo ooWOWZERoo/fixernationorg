@@ -70,7 +70,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     subject: `You've been invited to join Fixer Nation as ${article} ${roleLabel}`,
     html: `
       <div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:32px 24px;">
-        <h2 style="color:#142838;margin:0 0 12px">Admin account invitation</h2>
+        <h2 style="color:#1f3a54;margin:0 0 12px">Admin account invitation</h2>
         <p style="color:#374151;margin:0 0 8px">
           You've been invited to create a Fixer Nation admin account.
         </p>
@@ -78,7 +78,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           Role assigned: <strong>${roleLabel}</strong>
         </p>
         <a href="${setupUrl}"
-           style="display:inline-block;background:#142838;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px;">
+           style="display:inline-block;background:#1f3a54;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px;">
           Set up your account
         </a>
         <p style="color:#9ca3af;font-size:12px;margin:24px 0 0;">

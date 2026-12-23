@@ -108,7 +108,7 @@ const AdminTeamPage: NextPageWithLayout<Props> = ({
         </div>
         <button
           onClick={() => { setShowForm((v) => !v); setSendError(null); setSendSuccess(null); }}
-          className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-navy-dark dark:bg-sky-700 dark:hover:bg-sky-800"
+          className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-navy/90 dark:bg-sky-700 dark:hover:bg-sky-800"
         >
           {showForm ? "Cancel" : "Invite admin"}
         </button>
@@ -181,7 +181,7 @@ const AdminTeamPage: NextPageWithLayout<Props> = ({
             <button
               type="submit"
               disabled={sending}
-              className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-navy-dark disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800"
+              className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-navy/90 disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800"
             >
               {sending ? "Sending…" : "Send invite"}
             </button>

@@ -17,7 +17,7 @@ const NotFoundPage: NextPageWithLayout = () => {
         </p>
         <Link
           href="/"
-          className="rounded-xl bg-navy px-6 py-3 text-sm font-bold text-white no-underline transition hover:-translate-y-0.5 hover:bg-navy-dark"
+          className="rounded-xl bg-navy px-6 py-3 text-sm font-bold text-white no-underline transition hover:-translate-y-0.5 hover:bg-navy/90"
         >
           Back to home
         </Link>

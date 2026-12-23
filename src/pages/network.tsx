@@ -66,7 +66,7 @@ const NetworkPage: NextPageWithLayout<Props> = ({
 
       {/* Page header */}
       <section className="border-b border-navy/10 px-4 sm:px-6 pb-0 pt-14 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-6xl xl:max-w-7xl 2xl:max-w-[88rem]">
+        <div className="w-full">
           <span className="eyebrow">FN Network · Community</span>
           <h1 className="mt-3 text-4xl font-display font-normal tracking-normal text-navy">Community Feed</h1>
           <p className="mt-2 text-base text-ink-soft">
@@ -108,7 +108,7 @@ const NetworkPage: NextPageWithLayout<Props> = ({
 
       {!gated && (
       <section className="px-4 sm:px-6 py-10 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-6xl xl:max-w-7xl 2xl:max-w-[88rem]">
+        <div className="w-full">
           <div className="flex gap-8">
             {/* Left sidebar — my groups */}
             <aside className="hidden w-56 flex-shrink-0 lg:block">
@@ -125,7 +125,7 @@ const NetworkPage: NextPageWithLayout<Props> = ({
                           <div className="h-7 w-7 flex-shrink-0 overflow-hidden rounded-lg bg-navy/10">
                             {g.coverUrl && (
                               // eslint-disable-next-line @next/next/no-img-element
-                              <img src={g.coverUrl} alt={g.name} className="h-full w-full object-cover" />
+                              <img src={g.coverUrl} alt={g.name} className="rounded-xl h-full w-full object-cover" />
                             )}
                           </div>
                           <span className="truncate">{g.name}</span>
@@ -148,7 +148,7 @@ const NetworkPage: NextPageWithLayout<Props> = ({
                   <p className="mt-1 text-xs text-ink-soft">Sign in to post, comment, and join groups.</p>
                   <Link
                     href="/signin"
-                    className="mt-3 block rounded-lg bg-navy px-4 py-2 text-center text-xs font-semibold text-white no-underline hover:bg-navy-dark transition-colors"
+                    className="mt-3 block rounded-lg bg-navy px-4 py-2 text-center text-xs font-semibold text-white no-underline hover:bg-navy/90 transition-colors"
                   >
                     Sign In
                   </Link>
@@ -177,7 +177,7 @@ const NetworkPage: NextPageWithLayout<Props> = ({
                   </p>
                   <Link
                     href="/network/groups"
-                    className="mt-4 inline-block rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white no-underline hover:bg-navy-dark transition-colors"
+                    className="mt-4 inline-block rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white no-underline hover:bg-navy/90 transition-colors"
                   >
                     Browse Groups
                   </Link>
@@ -220,7 +220,7 @@ const NetworkPage: NextPageWithLayout<Props> = ({
                     <div className="h-10 w-10 flex-shrink-0 overflow-hidden rounded-lg bg-navy/10">
                       {g.coverUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={g.coverUrl} alt={g.name} className="h-full w-full object-cover" />
+                        <img src={g.coverUrl} alt={g.name} className="rounded-xl h-full w-full object-cover" />
                       ) : (
                         <div className="flex h-full items-center justify-center text-lg">👥</div>
                       )}

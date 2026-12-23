@@ -14,14 +14,14 @@ const AboutPage: NextPageWithLayout = () => (
   <>
     <Head><title>Meet the Author | Fixer Nation</title><meta name="description" content="Discover the Fixer within you. A personal message from Anthony J. Placito, author and founder of Fixer Nation." /></Head>
     <section className="bg-navy-dark px-5 py-14 sm:px-8 lg:py-20">
-      <div className="mx-auto max-w-6xl">
+      <div className="w-full">
         <p className="text-xs font-bold uppercase tracking-widest text-amber">Meet the Author · Positivity · Health · Wellness</p>
         <h1 className="mt-4 max-w-4xl font-display text-4xl font-normal text-white sm:text-6xl">Discover the Fixer Within You.</h1>
         <p className="mt-4 max-w-2xl text-lg text-white/80">A personal message from Anthony J. Placito, Author and Founder of Fixer Nation.</p>
         <p className="mt-4 text-xl font-bold text-amber">You Are the Fixer. Believe in yourself.</p>
       </div>
     </section>
-    <section className="mx-auto grid max-w-6xl gap-10 px-5 py-12 sm:px-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+    <section className="w-full grid gap-10 px-5 py-12 sm:px-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
       <aside className="min-w-0 self-start">
         <figure className="overflow-hidden rounded-xl bg-white shadow-sm">
           <Image src="/images/anthony-v62.jpg" alt="Anthony J. Placito, author and founder" width={1122} height={1274} className="h-auto w-full" priority />
@@ -63,7 +63,7 @@ const AboutPage: NextPageWithLayout = () => (
       </article>
     </section>
     <section className="bg-cream-panel px-5 py-12 sm:px-8 lg:py-16">
-      <div className="mx-auto max-w-6xl">
+      <div className="w-full">
         <h2 className="mb-3 text-center font-display text-4xl font-normal text-navy">Four Titles, One Philosophy</h2>
         <p className="mx-auto mb-8 max-w-2xl text-center text-ink-soft">Every story offers an opportunity to grow. Through his writing, Anthony encourages readers to rethink their past, redefine their future and approach decision-making with purpose.</p>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">{BOOKS.map(book => <Link key={book.title} href={book.href} className="rounded-xl bg-white p-3 text-center shadow-sm"><Image src={book.cover} alt={book.title} width={360} height={240} className="aspect-[3/2] w-full object-contain" /><span className="mt-2 block text-sm font-bold text-navy">{book.title}</span></Link>)}</div>

@@ -522,7 +522,7 @@ const AdminCampaignDetailPage: NextPageWithLayout<Props> = ({ campaign: initial,
             <div className="flex gap-3">
               {(campaign.status === "DRAFT" || campaign.status === "SCHEDULED") && (
                 <button onClick={triggerSend} disabled={sending || (!campaign.listId && !campaign.hasAudienceRules)}
-                  className="rounded-xl bg-navy px-5 py-2.5 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
+                  className="rounded-xl bg-navy px-5 py-2.5 text-sm font-bold text-white hover:bg-navy/90 disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
                   {sending ? "Sending…" : "Send now"}
                 </button>
               )}
@@ -673,7 +673,7 @@ const AdminCampaignDetailPage: NextPageWithLayout<Props> = ({ campaign: initial,
                           </div>
                           <div className="flex gap-2 pt-1">
                             <button onClick={() => saveVariantEdit(v.id)} disabled={variantSaving}
-                              className="rounded-lg bg-navy px-3 py-1 text-xs font-bold text-white hover:bg-navy-dark disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
+                              className="rounded-lg bg-navy px-3 py-1 text-xs font-bold text-white hover:bg-navy/90 disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
                               {variantSaving ? "…" : "Save"}
                             </button>
                             <button onClick={() => setEditingVariantId(null)}
@@ -736,7 +736,7 @@ const AdminCampaignDetailPage: NextPageWithLayout<Props> = ({ campaign: initial,
                   </div>
                   <div className="flex gap-2">
                     <button onClick={addVariant} disabled={variantSaving || !variantForm.subject.trim()}
-                      className="rounded-xl bg-navy px-4 py-1.5 text-xs font-bold text-white hover:bg-navy-dark disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
+                      className="rounded-xl bg-navy px-4 py-1.5 text-xs font-bold text-white hover:bg-navy/90 disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
                       {variantSaving ? "Saving…" : "Save variant"}
                     </button>
                     <button onClick={() => setAddingVariant(false)}

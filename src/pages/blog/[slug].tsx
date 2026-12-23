@@ -64,7 +64,7 @@ const BlogPostPage: NextPageWithLayout<Props> = ({ post, gated, bodyHtml, previe
 
       {/* Back nav */}
       <div className="px-6 pt-8 lg:px-8">
-        <div className="mx-auto max-w-3xl">
+        <div className="w-full">
           <Link
             href="/blog"
             className="inline-flex items-center gap-1.5 text-sm font-bold text-navy no-underline hover:opacity-70"
@@ -76,7 +76,7 @@ const BlogPostPage: NextPageWithLayout<Props> = ({ post, gated, bodyHtml, previe
 
       {/* Hero */}
       <section className="px-4 sm:px-6 pt-8 pb-4 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-3xl md:max-w-4xl">
+        <div className="w-full">
           {post.category && (
             <span className="mb-3 inline-block text-xs font-extrabold uppercase tracking-wider text-amber-dark">
               {post.category}
@@ -101,13 +101,13 @@ const BlogPostPage: NextPageWithLayout<Props> = ({ post, gated, bodyHtml, previe
       {/* Cover image */}
       {post.imageUrl && (
         <div className="px-6 py-6 lg:px-8">
-          <div className="mx-auto max-w-3xl overflow-hidden rounded-2xl">
+          <div className="w-full overflow-hidden rounded-2xl">
             <Image
               src={post.imageUrl}
               alt={post.title}
               width={800}
               height={450}
-              className="h-auto w-full object-cover"
+              className="rounded-xl h-auto w-full object-cover"
             />
           </div>
         </div>
@@ -116,7 +116,7 @@ const BlogPostPage: NextPageWithLayout<Props> = ({ post, gated, bodyHtml, previe
       {/* Body or gate */}
       {gated ? (
         <section className="px-4 sm:px-6 pb-20 pt-4 lg:px-8 xl:px-10">
-          <div className="mx-auto max-w-3xl md:max-w-4xl">
+          <div className="w-full">
             {/* Blurred preview of opening paragraph */}
             {post.body && (
               <div className="relative mb-6 overflow-hidden rounded-xl">
@@ -156,7 +156,7 @@ const BlogPostPage: NextPageWithLayout<Props> = ({ post, gated, bodyHtml, previe
       ) : (
         <>
           <section className="px-4 sm:px-6 pb-20 pt-4 lg:px-8 xl:px-10">
-            <div className="mx-auto max-w-3xl md:max-w-4xl">
+            <div className="w-full">
               {bodyHtml !== null ? (
                 <div className="blog-content" dangerouslySetInnerHTML={{ __html: bodyHtml }} />
               ) : (

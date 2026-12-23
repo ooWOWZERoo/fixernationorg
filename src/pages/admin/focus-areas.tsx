@@ -214,7 +214,7 @@ const AdminFocusAreasPage: NextPageWithLayout<Props> = ({ initialAreas, memberSt
                         <button
                           onClick={() => saveEdit(area.id)}
                           disabled={saving}
-                          className="rounded-lg bg-navy px-3 py-1.5 text-xs font-bold text-white hover:bg-navy-dark disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800"
+                          className="rounded-lg bg-navy px-3 py-1.5 text-xs font-bold text-white hover:bg-navy/90 disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800"
                         >
                           {saving ? "Saving…" : "Save"}
                         </button>

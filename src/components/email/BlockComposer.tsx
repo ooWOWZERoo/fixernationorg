@@ -909,7 +909,7 @@ export function BlockComposer({ initialBlocks, onChange, onPickImage, autosaveKe
 
       {/* Preview iframe */}
       {previewMode && (
-        <div className="border-b border-navy/8 bg-slate-100 p-4">
+        <div className="rounded-xl border-b border-navy/8 bg-slate-100 p-4">
           <div className="mx-auto overflow-hidden rounded-xl border border-navy/15 bg-white shadow-sm"
             style={{ width: previewMode === "mobile" ? 375 : "100%", maxWidth: 600 }}>
             <iframe

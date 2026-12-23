@@ -97,7 +97,7 @@ const ActionsPage: NextPageWithLayout<Props> = ({ actions: initialActions }) => 
       </Head>
 
       <section className="px-4 sm:px-6 py-10 sm:py-12 lg:py-14 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-3xl md:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+        <div className="w-full">
           <AccountNav />
 
           <h1 className="text-3xl font-display font-normal tracking-normal text-navy">My Actions</h1>
@@ -117,7 +117,7 @@ const ActionsPage: NextPageWithLayout<Props> = ({ actions: initialActions }) => 
             <button
               type="submit"
               disabled={adding || !title.trim()}
-              className="shrink-0 rounded-[10px] bg-navy px-5 py-2.5 text-sm font-bold text-white shadow-[0_8px_20px_-10px_rgba(20,40,56,0.4)] hover:bg-navy-dark disabled:opacity-50 transition-colors"
+              className="shrink-0 rounded-[10px] bg-navy px-5 py-2.5 text-sm font-bold text-white shadow-[0_8px_20px_-10px_rgba(20,40,56,0.4)] hover:bg-navy/90 disabled:opacity-50 transition-colors"
             >
               {adding ? "Adding…" : "Add action"}
             </button>

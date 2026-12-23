@@ -37,7 +37,7 @@ const ProviderCampaignsPage: NextPageWithLayout<Props> = ({ campaigns }) => {
       </Head>
 
       <section className="px-4 sm:px-6 py-10 sm:py-12 lg:py-14 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-3xl md:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+        <div className="w-full">
 
           <AccountNav />
 
@@ -63,7 +63,7 @@ const ProviderCampaignsPage: NextPageWithLayout<Props> = ({ campaigns }) => {
                 </p>
                 <Link
                   href="/account/provider/campaigns/new"
-                  className="mt-4 inline-block rounded-xl bg-navy px-5 py-2 text-sm font-bold text-white no-underline hover:bg-navy-dark"
+                  className="mt-4 inline-block rounded-xl bg-navy px-5 py-2 text-sm font-bold text-white no-underline hover:bg-navy/90"
                 >
                   Create a campaign
                 </Link>

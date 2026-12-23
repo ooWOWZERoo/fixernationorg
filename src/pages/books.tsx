@@ -56,7 +56,7 @@ const BooksPage: NextPageWithLayout<Props> = ({ books }) => {
 
       {/* Books section */}
       <section className="px-4 sm:px-6 pb-20 pt-10 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-6xl xl:max-w-7xl 2xl:max-w-[88rem]">
+        <div className="w-full">
 
           {/* Filter chips */}
           <div className="mb-10 flex flex-wrap justify-center gap-3">
@@ -87,7 +87,7 @@ const BooksPage: NextPageWithLayout<Props> = ({ books }) => {
                   className="flex flex-col overflow-hidden rounded-[18px] bg-white shadow-[0_16px_34px_-22px_rgba(20,40,56,0.28)]"
                 >
                   {/* Cover */}
-                  <div className="flex items-center justify-center bg-white p-4" style={{ aspectRatio: "3/4" }}>
+                  <div className="rounded-xl flex items-center justify-center bg-white p-4" style={{ aspectRatio: "3/4" }}>
                     {book.imageUrl && (
                       <Image
                         src={book.imageUrl}

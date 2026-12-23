@@ -75,7 +75,7 @@ const NetworkMembersPage: NextPageWithLayout<Props> = ({ members, currentUserId 
       </Head>
 
       <section className="border-b border-navy/10 px-4 sm:px-6 pb-0 pt-14 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-6xl xl:max-w-7xl 2xl:max-w-[88rem]">
+        <div className="w-full">
           <span className="eyebrow">FN Network</span>
           <h1 className="mt-3 text-4xl font-display font-normal tracking-normal text-navy">Members</h1>
           <p className="mt-2 text-base text-ink-soft">
@@ -86,7 +86,7 @@ const NetworkMembersPage: NextPageWithLayout<Props> = ({ members, currentUserId 
       </section>
 
       <section className="px-4 sm:px-6 py-10 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-6xl xl:max-w-7xl 2xl:max-w-[88rem]">
+        <div className="w-full">
           {/* Search */}
           <div className="mb-8 max-w-sm">
             <input
@@ -170,7 +170,7 @@ const NetworkMembersPage: NextPageWithLayout<Props> = ({ members, currentUserId 
                     <button
                       onClick={() => startMessage(m.id)}
                       disabled={messageLoading === m.id}
-                      className="flex-1 rounded-lg bg-navy py-1.5 text-xs font-bold text-white hover:bg-navy-dark disabled:opacity-50 transition-colors"
+                      className="flex-1 rounded-lg bg-navy py-1.5 text-xs font-bold text-white hover:bg-navy/90 disabled:opacity-50 transition-colors"
                     >
                       {messageLoading === m.id ? "…" : "Message"}
                     </button>

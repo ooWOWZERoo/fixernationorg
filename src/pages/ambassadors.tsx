@@ -43,7 +43,7 @@ const AmbassadorsPage: NextPageWithLayout<Props> = ({ ambassadors }) => {
         <title>Find an Ambassador — Fixer Nation</title>
         <meta name="description" content="Meet the Fixer Nation brand ambassadors in your area." />
       </Head>
-      <main className="mx-auto max-w-5xl xl:max-w-6xl 2xl:max-w-7xl px-4 sm:px-6 py-12 lg:px-8 xl:px-10">
+      <main className="w-full px-4 sm:px-6 py-12 lg:px-8 xl:px-10">
         <PublicPageHero
           label="Find an Ambassador"
           title="Fixers Helping Fixers."

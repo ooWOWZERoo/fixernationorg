@@ -65,7 +65,7 @@ const ProvidersPage: NextPageWithLayout<Props> = ({ providers, categories }) => 
       </Head>
 
       <section className="px-4 sm:px-6 py-10 sm:py-14 lg:py-16 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-5xl xl:max-w-6xl 2xl:max-w-7xl">
+        <div className="w-full">
 
           {/* Header */}
           <PublicPageHero
@@ -153,7 +153,7 @@ const ProvidersPage: NextPageWithLayout<Props> = ({ providers, categories }) => 
                         </div>
                       )}
                       <div className="min-w-0">
-                        <p className="truncate font-extrabold text-navy group-hover:text-navy-dark">
+                        <p className="truncate font-extrabold text-navy group-hover:text-navy/80">
                           {p.businessName ?? displayName}
                         </p>
                         {p.businessName && p.name && (

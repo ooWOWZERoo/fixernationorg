@@ -349,7 +349,7 @@ const AdminContactImportPage: NextPageWithLayout<Props> = ({ batches }) => {
 
       <h1 className="mb-6 text-2xl font-display font-normal text-navy dark:text-sky-300">Import contacts</h1>
 
-      <div className="mx-auto max-w-3xl space-y-6">
+      <div className="w-full space-y-6">
 
         {/* Upload */}
         <div className="rounded-2xl border border-navy/8 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
@@ -480,7 +480,7 @@ const AdminContactImportPage: NextPageWithLayout<Props> = ({ batches }) => {
               <button
                 onClick={handleImport}
                 disabled={submitting || parseResult.contacts.length === 0}
-                className="rounded-xl bg-navy px-6 py-2.5 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800"
+                className="rounded-xl bg-navy px-6 py-2.5 text-sm font-bold text-white hover:bg-navy/90 disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800"
               >
                 {submitting
                   ? "Importing…"
@@ -517,7 +517,7 @@ const AdminContactImportPage: NextPageWithLayout<Props> = ({ batches }) => {
             </div>
             <a
               href="/admin/contacts"
-              className="mt-4 inline-block rounded-xl bg-navy px-5 py-2 text-sm font-bold text-white hover:bg-navy-dark no-underline dark:bg-sky-700 dark:hover:bg-sky-800"
+              className="mt-4 inline-block rounded-xl bg-navy px-5 py-2 text-sm font-bold text-white hover:bg-navy/90 no-underline dark:bg-sky-700 dark:hover:bg-sky-800"
             >
               View contacts
             </a>

@@ -98,7 +98,7 @@ const EditProfilePage: NextPageWithLayout<Props> = ({ initial, role }) => {
       </Head>
 
       <section className="px-4 sm:px-6 py-10 sm:py-12 lg:py-14 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-3xl md:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+        <div className="w-full">
           <AccountNav />
           <h1 className="text-3xl font-display font-normal tracking-normal text-navy">Your profile</h1>
           <p className="mt-2 text-sm text-ink-soft">
@@ -135,7 +135,7 @@ const EditProfilePage: NextPageWithLayout<Props> = ({ initial, role }) => {
               <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
                 {completeness.missing.map((m) => (
                   <li key={m.id}>
-                    <a href={m.href} className="font-semibold text-navy underline underline-offset-2 hover:text-navy-dark">
+                    <a href={m.href} className="font-semibold text-navy underline underline-offset-2 hover:text-navy/80">
                       {m.label}
                     </a>
                   </li>
@@ -270,7 +270,7 @@ const EditProfilePage: NextPageWithLayout<Props> = ({ initial, role }) => {
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-[10px] bg-navy px-6 py-2.5 text-sm font-bold text-white shadow-[0_8px_20px_-10px_rgba(20,40,56,0.4)] hover:bg-navy-dark disabled:opacity-50 transition-colors"
+                className="rounded-[10px] bg-navy px-6 py-2.5 text-sm font-bold text-white shadow-[0_8px_20px_-10px_rgba(20,40,56,0.4)] hover:bg-navy/90 disabled:opacity-50 transition-colors"
               >
                 {saving ? "Saving…" : "Save profile"}
               </button>

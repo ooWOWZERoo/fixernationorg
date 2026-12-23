@@ -113,7 +113,7 @@ export default function AffiliateCoverageMap({ affiliatesByState }: Props) {
         </div>
         <Link
           href="/admin/territories"
-          className="text-xs font-medium text-navy dark:text-sky-300 no-underline hover:text-navy-dark dark:hover:text-sky-200"
+          className="text-xs font-medium text-navy dark:text-sky-300 no-underline hover:text-navy/80 dark:hover:text-sky-200"
         >
           Manage territories →
         </Link>
@@ -365,7 +365,7 @@ export default function AffiliateCoverageMap({ affiliatesByState }: Props) {
                         <td className="px-4 py-3.5">
                           <Link
                             href={`/admin/affiliates/${row.assignmentId}`}
-                            className="font-semibold text-navy dark:text-sky-300 no-underline hover:text-navy-dark dark:hover:text-sky-200 hover:underline"
+                            className="font-semibold text-navy dark:text-sky-300 no-underline hover:text-navy/80 dark:hover:text-sky-200 hover:underline"
                           >
                             {row.name}
                           </Link>

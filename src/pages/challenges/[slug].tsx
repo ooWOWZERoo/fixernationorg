@@ -93,7 +93,7 @@ const ChallengeDetailPage: NextPageWithLayout<Props> = ({ challenge, enrollmentI
   return (
     <>
       <Head><title>{challenge.title} — Fixer Nation</title></Head>
-      <div className="mx-auto max-w-3xl md:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl px-4 py-12 sm:px-6 lg:px-8 xl:px-10">
+      <div className="w-full px-4 py-12 sm:px-6 lg:px-8 xl:px-10">
         <div className="mb-6">
           <Link href="/challenges" className="text-sm text-ink-soft hover:text-navy no-underline">
             ← All challenges

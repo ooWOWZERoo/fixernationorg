@@ -34,7 +34,7 @@ const CartPage:NextPageWithLayout=()=>{
     }catch(e){w?.close();setError(e instanceof Error?e.message:"Unable to start checkout.");}
     finally{setOpening(false);}
   }
-  return <><Head><title>Shopping Cart — Fixer Nation</title></Head><section className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+  return <><Head><title>Shopping Cart — Fixer Nation</title></Head><section className="w-full px-4 py-10 sm:px-6 lg:px-8">
     <Link href="/books" className="text-sm font-bold text-navy no-underline hover:underline">← Continue shopping</Link>
     <h1 className="mt-4 font-display text-4xl font-normal text-navy">Your shopping cart</h1>
     <p className="mt-2 text-ink-soft">Review your physical books before proceeding to secure checkout. Membership subscriptions are managed separately.</p>

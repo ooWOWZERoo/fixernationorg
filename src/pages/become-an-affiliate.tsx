@@ -419,7 +419,7 @@ const BecomeAnAffiliatePage: NextPageWithLayout<Props> = ({ prefillEmail, prefil
       />
 
       <section className="px-4 sm:px-6 pb-14 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+        <div className="w-full">
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             {BENEFITS.map((b) => (
               <div key={b.label} className="rounded-2xl border border-navy/10 bg-white p-6 shadow-[0_10px_26px_-20px_rgba(20,40,56,0.25)]">
@@ -433,7 +433,7 @@ const BecomeAnAffiliatePage: NextPageWithLayout<Props> = ({ prefillEmail, prefil
       </section>
 
       <section className="bg-cream-panel px-4 sm:px-6 py-10 sm:py-12 lg:py-14 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-3xl md:max-w-4xl">
+        <div className="w-full">
           <h2 className="text-center text-2xl font-extrabold text-navy">How it works</h2>
           <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-3">
             {HOW_IT_WORKS.map((s, i) => (

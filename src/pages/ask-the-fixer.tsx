@@ -80,7 +80,7 @@ const AskTheFixerPage: NextPageWithLayout = () => {
 
       {/* Form panel */}
       <section className="bg-cream-panel px-4 sm:px-6 py-10 sm:py-14 lg:py-16 lg:px-8 xl:px-10">
-        <div className="mx-auto grid max-w-5xl xl:max-w-6xl 2xl:max-w-7xl gap-12 lg:grid-cols-2 lg:items-start">
+        <div className="w-full grid gap-12 lg:grid-cols-2 lg:items-start">
           <div>
             <h2 className="text-2xl font-extrabold text-navy">Send your question</h2>
             <p className="mt-4 text-[15px] leading-relaxed text-ink">
@@ -218,7 +218,7 @@ const AskTheFixerPage: NextPageWithLayout = () => {
 
       {/* How it works */}
       <section className="px-4 sm:px-6 py-12 sm:py-16 lg:py-20 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-5xl xl:max-w-6xl 2xl:max-w-7xl">
+        <div className="w-full">
           <div className="mb-10 text-center">
             <span className="eyebrow">How It Works</span>
             <h2 className="mt-4 text-3xl font-extrabold text-navy">

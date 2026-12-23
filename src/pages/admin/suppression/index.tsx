@@ -146,7 +146,7 @@ const SuppressionPage: NextPageWithLayout<Props> = ({ records: initial, total, s
           </div>
           <div className="mt-4 flex gap-3">
             <button type="submit" disabled={addSaving || !newEmail.trim()}
-              className="rounded-xl bg-navy px-4 py-2 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800">
+              className="rounded-xl bg-navy px-4 py-2 text-sm font-bold text-white hover:bg-navy/90 disabled:opacity-50 dark:bg-sky-700 dark:hover:bg-sky-800">
               {addSaving ? "Adding…" : "Add suppression"}
             </button>
             <button type="button" onClick={() => { setAdding(false); setAddError(""); setNewEmail(""); setNewReason(""); }}

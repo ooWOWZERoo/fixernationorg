@@ -157,7 +157,7 @@ const AdminPositivityBoostsPage: NextPageWithLayout<Props> = ({ boosts: initial,
                       {b.lastDisplayedAt ? new Date(b.lastDisplayedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—"}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <Link href={`/admin/positivity-boosts/${b.id}`} className="text-sm font-medium text-navy no-underline hover:text-navy-dark dark:text-sky-300 dark:hover:text-sky-200">
+                      <Link href={`/admin/positivity-boosts/${b.id}`} className="text-sm font-medium text-navy no-underline hover:text-navy/80 dark:text-sky-300 dark:hover:text-sky-200">
                         Edit
                       </Link>
                     </td>

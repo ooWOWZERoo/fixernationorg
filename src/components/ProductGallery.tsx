@@ -40,7 +40,7 @@ export function ProductGallery({ items, name }: { items: GalleryItem[]; name: st
                 </>
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={m.url} alt="" className="h-full w-full object-cover" />
+                <img src={m.url} alt="" className="rounded-xl h-full w-full object-cover" />
               )}
             </button>
           </li>

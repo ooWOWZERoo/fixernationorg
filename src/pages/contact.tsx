@@ -53,7 +53,7 @@ const ContactPage: NextPageWithLayout = () => {
         <meta name="description" content="Get in touch with the Fixer Nation team." />
       </Head>
 
-      <div className="mx-auto max-w-[680px] px-6 py-16 lg:px-8">
+      <div className="w-full px-6 py-16 lg:px-8">
         <PublicPageHero
           label="Contact"
           title="Let’s connect."
@@ -146,7 +146,7 @@ const ContactPage: NextPageWithLayout = () => {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-xl bg-navy px-6 py-3.5 text-sm font-bold text-white transition-all hover:-translate-y-0.5 hover:bg-navy-dark disabled:opacity-50 disabled:translate-y-0"
+              className="w-full rounded-xl bg-navy px-6 py-3.5 text-sm font-bold text-white transition-all hover:-translate-y-0.5 hover:bg-navy/90 disabled:opacity-50 disabled:translate-y-0"
             >
               {submitting ? "Sending..." : "Send message"}
             </button>

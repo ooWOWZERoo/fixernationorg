@@ -13,7 +13,7 @@ const UnsubscribedPage: NextPageWithLayout = () => {
         <p className="mb-8 max-w-sm text-muted">
           We won't send you any more emails from that list. If you change your mind, you can update your preferences from your account.
         </p>
-        <Link href="/" className="rounded-xl bg-navy px-6 py-3 text-sm font-bold text-white no-underline transition hover:-translate-y-0.5 hover:bg-navy-dark">
+        <Link href="/" className="rounded-xl bg-navy px-6 py-3 text-sm font-bold text-white no-underline transition hover:-translate-y-0.5 hover:bg-navy/90">
           Back to home
         </Link>
       </div>

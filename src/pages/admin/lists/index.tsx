@@ -95,7 +95,7 @@ const AdminListsPage: NextPageWithLayout<Props> = ({ lists }) => {
           </div>
           <div className="flex gap-3">
             <button type="submit" disabled={saving}
-              className="rounded-xl bg-navy px-4 py-2 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
+              className="rounded-xl bg-navy px-4 py-2 text-sm font-bold text-white hover:bg-navy/90 disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
               {saving ? "Saving…" : "Create list"}
             </button>
             <button type="button" onClick={() => setShowNew(false)}

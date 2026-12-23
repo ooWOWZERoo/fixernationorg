@@ -41,7 +41,7 @@ const AdminNewContactPage: NextPageWithLayout = () => {
   return (
     <>
       <Head><title>New Contact — Admin</title></Head>
-      <div className="mx-auto max-w-3xl">
+      <div className="w-full">
         <h1 className="mb-6 text-2xl font-display font-normal text-navy dark:text-sky-300">New contact</h1>
 
         {error && (
@@ -91,7 +91,7 @@ const AdminNewContactPage: NextPageWithLayout = () => {
 
           <div className="flex gap-3 pt-2">
             <button type="submit" disabled={saving}
-              className="rounded-xl bg-navy px-5 py-2.5 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
+              className="rounded-xl bg-navy px-5 py-2.5 text-sm font-bold text-white hover:bg-navy/90 disabled:opacity-60 dark:bg-sky-700 dark:hover:bg-sky-800">
               {saving ? "Saving…" : "Create contact"}
             </button>
             <a href="/admin/contacts" className="rounded-xl border border-navy/15 px-5 py-2.5 text-sm font-bold text-ink-soft hover:bg-cream-panel no-underline dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700">

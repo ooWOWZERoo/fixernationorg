@@ -50,7 +50,7 @@ const MorningBoostEntryPage: NextPageWithLayout<Props> = ({ entry, gated, favori
 
       {/* Back nav */}
       <div className="px-6 pt-8 lg:px-8">
-        <div className="mx-auto max-w-2xl">
+        <div className="w-full">
           <Link
             href="/morning-boost"
             className="inline-flex items-center gap-1.5 text-sm font-bold text-navy no-underline hover:opacity-70"
@@ -62,7 +62,7 @@ const MorningBoostEntryPage: NextPageWithLayout<Props> = ({ entry, gated, favori
 
       {/* Header */}
       <section className="px-4 sm:px-6 pt-8 pb-4 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-2xl">
+        <div className="w-full">
           <span className="eyebrow">Morning Boost</span>
           <h1 className="mt-4 text-3xl font-display font-normal leading-snug text-navy lg:text-4xl">
             {entry.title}
@@ -83,7 +83,7 @@ const MorningBoostEntryPage: NextPageWithLayout<Props> = ({ entry, gated, favori
       {/* Hero media: video takes the slot when present, else the cover image */}
       {entry.videoUrl ? (
         <div className="px-6 py-6 lg:px-8">
-          <div className="mx-auto max-w-2xl overflow-hidden rounded-2xl">
+          <div className="w-full overflow-hidden rounded-2xl">
             {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
             <video
               src={entry.videoUrl}
@@ -99,13 +99,13 @@ const MorningBoostEntryPage: NextPageWithLayout<Props> = ({ entry, gated, favori
       ) : (
         entry.imageUrl && (
           <div className="px-6 py-6 lg:px-8">
-            <div className="mx-auto max-w-2xl overflow-hidden rounded-2xl">
+            <div className="w-full overflow-hidden rounded-2xl">
               <Image
                 src={entry.imageUrl}
                 alt={entry.title}
                 width={800}
                 height={400}
-                className="h-auto w-full object-cover"
+                className="rounded-xl h-auto w-full object-cover"
               />
             </div>
           </div>
@@ -115,7 +115,7 @@ const MorningBoostEntryPage: NextPageWithLayout<Props> = ({ entry, gated, favori
       {/* Body or gate */}
       {gated ? (
         <section className="px-4 sm:px-6 pb-20 pt-4 lg:px-8 xl:px-10">
-          <div className="mx-auto max-w-2xl">
+          <div className="w-full">
             {entry.excerpt && (
               <div className="relative mb-6 overflow-hidden rounded-xl">
                 <p className="select-none blur-sm text-base leading-relaxed text-ink line-clamp-4">
@@ -153,7 +153,7 @@ const MorningBoostEntryPage: NextPageWithLayout<Props> = ({ entry, gated, favori
       ) : (
         <>
           <section className="px-4 sm:px-6 pb-16 pt-4 lg:px-8 xl:px-10">
-            <div className="mx-auto max-w-2xl">
+            <div className="w-full">
               <div
                 className="prose prose-lg max-w-none text-ink"
                 dangerouslySetInnerHTML={{ __html: entry.body }}
@@ -162,7 +162,7 @@ const MorningBoostEntryPage: NextPageWithLayout<Props> = ({ entry, gated, favori
           </section>
 
           <section className="border-t border-navy/10 px-4 sm:px-6 py-10 lg:px-8 xl:px-10">
-            <div className="mx-auto flex max-w-2xl items-center justify-between">
+            <div className="w-full flex items-center justify-between">
               <Link
                 href="/morning-boost"
                 className="text-sm font-bold text-navy no-underline hover:opacity-70"

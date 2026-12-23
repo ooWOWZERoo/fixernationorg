@@ -106,7 +106,7 @@ const ProfilePage: NextPageWithLayout<Props> = ({
       </Head>
 
       <section className="px-4 sm:px-6 py-10 sm:py-12 lg:py-14 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-3xl md:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+        <div className="w-full">
 
           {/* Profile header */}
           <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
@@ -188,14 +188,14 @@ const ProfilePage: NextPageWithLayout<Props> = ({
                 <button
                   onClick={startMessage}
                   disabled={messageLoading}
-                  className="rounded-[10px] bg-navy px-5 py-2 text-sm font-bold text-white hover:bg-navy-dark disabled:opacity-50 transition-colors"
+                  className="rounded-[10px] bg-navy px-5 py-2 text-sm font-bold text-white hover:bg-navy/90 disabled:opacity-50 transition-colors"
                 >
                   {messageLoading ? "Opening…" : "Message"}
                 </button>
               ) : (
                 <Link
                   href="/signin"
-                  className="rounded-[10px] bg-navy px-5 py-2 text-sm font-bold text-white no-underline hover:bg-navy-dark transition-colors"
+                  className="rounded-[10px] bg-navy px-5 py-2 text-sm font-bold text-white no-underline hover:bg-navy/90 transition-colors"
                 >
                   Sign in to message
                 </Link>
@@ -288,7 +288,7 @@ const ProfilePage: NextPageWithLayout<Props> = ({
                     <div>
                       <dt className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Phone</dt>
                       <dd className="mt-0.5 text-sm text-ink">
-                        <a href={`tel:${providerBusiness.phone}`} className="text-navy underline underline-offset-2 hover:text-navy-dark">
+                        <a href={`tel:${providerBusiness.phone}`} className="text-navy underline underline-offset-2 hover:text-navy/80">
                           {providerBusiness.phone}
                         </a>
                       </dd>
@@ -302,7 +302,7 @@ const ProfilePage: NextPageWithLayout<Props> = ({
                           href={providerBusiness.website}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-navy underline underline-offset-2 hover:text-navy-dark"
+                          className="text-navy underline underline-offset-2 hover:text-navy/80"
                         >
                           Visit website
                         </a>
@@ -336,7 +336,7 @@ const ProfilePage: NextPageWithLayout<Props> = ({
                     <div>
                       <dt className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Phone</dt>
                       <dd className="mt-0.5 text-sm text-ink">
-                        <a href={`tel:${ambassadorInfo.phone}`} className="text-navy underline underline-offset-2 hover:text-navy-dark">
+                        <a href={`tel:${ambassadorInfo.phone}`} className="text-navy underline underline-offset-2 hover:text-navy/80">
                           {ambassadorInfo.phone}
                         </a>
                       </dd>
@@ -346,7 +346,7 @@ const ProfilePage: NextPageWithLayout<Props> = ({
                     <div>
                       <dt className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Website</dt>
                       <dd className="mt-0.5 text-sm">
-                        <a href={ambassadorInfo.website} target="_blank" rel="noopener noreferrer" className="text-navy underline underline-offset-2 hover:text-navy-dark">
+                        <a href={ambassadorInfo.website} target="_blank" rel="noopener noreferrer" className="text-navy underline underline-offset-2 hover:text-navy/80">
                           Visit website
                         </a>
                       </dd>

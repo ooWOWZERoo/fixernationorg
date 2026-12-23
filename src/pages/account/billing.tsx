@@ -90,7 +90,7 @@ const BillingPage: NextPageWithLayout<Props> = ({ membership, hasStripeCustomer,
       </Head>
 
       <section className="px-4 sm:px-6 py-10 sm:py-12 lg:py-14 lg:px-8 xl:px-10">
-        <div className="mx-auto max-w-3xl md:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+        <div className="w-full">
           <AccountNav />
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
@@ -170,14 +170,14 @@ const BillingPage: NextPageWithLayout<Props> = ({ membership, hasStripeCustomer,
                               type="button"
                               onClick={openPortal}
                               disabled={portalLoading}
-                              className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy-dark disabled:opacity-60"
+                              className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy/80 disabled:opacity-60"
                             >
                               {n.actionLabel}
                             </button>
                           ) : (
                             <Link
                               href={n.action}
-                              className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy-dark"
+                              className="text-sm font-semibold text-navy underline underline-offset-2 hover:text-navy/80"
                             >
                               {n.actionLabel}
                             </Link>
@@ -203,7 +203,7 @@ const BillingPage: NextPageWithLayout<Props> = ({ membership, hasStripeCustomer,
               <p className="mt-4 text-sm text-ink-soft">You don&apos;t have an active membership.</p>
               <Link
                 href="/join"
-                className="mt-4 inline-flex items-center justify-center rounded-xl bg-navy px-6 py-2.5 text-sm font-bold text-white no-underline hover:bg-navy-dark"
+                className="mt-4 inline-flex items-center justify-center rounded-xl bg-navy px-6 py-2.5 text-sm font-bold text-white no-underline hover:bg-navy/90"
               >
                 See membership options
               </Link>

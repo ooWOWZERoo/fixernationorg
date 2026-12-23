@@ -156,7 +156,7 @@ const DailyCheckInPage: NextPageWithLayout<Props> = () => {
     <>
       <Head><title>Daily Check-In — Fixer Nation</title></Head>
       <section className="px-4 sm:px-6 py-8 lg:px-8 xl:px-10">
-      <div className="mx-auto max-w-3xl md:max-w-4xl xl:max-w-5xl 2xl:max-w-6xl">
+      <div className="w-full">
         <AccountNav />
 
         {toast && (
@@ -190,7 +190,7 @@ const DailyCheckInPage: NextPageWithLayout<Props> = () => {
               Loading...
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="max-w-3xl rounded-2xl border border-navy/8 bg-white p-6 space-y-6">
+            <form onSubmit={handleSubmit} className="w-full rounded-2xl border border-navy/8 bg-white p-6 space-y-6">
               {/* Mood */}
               <div>
                 <label className="block text-sm font-bold text-navy mb-3">

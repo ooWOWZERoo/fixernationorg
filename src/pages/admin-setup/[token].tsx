@@ -128,7 +128,7 @@ export default function AdminSetupPage() {
               <p className="text-sm text-slate-500">This invite has already been used.</p>
               <Link
                 href="/signin"
-                className="inline-block rounded-lg bg-navy px-5 py-2.5 text-sm font-semibold text-white no-underline transition-colors hover:bg-navy-dark"
+                className="inline-block rounded-lg bg-navy px-5 py-2.5 text-sm font-semibold text-white no-underline transition-colors hover:bg-navy/90"
               >
                 Sign in
               </Link>
@@ -148,7 +148,7 @@ export default function AdminSetupPage() {
               </p>
               <Link
                 href="/signin"
-                className="inline-block rounded-lg bg-navy px-5 py-2.5 text-sm font-semibold text-white no-underline transition-colors hover:bg-navy-dark"
+                className="inline-block rounded-lg bg-navy px-5 py-2.5 text-sm font-semibold text-white no-underline transition-colors hover:bg-navy/90"
               >
                 Sign in to your account
               </Link>
@@ -232,7 +232,7 @@ export default function AdminSetupPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full rounded-lg bg-navy px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-navy-dark disabled:opacity-50"
+                  className="w-full rounded-lg bg-navy px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-navy/90 disabled:opacity-50"
                 >
                   {submitting ? "Creating account…" : "Create my account"}
                 </button>

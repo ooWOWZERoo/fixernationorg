@@ -52,7 +52,7 @@ const ReleaseNotePage: NextPageWithLayout<Props> = ({ note, preview, video }) =>
       )}
 
       <div className="px-6 pt-8 lg:px-8">
-        <div className="mx-auto max-w-3xl">
+        <div className="w-full">
           <Link
             href="/release-notes"
             className="inline-flex items-center gap-1.5 text-sm font-bold text-navy no-underline hover:opacity-70"
@@ -63,7 +63,7 @@ const ReleaseNotePage: NextPageWithLayout<Props> = ({ note, preview, video }) =>
       </div>
 
       <article className="px-6 pb-20 pt-8 lg:px-8">
-        <div className="mx-auto max-w-3xl">
+        <div className="w-full">
           <div className="flex flex-wrap items-center gap-3 text-xs">
             <span className="rounded-full bg-cream-panel px-2.5 py-0.5 font-bold text-navy">{AUDIENCE_BADGES[note.audience]}</span>
             <span className="text-ink-soft">{note.publishedAt ? formatNoteDate(note.publishedAt) : "Draft"}</span>

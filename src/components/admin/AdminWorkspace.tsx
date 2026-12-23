@@ -30,7 +30,7 @@ export function AdminWorkspace({data,loadedAt,metrics=[],trend}:{data:WorkspaceD
   const visible=data.rows.filter(r=>(type==="all"||r.type===type)&&[r.title,r.type,r.status,r.detail].join(" ").toLowerCase().includes(filter.toLowerCase()));
   const tools=[...def.items,...(extraLinks[data.key]??[])];
   const actions=createLinks[data.key]??[];
-  return <div data-v62-admin-panel={data.key} className="mx-auto max-w-[1340px]">
+  return <div data-v62-admin-panel={data.key} className="w-full">
     <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
       <div><p className="mb-2 text-xs font-bold uppercase tracking-widest text-amber-dark dark:text-amber">Organization management</p><h1 className="font-display text-3xl font-normal text-navy dark:text-white sm:text-4xl">{def.label}</h1><p className="mt-3 max-w-3xl text-sm leading-relaxed text-ink-soft dark:text-slate-300 sm:text-base">{def.description}</p></div><FreshnessBar loadedAt={loadedAt}/>
     </div>

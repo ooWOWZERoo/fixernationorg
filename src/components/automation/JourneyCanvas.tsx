@@ -512,7 +512,7 @@ function CanvasInner({
           <Background color="#e2e8f0" gap={20} />
           <Controls className="!bottom-4 !left-4 !top-auto" />
           <MiniMap nodeColor={(n: Node) => {
-            if (n.id === "__trigger__") return "#1e3a5f";
+            if (n.id === "__trigger__") return "#1f3a54";
             const step = steps.find(s => s.id === n.id);
             return STEP_META[step?.type ?? ""]?.border ?? "#94a3b8";
           }} className="!bottom-4 !right-4 !top-auto !h-24 !w-36" />
@@ -524,7 +524,7 @@ function CanvasInner({
         <button
           type="button"
           onClick={() => setShowAddPanel(v => !v)}
-          className="flex items-center gap-1.5 rounded-xl bg-navy px-3 py-2 text-xs font-bold text-white shadow-lg hover:bg-navy-dark transition-colors"
+          className="flex items-center gap-1.5 rounded-xl bg-navy px-3 py-2 text-xs font-bold text-white shadow-lg hover:bg-navy/90 transition-colors"
         >
           <span className="text-base leading-none">+</span>
           Add step
@@ -546,7 +546,7 @@ function CanvasInner({
           </select>
           <div className="mt-3 flex gap-2">
             <button type="button" onClick={addStep} disabled={addingSaving}
-              className="flex-1 rounded-lg bg-navy py-1.5 text-xs font-bold text-white hover:bg-navy-dark disabled:opacity-40">
+              className="flex-1 rounded-lg bg-navy py-1.5 text-xs font-bold text-white hover:bg-navy/90 disabled:opacity-40">
               {addingSaving ? "Adding…" : "Add"}
             </button>
             <button type="button" onClick={() => setShowAddPanel(false)}
@@ -559,7 +559,7 @@ function CanvasInner({
 
       {/* Step editor side panel */}
       {selectedStep && (
-        <div className="w-72 shrink-0 h-full overflow-y-auto border-l border-slate-200 bg-white p-4">
+        <div className="rounded-xl w-72 shrink-0 h-full overflow-y-auto border-l border-slate-200 bg-white p-4">
           <div className="flex items-start justify-between mb-4">
             <div>
               <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${STEP_META[selectedStep.type]?.badge ?? "bg-slate-100 text-slate-600"}`}>
@@ -580,7 +580,7 @@ function CanvasInner({
 
           <div className="mt-5 flex flex-col gap-2">
             <button type="button" onClick={saveStep} disabled={saving}
-              className="w-full rounded-lg bg-navy py-2 text-xs font-bold text-white hover:bg-navy-dark disabled:opacity-40">
+              className="w-full rounded-lg bg-navy py-2 text-xs font-bold text-white hover:bg-navy/90 disabled:opacity-40">
               {saving ? "Saving…" : "Save step"}
             </button>
             <button type="button" onClick={() => setSelectedStep(null)}
