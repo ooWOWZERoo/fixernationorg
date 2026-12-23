@@ -83,7 +83,7 @@ for (const [path, heading] of publicPages) {
   test(`public route ${path} preserves its URL and has the approved heading`, async ({ page }) => {
     const response = await page.goto(path);
     expect(response?.status()).toBe(200);
-    await expect(page).toHaveURL(new RegExp(path === "/" ? "/$" : path + "(?:\\?.*)?$"));
+    await expect(page).toHaveURL(new RegExp((path as string) === "/" ? "/$" : path + "(?:\\?.*)?$"));
     await expect(page.getByRole("heading", { level: 1, name: heading, exact: true })).toBeVisible();
   });
 }
