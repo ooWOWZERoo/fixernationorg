@@ -39,11 +39,11 @@ export function DailyPositivityBoost({ content }: DailyPositivityBoostProps) {
     >
       <h2 className="sr-only">Your Daily Positivity Boost</h2>
       <span className="eyebrow">Your Daily Positivity Boost</span>
-      <p className="mt-3 text-sm text-ink-soft">A little something positive for today.</p>
-      <p className="mx-auto mt-6 max-w-2xl font-display text-2xl font-normal leading-snug text-navy sm:text-3xl">
+      <p className="boost-intro mt-3 text-sm text-ink-soft">A little something positive for today.</p>
+      <p className="boost-quote mx-auto mt-6 font-display text-2xl font-normal leading-snug text-navy sm:text-3xl">
         {content}
       </p>
-      <p className="mt-6 text-xs font-semibold uppercase tracking-wide text-ink-soft">
+      <p className="boost-foot mt-6 text-xs font-semibold uppercase tracking-wide text-ink-soft">
         New positivity, every day.
       </p>
     </div>
