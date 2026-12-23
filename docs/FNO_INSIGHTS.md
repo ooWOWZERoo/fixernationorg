@@ -1,6 +1,6 @@
 # Fixer Nation Insights
 
-First-party website analytics inside the existing admin **Analytics & intelligence** section. This document describes what is built. It is updated each phase.
+First-party website analytics inside the existing admin **Analytics & intelligence** section. This document describes what is built. It is updated each phase. Everything unfinished or left out is listed in `docs/FNO_INSIGHTS_BACKLOG.md`.
 
 **Status:** Phase 1 (foundation and real-time) is on the Preview build. Phase 2 (command center and website reporting) is built on branch `insights/phase2`. Phase 3 (conversion and marketing intelligence) is built on branch `insights/phase3`, which sits on top of Phase 2. Phase 4 (member engagement) is built on `insights/phase4`, and Phase 5 (growth insights and the weekly summary) on `insights/phase5`, each on top of the one before. None of it is in production. Collection ships **off**.
 
