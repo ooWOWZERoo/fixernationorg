@@ -78,10 +78,10 @@ const CampaignsPage: NextPageWithLayout = () => {
             <div className="space-y-6">
               <Panel title="How to read this page">
                 <ul className="space-y-2 text-sm text-navy dark:text-white">
-                  <li><strong>Credit goes to the visit that was open when it happened</strong> (last touch). Someone who arrived through search, left, then signed up from a saved link counts for the saved link.</li>
-                  <li><strong>Only visitors who allowed analytics</strong> are credited, so the numbers here are a floor. The Funnels page shows how many real records exist beside each tracked count.</li>
-                  <li><strong>Cost is not available.</strong> No marketing spend is recorded in Fixer Nation, so cost per signup and cost per membership are left out rather than guessed.</li>
-                  <li><strong>Referral codes show traffic, not credit.</strong> Commissions follow the Affiliates and Commissions records, which this page only reads.</li>
+                  <li>Credit goes to the visit that was open when it happened (last touch). If someone found you through search, left, then signed up from a saved link, the saved link gets the credit.</li>
+                  <li>Only visitors who allowed analytics are credited, so these numbers are a floor. The Funnels page shows how many real records exist next to each tracked count.</li>
+                  <li>Cost isn&apos;t shown. Fixer Nation doesn&apos;t record marketing spend, so cost per signup and cost per membership are left out instead of guessed.</li>
+                  <li>A referral code here means traffic, not credit. Commissions follow the Affiliates and Commissions records, which this page only reads.</li>
                 </ul>
                 {r.outcomesNote && <p className="mt-3 rounded-lg border border-amber/40 bg-amber/10 p-3 text-xs text-navy dark:text-white">{r.outcomesNote}</p>}
               </Panel>

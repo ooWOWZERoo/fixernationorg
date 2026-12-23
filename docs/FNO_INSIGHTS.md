@@ -2,7 +2,7 @@
 
 First-party website analytics inside the existing admin **Analytics & intelligence** section. This document describes what is built. It is updated each phase.
 
-**Status:** Phase 1 (foundation and real-time) is on the Preview build. Phase 2 (command center and website reporting) is built on branch `insights/phase2`. Phase 3 (conversion and marketing intelligence) is built on branch `insights/phase3`, which sits on top of Phase 2. Phase 4 (member engagement) is built on `insights/phase4`, on top of Phase 3. None of it is in production. Collection ships **off**.
+**Status:** Phase 1 (foundation and real-time) is on the Preview build. Phase 2 (command center and website reporting) is built on branch `insights/phase2`. Phase 3 (conversion and marketing intelligence) is built on branch `insights/phase3`, which sits on top of Phase 2. Phase 4 (member engagement) is built on `insights/phase4`, and Phase 5 (growth insights and the weekly summary) on `insights/phase5`, each on top of the one before. None of it is in production. Collection ships **off**.
 
 ## What Phase 1 includes
 
@@ -15,7 +15,7 @@ First-party website analytics inside the existing admin **Analytics & intelligen
 
 ## What Phase 2 adds
 
-Five reports under the same tab bar, a shared filter bar, comparisons, charts, sortable tables and CSV downloads. Member engagement arrives in Phase 4 and growth insights in Phase 5. The tab bar only lists sections that exist.
+Five reports under the same tab bar, a shared filter bar, comparisons, charts, sortable tables and CSV downloads. Member engagement is Phase 4 and growth insights Phase 5. The tab bar only lists sections that exist.
 
 | Tab | What it shows |
 |---|---|
@@ -124,6 +124,27 @@ The page shows the four numbers with comparison, the rate by week (seven-day buc
 
 **Approximations, stated on the page.** Membership history is not stored, only the current status, so for a past period a member counts as eligible if their membership had started and is still active or trialing, or was cancelled with its paid period reaching the end of that period. Someone whose status changed more than once can be misplaced. Event registrations are counted, not attendance, because attendance is not recorded. Staff and test accounts are left out when the matching settings are on. Content views come from page detail (kept 90 days by default) for visitors who allowed analytics.
 
+## What Phase 5 adds
+
+**Growth Insights** (`/admin/insights/growth`) and an optional **weekly summary email**.
+
+**There is no AI model in it.** The findings are written by fixed rules over the numbers the other Insights pages already produce (`src/lib/analytics/growth-insights.ts`). Each finding is a template with the real figures filled in, so every sentence traces to a number on another page, and no data leaves Fixer Nation. A language model was left out on purpose: the plan allowed one only with an approved vendor (decision D12), and none is approved. If one is approved later it would receive only these already-aggregated findings.
+
+Each finding has the period it describes, the sample behind it, the evidence figures, and a link to the page it came from. An **observation** says what the numbers show. A **data note** says something about how complete the numbers are. Possible reasons are kept apart under "Possible reasons to check (not confirmed)" and are never written as conclusions.
+
+Rules (each stays silent unless enough people stand behind it):
+- visitors rose or fell by 20% or more against the comparison period;
+- the biggest source of visits;
+- which channel turned the most visitors into accounts (only channels with 30 or more visitors, and only when at least two qualify);
+- the step where each large funnel loses the most people, and a change in how many finish;
+- a data note when under half of the real records for a step can be traced to a tracked visit;
+- member engagement moving 5 points or more, and what share of the latest full cohort was active the next month;
+- a referral code with 30 or more visits and no referral records, with the known `/join` code-dropping behavior listed as a possible reason.
+
+The limits (30 visitors, 20%, 5 points, 10 members, and the rest) are the only judgment calls. They are shown at the bottom of the page and live in one object, `THRESHOLDS`, so they are easy to change. They were chosen by me as starting points and have not been reviewed by the owner.
+
+**Weekly summary email.** Off until a Super Admin enters at least one address under "Weekly summary email" in Analytics Settings (up to 10), and only while collection is on. The `analytics-weekly-summary` job runs Mondays at 12:00 UTC (7 or 8 in the morning Eastern). It covers the last seven full days in the reporting timezone against the seven before, sends the headline numbers and up to five findings through the existing SMTP mailbox, and remembers the week it covered so a retried run cannot send it twice. A week with zero visits after collection began is still sent. A week before collection began is not. The cron does not run in Preview. The setting is Super Admin only and changes are written to the audit log.
+
 ## Where it lives
 
 | Piece | Path |
@@ -138,6 +159,7 @@ The page shows the four numbers with comparison, the rate by week (seven-day buc
 | Cleanup and summary jobs | `analytics-maintenance` and `analytics-rollup` in `src/pages/api/cron.ts`, scheduled in `vercel.json` |
 | Outcomes and funnels (Phase 3) | `src/lib/analytics/outcomes.ts`, `track-outcome.ts`, `funnels.ts` (definitions and arithmetic), `funnel-queries.ts` (the engine), `campaign-reports.ts`; pages `src/pages/admin/insights/{funnels,campaigns}.tsx`; `report` and `export` APIs gained `funnels` and `campaigns` types |
 | Member engagement (Phase 4) | `src/lib/analytics/engagement.ts`; page `src/pages/admin/insights/engagement.tsx`; `report` and `export` APIs gained the `engagement` type |
+| Growth insights (Phase 5) | `src/lib/analytics/growth-insights.ts` (rules), `growth-report.ts` (loads the four reports), `weekly-summary.ts` (email and run), cron job in `src/pages/api/cron.ts`, schedule in `vercel.json`; page `src/pages/admin/insights/growth.tsx`; setting `weeklySummaryRecipients` |
 | Reports (Phase 2) | `src/lib/analytics/reports.ts`, `ranges.ts`, `filters.ts`, `rollup.ts`, `exports.ts`, `csv.ts`, `labels.ts`; APIs `/api/admin/insights/report` and `/export`; pages `src/pages/admin/insights/{index,audience,acquisition,pages}.tsx`; shared parts in `src/components/admin/insights/` |
 
 ## How counting works (definitions)
@@ -189,6 +211,7 @@ The hourly `analytics-maintenance` job deletes in batches, oldest first: presenc
 - `scripts/analytics-checks/` runs `store.ts`, `reports.ts` and `rollup.ts` against a real throwaway Postgres 16 and the request rules with real signed session tokens (see its README). 39 checks passed on 2026-12-23. They cover filters, comparisons, zero versus not available, the daylight saving days, summary-versus-visit reconciliation, business counts leaving out test accounts, page and navigation detail, speed percentiles and small-place folding.
 - Phase 3: `tests/unit/analytics-funnels.test.mjs` (funnel definitions, ordering and shape, availability rules, consent rules, campaign tags and rates) and `scripts/analytics-checks/funnels.check.mjs` (16 checks against a real Postgres 16: outcome recording and its skips, funnel counts and ordering, channel and revenue breakdowns, unavailable versus zero, comparison, campaign and affiliate rows, exports). The full set was run on 2026-12-24: 250 unit tests and 55 SQL checks passed.
 - Phase 4: `tests/unit/analytics-engagement.test.mjs` (privacy guard on every source, eligibility rule, buckets, unavailable versus zero) and `scripts/analytics-checks/engagement.check.mjs` (10 checks against a real Postgres 16: rate, per-action attribution, weekly eligibility, comparison, cohorts, content, favorites, exclusions, exports).
+- Phase 5: `tests/unit/analytics-growth.test.mjs` (each rule fires and stays silent at its limit, ordering, summary dates across daylight saving, email escaping, recipient cleaning) and `scripts/analytics-checks/growth.check.mjs` (6 checks against a real Postgres 16: the four reports together, a no-data period, send once per week, off states, one failing recipient). No email was sent anywhere: the checks use a fake sender.
 - `npx tsc --noEmit` clean, and a compile-only `next build` with dummy environment values succeeded.
 - **Not yet run:** the Phase 2 and Phase 3 screens in a browser, the Playwright suite, the new outcome calls against a real Stripe webhook, the cron jobs on Preview (Preview disables cron). The Vercel geo headers have not been seen on this deployment. The reports have only been run against synthetic data.
 
@@ -203,6 +226,7 @@ The hourly `analytics-maintenance` job deletes in batches, oldest first: presenc
 - Page detail is limited to the event retention (90 days by default). There are no page-level rollups yet; add them if volume or a longer page history is needed.
 - The map shows visitors, visits and active affiliates. Conversion rates by state and county or metro drill-down are not built.
 - Member engagement uses the current membership status, so past periods can be off for members whose status changed more than once. Event attendance is not recorded.
+- Growth Insights is rule-based, not AI. Its limits are my starting values and need owner review. The weekly email has not been sent through the real mailbox.
 - Funnels follow a visitor only inside the selected dates, so someone who finishes after the end date is not counted as finished. Only visitors who allowed analytics can be followed.
 - Revenue is first payments in US dollars only. Renewals, refunds and other currencies are not added in.
 - The affiliate application has no funnel yet, and a re-registration for an event after a cancellation is not recorded.

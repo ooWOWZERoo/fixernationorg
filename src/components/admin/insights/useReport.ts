@@ -18,7 +18,7 @@ export type ReportState<T> =
   | { status: "ready"; meta: ReportMeta; report: T; refreshing: boolean };
 
 /** The dates, comparison and filters live in the address bar, so a report can be shared or bookmarked. */
-export function useReport<T>(type: "overview" | "acquisition" | "pages" | "audience" | "funnels" | "campaigns" | "engagement") {
+export function useReport<T>(type: "overview" | "acquisition" | "pages" | "audience" | "funnels" | "campaigns" | "engagement" | "growth") {
   const router = useRouter();
   const [state, setState] = useState<ReportState<T>>({ status: "loading" });
   const seq = useRef(0);

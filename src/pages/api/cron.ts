@@ -11,6 +11,8 @@ import { applyApplicationTags } from "@/lib/application-crm";
 import { applicationRoleLabel, type ApplicationTypeKey } from "@/lib/application-labels";
 import { ensureContactForUser, setConsent } from "@/lib/contacts";
 import { clearConfigCache, loadConfig as loadAnalyticsConfig, purgeExpired } from "@/lib/analytics/store";
+import { runWeeklySummary } from "@/lib/analytics/weekly-summary";
+import { siteOrigin } from "@/lib/site-origin";
 import { runRollup } from "@/lib/analytics/rollup";
 import { sendCampaignNow, continueCampaignSend, utcDayWindow } from "@/lib/send-campaign";
 import { continueProviderCampaignSend, findPausedProviderCampaigns } from "@/lib/send-provider-campaign";
@@ -820,6 +822,19 @@ async function runAnalyticsRollup(): Promise<{ message: string }> {
   return { message: r.firstDay ? `Analytics summaries refreshed for ${r.days} day(s) since ${r.firstDay}${r.timedOut ? " (stopped at time budget, will continue next run)" : ""}` : "No analytics visits yet" };
 }
 
+// Fixer Nation Insights: the weekly summary email. Does nothing until a Super
+// Admin adds recipients in Analytics Settings (see weekly-summary.ts).
+async function runAnalyticsWeeklySummary(): Promise<{ message: string }> {
+  clearConfigCache();
+  const config = await loadAnalyticsConfig(db);
+  const r = await runWeeklySummary(
+    db, config, new Date(),
+    async (to, mail) => { await sendTransactionalEmail({ to, subject: mail.subject, html: mail.html, text: mail.text }); },
+    siteOrigin(),
+  );
+  return { message: r.message };
+}
+
 const JOBS: Record<string, JobHandler> = {
   "health-check": async () => ({ message: "Health check OK" }),
   "campaign-scheduler": runCampaignScheduler,
@@ -836,6 +851,7 @@ const JOBS: Record<string, JobHandler> = {
   "morning-boost-trial-expiry": runMorningBoostTrialExpiry,
   "analytics-maintenance": runAnalyticsMaintenance,
   "analytics-rollup": runAnalyticsRollup,
+  "analytics-weekly-summary": runAnalyticsWeeklySummary,
 };
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {

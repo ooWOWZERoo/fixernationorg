@@ -62,6 +62,7 @@ const EXACT: Record<string, string> = {
   "/admin/insights/funnels": "Funnels",
   "/admin/insights/campaigns": "Campaigns & Affiliates",
   "/admin/insights/engagement": "Member Engagement",
+  "/admin/insights/growth": "Growth Insights",
   "/admin/insights/settings": "Analytics Settings",
   "/admin/users/grant-membership": "Grant a membership",
   "/admin/book-orders/grant": "Grant a test order",

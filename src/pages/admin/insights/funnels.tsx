@@ -115,10 +115,10 @@ const FunnelsPage: NextPageWithLayout = () => {
             <div className="space-y-6">
               <Panel title="How to read this page" action={<a href={exportHref("steps")} className="rounded-lg border border-navy/15 px-3 py-1.5 text-xs font-bold text-navy no-underline hover:bg-cream-panel dark:border-slate-600 dark:text-sky-200 dark:hover:bg-slate-700">Download all steps (CSV)</a>}>
                 <ul className="space-y-2 text-sm text-navy dark:text-white">
-                  <li><strong>Each funnel counts visitors, in order.</strong> Someone counts at a step only if they also did every step before it, inside the selected dates. Visitors are browsers, so one person on two devices counts twice.</li>
-                  <li><strong>Page steps show interest.</strong> Account, membership, application and registration steps are recorded by the server when the real record is created, so they cannot be faked from a browser.</li>
-                  <li><strong>Only visitors who allowed analytics can be followed.</strong> Beside each result step you will see how many real records exist for the dates, and how many of them are linked to a tracked visit. The gap is the people we could not follow.</li>
-                  <li><strong>Member activation</strong> is counted only from member records, so it includes everyone, and it ignores filters.</li>
+                  <li>Each funnel counts visitors in order. Someone counts at a step only if they also did every step before it, inside the selected dates. A visitor is a browser, so one person on two devices counts twice.</li>
+                  <li>Page steps only show that someone looked at a page. Account, membership, application and registration steps are written by the server when the real record is created, so a browser can&apos;t fake them.</li>
+                  <li>Only visitors who allowed analytics can be followed. Next to each result step you&apos;ll see how many real records exist for the dates and how many of them link to a tracked visit. The difference is the people we couldn&apos;t follow.</li>
+                  <li>Member activation comes straight from member records, so it includes everyone and ignores filters.</li>
                 </ul>
               </Panel>
               {r.funnels.map((f) => <Funnel key={f.key} f={f} comparing={comparing} exportHref={exportHref} />)}

@@ -24,6 +24,8 @@ export interface AnalyticsConfig {
   expectedDailyVisitors: number;
   /** Live regions with fewer visitors than this are grouped as "Other". */
   minCellSize: number;
+  /** Comma separated addresses that get the weekly summary. Empty means no summary is sent. */
+  weeklySummaryRecipients: string;
 }
 
 export const DEFAULT_CONFIG: AnalyticsConfig = {
@@ -40,6 +42,7 @@ export const DEFAULT_CONFIG: AnalyticsConfig = {
   reportingTimezone: "America/New_York",
   expectedDailyVisitors: 30,
   minCellSize: 3,
+  weeklySummaryRecipients: "",
 };
 
 export const LIMITS = {
@@ -78,6 +81,21 @@ export function isValidTimezone(tz: unknown): tz is string {
   }
 }
 
+export const MAX_SUMMARY_RECIPIENTS = 10;
+const EMAIL_SHAPE = /^[^\s@,;<>()]{1,64}@[^\s@,;<>()]{1,255}\.[^\s@,;<>()]{2,24}$/;
+
+/** A clean, lowercase, de-duplicated, comma separated list. Anything that does not look like an address is dropped. */
+export function cleanRecipients(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  const seen = new Set<string>();
+  for (const part of raw.split(/[,;\s]+/)) {
+    const e = part.trim().toLowerCase();
+    if (e && e.length <= 254 && EMAIL_SHAPE.test(e)) seen.add(e);
+    if (seen.size >= MAX_SUMMARY_RECIPIENTS) break;
+  }
+  return [...seen].join(",");
+}
+
 /** Build a config from a flat key/value map (keys without the prefix). */
 export function parseConfig(values: Record<string, unknown>): AnalyticsConfig {
   const c: AnalyticsConfig = {
@@ -96,6 +114,7 @@ export function parseConfig(values: Record<string, unknown>): AnalyticsConfig {
       : DEFAULT_CONFIG.reportingTimezone,
     expectedDailyVisitors: clampInt(values.expectedDailyVisitors, "expectedDailyVisitors"),
     minCellSize: clampInt(values.minCellSize, "minCellSize"),
+    weeklySummaryRecipients: cleanRecipients(values.weeklySummaryRecipients),
   };
   // The active window must cover at least two missed heartbeats, otherwise
   // one slow request would make a visitor flicker out of the live count.
@@ -134,4 +153,5 @@ export const SUPER_ADMIN_ONLY_KEYS: (keyof AnalyticsConfig)[] = [
   "excludeStaff",
   "excludeTestAccounts",
   "botFiltering",
+  "weeklySummaryRecipients",
 ];

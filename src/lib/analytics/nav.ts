@@ -16,6 +16,7 @@ export const INSIGHTS_TABS: InsightsTab[] = [
   { href: "/admin/insights/funnels", label: "Funnels" },
   { href: "/admin/insights/campaigns", label: "Campaigns & Affiliates" },
   { href: "/admin/insights/engagement", label: "Member Engagement" },
+  { href: "/admin/insights/growth", label: "Growth Insights" },
   { href: "/admin/insights/settings", label: "Analytics Settings" },
 ];
 

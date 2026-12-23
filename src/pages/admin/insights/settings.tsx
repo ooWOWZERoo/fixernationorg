@@ -184,6 +184,21 @@ const SettingsPage: NextPageWithLayout<Props> = ({ config: initial, canEditSensi
             </select>
             <span className="mt-1 block text-xs text-ink-soft dark:text-slate-300">Used for the dates in reports. Eastern time unless changed.</span>
           </label>
+          <label className="block text-sm sm:col-span-2">
+            <span className="font-semibold text-navy dark:text-white">Weekly summary email{locked("weeklySummaryRecipients") ? " (locked)" : ""}</span>
+            <textarea
+              rows={2}
+              value={config.weeklySummaryRecipients}
+              disabled={locked("weeklySummaryRecipients")}
+              onChange={(e) => setConfig((c) => ({ ...c, weeklySummaryRecipients: e.target.value }))}
+              placeholder="name@example.com, another@example.com"
+              aria-describedby="weekly-help"
+              className="mt-1 block w-full max-w-xl rounded-lg border-navy/15 text-sm"
+            />
+            <span id="weekly-help" className="mt-1 block text-xs text-ink-soft dark:text-slate-300">
+              Addresses that get a short summary every Monday morning (Eastern time), covering the last seven days. Leave it empty and nothing is sent. Up to 10 addresses, separated by commas. The same findings are always on the Growth Insights page.
+            </span>
+          </label>
         </div>
 
         <div className="mt-6 flex flex-wrap items-center gap-4">
