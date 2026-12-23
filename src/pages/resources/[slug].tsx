@@ -8,6 +8,8 @@ import { db } from "@/lib/db";
 import { isMember } from "@/lib/access";
 import { SiteLayout } from "@/components/layout/SiteLayout";
 import type { NextPageWithLayout } from "@/types/next";
+import { isHtmlBody, stripBlogHtmlMarker } from "@/lib/blog-format";
+import { sanitizeBlogBody } from "@/lib/sanitize-html";
 
 interface ResourceFull {
   id: string;
@@ -24,9 +26,11 @@ interface ResourceFull {
 
 interface Props {
   resource: ResourceFull;
+  /** Sanitized HTML when the body holds markup; null for plain-text bodies. */
+  bodyHtml: string | null;
 }
 
-const ResourcePage: NextPageWithLayout<Props> = ({ resource }) => {
+const ResourcePage: NextPageWithLayout<Props> = ({ resource, bodyHtml }) => {
   const date = new Date(resource.publishedAt).toLocaleDateString("en-US", {
     year: "numeric",
     month: "long",
@@ -92,9 +96,13 @@ const ResourcePage: NextPageWithLayout<Props> = ({ resource }) => {
       {/* Body */}
       <section className="px-4 sm:px-6 pb-20 pt-4 lg:px-8 xl:px-10">
         <div className="w-full">
-          {resource.body.split("\n\n").map((paragraph, i) => (
-            <p key={i} className="mb-5 text-base leading-relaxed text-ink">{paragraph}</p>
-          ))}
+          {bodyHtml !== null ? (
+            <div className="blog-content" dangerouslySetInnerHTML={{ __html: bodyHtml }} />
+          ) : (
+            resource.body.split("\n\n").map((paragraph, i) => (
+              <p key={i} className="mb-5 text-base leading-relaxed text-ink">{paragraph}</p>
+            ))
+          )}
           {resource.fileUrl && (
             <div className="mt-8 rounded-xl border border-amber/30 bg-amber/8 p-6 text-center">
               <p className="mb-3 text-sm font-semibold text-navy">Ready to use this resource?</p>
@@ -157,7 +165,12 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
     };
   }
 
-  return { props: { resource: JSON.parse(JSON.stringify(resource)) } };
+  // Resource bodies are often stored as HTML. Sanitize on the server (same
+  // allowlist as blog posts) and render it; plain-text bodies keep the
+  // paragraph-per-blank-line rendering.
+  const bodyHtml = isHtmlBody(resource.body) ? sanitizeBlogBody(stripBlogHtmlMarker(resource.body)) : null;
+
+  return { props: { resource: JSON.parse(JSON.stringify(resource)), bodyHtml } };
 };
 
 export default ResourcePage;
