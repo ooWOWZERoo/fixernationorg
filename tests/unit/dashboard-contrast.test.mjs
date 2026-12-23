@@ -45,8 +45,8 @@ const PAIRS = [
   ["settings success message", "#15803d", "#ffffff", 4.5],
   ["settings error message", "#b91c1c", "#ffffff", 4.5],
   ["settings related links on cream panel", "#1F3A54", "#EDEAE3", 4.5],
-  ["footer credo amber on Nation blue", "#F2A93C", "#053DA3", 4.5],
-  ["footer small print white 80% on Nation blue (blended)", "#CDD8ED", "#053DA3", 4.5],
+  ["footer credo amber on navy", "#F2A93C", "#1F3A54", 4.5],
+  ["footer small print white 80% on navy (blended)", "#D2D8DD", "#1F3A54", 4.5],
   ["account nav label ink-soft on cream", "#5C6470", "#FAF9F6", 4.5],
   // Affiliate / ambassador / provider account pages
   ["promo code on navy tile (white on navy+10% white)", "#ffffff", "#354e65", 4.5],

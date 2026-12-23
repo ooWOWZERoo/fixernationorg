@@ -95,7 +95,7 @@ const HomePage: NextPageWithLayout<Props> = ({ positivityBoost }) => {
 .fn-v62 .outline{border:1px solid #9caaae;color:inherit;background:transparent}
 .fn-v62 .outline:hover{background:#ffffff18}
 .fn-v62 .small{padding:11px 15px}
-.fn-v62 .hero{position:relative;overflow:hidden;background:#053da3;color:white}
+.fn-v62 .hero{position:relative;overflow:hidden;background:var(--navy);color:white}
 .fn-v62 .hero .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:clamp(28px,6vw,90px);align-items:center;min-height:555px;padding-block:65px}
 .fn-v62 .eyebrow{text-transform:uppercase;letter-spacing:.17em;font-size:11px;font-weight:800;color:#926020}
 .fn-v62 .hero .eyebrow,.fn-v62 .dark .eyebrow{color:#f2bb66}
@@ -105,7 +105,7 @@ const HomePage: NextPageWithLayout<Props> = ({ positivityBoost }) => {
 .fn-v62 .actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px}
 .fn-v62 .tagline{font-size:12px;color:#b5c6cd;margin-top:24px}
 .fn-v62 .hero-art{position:relative;min-height:380px;border:1px solid #ffffff28;border-radius:150px 150px 12px 12px;overflow:hidden;background:linear-gradient(155deg,#152e42,#2c4238 68%,#b18b55)}
-.fn-v62 .hero-art:before{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#053da3d9,transparent 75%),url("/images/hero-wellness.jpg") center/cover;opacity:.83}
+.fn-v62 .hero-art:before{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#1f3a54d9,transparent 75%),url("/images/hero-wellness.jpg") center/cover;opacity:.83}
 .fn-v62 .hero-art:after{content:"";position:absolute;width:240px;height:240px;top:38px;left:calc(50% - 120px);border:1px solid #ffffff35;border-radius:50%;box-shadow:0 0 0 30px #ffffff08,0 0 0 60px #ffffff06}
 .fn-v62 .art-copy{position:absolute;z-index:1;bottom:24px;left:25px;right:25px}
 .fn-v62 .art-copy strong{font-family:var(--serif);font-weight:400;font-size:clamp(25px,3.2vw,42px);line-height:1.1;display:block}
@@ -187,7 +187,7 @@ const HomePage: NextPageWithLayout<Props> = ({ positivityBoost }) => {
 .fn-v62 .hero h1{font-size:clamp(3.2rem,6.2vw,6.1rem);letter-spacing:-.055em}
 .fn-v62 .hero .tagline{color:#f4d6a4;font-weight:700;letter-spacing:.01em;font-size:15px}
 .fn-v62 .hero-art{min-height:405px;border-radius:140px 140px 12px 12px}
-.fn-v62 .hero-art:before{background:linear-gradient(0deg,#053da3f5 0%,#053da370 55%,transparent 100%),url("/images/hero-wellness.jpg") center/cover}
+.fn-v62 .hero-art:before{background:linear-gradient(0deg,#1f3a54f5 0%,#1f3a5470 55%,transparent 100%),url("/images/hero-wellness.jpg") center/cover}
 .fn-v62 .hero-art:after{top:30px}
 .fn-v62 .art-copy strong{font-size:clamp(27px,3.3vw,42px);margin-top:10px}
 .fn-v62 .ribbon .wrap{font-size:11px;letter-spacing:.05em}

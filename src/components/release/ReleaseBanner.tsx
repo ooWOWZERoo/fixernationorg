@@ -50,7 +50,7 @@ export function ReleaseBanner() {
   };
 
   return (
-    <aside aria-label="New release" className="bg-nation text-white print:hidden">
+    <aside aria-label="New release" className="bg-navy text-white print:hidden">
       <div className="flex items-center justify-center gap-3 px-4 py-2 text-sm">
         <p className="m-0 text-center">
           <span className="font-semibold">New Features Are Released</span>
