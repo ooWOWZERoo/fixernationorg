@@ -15,7 +15,7 @@ const CookiePolicyPage: NextPageWithLayout = () => {
         <div className="mb-10">
           <span className="text-xs font-extrabold uppercase tracking-[0.08em] text-ink-soft">Legal</span>
           <h1 className="mt-2 text-4xl font-extrabold text-navy">Cookie policy</h1>
-          <p className="mt-3 text-sm text-ink-soft">Last updated: August 13, 2026</p>
+          <p className="mt-3 text-sm text-ink-soft">Last updated: December 24, 2026</p>
         </div>
 
         <div className="prose-legal">
@@ -54,10 +54,32 @@ const CookiePolicyPage: NextPageWithLayout = () => {
             .
           </p>
 
+          <h3>Analytics cookies (only if you say yes)</h3>
+          <p>
+            If you choose Allow analytics, we set two cookies so we can count visits without
+            knowing who you are.
+          </p>
+          <ul>
+            <li><strong>fn_vid</strong> is a random code that lets us tell a new visit from a returning one. It lasts up to 13 months.</li>
+            <li><strong>fn_sid</strong> marks a single visit. It lasts 30 minutes after your last activity.</li>
+          </ul>
+          <p>
+            We also save your choice in a cookie called <strong>fn_consent</strong>. It lasts about six
+            months, then we ask again.
+          </p>
+          <p>
+            These are our own cookies. We do not share them with an advertising or analytics
+            company. If you choose No thanks, or your browser sends a Global Privacy Control
+            signal, we set neither analytics cookie. You can change your mind anytime with
+            Privacy choices at the bottom of any page. Choosing No thanks removes the analytics
+            cookies.
+          </p>
+
           <h2>What we do not do</h2>
           <p>
             We do not use advertising cookies, retargeting pixels, or third-party tracking
-            networks. We do not sell cookie data or share it with advertisers.
+            networks. We do not sell cookie data or share it with advertisers. The analytics we
+            run is our own.
           </p>
 
           <h2>How to control cookies</h2>

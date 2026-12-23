@@ -15,7 +15,7 @@ const PrivacyPage: NextPageWithLayout = () => {
         <div className="mb-10">
           <span className="text-xs font-extrabold uppercase tracking-[0.08em] text-ink-soft">Legal</span>
           <h1 className="mt-2 text-4xl font-extrabold text-navy">Privacy policy</h1>
-          <p className="mt-3 text-sm text-ink-soft">Last updated: September 21, 2026</p>
+          <p className="mt-3 text-sm text-ink-soft">Last updated: December 24, 2026</p>
         </div>
 
         <div className="prose-legal">
@@ -33,10 +33,10 @@ const PrivacyPage: NextPageWithLayout = () => {
             processor). We never see or store your full credit card number.
           </p>
           <p>
-            When you use the site, we collect basic usage data — pages visited, features used,
-            and general device/browser information. We also collect any content you submit
-            directly, such as questions sent to Ask The Fixer, posts made on FN Network, or
-            messages sent to other members.
+            If you allow analytics, we collect basic usage data when you use the site. See
+            "How we use website analytics" below for what that includes. We also collect any
+            content you submit directly, such as questions sent to Ask The Fixer, posts made on
+            FN Network, or messages sent to other members.
           </p>
 
           <h2>How we use it</h2>
@@ -56,8 +56,9 @@ const PrivacyPage: NextPageWithLayout = () => {
             offers. You can unsubscribe at any time using the link in any email we send.
           </p>
           <p>
-            We use aggregated, anonymized usage data to understand how people use the site and
-            where we can improve it. This data is not tied to your identity.
+            We use aggregated usage data to understand how people use the site and where we can
+            improve it. Reports show groups of people, not individuals. See "How we use website
+            analytics" below.
           </p>
 
           <h2>Who we share it with</h2>
@@ -81,9 +82,39 @@ const PrivacyPage: NextPageWithLayout = () => {
             of our users or the platform.
           </p>
 
+          <h2>How we use website analytics</h2>
+          <p>
+            If you allow analytics, we record which pages you view, how long a page is open and
+            in view, how far you scroll, which marked buttons and links you click, the website
+            you came from, and the campaign or referral link you used. We also note your browser,
+            operating system, device type, language, and the state you appear to be in, worked
+            out from your connection when you visit.
+          </p>
+          <p>
+            We do not store your IP address, the full web address you visited, or anything you
+            type into a form. We do not record pages where you write reflections, check in, or
+            send messages. If you are signed in, we may connect your visits to your account so we
+            can understand how people go from visiting to joining. We use this to improve the
+            site and to see which content and programs help members most.
+          </p>
+          <p>
+            Separately, we count member activity from our own records: that a check-in was done,
+            a challenge step or pathway stage was completed, a plan action was finished, a post
+            or comment was made, an event registration was made, or a favorite was saved. We
+            count that it happened, not what you wrote or how you felt, and we report the counts
+            as totals. This does not depend on the analytics choice above.
+          </p>
+          <p>
+            We keep detailed activity for 90 days and visit summaries for about 13 months, then
+            delete them. Daily totals with no personal details are kept for about two years.
+            Staff and test accounts are not counted. You can turn analytics off at any time from
+            Privacy choices at the bottom of any page.
+          </p>
+
           <h2>Cookies</h2>
           <p>
-            We use cookies to keep you signed in and to collect anonymous analytics data. See our{" "}
+            We use cookies to keep you signed in. If you allow it, we also use our own analytics
+            cookies to count visits and see which pages are most useful. See our{" "}
             <Link href="/cookie-policy">Cookie Policy</Link> for details.
           </p>
 
