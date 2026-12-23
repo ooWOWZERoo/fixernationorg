@@ -13,6 +13,8 @@ export const INSIGHTS_TABS: InsightsTab[] = [
   { href: "/admin/insights/audience", label: "Audience & Geography" },
   { href: "/admin/insights/acquisition", label: "Traffic Acquisition" },
   { href: "/admin/insights/pages", label: "Pages & Behavior" },
+  { href: "/admin/insights/funnels", label: "Funnels" },
+  { href: "/admin/insights/campaigns", label: "Campaigns & Affiliates" },
   { href: "/admin/insights/settings", label: "Analytics Settings" },
 ];
 

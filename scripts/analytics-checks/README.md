@@ -9,7 +9,7 @@ Start a throwaway database (any local Postgres 16 works, this uses Docker), then
 docker run -d --rm --name fno-insights-scratch-pg -e POSTGRES_PASSWORD=scratch -e POSTGRES_DB=insights -p 127.0.0.1:55444:5432 postgres:16
 sleep 6
 export ANALYTICS_SCRATCH_DB_URL="postgresql://postgres:scratch@127.0.0.1:55444/insights"
-node --import ./scripts/analytics-checks/register.mjs --test --test-concurrency=1 scripts/analytics-checks/store.check.mjs scripts/analytics-checks/reports.check.mjs scripts/analytics-checks/request.check.mjs
+node --import ./scripts/analytics-checks/register.mjs --test --test-concurrency=1 scripts/analytics-checks/store.check.mjs scripts/analytics-checks/reports.check.mjs scripts/analytics-checks/request.check.mjs scripts/analytics-checks/funnels.check.mjs
 docker stop fno-insights-scratch-pg
 ```
 

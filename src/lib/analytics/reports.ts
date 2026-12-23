@@ -33,7 +33,7 @@ export interface Metric {
 
 export const unavailable = (): Metric => ({ value: null, state: "unavailable" });
 export const metric = (v: number): Metric => ({ value: v, state: v === 0 ? "zero" : "ok" });
-const num = (v: unknown): number => (v === null || v === undefined ? 0 : Number(v));
+export const num = (v: unknown): number => (v === null || v === undefined ? 0 : Number(v));
 
 // ── Coverage ────────────────────────────────────────────────────────────────
 
@@ -83,7 +83,7 @@ export function rangeInfo(range: LocalRange, cov: Coverage, hasFilters: boolean)
 
 // ── Filters to SQL ──────────────────────────────────────────────────────────
 
-function sessionConds(f: ReportFilters): Prisma.Sql[] {
+export function sessionConds(f: ReportFilters): Prisma.Sql[] {
   const c: Prisma.Sql[] = [];
   if (f.channel) c.push(Prisma.sql`s."channel" = ${f.channel}`);
   if (f.device) c.push(Prisma.sql`s."deviceCategory" = ${f.device}`);
@@ -98,9 +98,9 @@ function sessionConds(f: ReportFilters): Prisma.Sql[] {
   return c;
 }
 
-const andAll = (conds: Prisma.Sql[]): Prisma.Sql => (conds.length ? Prisma.sql`AND ${Prisma.join(conds, " AND ")}` : Prisma.empty);
+export const andAll = (conds: Prisma.Sql[]): Prisma.Sql => (conds.length ? Prisma.sql`AND ${Prisma.join(conds, " AND ")}` : Prisma.empty);
 
-const iso = (d: Date) => d.toISOString().slice(0, 23).replace("T", " ");
+export const iso = (d: Date) => d.toISOString().slice(0, 23).replace("T", " ");
 
 // ── Totals ──────────────────────────────────────────────────────────────────
 
@@ -210,7 +210,7 @@ export interface BusinessCounts {
   newMemberships: number;
 }
 
-const NOT_TEST_EMAIL = (col: string) => Prisma.sql`${Prisma.raw(col)} NOT LIKE '%@fixernation-preview.test' AND ${Prisma.raw(col)} !~* '^qa-[^@]+@fixernation\\.org$'`;
+export const NOT_TEST_EMAIL = (col: string) => Prisma.sql`${Prisma.raw(col)} NOT LIKE '%@fixernation-preview.test' AND ${Prisma.raw(col)} !~* '^qa-[^@]+@fixernation\\.org$'`;
 
 export async function businessCounts(db: Db, range: LocalRange, tz: string): Promise<BusinessCounts> {
   const { start, end } = rangeBounds(range, tz);

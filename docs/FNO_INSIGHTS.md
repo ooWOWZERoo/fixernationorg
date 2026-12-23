@@ -2,7 +2,7 @@
 
 First-party website analytics inside the existing admin **Analytics & intelligence** section. This document describes what is built. It is updated each phase.
 
-**Status:** Phase 1 (foundation and real-time) is on the Preview build. Phase 2 (command center and website reporting) is built on branch `insights/phase2`, not yet deployed. Collection ships **off**.
+**Status:** Phase 1 (foundation and real-time) is on the Preview build. Phase 2 (command center and website reporting) is built on branch `insights/phase2`. Phase 3 (conversion and marketing intelligence) is built on branch `insights/phase3`, which sits on top of Phase 2. None of it is in production. Collection ships **off**.
 
 ## What Phase 1 includes
 
@@ -15,7 +15,7 @@ First-party website analytics inside the existing admin **Analytics & intelligen
 
 ## What Phase 2 adds
 
-Five reports under the same tab bar, a shared filter bar, comparisons, charts, sortable tables and CSV downloads. Funnels, member engagement, campaign and affiliate performance, and AI are still not built. The tab bar only lists sections that exist.
+Five reports under the same tab bar, a shared filter bar, comparisons, charts, sortable tables and CSV downloads. Member engagement and AI are still not built. The tab bar only lists sections that exist.
 
 | Tab | What it shows |
 |---|---|
@@ -56,6 +56,59 @@ LCP (loading), CLS (layout shift) and INP (responsiveness, approximated as the s
 
 `analytics-rollup` runs hourly. It refreshes today and yesterday, fills any day since the first visit that has no row, and rebuilds every row when the reporting timezone changes. It never writes a day before collection began. Cleanup (`analytics-maintenance`) also removes summaries older than 760 days.
 
+## What Phase 3 adds
+
+Two more tabs, plus the server-side recording that feeds them.
+
+| Tab | What it shows |
+|---|---|
+| Funnels (`/admin/insights/funnels`) | Seven funnels with people at each step, the share from the step before and from the first step, who was lost, comparison with another period, the channel of each visitor's first visit with how many finished, and first-payment revenue where a funnel has a payment step. |
+| Campaigns & Affiliates (`/admin/insights/campaigns`) | Conversions by channel, website campaigns (utm_campaign) and promo codes seen; email campaigns sent next to the website visits carrying a matching tag; affiliates and ambassadors with traffic, referral records and commission records side by side. |
+
+### The seven funnels
+
+| Funnel | Unit | Steps |
+|---|---|---|
+| Visitor to member | visitors | visited, opened the sign-up page, created an account, verified email |
+| Membership purchase | visitors | visited, viewed the membership page, started checkout, membership started, first payment collected |
+| Newsletter signup | visitors | visited, signed up |
+| Provider application | visitors | visited, viewed the provider page, submitted an application |
+| Ambassador application | visitors | visited, viewed the ambassador page, submitted an application |
+| Event registration | visitors | visited, viewed the events list or an event, registered |
+| Member activation | accounts | created an account, verified email, started a Stripe membership, Stripe membership active now |
+
+The first six are website funnels. A visitor counts at a step only after counting at every step before it, in order, inside the selected dates, so a visitor who registered without opening the sign-up page is not counted past step two. They are counted by visitor (a browser), not by event. Filters apply to each visitor's first visit in the dates. The last funnel is counted only from member records, as of today, for accounts created in the dates. It ignores visit filters and is hidden while one is on. Funnel definitions live in `src/lib/analytics/funnels.ts`, so the list is one file to read.
+
+Page steps ("opened the sign-up page") show interest. Result steps are recorded by the server, never the browser.
+
+### How outcomes are recorded
+
+The server writes an event when the real record is created: `registration_completed`, `email_verified`, `newsletter_subscribed`, `checkout_started`, `membership_activated`, `purchase_completed`, `provider_application_submitted`, `ambassador_application_submitted`, `event_registered`, `affiliate_referral_received`. They are written from the same code that creates the account, membership or application (`src/lib/analytics/outcomes.ts`, called through `track-outcome.ts` in the register, verify-email, subscribe, checkout, Stripe webhook, application and RSVP routes). Rules:
+
+- Collection must be on. Staff and test accounts are never recorded. A request from a browser that has not allowed analytics, or that sends a Global Privacy Control signal, is never recorded.
+- The event is attached to the visit named by the browser's cookies, or, for a webhook with no browser, to the latest visit of the visitor linked to that account. The link is made once, when the person registers or signs in with analytics allowed. If no visit can be found, nothing is stored.
+- The event id is built from the event name and the real record's id, so a repeated Stripe delivery or retried request is stored once.
+- `purchase_completed` is the first invoice that collected money for a subscription (the opening invoice, or the first one after a free trial). Renewals are not purchases. It carries the amount and currency only.
+- The call never throws and is awaited just before the response, so a failure cannot break a signup, a payment or an application.
+- The browser cannot send any of these names. The collection endpoint accepts only the client list in `events.ts`.
+
+Outcomes exist only from the day this phase was deployed with collection on. Earlier days show "Not available" for outcome steps and the page says since when. Event detail is also limited to the event retention, so a long ago period shows only the first step.
+
+### Real records beside tracked counts
+
+Each outcome step shows how many real records exist for the dates (from `User`, `ContactConsent`, `UserMembership`, `UserApplication`, `EventRsvp`) and how many outcome events were recorded. The gap is the people who did not allow analytics or arrived before recording began. The record counts are hidden while a visit filter is on, because records are not tied to visit details.
+
+### Campaigns and affiliates: what each column means
+
+- **Conversions are last touch.** The credit goes to the visit that was open when the account, membership or payment happened. Visits come from `AnalyticsSession`, outcomes from `AnalyticsEvent` joined to that visit.
+- **Email campaigns** come from `Campaign` and `CampaignMetric` (channel EMAIL, sent in the dates). Website visits are matched when `utm_campaign` equals the campaign name in lowercase with hyphens. Staff type the tag by hand, so a different tag shows "None seen", and no metric row shows "Not available".
+- **Affiliates and ambassadors**: visits come from the code on the link; "Referral records" are rows in `Referral` created in the dates; commission columns are `CommissionLedger` rows created in the dates, US dollars only. A code here is traffic, not credit. Insights reads these tables and changes none of them.
+- **Cost per signup and per membership are not available.** No marketing spend is recorded anywhere in Fixer Nation, so Insights does not show a cost, an estimate or a zero.
+
+### Known issue found, not changed
+
+The ambassador dashboard builds share links as `/join?ref=CODE`, but `join.tsx` reads only `promo`, so the code is dropped before registration. Referral records and "Accounts from tracked visits" for a code therefore undercount until that is fixed. It affects commissions, so it is a separate approved change, not part of Insights. `attributionWindowDays` is stored but enforced nowhere, so Insights does not imply a window.
+
 ## Where it lives
 
 | Piece | Path |
@@ -68,6 +121,7 @@ LCP (loading), CLS (layout shift) and INP (responsiveness, approximated as the s
 | Browser | `src/lib/analytics/tracker.ts`, `consent.ts`, `src/components/analytics/` |
 | Admin pages | `src/pages/admin/insights/`, `src/components/admin/insights/` |
 | Cleanup and summary jobs | `analytics-maintenance` and `analytics-rollup` in `src/pages/api/cron.ts`, scheduled in `vercel.json` |
+| Outcomes and funnels (Phase 3) | `src/lib/analytics/outcomes.ts`, `track-outcome.ts`, `funnels.ts` (definitions and arithmetic), `funnel-queries.ts` (the engine), `campaign-reports.ts`; pages `src/pages/admin/insights/{funnels,campaigns}.tsx`; `report` and `export` APIs gained `funnels` and `campaigns` types |
 | Reports (Phase 2) | `src/lib/analytics/reports.ts`, `ranges.ts`, `filters.ts`, `rollup.ts`, `exports.ts`, `csv.ts`, `labels.ts`; APIs `/api/admin/insights/report` and `/export`; pages `src/pages/admin/insights/{index,audience,acquisition,pages}.tsx`; shared parts in `src/components/admin/insights/` |
 
 ## How counting works (definitions)
@@ -82,7 +136,7 @@ LCP (loading), CLS (layout shift) and INP (responsiveness, approximated as the s
 
 ## Events
 
-Defined in `src/lib/analytics/events.ts`. The browser may send: `page_view`, `page_engagement`, `scroll_depth` (25/50/75/100), `cta_click` (elements marked `data-track-cta="name"`), `outbound_click` (host only), `file_download`, `page_not_found`, `client_error` (kind only). Business outcomes (`registration_completed`, `purchase_completed`, `membership_activated` and so on) are named in the registry but can only come from the server, and are not emitted until Phase 3. Anything not in the registry, or any property not listed for an event, is dropped.
+Defined in `src/lib/analytics/events.ts`. The browser may send: `page_view`, `page_engagement`, `scroll_depth` (25/50/75/100), `cta_click` (elements marked `data-track-cta="name"`), `outbound_click` (host only), `file_download`, `page_not_found`, `client_error` (kind only). Business outcomes (`registration_completed`, `purchase_completed`, `membership_activated` and so on) are written only by the server, from Phase 3 (see above). `checkout_started` is also server-written, so it means a Stripe checkout was really created. Anything not in the registry, or any property not listed for an event, is dropped.
 
 ## What is never collected
 
@@ -117,8 +171,9 @@ The hourly `analytics-maintenance` job deletes in batches, oldest first: presenc
 
 - `tests/unit/analytics-*.test.mjs` (core rules, tracker, date ranges and filters, CSV and labels), run with the rest of `tests/unit`.
 - `scripts/analytics-checks/` runs `store.ts`, `reports.ts` and `rollup.ts` against a real throwaway Postgres 16 and the request rules with real signed session tokens (see its README). 39 checks passed on 2026-12-23. They cover filters, comparisons, zero versus not available, the daylight saving days, summary-versus-visit reconciliation, business counts leaving out test accounts, page and navigation detail, speed percentiles and small-place folding.
-- `npx tsc --noEmit` clean.
-- **Not yet run:** the Phase 2 screens in a browser, the Playwright suite, the cron jobs on Preview (Preview disables cron). The Vercel geo headers have not been seen on this deployment. The Phase 2 reports have only been run against synthetic data.
+- Phase 3: `tests/unit/analytics-funnels.test.mjs` (funnel definitions, ordering and shape, availability rules, consent rules, campaign tags and rates) and `scripts/analytics-checks/funnels.check.mjs` (16 checks against a real Postgres 16: outcome recording and its skips, funnel counts and ordering, channel and revenue breakdowns, unavailable versus zero, comparison, campaign and affiliate rows, exports). The full set was run on 2026-12-24: 250 unit tests and 55 SQL checks passed.
+- `npx tsc --noEmit` clean, and a compile-only `next build` with dummy environment values succeeded.
+- **Not yet run:** the Phase 2 and Phase 3 screens in a browser, the Playwright suite, the new outcome calls against a real Stripe webhook, the cron jobs on Preview (Preview disables cron). The Vercel geo headers have not been seen on this deployment. The reports have only been run against synthetic data.
 
 ## Known changes to existing behavior
 
@@ -129,8 +184,12 @@ The hourly `analytics-maintenance` job deletes in batches, oldest first: presenc
 
 - Filters work on visit records only (about 13 months). Periods older than that show unfiltered daily totals or "Not available".
 - Page detail is limited to the event retention (90 days by default). There are no page-level rollups yet; add them if volume or a longer page history is needed.
-- The map shows visitors, visits and active affiliates. Registered members, paying members, provider and ambassador applications, and conversion rates by state come with Phase 3 and 4, and county and metro drill-down is not built.
-- Funnels, conversions by channel, revenue and cost per acquisition are Phase 3. Member engagement is Phase 4. AI is Phase 5.
+- The map shows visitors, visits and active affiliates. Conversion rates by state and county or metro drill-down are not built.
+- Member engagement is Phase 4. AI is Phase 5.
+- Funnels follow a visitor only inside the selected dates, so someone who finishes after the end date is not counted as finished. Only visitors who allowed analytics can be followed.
+- Revenue is first payments in US dollars only. Renewals, refunds and other currencies are not added in.
+- The affiliate application has no funnel yet, and a re-registration for an event after a cancellation is not recorded.
+- A membership counts once per account (`membership_activated`), so a member who cancels and returns is not counted again.
 - Membership conversion divides new memberships by visitors, so a member who first visited earlier or on another device still counts against this period's visitors.
 - Visitors for periods older than the visit records are daily totals added up.
 - Visitor counts are estimates and only include people who allowed analytics.

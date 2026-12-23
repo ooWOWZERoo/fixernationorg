@@ -7,6 +7,7 @@ import { sendVerificationEmail } from "@/lib/email";
 import { enrollInJourneys } from "@/lib/automation";
 import { awardPoints, POINTS } from "@/lib/loyalty";
 import { checkRateLimit, getClientIp, isRateLimitBypassed } from "@/lib/rate-limit";
+import { trackOutcome } from "@/lib/analytics/track-outcome";
 
 const RegisterSchema = z.object({
   name: z.string().min(1).max(100),
@@ -50,7 +51,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     try {
       const ambassadorProfile = await db.ambassadorProfile.findUnique({ where: { referralCode: ref } });
       if (ambassadorProfile) {
-        await db.referral.create({
+        const referral = await db.referral.create({
           data: {
             ambassadorId: ambassadorProfile.id,
             referralCode: ref,
@@ -58,6 +59,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             convertedAt: new Date(),
           },
         });
+        await trackOutcome({ name: "affiliate_referral_received", sourceKey: referral.id, req, userId: user.id, email });
         awardPoints(ambassadorProfile.userId, POINTS.REFERRAL_CONVERTED, "referral_converted", user.id).catch(() => {});
       }
     } catch {
@@ -85,6 +87,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   // Fire-and-forget — never block registration on automation errors
   enrollInJourneys({ trigger: "SIGNUP", userId: user.id }).catch(() => {});
+
+  // Insights: link this account to the visit it came from. Never throws.
+  await trackOutcome({ name: "registration_completed", sourceKey: user.id, req, userId: user.id, email });
 
   return res.json({ ok: true });
 }

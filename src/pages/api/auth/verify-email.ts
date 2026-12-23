@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { sendTransactionalEmail } from "@/lib/email";
 import { buildWelcomeEmail } from "@/lib/emails/welcome";
 import { ensureContactForUser, setConsent } from "@/lib/contacts";
+import { trackOutcome } from "@/lib/analytics/track-outcome";
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== "GET") {
@@ -48,6 +49,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   } catch (err) {
     console.error("[email] Failed to send welcome email:", err);
   }
+
+  // Insights: record the verification against the visit. Never throws.
+  await trackOutcome({ name: "email_verified", sourceKey: userId, req, userId, email: user.email });
 
   return res.redirect("/signin?verified=1");
 }

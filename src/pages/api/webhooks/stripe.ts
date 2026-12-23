@@ -20,6 +20,7 @@ import {
   attributeAffiliateCommission,
   attributeAffiliateCommissionForBookOrder,
 } from "@/lib/commission";
+import { trackOutcome } from "@/lib/analytics/track-outcome";
 
 const BASE_URL = siteOrigin();
 
@@ -252,6 +253,12 @@ export async function handleSubscriptionUpsert(sub: Stripe.Subscription) {
 
   applyTrialJourneyTransitions(userId, existingMembership?.status ?? null, status);
 
+  // Insights: a first membership (trial or paid) is an outcome. The record id
+  // is the user, so Stripe retries and later renewals never add a second one.
+  if (isNewMembership && (status === "ACTIVE" || status === "TRIALING")) {
+    await trackOutcome({ name: "membership_activated", sourceKey: userId, userId });
+  }
+
   if (isNewMembership) {
     try {
       await sendMembershipThankYouEmail(userId, priceId);
@@ -468,6 +475,26 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       // Refresh subscription state on successful renewal
       const sub = await stripe.subscriptions.retrieve(subId);
       await handleSubscriptionUpsert(sub);
+
+      // Insights: the first invoice that collected money is the purchase. That is
+      // the opening invoice, or the first one after a free trial ends. Renewals
+      // are not purchases. One record per subscription, so retries add nothing.
+      if ((inv.amount_paid ?? 0) > 0) {
+        const trialEnd = (sub as unknown as { trial_end: number | null }).trial_end;
+        const firstCharge =
+          inv.billing_reason === "subscription_create" ||
+          (trialEnd !== null && Math.abs((inv.created ?? 0) - trialEnd) < 86_400);
+        if (firstCharge) {
+          const cust = typeof inv.customer === "string" ? inv.customer : inv.customer?.id;
+          const buyer = cust ? await userIdFromCustomer(cust) : null;
+          if (buyer) {
+            await trackOutcome({
+              name: "purchase_completed", sourceKey: sub.id, userId: buyer,
+              props: { amountCents: inv.amount_paid, currency: (inv.currency ?? "").toLowerCase() },
+            });
+          }
+        }
+      }
 
       // Affiliate commission fires on the first invoice that actually
       // collects money. Deliberately NOT gated on billing_reason: a

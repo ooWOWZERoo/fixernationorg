@@ -9,6 +9,7 @@ import { MB_TRIAL_SOURCE, MB_TRIAL_TAG } from "@/lib/trial-automation";
 import { sendMorningBoostEmail } from "@/lib/email";
 import { buildMorningBoostWelcomeEmail } from "@/lib/emails/morning-boost-welcome";
 import { makeUnsubUrl } from "@/lib/unsub-token";
+import { trackOutcome } from "@/lib/analytics/track-outcome";
 
 type MembershipStatusDb = {
   userMembership: {
@@ -108,6 +109,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   // Default to general NEWSLETTERS consent when no specific topic is given.
   await setConsent(contact.id, topic ?? "NEWSLETTERS", true, source ?? "subscribe");
+
+  // Insights counts general newsletter signups only, matching the signup count it reports from consent records.
+  if ((topic ?? "NEWSLETTERS") === "NEWSLETTERS") {
+    await trackOutcome({ name: "newsletter_subscribed", sourceKey: contact.id, req, userId: linkedUserId, email });
+  }
 
   // Tag + enroll directly rather than going through the admin CRM's
   // add-tag route (the only other place TAG_ADDED enrollment fires) —

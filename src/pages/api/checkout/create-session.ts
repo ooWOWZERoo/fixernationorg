@@ -12,6 +12,7 @@ import {
   type ValidatedPromoCode,
 } from "@/lib/promo-codes";
 import Stripe from "stripe";
+import { trackOutcome } from "@/lib/analytics/track-outcome";
 
 const bodySchema = z.object({
   priceId: z.string().min(1),
@@ -149,6 +150,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       stripeCustomerId = await createFreshCustomer();
       checkoutSession = await stripe.checkout.sessions.create(buildSessionParams(stripeCustomerId));
     }
+
+    // Insights: record that checkout really opened, against the visit it came from. Never throws.
+    await trackOutcome({ name: "checkout_started", sourceKey: checkoutSession.id, req, userId: user.id, email: user.email });
 
     return res.status(200).json({ url: checkoutSession.url });
   } catch (err) {

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { randomBytes } from "crypto";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { trackOutcome } from "@/lib/analytics/track-outcome";
 import { sendTransactionalEmail } from "@/lib/email";
 import {
   buildApplicationSubmittedEmail,
@@ -176,6 +177,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       },
     },
   });
+
+  // Insights: link the application to the visit it came from. Never throws.
+  await trackOutcome({ name: "ambassador_application_submitted", sourceKey: application.id, req, userId: session?.user?.id ?? null, email: d.email });
 
   // Sync CRM contact + tags — fire and forget
   applyApplicationTags({

@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { awardPoints, POINTS } from "@/lib/loyalty";
 import { enrollInJourneys } from "@/lib/automation";
 import type { AutomationTrigger } from "@prisma/client";
+import { trackOutcome } from "@/lib/analytics/track-outcome";
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== "POST") {
@@ -56,11 +57,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const atCapacity = event.capacity !== null && registeredCount >= event.capacity;
   const status = atCapacity ? "WAITLISTED" : "REGISTERED";
 
-  await db.eventRsvp.create({
+  const rsvp = await db.eventRsvp.create({
     data: { eventId: event.id, userId: session.user.id, status },
   });
 
   if (status === "REGISTERED") {
+    await trackOutcome({ name: "event_registered", sourceKey: rsvp.id, req, userId: session.user.id });
     awardPoints(session.user.id, POINTS.EVENT_RSVP, "event_rsvp", event.id);
     enrollInJourneys({
       trigger: "EVENT_RSVP" as AutomationTrigger,

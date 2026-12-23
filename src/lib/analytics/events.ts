@@ -56,13 +56,18 @@ export const EVENTS = {
     kind: "intent", source: "client", props: { kind: "string" },
     description: "A script error happened in the browser. The message and stack are not stored.",
   },
-  // Defined now so the taxonomy is stable. Emitted by the server in later phases.
+  // Outcomes and verified intent. Written only by the server (Phase 3), in
+  // src/lib/analytics/outcomes.ts, from the same code paths that create the
+  // real records, so each one points at a record that exists.
   newsletter_subscribed: { kind: "outcome", source: "server", props: {}, description: "A newsletter signup completed." },
   registration_started: { kind: "intent", source: "client", props: {}, description: "The registration form was opened." },
   registration_completed: { kind: "outcome", source: "server", props: {}, description: "An account was created." },
   email_verified: { kind: "outcome", source: "server", props: {}, description: "An email address was verified." },
-  checkout_started: { kind: "intent", source: "client", props: {}, description: "Checkout was opened." },
-  purchase_completed: { kind: "outcome", source: "server", props: {}, description: "A payment completed (from Stripe)." },
+  checkout_started: { kind: "intent", source: "server", props: {}, description: "A Stripe checkout was created for a membership. Recorded by the server, so it means checkout really opened." },
+  purchase_completed: {
+    kind: "outcome", source: "server", props: { amountCents: "number", currency: "string" },
+    description: "The first payment that collected money for a membership (from Stripe). Renewals are not recorded.",
+  },
   membership_activated: { kind: "outcome", source: "server", props: {}, description: "A membership became active." },
   provider_application_submitted: { kind: "outcome", source: "server", props: {}, description: "A provider application was submitted." },
   ambassador_application_submitted: { kind: "outcome", source: "server", props: {}, description: "An ambassador application was submitted." },
@@ -79,8 +84,11 @@ export type EventName = keyof typeof EVENTS;
 
 /** Events the browser is allowed to send to the collection endpoint. */
 export const CLIENT_EVENT_NAMES: EventName[] = (Object.keys(EVENTS) as EventName[]).filter(
-  (n) => EVENTS[n].source === "client" && !["registration_started", "checkout_started", "morning_boost_viewed"].includes(n),
+  (n) => EVENTS[n].source === "client" && !["registration_started", "morning_boost_viewed"].includes(n),
 );
+
+/** Events only the server may write. Everything the browser sends is checked against CLIENT_EVENT_NAMES, never this list. */
+export const SERVER_EVENT_NAMES: EventName[] = (Object.keys(EVENTS) as EventName[]).filter((n) => EVENTS[n].source === "server");
 
 export function isClientEvent(name: unknown): name is EventName {
   return typeof name === "string" && (CLIENT_EVENT_NAMES as string[]).includes(name);

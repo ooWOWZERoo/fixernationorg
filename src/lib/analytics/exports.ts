@@ -4,6 +4,8 @@
 
 import { AUTH_LABELS, CHANNEL_LABELS, DEVICE_LABELS, KPI_DEFS, VISITOR_LABELS, SCREEN_LABELS, labelFor } from "./labels";
 import type { AcquisitionReport, AudienceReport, BreakdownRow, OverviewReport, PagesReport } from "./reports";
+import type { FunnelsReport } from "./funnel-queries";
+import type { AttributionRow, CampaignsReport } from "./campaign-reports";
 
 export interface Table {
   columns: { key: string; label: string }[];
@@ -38,6 +40,8 @@ export const EXPORT_TABLES = {
   acquisition: ["channels", "sources", "campaigns", "referrers", "landing", "affiliates", "promos", "firstTouch"],
   pages: ["pages", "paths", "clicks"],
   audience: ["countries", "states", "devices", "browsers", "systems", "languages", "screens", "visitorTypes", "signedIn"],
+  funnels: ["steps", "channels"],
+  campaigns: ["channels", "campaigns", "promos", "email", "affiliates"],
 } as const;
 
 export type ExportType = keyof typeof EXPORT_TABLES;
@@ -137,6 +141,84 @@ export function audienceTable(table: string, r: AudienceReport): Table | null {
     return {
       columns: [{ key: "region", label: "State" }, { key: "visitors", label: "Visitors" }, { key: "sessions", label: "Visits" }, { key: "engagedRate", label: "Engaged visits (%)" }, { key: "previous", label: "Visitors, comparison period" }, { key: "change", label: "Change (%)" }, { key: "affiliates", label: "Active affiliates" }],
       rows: r.states.map((s) => ({ region: s.region, visitors: s.visitors, sessions: s.sessions, engagedRate: s.engagedRate === null ? null : Math.round(s.engagedRate * 1000) / 10, previous: s.previousVisitors, change: s.changePct === null ? null : Math.round(s.changePct * 10) / 10, affiliates: s.activeAffiliates })),
+    };
+  }
+  return null;
+}
+
+const asPct = (v: number | null) => (v === null ? null : Math.round(v * 1000) / 10);
+const dollars = (c: number | null) => (c === null ? null : Math.round(c) / 100);
+
+export function funnelsTable(table: string, r: FunnelsReport): Table | null {
+  if (table === "steps") {
+    return {
+      columns: [
+        { key: "funnel", label: "Funnel" }, { key: "step", label: "Step" }, { key: "count", label: "People" },
+        { key: "previous", label: "People, comparison period" }, { key: "fromPrevious", label: "From the step before (%)" },
+        { key: "fromStart", label: "From the first step (%)" }, { key: "lost", label: "Lost since the step before" },
+        { key: "records", label: "Real records for the dates" }, { key: "tracked", label: "Recorded for tracked visitors" }, { key: "note", label: "Note" },
+      ],
+      rows: r.funnels.flatMap((f) => f.steps.map((s) => ({
+        funnel: f.label, step: s.label, count: s.count.value, previous: s.previous ? s.previous.value : null,
+        fromPrevious: asPct(s.rateFromPrevious), fromStart: asPct(s.rateFromStart), lost: s.lost,
+        records: s.sourceTotal, tracked: s.trackedTotal, note: s.note ?? "",
+      }))),
+    };
+  }
+  if (table === "channels") {
+    const rows = r.funnels.flatMap((f) => (f.byChannel ?? []).map((c) => ({
+      funnel: f.label, channel: labelFor("channel", c.channel), entered: c.entered, completed: c.completed,
+      rate: c.entered > 0 ? asPct(c.completed / c.entered) : null,
+    })));
+    if (rows.length === 0) return null;
+    return {
+      columns: [{ key: "funnel", label: "Funnel" }, { key: "channel", label: "Channel of first visit" }, { key: "entered", label: "Visitors" }, { key: "completed", label: "Finished" }, { key: "rate", label: "Finished (%)" }],
+      rows,
+    };
+  }
+  return null;
+}
+
+function attributionTable(label: string, dim: string, rows: AttributionRow[]): Table {
+  return {
+    columns: [
+      { key: "name", label }, { key: "visits", label: "Visits" }, { key: "visitors", label: "Visitors" },
+      { key: "accounts", label: "Accounts created" }, { key: "memberships", label: "Memberships started" }, { key: "payments", label: "First payments" },
+      { key: "revenue", label: "First-payment revenue (USD)" }, { key: "regRate", label: "Accounts per 100 visitors" }, { key: "memRate", label: "Memberships per 100 visitors" },
+    ],
+    rows: rows.map((x) => ({
+      name: labelFor(dim, x.key), visits: x.visits, visitors: x.visitors, accounts: x.registrations, memberships: x.memberships,
+      payments: x.firstPayments, revenue: dollars(x.revenueCents), regRate: x.registrationRate, memRate: x.membershipRate,
+    })),
+  };
+}
+
+export function campaignsTable(table: string, r: CampaignsReport): Table | null {
+  if (table === "channels") return r.channels ? attributionTable("Channel", "channel", r.channels) : null;
+  if (table === "campaigns") return r.campaigns ? attributionTable("Campaign", "campaign", r.campaigns) : null;
+  if (table === "promos") return r.promoCodes ? attributionTable("Promo code", "promo", r.promoCodes) : null;
+  if (table === "email") {
+    return {
+      columns: [
+        { key: "name", label: "Email campaign" }, { key: "sentAt", label: "Sent" }, { key: "tag", label: "Matching utm_campaign" },
+        { key: "sent", label: "Sent to" }, { key: "delivered", label: "Delivered" }, { key: "opened", label: "Opened" }, { key: "clicked", label: "Clicked" },
+        { key: "unsubscribed", label: "Unsubscribed" }, { key: "siteVisits", label: "Website visits with the tag" }, { key: "siteRegistrations", label: "Accounts created" }, { key: "siteMemberships", label: "Memberships started" },
+      ],
+      rows: r.emailCampaigns.map((c) => ({ ...c })),
+    };
+  }
+  if (table === "affiliates") {
+    return {
+      columns: [
+        { key: "code", label: "Referral code" }, { key: "name", label: "Name" }, { key: "visits", label: "Visits with the code" }, { key: "visitors", label: "Visitors" },
+        { key: "referrals", label: "Referral records created" }, { key: "tracked", label: "Accounts from tracked visits" }, { key: "memberships", label: "Memberships from tracked visits" },
+        { key: "pending", label: "Commission pending (USD)" }, { key: "approved", label: "Commission approved (USD)" }, { key: "paid", label: "Commission paid (USD)" }, { key: "reversed", label: "Commission reversed (USD)" },
+      ],
+      rows: r.affiliates.map((a) => ({
+        code: a.code, name: a.name ?? "", visits: a.visits, visitors: a.visitors, referrals: a.referrals, tracked: a.trackedRegistrations,
+        memberships: a.trackedMemberships, pending: dollars(a.commissionPendingCents), approved: dollars(a.commissionApprovedCents),
+        paid: dollars(a.commissionPaidCents), reversed: dollars(a.commissionReversedCents),
+      })),
     };
   }
   return null;
