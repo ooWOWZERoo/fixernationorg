@@ -25,24 +25,28 @@ export const EVENTS = {
     description: "A page was shown. Counted once per navigation.",
   },
   page_engagement: {
-    kind: "intent", source: "client", props: { ms: "number" },
+    kind: "intent", source: "client", props: { ms: "number", content: "string" },
     description: "Time a page was visible with recent interaction, sent when the visitor leaves the page.",
   },
   scroll_depth: {
-    kind: "intent", source: "client", props: { depth: "number" },
+    kind: "intent", source: "client", props: { depth: "number", content: "string" },
     description: "The visitor scrolled to 25, 50, 75 or 100 percent of a page. Once per depth per page.",
   },
   cta_click: {
-    kind: "intent", source: "client", props: { name: "string" },
+    kind: "intent", source: "client", props: { name: "string", content: "string" },
     description: "A designated call-to-action was clicked. Marked in the page with data-track-cta.",
   },
   outbound_click: {
-    kind: "intent", source: "client", props: { host: "string" },
+    kind: "intent", source: "client", props: { host: "string", content: "string" },
     description: "A link to another website was clicked. Only the host is kept.",
   },
   file_download: {
-    kind: "intent", source: "client", props: { ext: "string", file: "string" },
+    kind: "intent", source: "client", props: { ext: "string", file: "string", content: "string" },
     description: "A document or resource file link was clicked.",
+  },
+  web_vitals: {
+    kind: "intent", source: "client", props: { lcp: "number", cls: "number", inp: "number", content: "string" },
+    description: "Field measurements from a real page load: loading speed (LCP, ms), layout shift (CLS, thousandths) and responsiveness (INP, ms). Sent once, on the first page of a visit to the site.",
   },
   page_not_found: {
     kind: "intent", source: "client", props: {},
@@ -103,6 +107,18 @@ export function cleanProps(name: EventName, input: unknown): Record<string, stri
     } else if (type === "boolean" && typeof v === "boolean") {
       out[key] = v;
     }
+  }
+  return out;
+}
+
+/** Upper bounds that keep a broken measurement from skewing a report. Out of range values are dropped. */
+const VITALS_MAX = { lcp: 60_000, inp: 60_000, cls: 10_000 } as const;
+
+export function clampVitals(props: Record<string, string | number | boolean>): Record<string, string | number | boolean> {
+  const out: Record<string, string | number | boolean> = {};
+  for (const k of ["lcp", "cls", "inp"] as const) {
+    const v = props[k];
+    if (typeof v === "number" && v >= 0 && v <= VITALS_MAX[k] && (k === "cls" || v > 0)) out[k] = v;
   }
   return out;
 }

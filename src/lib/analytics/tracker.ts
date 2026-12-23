@@ -6,7 +6,7 @@
 //  - It never reads form fields, text on the page, or storage other than its
 //    own. Clicks are recorded only for links and elements the site has marked.
 
-import { normalizePath } from "./sanitize";
+import { contentSlug, normalizePath } from "./sanitize";
 
 export interface RouteInfo {
   /** Next.js route template, e.g. "/blog/[slug]". */
@@ -75,6 +75,10 @@ export class Tracker {
   private errorsThisPage = 0;
   private sentContext = false;
   private heartbeatSeconds = 30;
+  // Field measurements of the first page of the visit (soft navigations are not measured).
+  private vitals = { lcp: 0, cls: 0, inp: 0 };
+  private vitalsSent = false;
+  private observers: PerformanceObserver[] = [];
   private readonly listeners: [EventTarget, string, EventListener, AddEventListenerOptions?][] = [];
 
   start(route: RouteInfo, heartbeatSeconds: number): void {
@@ -93,9 +97,33 @@ export class Tracker {
       if (this.heartbeatSeconds > 0) {
         this.heartbeatTimer = setInterval(() => this.beat(), this.heartbeatSeconds * 1000);
       }
+      this.startVitals();
       this.pageView(route);
     } catch {
       this.stop();
+    }
+  }
+
+  private startVitals(): void {
+    try {
+      if (typeof PerformanceObserver === "undefined") return;
+      const watch = (type: string, onEntries: (list: PerformanceEntryList) => void, extra: Record<string, unknown> = {}) => {
+        try {
+          const o = new PerformanceObserver((l) => onEntries(l.getEntries()));
+          o.observe({ type, buffered: true, ...extra } as PerformanceObserverInit);
+          this.observers.push(o);
+        } catch {
+          /* this browser does not support the measurement */
+        }
+      };
+      watch("largest-contentful-paint", (es) => { const e = es[es.length - 1]; if (e) this.vitals.lcp = Math.round(e.startTime); });
+      watch("layout-shift", (es) => {
+        for (const e of es as unknown as { value: number; hadRecentInput: boolean }[]) if (!e.hadRecentInput) this.vitals.cls += e.value * 1000;
+      });
+      // Approximation of INP: the slowest interaction seen so far.
+      watch("event", (es) => { for (const e of es) if (e.duration > this.vitals.inp) this.vitals.inp = Math.round(e.duration); }, { durationThreshold: 40 });
+    } catch {
+      /* ignore */
     }
   }
 
@@ -107,6 +135,8 @@ export class Tracker {
     if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
     if (this.engageTimer) clearInterval(this.engageTimer);
     this.flushTimer = this.heartbeatTimer = this.engageTimer = null;
+    for (const o of this.observers) { try { o.disconnect(); } catch { /* ignore */ } }
+    this.observers = [];
     this.queue = [];
     this.lastPageKey = "";
     this.sentContext = false;
@@ -132,7 +162,6 @@ export class Tracker {
         this.add({ id: uuid(), name: "page_not_found", path });
       } else {
         const props: Record<string, string | number> = { vw: window.innerWidth };
-        if (route.slug) props.content = route.slug;
         this.add({ id: uuid(), name: "page_view", path, props });
       }
       this.flushSoon();
@@ -156,6 +185,10 @@ export class Tracker {
   }
 
   private add(e: QueuedEvent): void {
+    // Tag page-scoped events with the content slug (blog, Morning Boost and so on) so
+    // reports can tell one article from another. Only approved public content qualifies.
+    const slug = this.route?.slug ? contentSlug(this.route.pathname, this.route.slug) : null;
+    if (slug && e.name !== "page_not_found") e.props = { ...(e.props ?? {}), content: slug };
     if (this.queue.length < 40) this.queue.push(e);
   }
 
@@ -208,6 +241,15 @@ export class Tracker {
 
   private endPage(unloading: boolean): void {
     try {
+      if (!this.vitalsSent && this.route && (this.vitals.lcp > 0 || this.vitals.inp > 0 || this.vitals.cls > 0)) {
+        const path = normalizePath(this.route.pathname);
+        const props: Record<string, number> = {};
+        if (this.vitals.lcp > 0) props.lcp = this.vitals.lcp;
+        if (this.vitals.inp > 0) props.inp = this.vitals.inp;
+        props.cls = Math.round(this.vitals.cls);
+        if (path) this.add({ id: uuid(), name: "web_vitals", path, props });
+        this.vitalsSent = true;
+      }
       if (this.route && this.engagedMs > 0) {
         const path = normalizePath(this.route.pathname);
         if (path) this.add({ id: uuid(), name: "page_engagement", path, props: { ms: this.engagedMs } });

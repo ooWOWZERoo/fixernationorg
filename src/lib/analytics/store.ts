@@ -15,6 +15,7 @@ import { randomUUID } from "crypto";
 import { SETTING_PREFIX, parseConfig, rowsToValues, staleAfterMinutes, type AnalyticsConfig } from "./config";
 import type { EventName } from "./events";
 import type { Campaign, Channel } from "./sanitize";
+import { purgeOldSummaries } from "./rollup";
 
 export type RawDb = Pick<PrismaClient, "$queryRaw" | "$executeRaw">;
 export type AuthState = "guest" | "signed_in" | "member";
@@ -170,8 +171,8 @@ export async function ingest(db: RawDb, config: AnalyticsConfig, input: IngestIn
     const props = input.events.map((e) => JSON.stringify(e.props));
     const inserted = await db.$queryRaw<{ id: string; name: string }[]>`
       INSERT INTO "AnalyticsEvent" ("id", "sessionId", "name", "path", "props", "occurredAt")
-      SELECT t."id", ${sid}, t."name", t."path", t."props"::jsonb, ${now}::timestamp
-        FROM unnest(${ids}::text[], ${names}::text[], ${paths}::text[], ${props}::text[]) AS t("id", "name", "path", "props")
+      SELECT t."id", ${sid}, t."name", t."path", t."props"::jsonb, ${now}::timestamp + (t."ord" * interval '1 millisecond')
+        FROM unnest(${ids}::text[], ${names}::text[], ${paths}::text[], ${props}::text[]) WITH ORDINALITY AS t("id", "name", "path", "props", "ord")
       ON CONFLICT ("id") DO NOTHING
       RETURNING "id", "name"`;
     stored = inserted.length;
@@ -416,6 +417,7 @@ export interface PurgeResult {
   sessions: number;
   visitors: number;
   failures: number;
+  summaries: number;
   timedOut: boolean;
 }
 
@@ -433,7 +435,7 @@ export async function purgeExpired(
   budgetMs = 20_000,
 ): Promise<PurgeResult> {
   const started = Date.now();
-  const out: PurgeResult = { presence: 0, presenceMinutes: 0, events: 0, sessions: 0, visitors: 0, failures: 0, timedOut: false };
+  const out: PurgeResult = { presence: 0, presenceMinutes: 0, events: 0, sessions: 0, visitors: 0, failures: 0, summaries: 0, timedOut: false };
   const day = 24 * 3600_000;
   const cuts = {
     presence: new Date(now.getTime() - day),
@@ -482,5 +484,6 @@ export async function purgeExpired(
     () => db.$executeRaw`DELETE FROM "AnalyticsIngestFailure" WHERE "id" IN (
       SELECT "id" FROM "AnalyticsIngestFailure" WHERE "occurredAt" < ${cuts.failures}::timestamp LIMIT ${BATCH})`,
   );
+  out.summaries = await purgeOldSummaries(db, now);
   return out;
 }

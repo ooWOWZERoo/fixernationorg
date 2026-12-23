@@ -40,15 +40,18 @@ before(async () => {
   await db.$executeRawUnsafe(`CREATE TABLE "User" ("id" TEXT PRIMARY KEY)`);
   await db.$executeRawUnsafe(`CREATE TABLE "Setting" ("key" TEXT PRIMARY KEY, "value" TEXT NOT NULL, "updatedAt" TIMESTAMP(3) NOT NULL)`);
   await db.$executeRawUnsafe(`CREATE TABLE "CronJob" ("id" TEXT PRIMARY KEY, "key" TEXT UNIQUE NOT NULL, "status" TEXT, "lastRunAt" TIMESTAMP(3), "errorMessage" TEXT)`);
-  const sql = fs.readFileSync(WT + "/prisma/migrations/20261223_analytics_foundation/migration.sql", "utf8");
-  for (const stmt of sql.split(/;\s*\n/).map((s) => s.replace(/^\s*--.*$/gm, "").trim()).filter(Boolean)) await db.$executeRawUnsafe(stmt);
+  const dirs = fs.readdirSync(WT + "/prisma/migrations").filter((d) => /^\d+_analytics_/.test(d)).sort();
+  for (const dir of dirs) {
+    const sql = fs.readFileSync(WT + "/prisma/migrations/" + dir + "/migration.sql", "utf8");
+    for (const stmt of sql.split(/;\s*\n/).map((s) => s.replace(/^\s*--.*$/gm, "").trim()).filter(Boolean)) await db.$executeRawUnsafe(stmt);
+  }
   await db.$executeRawUnsafe(`INSERT INTO "User" VALUES ('user-1')`);
 });
 after(async () => { await db.$disconnect(); await pool.end(); });
 
-test("migration created the six tables", async () => {
+test("migrations created the seven analytics tables", async () => {
   const rows = await db.$queryRaw`SELECT table_name::text AS table_name FROM information_schema.tables WHERE table_schema='public' AND table_name LIKE 'Analytics%' ORDER BY 1`;
-  assert.equal(rows.length, 6);
+  assert.equal(rows.length, 7);
 });
 
 test("first request creates a visitor and a session", async () => {

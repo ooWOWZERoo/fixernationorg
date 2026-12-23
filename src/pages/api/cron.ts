@@ -11,6 +11,7 @@ import { applyApplicationTags } from "@/lib/application-crm";
 import { applicationRoleLabel, type ApplicationTypeKey } from "@/lib/application-labels";
 import { ensureContactForUser, setConsent } from "@/lib/contacts";
 import { clearConfigCache, loadConfig as loadAnalyticsConfig, purgeExpired } from "@/lib/analytics/store";
+import { runRollup } from "@/lib/analytics/rollup";
 import { sendCampaignNow, continueCampaignSend, utcDayWindow } from "@/lib/send-campaign";
 import { continueProviderCampaignSend, findPausedProviderCampaigns } from "@/lib/send-provider-campaign";
 import {
@@ -807,8 +808,16 @@ async function runAnalyticsMaintenance(): Promise<{ message: string }> {
   clearConfigCache();
   const config = await loadAnalyticsConfig(db);
   const r = await purgeExpired(db, config);
-  const parts = `presence ${r.presence}, minutes ${r.presenceMinutes}, events ${r.events}, sessions ${r.sessions}, visitors ${r.visitors}, failures ${r.failures}`;
+  const parts = `presence ${r.presence}, minutes ${r.presenceMinutes}, events ${r.events}, sessions ${r.sessions}, visitors ${r.visitors}, failures ${r.failures}, summaries ${r.summaries}`;
   return { message: `Analytics cleanup removed: ${parts}${r.timedOut ? " (stopped at time budget, will continue next run)" : ""}` };
+}
+
+// Fixer Nation Insights: keep the daily summary table current (see rollup.ts).
+async function runAnalyticsRollup(): Promise<{ message: string }> {
+  clearConfigCache();
+  const config = await loadAnalyticsConfig(db);
+  const r = await runRollup(db, config);
+  return { message: r.firstDay ? `Analytics summaries refreshed for ${r.days} day(s) since ${r.firstDay}${r.timedOut ? " (stopped at time budget, will continue next run)" : ""}` : "No analytics visits yet" };
 }
 
 const JOBS: Record<string, JobHandler> = {
@@ -826,6 +835,7 @@ const JOBS: Record<string, JobHandler> = {
   "reconcile-crm": runCrmReconciliation,
   "morning-boost-trial-expiry": runMorningBoostTrialExpiry,
   "analytics-maintenance": runAnalyticsMaintenance,
+  "analytics-rollup": runAnalyticsRollup,
 };
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {

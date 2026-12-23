@@ -172,8 +172,9 @@ Available once a user's role is `AMBASSADOR`.
 - **Memberships (`/admin/memberships`)** — subscription roster with MRR and per-member lifetime value.
 
 ### 7.9a Fixer Nation Insights (Analytics & intelligence)
-Phase 1 only, not yet deployed. See `docs/FNO_INSIGHTS.md`.
+Phases 1 and 2 built (Phase 1 is on Preview). See `docs/FNO_INSIGHTS.md`.
 - **Fixer Nation Insights (`/admin/insights`)** — one new item under the existing Analytics & intelligence workspace, with its own tab bar. Built so far: **Real-Time Activity** (live visitors, guests vs signed in, new visits, pages, sources, devices and states, a 30-minute chart, refreshes every 15 seconds) and **Analytics Settings** (switches, thresholds, retention, timezone, system health). Collection is off until a Super Admin turns it on.
+- **Overview, Audience & Geography, Traffic Acquisition, Pages & Behavior** (Phase 2, not yet deployed) — date presets and custom dates, comparison with the previous period or the same dates last year, filters (channel, device, new or returning, signed in, state, campaign, source, landing page), charts, a U.S. visitor map, sortable and searchable tables, CSV downloads, and plain explanations when there is no data. Details in `docs/FNO_INSIGHTS.md`.
 - **Live visitors tile** on `/admin`, next to the stat strip.
 - **Consent banner and "Privacy choices" link** on the public site. Nothing is collected until a visitor allows it.
 

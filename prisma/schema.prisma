@@ -3158,3 +3158,20 @@ model AnalyticsIngestFailure {
 
   @@index([occurredAt])
 }
+
+// One row per reporting day (in `timezone`), kept longer than raw visits so
+// last-year comparisons survive. Filled by the analytics-rollup job.
+model AnalyticsDailySummary {
+  date              DateTime @id @db.Date
+  timezone          String
+  sessions          Int      @default(0)
+  visitors          Int      @default(0)
+  newVisitors       Int      @default(0)
+  returningVisitors Int      @default(0)
+  pageViews         Int      @default(0)
+  engagedSessions   Int      @default(0)
+  engagedMs         BigInt   @default(0)
+  durationMs        BigInt   @default(0)
+  signedInSessions  Int      @default(0)
+  computedAt        DateTime @default(now())
+}

@@ -54,7 +54,11 @@ const SECTIONS: Record<string, Section> = {
 // Pages whose name is not just "<section> list/new/details".
 const EXACT: Record<string, string> = {
   "/admin": "Dashboard",
+  "/admin/insights": "Fixer Nation Insights",
   "/admin/insights/realtime": "Real-Time Activity",
+  "/admin/insights/audience": "Audience & Geography",
+  "/admin/insights/acquisition": "Traffic Acquisition",
+  "/admin/insights/pages": "Pages & Behavior",
   "/admin/insights/settings": "Analytics Settings",
   "/admin/users/grant-membership": "Grant a membership",
   "/admin/book-orders/grant": "Grant a test order",

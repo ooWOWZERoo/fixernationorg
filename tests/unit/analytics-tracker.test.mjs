@@ -187,3 +187,34 @@ test("stop removes every listener and timer, so withdrawing consent really stops
   assert.equal(sent.length + beacons.length, 0);
   assert.equal(win.count("scroll") + doc.count("click") + win.count("pagehide"), 0);
 });
+
+test("field web vitals are sent once, from the first page, with the right numbers", async () => {
+  globalThis.PerformanceObserver = class {
+    constructor(cb) { this.cb = cb; }
+    observe(opts) {
+      if (opts.type === "largest-contentful-paint") this.cb({ getEntries: () => [{ startTime: 1200.4 }, { startTime: 2100.2 }] });
+      if (opts.type === "layout-shift") this.cb({ getEntries: () => [{ value: 0.05, hadRecentInput: false }, { value: 0.5, hadRecentInput: true }] });
+      if (opts.type === "event") this.cb({ getEntries: () => [{ duration: 80 }, { duration: 210 }] });
+    }
+    disconnect() {}
+  };
+  try {
+    const t = new Tracker();
+    t.start(route("/about"), 30);
+    win.fire("pointerdown");
+    mock.timers.tick(2000);
+    doc.visibilityState = "hidden";
+    doc.fire("visibilitychange"); // first page ends here
+    t.pageView(route("/blog/[slug]", "/blog/x", "x"));
+    doc.fire("visibilitychange");
+    const bodies = [...sent.map((r) => r.body)];
+    for (const b of beacons) bodies.push(JSON.parse(await b.blob.text()));
+    const vitals = bodies.flatMap((b) => b.events).filter((e) => e.name === "web_vitals");
+    assert.equal(vitals.length, 1);
+    assert.deepEqual(vitals[0].props, { lcp: 2100, inp: 210, cls: 50 });
+    assert.equal(vitals[0].path, "/about");
+    t.stop();
+  } finally {
+    delete globalThis.PerformanceObserver;
+  }
+});

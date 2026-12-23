@@ -7,7 +7,7 @@ import { createHmac } from "crypto";
 import { getToken } from "next-auth/jwt";
 import type { AnalyticsConfig } from "./config";
 import { browserFamily, deviceCategory, isBotUserAgent, osFamily } from "./device";
-import { CLIENT_EVENT_NAMES, cleanProps, isClientEvent, type EventName } from "./events";
+import { CLIENT_EVENT_NAMES, clampVitals, cleanProps, isClientEvent, type EventName } from "./events";
 import {
   classifyChannel, cleanCampaign, cleanGeo, contentSlug, isInternalHost, normalizePath,
   primaryLanguage, referrerHost, screenBucket,
@@ -93,8 +93,13 @@ export async function parseRequest(req: NextApiRequest, config: AnalyticsConfig,
     // The not-found page never reports the address that was attempted.
     const evPath = name === "page_not_found" ? "/404" : normalizePath(e.path ?? body.path);
     if (!evPath) continue;
-    const props = cleanProps(name, e.props);
-    if (name === "page_view") {
+    let props = cleanProps(name, e.props);
+    if (name === "web_vitals") {
+      props = clampVitals(props);
+      if (Object.keys(props).length === 0) continue;
+    }
+    // A content slug is kept only for approved public content (never issue topics).
+    if ("content" in props) {
       const slug = contentSlug(evPath, props.content);
       if (slug) props.content = slug;
       else delete props.content;

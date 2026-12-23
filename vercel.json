@@ -35,6 +35,10 @@
     {
       "path": "/api/cron?job=analytics-maintenance",
       "schedule": "17 * * * *"
+    },
+    {
+      "path": "/api/cron?job=analytics-rollup",
+      "schedule": "7 * * * *"
     }
   ]
 }
