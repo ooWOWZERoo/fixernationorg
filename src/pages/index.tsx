@@ -168,7 +168,7 @@ const HomePage: NextPageWithLayout<Props> = ({ positivityBoost }) => {
 .fn-v62 .hero-art{min-height:285px;max-width:550px;border-radius:100px 100px 10px 10px}
 .fn-v62 .daily-grid{grid-template-columns:1fr 1fr}
 .fn-v62 .featured{grid-column:1/-1}
-.fn-v62 .grid{grid-template-columns:repeat(2,1fr)}
+.fn-v62 .grid{grid-template-columns:repeat(2,1fr)}.fn-v62 .grid>:last-child:nth-child(odd),.fn-v62 .daily-grid>:last-child:nth-child(odd){grid-column:1/-1}
 .fn-v62 .ribbon .wrap{flex-wrap:wrap;justify-content:center}
 .fn-v62 .ribbon .wrap span{font-size:10px}}
 @media (max-width:500px){.fn-v62 .hero h1{font-size:3.25rem}
