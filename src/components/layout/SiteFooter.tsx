@@ -21,7 +21,7 @@ const FOOTER_LINKS: Record<string, FooterColumn> = {
       { href: "/ask-the-fixer", label: "Ask The Fixer" },
       { href: "/release-notes", label: "Release Notes" },
     ]},
-    { heading: "From the Founder", links: [
+    { heading: "Fixer Reads", links: [
       { href: "/books", label: "Read the Series" },
       { href: "https://fixernationeducation.com", label: "Explore Fixer Nation Education", external: true },
     ]},

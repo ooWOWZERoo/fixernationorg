@@ -20,7 +20,7 @@ const NAV_LINKS = [
     { href: "/blog", label: "Insights" },
     { href: "/morning-boost", label: "Morning Boost" },
     { href: "/ask-the-fixer", label: "Ask The Fixer" },
-    { href: "/books", label: "From the Founder" },
+    { href: "/books", label: "Fixer Reads" },
   ]},
   { href: "/network", label: "Community", dropdown: [
     { href: "/events", label: "Events" },
