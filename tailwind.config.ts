@@ -51,6 +51,8 @@ const config: Config = {
           DEFAULT: "#23262B",
           soft: "#5C6470",
         },
+        // The blue of "Nation" in the logo: footer, release banner and home hero.
+        nation: "#053DA3",
         navy: {
           DEFAULT: "#1F3A54",
           dark: "#142838",

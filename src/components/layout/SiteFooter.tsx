@@ -45,7 +45,7 @@ export function SiteFooter() {
   const logoUrl = useSiteLogoUrl();
 
   return (
-    <footer className="bg-navy-dark text-white/75">
+    <footer className="bg-nation text-white/75">
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8 xl:max-w-7xl xl:px-10 2xl:max-w-[88rem]">
         <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:grid-cols-7">
 
@@ -103,7 +103,7 @@ export function SiteFooter() {
           ))}
         </div>
 
-        <div className="mt-11 border-t border-white/12 pt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-between text-[12.5px] text-white/60">
+        <div className="mt-11 border-t border-white/12 pt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-between text-[12.5px] text-white/80">
           <span>&copy; {new Date().getFullYear()} Fixer Nation Issues and Answers. All Rights Reserved.</span>
           <div className="flex flex-wrap gap-x-5 gap-y-2">
             <Link href="/privacy" className="text-white/75 underline underline-offset-2 transition-colors hover:text-amber">Privacy policy</Link>
