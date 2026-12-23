@@ -3,9 +3,10 @@ import { db } from "@/lib/db";
 import { getClientIp, logAction } from "@/lib/audit";
 import { requireStaff } from "@/lib/analytics/admin-auth";
 import { toCsv } from "@/lib/analytics/csv";
-import { acquisitionTable, audienceTable, campaignsTable, funnelsTable, isExportable, overviewTable, pagesTable } from "@/lib/analytics/exports";
+import { acquisitionTable, audienceTable, campaignsTable, engagementTable, funnelsTable, isExportable, overviewTable, pagesTable } from "@/lib/analytics/exports";
 import { funnelsReport } from "@/lib/analytics/funnel-queries";
 import { campaignsReport } from "@/lib/analytics/campaign-reports";
+import { engagementReport } from "@/lib/analytics/engagement";
 import { parseReportQuery } from "@/lib/analytics/filters";
 import { loadConfig } from "@/lib/analytics/store";
 import { acquisitionReport, affiliateCountsByState, audienceReport, overviewReport, pagesReport } from "@/lib/analytics/reports";
@@ -33,6 +34,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (type === "pages") t = pagesTable(table, await pagesReport(db, config, q.range, q.filters, now));
     if (type === "funnels") t = funnelsTable(table, await funnelsReport(db, config, q.range, q.compareRange, q.filters, now));
     if (type === "campaigns") t = campaignsTable(table, await campaignsReport(db, config, q.range, q.compareRange, q.filters, now));
+    if (type === "engagement") t = engagementTable(table, await engagementReport(db, config, q.range, q.compareRange, now));
     if (type === "audience") {
       const affiliates = await affiliateCountsByState(db).catch(() => ({}));
       t = audienceTable(table, await audienceReport(db, config, q.range, q.compareRange, q.filters, now, affiliates));

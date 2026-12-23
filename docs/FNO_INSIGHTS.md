@@ -2,7 +2,7 @@
 
 First-party website analytics inside the existing admin **Analytics & intelligence** section. This document describes what is built. It is updated each phase.
 
-**Status:** Phase 1 (foundation and real-time) is on the Preview build. Phase 2 (command center and website reporting) is built on branch `insights/phase2`. Phase 3 (conversion and marketing intelligence) is built on branch `insights/phase3`, which sits on top of Phase 2. None of it is in production. Collection ships **off**.
+**Status:** Phase 1 (foundation and real-time) is on the Preview build. Phase 2 (command center and website reporting) is built on branch `insights/phase2`. Phase 3 (conversion and marketing intelligence) is built on branch `insights/phase3`, which sits on top of Phase 2. Phase 4 (member engagement) is built on `insights/phase4`, on top of Phase 3. None of it is in production. Collection ships **off**.
 
 ## What Phase 1 includes
 
@@ -15,7 +15,7 @@ First-party website analytics inside the existing admin **Analytics & intelligen
 
 ## What Phase 2 adds
 
-Five reports under the same tab bar, a shared filter bar, comparisons, charts, sortable tables and CSV downloads. Member engagement and AI are still not built. The tab bar only lists sections that exist.
+Five reports under the same tab bar, a shared filter bar, comparisons, charts, sortable tables and CSV downloads. Member engagement arrives in Phase 4 and growth insights in Phase 5. The tab bar only lists sections that exist.
 
 | Tab | What it shows |
 |---|---|
@@ -109,6 +109,21 @@ Each outcome step shows how many real records exist for the dates (from `User`, 
 
 The ambassador dashboard builds share links as `/join?ref=CODE`, but `join.tsx` reads only `promo`, so the code is dropped before registration. Referral records and "Accounts from tracked visits" for a code therefore undercount until that is fixed. It affects commissions, so it is a separate approved change, not part of Insights. `attributionWindowDays` is stored but enforced nowhere, so Insights does not imply a window.
 
+## What Phase 4 adds
+
+One tab, **Member Engagement** (`/admin/insights/engagement`), counted from the member records, so it includes every member whether or not they allowed analytics. Visit filters do not apply.
+
+**The definition (owner-approved 2026-12-24, decision D11).**
+- **Eligible members:** people with an active or trialing membership (Stripe, gift or manual grant) on the last day of the period.
+- **Engaged:** an eligible member who did at least one counted action inside the period. Counted actions: a daily check-in, a completed challenge step or pathway stage, a completed plan action, a post or comment in a group, an event registration, a saved Morning Boost or blog favorite.
+- **Member Engagement Rate** = engaged members / eligible members. Not available (never 0%) when nobody was eligible.
+
+The page shows the four numbers with comparison, the rate by week (seven-day buckets from the first day of the period), what members did (members and times, per kind of action), a six-month **cohort table** (members grouped by the month their membership started, and the share who did a counted action in each month since, with the month in progress marked), most viewed content, and favorites saved. CSV for each table.
+
+**What is never read.** Check-ins are counted as who and when only. Mood, energy, notes, reflections, messages, post and comment text, plan titles and issue topics are never selected. `ACTION_SOURCES` in `src/lib/analytics/engagement.ts` lists every column each source reads, and a unit test fails if one is not on the allowed list or if a forbidden column name appears.
+
+**Approximations, stated on the page.** Membership history is not stored, only the current status, so for a past period a member counts as eligible if their membership had started and is still active or trialing, or was cancelled with its paid period reaching the end of that period. Someone whose status changed more than once can be misplaced. Event registrations are counted, not attendance, because attendance is not recorded. Staff and test accounts are left out when the matching settings are on. Content views come from page detail (kept 90 days by default) for visitors who allowed analytics.
+
 ## Where it lives
 
 | Piece | Path |
@@ -122,6 +137,7 @@ The ambassador dashboard builds share links as `/join?ref=CODE`, but `join.tsx` 
 | Admin pages | `src/pages/admin/insights/`, `src/components/admin/insights/` |
 | Cleanup and summary jobs | `analytics-maintenance` and `analytics-rollup` in `src/pages/api/cron.ts`, scheduled in `vercel.json` |
 | Outcomes and funnels (Phase 3) | `src/lib/analytics/outcomes.ts`, `track-outcome.ts`, `funnels.ts` (definitions and arithmetic), `funnel-queries.ts` (the engine), `campaign-reports.ts`; pages `src/pages/admin/insights/{funnels,campaigns}.tsx`; `report` and `export` APIs gained `funnels` and `campaigns` types |
+| Member engagement (Phase 4) | `src/lib/analytics/engagement.ts`; page `src/pages/admin/insights/engagement.tsx`; `report` and `export` APIs gained the `engagement` type |
 | Reports (Phase 2) | `src/lib/analytics/reports.ts`, `ranges.ts`, `filters.ts`, `rollup.ts`, `exports.ts`, `csv.ts`, `labels.ts`; APIs `/api/admin/insights/report` and `/export`; pages `src/pages/admin/insights/{index,audience,acquisition,pages}.tsx`; shared parts in `src/components/admin/insights/` |
 
 ## How counting works (definitions)
@@ -172,6 +188,7 @@ The hourly `analytics-maintenance` job deletes in batches, oldest first: presenc
 - `tests/unit/analytics-*.test.mjs` (core rules, tracker, date ranges and filters, CSV and labels), run with the rest of `tests/unit`.
 - `scripts/analytics-checks/` runs `store.ts`, `reports.ts` and `rollup.ts` against a real throwaway Postgres 16 and the request rules with real signed session tokens (see its README). 39 checks passed on 2026-12-23. They cover filters, comparisons, zero versus not available, the daylight saving days, summary-versus-visit reconciliation, business counts leaving out test accounts, page and navigation detail, speed percentiles and small-place folding.
 - Phase 3: `tests/unit/analytics-funnels.test.mjs` (funnel definitions, ordering and shape, availability rules, consent rules, campaign tags and rates) and `scripts/analytics-checks/funnels.check.mjs` (16 checks against a real Postgres 16: outcome recording and its skips, funnel counts and ordering, channel and revenue breakdowns, unavailable versus zero, comparison, campaign and affiliate rows, exports). The full set was run on 2026-12-24: 250 unit tests and 55 SQL checks passed.
+- Phase 4: `tests/unit/analytics-engagement.test.mjs` (privacy guard on every source, eligibility rule, buckets, unavailable versus zero) and `scripts/analytics-checks/engagement.check.mjs` (10 checks against a real Postgres 16: rate, per-action attribution, weekly eligibility, comparison, cohorts, content, favorites, exclusions, exports).
 - `npx tsc --noEmit` clean, and a compile-only `next build` with dummy environment values succeeded.
 - **Not yet run:** the Phase 2 and Phase 3 screens in a browser, the Playwright suite, the new outcome calls against a real Stripe webhook, the cron jobs on Preview (Preview disables cron). The Vercel geo headers have not been seen on this deployment. The reports have only been run against synthetic data.
 
@@ -185,7 +202,7 @@ The hourly `analytics-maintenance` job deletes in batches, oldest first: presenc
 - Filters work on visit records only (about 13 months). Periods older than that show unfiltered daily totals or "Not available".
 - Page detail is limited to the event retention (90 days by default). There are no page-level rollups yet; add them if volume or a longer page history is needed.
 - The map shows visitors, visits and active affiliates. Conversion rates by state and county or metro drill-down are not built.
-- Member engagement is Phase 4. AI is Phase 5.
+- Member engagement uses the current membership status, so past periods can be off for members whose status changed more than once. Event attendance is not recorded.
 - Funnels follow a visitor only inside the selected dates, so someone who finishes after the end date is not counted as finished. Only visitors who allowed analytics can be followed.
 - Revenue is first payments in US dollars only. Renewals, refunds and other currencies are not added in.
 - The affiliate application has no funnel yet, and a re-registration for an event after a cancellation is not recorded.

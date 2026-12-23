@@ -6,6 +6,7 @@ import { AUTH_LABELS, CHANNEL_LABELS, DEVICE_LABELS, KPI_DEFS, VISITOR_LABELS, S
 import type { AcquisitionReport, AudienceReport, BreakdownRow, OverviewReport, PagesReport } from "./reports";
 import type { FunnelsReport } from "./funnel-queries";
 import type { AttributionRow, CampaignsReport } from "./campaign-reports";
+import type { EngagementReport } from "./engagement";
 
 export interface Table {
   columns: { key: string; label: string }[];
@@ -42,6 +43,7 @@ export const EXPORT_TABLES = {
   audience: ["countries", "states", "devices", "browsers", "systems", "languages", "screens", "visitorTypes", "signedIn"],
   funnels: ["steps", "channels"],
   campaigns: ["channels", "campaigns", "promos", "email", "affiliates"],
+  engagement: ["summary", "weekly", "groups", "cohorts", "content"],
 } as const;
 
 export type ExportType = keyof typeof EXPORT_TABLES;
@@ -220,6 +222,46 @@ export function campaignsTable(table: string, r: CampaignsReport): Table | null 
         paid: dollars(a.commissionPaidCents), reversed: dollars(a.commissionReversedCents),
       })),
     };
+  }
+  return null;
+}
+
+export function engagementTable(table: string, r: EngagementReport): Table | null {
+  if (table === "summary") {
+    const row = (label: string, c: number | null, p: number | null | undefined) => ({ metric: label, current: c, previous: p ?? null });
+    return {
+      columns: [{ key: "metric", label: "Metric" }, { key: "current", label: "This period" }, { key: "previous", label: "Comparison period" }],
+      rows: [
+        row("Eligible members", r.current.eligible.value, r.previous?.eligible.value),
+        row("Engaged members", r.current.engaged.value, r.previous?.engaged.value),
+        row("Member Engagement Rate (%)", asPct(r.current.rate.value), r.previous ? asPct(r.previous.rate.value) : null),
+        row("Members with no counted activity", r.current.notEngaged.value, r.previous?.notEngaged.value),
+      ],
+    };
+  }
+  if (table === "weekly") {
+    return {
+      columns: [{ key: "from", label: "Week starting" }, { key: "to", label: "Through" }, { key: "eligible", label: "Eligible members" }, { key: "engaged", label: "Engaged members" }, { key: "rate", label: "Rate (%)" }],
+      rows: r.weekly.map((w) => ({ ...w, rate: asPct(w.rate) })),
+    };
+  }
+  if (table === "groups") {
+    return { columns: [{ key: "label", label: "Action" }, { key: "members", label: "Members who did it" }, { key: "actions", label: "Times done" }], rows: r.groups.map((g) => ({ ...g })) };
+  }
+  if (table === "cohorts") {
+    const columns = [{ key: "month", label: "Memberships started" }, { key: "size", label: "Members" }, ...r.cohortMonths.map((m, i) => ({ key: `m${i}`, label: `Active in ${m.slice(0, 7)} (%)` }))];
+    return {
+      columns,
+      rows: r.cohorts.map((c, idx) => {
+        const row: Record<string, unknown> = { month: c.month.slice(0, 7), size: c.size };
+        c.cells.forEach((cell, k) => { row[`m${idx + k}`] = cell ? asPct(cell.rate) : null; });
+        return row;
+      }),
+    };
+  }
+  if (table === "content") {
+    if (!r.content) return null;
+    return { columns: [{ key: "route", label: "Section" }, { key: "slug", label: "Content" }, { key: "views", label: "Views" }, { key: "visitors", label: "Visitors" }], rows: r.content.map((c) => ({ ...c })) };
   }
   return null;
 }

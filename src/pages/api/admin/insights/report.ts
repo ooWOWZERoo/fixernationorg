@@ -5,6 +5,7 @@ import { parseReportQuery } from "@/lib/analytics/filters";
 import { loadConfig } from "@/lib/analytics/store";
 import { funnelsReport } from "@/lib/analytics/funnel-queries";
 import { campaignsReport } from "@/lib/analytics/campaign-reports";
+import { engagementReport } from "@/lib/analytics/engagement";
 import { acquisitionReport, affiliateCountsByState, audienceReport, overviewReport, pagesReport } from "@/lib/analytics/reports";
 
 // One read-only endpoint for every Insights report. Staff only (the /api/admin
@@ -30,6 +31,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (type === "pages") return res.status(200).json({ meta, report: await pagesReport(db, config, q.range, q.filters, now) });
     if (type === "funnels") return res.status(200).json({ meta, report: await funnelsReport(db, config, q.range, q.compareRange, q.filters, now) });
     if (type === "campaigns") return res.status(200).json({ meta, report: await campaignsReport(db, config, q.range, q.compareRange, q.filters, now) });
+    if (type === "engagement") return res.status(200).json({ meta, report: await engagementReport(db, config, q.range, q.compareRange, now) });
     if (type === "audience") {
       const affiliates = await affiliateCountsByState(db).catch(() => ({}));
       return res.status(200).json({ meta, report: await audienceReport(db, config, q.range, q.compareRange, q.filters, now, affiliates) });
