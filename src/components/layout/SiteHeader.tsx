@@ -14,11 +14,14 @@ const NAV_LINKS = [
   { href: "/issues", label: "Issues & Answers", dropdown: [
     { href: "/challenges", label: "Fixer Challenges" },
     { href: "/pathways", label: "Growth Pathways" },
-    { href: "/resources", label: "Resources" },
+    { href: "/resources", label: "Member Library" },
   ]},
-  { href: "/morning-boost", label: "Morning Boost" },
-  { href: "/books", label: "Books" },
-  { href: "/blog", label: "Insights" },
+  { href: "/blog", label: "Resources", dropdown: [
+    { href: "/blog", label: "Insights" },
+    { href: "/morning-boost", label: "Morning Boost" },
+    { href: "/ask-the-fixer", label: "Ask The Fixer" },
+    { href: "/books", label: "From the Founder" },
+  ]},
   { href: "/network", label: "Community", dropdown: [
     { href: "/events", label: "Events" },
     { href: "/providers", label: "Find a Provider" },
@@ -31,7 +34,6 @@ const NAV_LINKS = [
     { href: "/become-an-ambassador", label: "Become an Ambassador" },
     { href: "/become-an-affiliate", label: "Become an Affiliate" },
   ]},
-  { href: "/ask-the-fixer", label: "Ask The Fixer" },
 ];
 
 // One-click path into each role's own profile page from the account menu --
