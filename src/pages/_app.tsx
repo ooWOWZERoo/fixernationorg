@@ -6,6 +6,7 @@ import { SessionProvider } from "next-auth/react";
 import Head from "next/head";
 import { useRouter } from "next/router";
 import { adminPageTitle } from "@/lib/admin-titles";
+import { AnalyticsProvider } from "@/components/analytics/AnalyticsProvider";
 import "../styles/globals.css";
 import "@xyflow/react/dist/style.css";
 
@@ -38,6 +39,7 @@ export default function App({ Component, pageProps: { session, ...pageProps } }:
           {adminTitle && <title>{adminTitle}</title>}
         </Head>
         {getLayout(<Component {...pageProps} />)}
+        <AnalyticsProvider />
       </div>
     </CartProvider>
     </SessionProvider>

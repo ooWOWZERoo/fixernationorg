@@ -9,7 +9,7 @@ Preview builds must use the dedicated test Neon project and the generated deploy
 - Cloudinary: existing public assets may be displayed; image uploads and direct video signatures are disabled. No separate Cloudinary paid environment needed.
 - Stripe: test keys are optional until the tests that need Stripe. Live keys/events are rejected. Test prices/products/webhook signing secret and test event delivery still need to be configured and verified before payment tests.
 - Scheduled jobs: Preview cron handler is disabled even with a supplied secret. Job-dispatch integration tests need a controlled isolated invocation strategy before final release verification; they cannot be claimed as passing yet.
-- Analytics: Preview uses a no-op SDK alias and denies the live analytics endpoint in CSP; production retains the original SDK and CSP.
+- Analytics: the third-party analytics SDK has been retired. Fixer Nation Insights is first-party (same-origin `/api/analytics/collect`), so Preview exercises it for real against the isolated test database. Collection stays off until a Super Admin turns it on in Analytics Settings.
 - Auth and generated application links: validated deployment origin. Production canonical settings stay intact. Preview also sends noindex/noarchive headers.
 
 ## Playwright safety

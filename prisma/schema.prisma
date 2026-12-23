@@ -53,6 +53,7 @@ model User {
   providerProfile          ProviderProfile?
   ambassadorProfile        AmbassadorProfile?
   referredByReferral       Referral?         @relation("ReferredUser")
+  analyticsVisitors        AnalyticsVisitor[]
   rsvps                    EventRsvp[]
   giftCodesRedeemed        GiftCode[]
   loyaltyPoints            LoyaltyPoint[]
@@ -3041,3 +3042,119 @@ model ProductMedia {
   @@index([productId, sortOrder])
 }
 
+// ─── Fixer Nation Insights (first-party analytics) ───────────────────────────
+// Kept apart from transactional tables on purpose. The only link into them is
+// AnalyticsVisitor.userId, which is nullable and cleared if the user is deleted.
+// No row ever holds a raw IP address, a full URL, a query string, or form input.
+// Collection is written with raw SQL (src/lib/analytics/store.ts), so these
+// models exist for migrations and drift checks.
+
+model AnalyticsVisitor {
+  id                String   @id
+  firstSeenAt       DateTime @default(now())
+  lastSeenAt        DateTime @default(now())
+  userId            String?
+  firstChannel      String?
+  firstSource       String?
+  firstMedium       String?
+  firstCampaign     String?
+  firstContent      String?
+  firstTerm         String?
+  firstRefCode      String?
+  firstPromoCode    String?
+  firstReferrerHost String?
+  firstLandingPath  String?
+  country           String?
+  region            String?
+  deviceCategory    String?
+
+  user     User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  sessions AnalyticsSession[]
+
+  @@index([lastSeenAt])
+  @@index([userId])
+}
+
+model AnalyticsSession {
+  id             String   @id
+  visitorId      String
+  startedAt      DateTime @default(now())
+  lastActivityAt DateTime @default(now())
+  landingPath    String?
+  exitPath       String?
+  pageCount      Int      @default(0)
+  engagedMs      Int      @default(0)
+  channel        String?
+  source         String?
+  medium         String?
+  campaign       String?
+  content        String?
+  term           String?
+  refCode        String?
+  promoCode      String?
+  referrerHost   String?
+  country        String?
+  region         String?
+  deviceCategory String?
+  browser        String?
+  os             String?
+  language       String?
+  screenSize     String?
+  authState      String   @default("guest") // guest | signed_in | member
+  isNewVisitor   Boolean  @default(true)
+
+  visitor  AnalyticsVisitor   @relation(fields: [visitorId], references: [id], onDelete: Cascade)
+  events   AnalyticsEvent[]
+  presence AnalyticsPresence?
+
+  @@index([startedAt])
+  @@index([lastActivityAt])
+  @@index([visitorId])
+}
+
+model AnalyticsEvent {
+  id         String   @id // client-generated uuid; the primary key is also the duplicate guard
+  sessionId  String
+  name       String
+  path       String?
+  props      Json?
+  occurredAt DateTime @default(now())
+
+  session AnalyticsSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([name, occurredAt])
+  @@index([occurredAt])
+  @@index([sessionId])
+}
+
+model AnalyticsPresence {
+  sessionId      String   @id
+  lastSeenAt     DateTime @default(now())
+  path           String?
+  authState      String   @default("guest")
+  deviceCategory String?
+  region         String?
+  channel        String?
+
+  session AnalyticsSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([lastSeenAt])
+}
+
+// One row per session per minute it was active. Feeds the 30-minute live chart.
+model AnalyticsPresenceMinute {
+  minute    DateTime
+  sessionId String
+
+  @@id([minute, sessionId])
+}
+
+// Same idea as EmailFailure: rare, small, shown on the settings health panel.
+model AnalyticsIngestFailure {
+  id         String   @id @default(cuid())
+  occurredAt DateTime @default(now())
+  kind       String
+  message    String   @db.Text
+
+  @@index([occurredAt])
+}

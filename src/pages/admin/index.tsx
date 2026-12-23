@@ -13,6 +13,7 @@ import { FreshnessBar, HeroCard, InsightCard, Panel, StatStrip, StatusChip, type
 import { EMPTY_NEEDS, FAILED_ENROLLMENT_DAYS, needsYouRows, type NeedsCounts } from "@/lib/insights/dashboard-needs";
 import { daysAgoDate, moneyCents, plural, startOfMonth } from "@/lib/admin-stats";
 import { withTerritoryRequests } from "@/lib/territory-requests";
+import { LiveVisitorsTile } from "@/components/admin/insights/LiveVisitorsTile";
 import AffiliateCoverageMap, { type StateAffiliate } from "@/components/admin/AffiliateCoverageMap";
 import { normalizeStateAbbr } from "@/lib/us-states";
 import type { NextPageWithLayout } from "@/types/next";
@@ -288,6 +289,7 @@ const AdminDashboard: NextPageWithLayout<Props> = ({
       />
 
       <StatStrip tiles={statTiles} className="!mb-8" />
+      <LiveVisitorsTile />
       <div className="grid items-start gap-5 xl:grid-cols-[1.35fr_1fr]"><MembershipTrendPanel trend={membershipTrend ?? null}/>
       <Panel title="Needs you">
         {needRows.length === 0 ? (

@@ -48,11 +48,14 @@ const SECTIONS: Record<string, Section> = {
   "/admin/settings": { label: "Settings", one: "setting" },
   "/admin/audit": { label: "Audit log", one: "audit entry" },
   "/admin/blocked-emails": { label: "Blocked emails", one: "blocked email" },
+  "/admin/insights": { label: "Fixer Nation Insights", one: "report" },
 };
 
 // Pages whose name is not just "<section> list/new/details".
 const EXACT: Record<string, string> = {
   "/admin": "Dashboard",
+  "/admin/insights/realtime": "Real-Time Activity",
+  "/admin/insights/settings": "Analytics Settings",
   "/admin/users/grant-membership": "Grant a membership",
   "/admin/book-orders/grant": "Grant a test order",
   "/admin/contacts/import": "Import contacts",

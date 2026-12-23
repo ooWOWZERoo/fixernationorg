@@ -17,7 +17,6 @@
     "test:e2e:ui": "prisma generate && playwright test --ui"
   },
   "dependencies": {
-    "@heycatch/sdk": "^0.8.3",
     "@neon/config": "^1.18.1",
     "@neon/env": "^2.1.30",
     "@neon/functions": "^0.11.0",

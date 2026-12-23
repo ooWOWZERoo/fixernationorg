@@ -9,7 +9,7 @@ const extraLinks: Record<string,{href:string;label:string}[]> = {
   content:[{href:"/admin/products",label:"Book catalog"},{href:"/admin/media",label:"Media library"}],
   partners:[{href:"/admin/applications",label:"Application pipeline"},{href:"/providers",label:"Public provider directory"},{href:"/ambassadors",label:"Public ambassador directory"}],
   settings:[{href:"/admin/audit",label:"Audit log"}],
-  analytics:[{href:"/admin/users",label:"Member records"},{href:"/admin/memberships",label:"Memberships"},{href:"/admin/applications",label:"Application pipeline"},{href:"/admin/campaigns",label:"Campaign reporting"}],
+  analytics:[{href:"/admin/insights",label:"Fixer Nation Insights"},{href:"/admin/users",label:"Member records"},{href:"/admin/memberships",label:"Memberships"},{href:"/admin/applications",label:"Application pipeline"},{href:"/admin/campaigns",label:"Campaign reporting"}],
 };
 const createLinks: Record<string,{href:string;label:string}[]> = {
   crm:[{href:"/admin/contacts/new",label:"Add contact"}],

@@ -10,6 +10,7 @@ import { loadTemplate } from "@/lib/template-engine";
 import { applyApplicationTags } from "@/lib/application-crm";
 import { applicationRoleLabel, type ApplicationTypeKey } from "@/lib/application-labels";
 import { ensureContactForUser, setConsent } from "@/lib/contacts";
+import { clearConfigCache, loadConfig as loadAnalyticsConfig, purgeExpired } from "@/lib/analytics/store";
 import { sendCampaignNow, continueCampaignSend, utcDayWindow } from "@/lib/send-campaign";
 import { continueProviderCampaignSend, findPausedProviderCampaigns } from "@/lib/send-provider-campaign";
 import {
@@ -800,6 +801,16 @@ async function runMorningBoostTrialExpiry(): Promise<{ message: string }> {
   return { message: `Expired ${expiredCount} of ${expired.length} 30-day Morning Boost trial sign-up(s)` };
 }
 
+// Fixer Nation Insights: delete analytics rows past their retention window.
+// Runs even when collection is switched off, so old data still ages out.
+async function runAnalyticsMaintenance(): Promise<{ message: string }> {
+  clearConfigCache();
+  const config = await loadAnalyticsConfig(db);
+  const r = await purgeExpired(db, config);
+  const parts = `presence ${r.presence}, minutes ${r.presenceMinutes}, events ${r.events}, sessions ${r.sessions}, visitors ${r.visitors}, failures ${r.failures}`;
+  return { message: `Analytics cleanup removed: ${parts}${r.timedOut ? " (stopped at time budget, will continue next run)" : ""}` };
+}
+
 const JOBS: Record<string, JobHandler> = {
   "health-check": async () => ({ message: "Health check OK" }),
   "campaign-scheduler": runCampaignScheduler,
@@ -814,6 +825,7 @@ const JOBS: Record<string, JobHandler> = {
   "campaign-send-hourly-resume": runCampaignSendHourlyResume,
   "reconcile-crm": runCrmReconciliation,
   "morning-boost-trial-expiry": runMorningBoostTrialExpiry,
+  "analytics-maintenance": runAnalyticsMaintenance,
 };
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {

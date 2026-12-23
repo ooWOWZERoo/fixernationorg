@@ -131,7 +131,7 @@ export const ADMIN_WORKSPACES: AdminWorkspaceDefinition[] = [
       { href: "/admin/audit", label: "Audit log" },
     ],
   },
-  { key: "analytics", label: "Analytics & intelligence", description: "Review actual membership, activation and operational performance.", items: [{href:"/admin#operational-performance",label:"Operational performance"}] },
+  { key: "analytics", label: "Analytics & intelligence", description: "Review actual membership, activation and operational performance.", items: [{href:"/admin#operational-performance",label:"Operational performance"},{href:"/admin/insights",label:"Fixer Nation Insights"}] },
 ];
 
 export function adminWorkspaceHref(key:string){ return "/admin?workspace="+encodeURIComponent(key); }

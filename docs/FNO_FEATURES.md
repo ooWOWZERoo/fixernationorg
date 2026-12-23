@@ -171,6 +171,12 @@ Available once a user's role is `AMBASSADOR`.
 - **Products (`/admin/products`)** — catalog (membership/book/digital/physical), Stripe price sync.
 - **Memberships (`/admin/memberships`)** — subscription roster with MRR and per-member lifetime value.
 
+### 7.9a Fixer Nation Insights (Analytics & intelligence)
+Phase 1 only, not yet deployed. See `docs/FNO_INSIGHTS.md`.
+- **Fixer Nation Insights (`/admin/insights`)** — one new item under the existing Analytics & intelligence workspace, with its own tab bar. Built so far: **Real-Time Activity** (live visitors, guests vs signed in, new visits, pages, sources, devices and states, a 30-minute chart, refreshes every 15 seconds) and **Analytics Settings** (switches, thresholds, retention, timezone, system health). Collection is off until a Super Admin turns it on.
+- **Live visitors tile** on `/admin`, next to the stat strip.
+- **Consent banner and "Privacy choices" link** on the public site. Nothing is collected until a visitor allows it.
+
 ### 7.10 Loyalty & media
 - **Loyalty (`/admin/loyalty`)** — member point totals; manual point award with note.
 - **Media Library (`/admin/media`)** — shared image assets for campaigns/emails, with alt text and reuse tracking.
@@ -186,6 +192,7 @@ These aren't pages, but they power several features above.
 - **Cron jobs** — scheduled campaign sending and recurring-campaign dispatch, including Morning Boost, now fully unified on one send implementation (`sendCampaignNow` in `src/lib/send-campaign.ts`, with stuck-send recovery); plus automation ticking, application expiration + reminder emails, account-invite reminders, and expired-token cleanup. Each job uses database locking so overlapping runs can't double-fire; recurring dispatch additionally claims each day's slot atomically per template via a unique constraint, immune to that race even under overlapping invocations. (The legacy direct Morning Boost sender that predated the recurring-campaign system has been removed — it fired on its own hardcoded UTC schedule with zero dedup against the new system, which caused a real duplicate/wrong-time send incident.)
 - **Stripe webhooks** — keep membership status in sync (subscription created/updated/canceled, payment succeeded/failed) and mark onboarding-fee payments complete.
 - **Automation engine** — evaluates each active journey enrollment on every tick: sends email/push, adds/removes tags, calls webhooks, branches on a condition (role, tag, or days-since-signup), or exits — this is what actually runs the journeys built in §7.4.
+- **First-party analytics** — Fixer Nation Insights collects visits, page views and live presence only with consent (see `docs/FNO_INSIGHTS.md`). The third-party HeyCatch SDK has been removed.
 - **Email system** — all transactional and marketing email goes through cPanel SMTP (no third-party ESP). Templates support `{{variable}}` substitution; campaign emails get an automatic unsubscribe footer and open-tracking pixel. Every failed send (from any caller — password reset, verify-email, Morning Boost, campaigns, admin notifications) is recorded centrally to an `EmailFailure` table, and the admin dashboard (`/admin`) shows a red warning banner if any sends have failed in the last 24 hours, with the most recent error and recipient — added after a hosting-level mailbox suspension went unnoticed because failures were only ever silently logged to the server console.
 - **File uploads** — images and video go to Cloudinary (avatars, blog/resource covers, campaign media, Morning Boost video via signed direct upload).
 - **Push notifications** — Web Push (VAPID) subscriptions, used by account settings and the automation engine's "send push" step.
