@@ -111,7 +111,7 @@ const HomePage: NextPageWithLayout<Props> = ({ positivityBoost }) => {
 .fn-v62 .art-copy strong{font-family:var(--serif);font-weight:400;font-size:clamp(25px,3.2vw,42px);line-height:1.1;display:block}
 .fn-v62 .art-copy span{font-size:11px;letter-spacing:.15em;color:#f6c579;text-transform:uppercase}
 .fn-v62 .ribbon{background:var(--gold);color:var(--deep)}
-.fn-v62 .ribbon .wrap{display:flex;justify-content:space-between;gap:20px;padding-block:16px;font-size:12px;font-weight:800;letter-spacing:.09em;text-transform:uppercase}
+.fn-v62 .ribbon .wrap{display:flex;justify-content:center;gap:clamp(24px,5vw,72px);padding-block:16px;font-size:12px;font-weight:800;letter-spacing:.09em;text-transform:uppercase}
 .fn-v62 .section{padding-block:clamp(50px,7vw,95px)}
 .fn-v62 .section h2{margin:11px 0 14px}
 .fn-v62 .lead{max-width:660px;color:var(--muted)}
