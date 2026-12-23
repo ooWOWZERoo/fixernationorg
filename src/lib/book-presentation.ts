@@ -3,7 +3,7 @@
 // Amazon links that used to sit alongside this moved into BookFormat (SP-72),
 // so nothing here decides where a book can be bought.
 
-export type BookFilter = "all" | "series" | "new";
+export type BookFilter = "all" | "series" | "novel" | "documentary" | "new";
 
 export const BOOK_PRESENTATION: Record<string, { filter: BookFilter[]; tag: string; tagNew: boolean }> = {
   "kill-the-bully": {

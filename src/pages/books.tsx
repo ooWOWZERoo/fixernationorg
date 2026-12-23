@@ -13,6 +13,8 @@ import type { NextPageWithLayout } from "@/types/next";
 const FILTERS: { label: string; value: Filter }[] = [
   { label: "All Books", value: "all" },
   { label: "Short Stories", value: "series" },
+  { label: "Novels", value: "novel" },
+  { label: "Documentaries", value: "documentary" },
   { label: "New Arrivals", value: "new" },
 ];
 
@@ -77,6 +79,11 @@ const BooksPage: NextPageWithLayout<Props> = ({ books }) => {
           </div>
 
           {/* Grid */}
+          {visible.length === 0 ? (
+            <div className="rounded-2xl border border-navy/8 bg-white p-12 text-center">
+              <p className="text-sm text-ink-soft">New titles in this category are coming soon.</p>
+            </div>
+          ) : (
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {visible.map((book) => {
               const meta = BOOK_PRESENTATION[book.slug] ?? { tag: "Book", tagNew: false, filter: [] };
@@ -168,6 +175,7 @@ const BooksPage: NextPageWithLayout<Props> = ({ books }) => {
               );
             })}
           </div>
+          )}
         </div>
       </section>
 
