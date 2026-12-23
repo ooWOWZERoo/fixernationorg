@@ -12,7 +12,7 @@ import type { NextPageWithLayout } from "@/types/next";
 
 const FILTERS: { label: string; value: Filter }[] = [
   { label: "All Books", value: "all" },
-  { label: "Short Story Series", value: "series" },
+  { label: "Short Stories", value: "series" },
   { label: "New Arrivals", value: "new" },
 ];
 
@@ -40,18 +40,18 @@ const BooksPage: NextPageWithLayout<Props> = ({ books }) => {
   return (
     <>
       <Head>
-        <title>Books — Fixer Nation</title>
+        <title>The Bookshelf — Fixer Nation</title>
         <meta
           name="description"
-          content="Four short story books by Anthony J. Placito, each grounded in real experience and built around the idea that every problem has an answer."
+          content="The Bookshelf: books picked to feed your mind, free and paid, by our founder and other writers."
         />
       </Head>
 
       {/* Hero */}
       <PublicPageHero
-        label="The Fixer Library · Short Story Series"
+        label="The Bookshelf"
         title="Every Story Offers an Opportunity to Grow."
-        description="Discover the four short story books by Anthony J. Placito and perspectives that bring the Fixer Nation philosophy to life."
+        description="This is our shelf: some titles from our founder, some from other writers, some free, some not. All of it picked to bring the Fixer Nation philosophy to life."
       />
 
       {/* Books section */}

@@ -8,12 +8,12 @@ export type BookFilter = "all" | "series" | "new";
 export const BOOK_PRESENTATION: Record<string, { filter: BookFilter[]; tag: string; tagNew: boolean }> = {
   "kill-the-bully": {
     filter: ["all", "series"],
-    tag: "Short Story Series",
+    tag: "Short Story",
     tagNew: false,
   },
   "your-past-doesnt-define-you": {
     filter: ["all", "series"],
-    tag: "Short Story Series",
+    tag: "Short Story",
     tagNew: false,
   },
   "think-with-5-brains": {
