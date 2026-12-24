@@ -27,8 +27,8 @@ const AdminBlogPage: NextPageWithLayout<Props> = ({ posts, summary }) => {
     <div>
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-display font-normal text-slate-900 dark:text-slate-100">Blog</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Manage posts for the public blog.</p>
+          <h1 className="text-2xl font-display font-normal text-slate-900 dark:text-slate-100">Insights</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Manage the posts on the Insights page of the public site.</p>
         </div>
         <Link
           href="/admin/blog/new"
@@ -41,7 +41,7 @@ const AdminBlogPage: NextPageWithLayout<Props> = ({ posts, summary }) => {
       {summary && (
         <>
           <StatStrip tiles={contentTiles(summary, { basePath: "/admin/blog" })} />
-          <InsightPanel insights={contentInsights(summary, { basePath: "/admin/blog", noun: "blog post" })} />
+          <InsightPanel insights={contentInsights(summary, { basePath: "/admin/blog", noun: "Insights post" })} />
         </>
       )}
 

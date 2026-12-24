@@ -13,7 +13,7 @@ const extraLinks: Record<string,{href:string;label:string}[]> = {
 };
 const createLinks: Record<string,{href:string;label:string}[]> = {
   crm:[{href:"/admin/contacts/new",label:"Add contact"}],
-  content:[{href:"/admin/morning-boost/new",label:"New Morning Boost"},{href:"/admin/blog/new",label:"New blog"},{href:"/admin/resources/new",label:"New resource"},{href:"/admin/release-notes/new",label:"New release note"}],
+  content:[{href:"/admin/morning-boost/new",label:"New Morning Boost"},{href:"/admin/blog/new",label:"New Insights post"},{href:"/admin/resources/new",label:"New resource"},{href:"/admin/release-notes/new",label:"New release note"}],
   growth:[{href:"/admin/issue-topics/new",label:"New issue topic"},{href:"/admin/pathways/new",label:"New pathway"},{href:"/admin/challenges/new",label:"New challenge"}],
   marketing:[{href:"/admin/campaigns/new",label:"Create campaign"}],
   community:[{href:"/admin/groups/new",label:"Create group"},{href:"/admin/events/new",label:"Create event"}],
