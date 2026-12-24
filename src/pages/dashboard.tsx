@@ -521,7 +521,7 @@ const DashboardPage: NextPageWithLayout<Props> = ({ name, email, role, adminRole
             { label: "FN Network", desc: "Fixers Helping Fixers. Connect with the community.", href: "/network", soon: false },
             { label: "Morning Boost", desc: "One short video every morning to reset, refocus, and move forward.", href: "/morning-boost", soon: false },
             { label: "Ask The Fixer", desc: "Asking for help is a Fixer strength. Share a question with The Fixer.", href: "/ask-the-fixer", soon: false },
-            { label: "Blog", desc: "Explore perspectives on positivity, growth and wellness.", href: "/blog", soon: false },
+            { label: "Insights", desc: "Explore perspectives on positivity, growth and wellness.", href: "/blog", soon: false },
             { label: "Resources Library", desc: "Guides, worksheets, and tools — members only.", href: "/resources", soon: false },
             { label: "Mobile App", desc: "Access Fixer Nation on the go.", soon: true },
           ].map((tile) => (
