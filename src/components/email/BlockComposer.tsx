@@ -48,7 +48,7 @@ const PALETTE_GROUPS: { label: string; items: { type: EmailBlockType; label: str
     label: "Platform",
     items: [
       { type: "event_card",         label: "Event" },
-      { type: "blog_card",          label: "Blog post" },
+      { type: "blog_card",          label: "Insights post" },
       { type: "morning_boost_card", label: "Morning Boost" },
       { type: "resource_card",      label: "Resource" },
       { type: "product_card",       label: "Product" },

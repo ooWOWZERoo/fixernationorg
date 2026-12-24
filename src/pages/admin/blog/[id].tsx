@@ -172,7 +172,7 @@ const AdminBlogEdit: NextPageWithLayout<Props> = ({ post }) => {
     <div className="w-full">
       <div className="mb-6">
         <Link href="/admin/blog" className="text-sm text-slate-500 no-underline hover:text-navy dark:text-slate-400 dark:hover:text-sky-300">
-          ← Blog
+          ← Insights
         </Link>
         <div className="mt-2 flex items-start justify-between">
           <div>
@@ -266,7 +266,7 @@ const AdminBlogEdit: NextPageWithLayout<Props> = ({ post }) => {
             value={form.excerpt}
             onChange={(e) => setForm((f) => ({ ...f, excerpt: e.target.value }))}
             rows={2}
-            placeholder="One or two lines shown on the blog index."
+            placeholder="One or two lines shown on the Insights page."
             className="w-full resize-none rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:text-slate-100 dark:focus:border-sky-400 dark:focus:ring-sky-400"
           />
         </div>

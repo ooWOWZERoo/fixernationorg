@@ -16,7 +16,7 @@ const SECTIONS: Record<string, Section> = {
   "/admin/affiliates": { label: "Affiliates", one: "affiliate" },
   "/admin/commissions": { label: "Commissions", one: "commission" },
   "/admin/automations": { label: "Journeys", one: "journey" },
-  "/admin/blog": { label: "Blog", one: "blog post" },
+  "/admin/blog": { label: "Insights", one: "Insights post" },
   "/admin/resources": { label: "Resources", one: "resource" },
   "/admin/morning-boost": { label: "Morning Boost", one: "Morning Boost" },
   "/admin/positivity-boosts": { label: "Positivity Boost", one: "positivity boost" },

@@ -30,9 +30,9 @@ export const ADMIN_WORKSPACES: AdminWorkspaceDefinition[] = [
   {
     key: "content",
     label: "Content Studio",
-    description: "One creative workspace for Morning Boost, blogs, resources, books and media.",
+    description: "One creative workspace for Morning Boost, Insights posts, resources, books and media.",
     items: [
-      { href: "/admin/blog", label: "Blog" },
+      { href: "/admin/blog", label: "Insights" },
       { href: "/admin/resources", label: "Resources" },
       { href: "/admin/morning-boost", label: "Morning Boost" },
       { href: "/admin/positivity-boosts", label: "Positivity Boost" },
