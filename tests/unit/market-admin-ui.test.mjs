@@ -133,5 +133,6 @@ test("marketplace admin pages have their own tab titles", () => {
   assert.equal(adminPageTitle("/admin/market/sellers/[id]"), "Seller details — Admin");
   assert.equal(adminPageTitle("/admin/market/documents"), "Agreements — Admin");
   assert.equal(adminPageTitle("/admin/market/terms"), "Commercial terms — Admin");
+  assert.equal(adminPageTitle("/admin/market/ledger"), "Ledger — Admin");
   assert.equal(adminPageTitle("/admin/market"), "Marketplace — Admin");
 });

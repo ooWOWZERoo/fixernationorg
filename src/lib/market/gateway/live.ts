@@ -3,7 +3,7 @@
 import type Stripe from "stripe";
 import { getStripe } from "@/lib/stripe";
 import { assertIdempotencyKey, assertLiveIds, toConnectError } from "./guards";
-import type { ConnectAccountInfo, StripeGateway } from "./types";
+import type { ConnectAccountInfo, CreatedRange, StripeGateway, TransferInfo } from "./types";
 
 function accountInfo(a: Stripe.Account): ConnectAccountInfo {
   return {
@@ -20,6 +20,21 @@ function accountInfo(a: Stripe.Account): ConnectAccountInfo {
 function idOf(value: string | { id: string } | null | undefined): string | null {
   if (!value) return null;
   return typeof value === "string" ? value : value.id;
+}
+
+function transferInfo(t: Stripe.Transfer): TransferInfo {
+  return {
+    id: t.id,
+    amountCents: t.amount,
+    destinationAccountId: idOf(t.destination) ?? "",
+    sourceTransactionId: idOf(t.source_transaction),
+    transferGroup: t.transfer_group ?? null,
+  };
+}
+
+function createdFilter({ createdFrom, createdTo }: CreatedRange): { created?: Stripe.RangeQueryParam } {
+  if (createdFrom === undefined && createdTo === undefined) return {};
+  return { created: { ...(createdFrom !== undefined ? { gte: createdFrom } : {}), ...(createdTo !== undefined ? { lt: createdTo } : {}) } };
 }
 
 export function createLiveGateway(stripe: Stripe = getStripe()): StripeGateway {
@@ -137,17 +152,28 @@ export function createLiveGateway(stripe: Stripe = getStripe()): StripeGateway {
       return { paymentIntentId, chargeId: charge.id, feeCents: bt.fee, netCents: bt.net };
     },
 
-    async listBalanceTransactions({ sourceId, limit, startingAfter } = {}) {
+    async listBalanceTransactions({ sourceId, limit, startingAfter, ...range } = {}) {
       assertLiveIds([sourceId]);
       const list = await stripe.balanceTransactions.list({
         limit: limit ?? 25,
         ...(sourceId ? { source: sourceId } : {}),
         ...(startingAfter ? { starting_after: startingAfter } : {}),
+        ...createdFilter(range),
       });
       return {
         data: list.data.map((b) => ({ id: b.id, type: b.type, amountCents: b.amount, feeCents: b.fee, netCents: b.net, sourceId: idOf(b.source) })),
         hasMore: list.has_more,
       };
+    },
+
+    async listTransfers({ transferGroup, limit, startingAfter, ...range } = {}) {
+      const list = await stripe.transfers.list({
+        limit: limit ?? 25,
+        ...(transferGroup ? { transfer_group: transferGroup } : {}),
+        ...(startingAfter ? { starting_after: startingAfter } : {}),
+        ...createdFilter(range),
+      });
+      return { data: list.data.map(transferInfo), hasMore: list.has_more };
     },
   };
 }

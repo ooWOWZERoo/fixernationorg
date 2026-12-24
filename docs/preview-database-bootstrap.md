@@ -18,3 +18,7 @@ Set the Preview-only secret `FNO_TEST_SEED_PASSWORD` to a unique password of at 
 Account email identifiers (all reserved .test addresses): visitor, member, provider, ambassador, affiliate, admin, superadmin @fixernation-preview.test. Fixture payments are manual grants, and paid checkout/webhook testing is deferred until test Stripe keys and prices are configured. Seeded pricing is sample data, not a change to production pricing. Seeded campaigns are draft-only; no emails, pushes, payment calls, or external uploads occur during seeding.
 
 Fixtures cover content, group feed, event RSVP, member plan, pathways and challenges, check-ins, private reflections, provider/ambassador/affiliate roles, application queue, territory requests, questions and draft CRM campaigns. All remaining live workflow checks and permissions must be exercised using Preview after the baseline deploy. The fixture script is idempotent by stable test IDs, with a refreshed password hash on explicit seed reruns. Test account passwords must not be committed or sent in chat.
+
+### Fixer Market ledger rows are permanent
+
+`MarketLedgerEntry` is append-only: a database trigger refuses every UPDATE and DELETE. Seed scripts and e2e teardown must never try to delete or reset ledger rows, or the sellers and affiliates those rows refer to. To undo a test posting, post a compensating journal. Give test orders unique ids so their journals never collide.

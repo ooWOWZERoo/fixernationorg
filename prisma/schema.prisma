@@ -1616,6 +1616,7 @@ model AffiliateAssignment {
   promoCodes   PromoCode[]
   commissionRules CommissionRule[]
   ledgerEntries   CommissionLedger[]
+  marketLedger    MarketLedgerEntry[]
 
   @@index([userId])
   @@index([status])
@@ -3258,6 +3259,7 @@ model Seller {
   owner       User                       @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
   members     SellerMember[]
   acceptances MarketDocumentAcceptance[]
+  ledger      MarketLedgerEntry[]
 
   @@index([status])
   @@index([ownerUserId])
@@ -3345,4 +3347,79 @@ model CommercialTerms {
   updatedAt              DateTime   @updatedAt
 
   @@index([scope, scopeRef, effectiveFrom])
+}
+
+enum LedgerAccount {
+  PLATFORM_CASH
+  SELLER_PAYABLE
+  PLATFORM_REVENUE
+  COMMISSION_PAYABLE
+  TAX_PAYABLE
+  PROCESSING_EXPENSE
+  DISCOUNT_EXPENSE
+  REFUND_CLEARING
+  PAYOUT_CLEARING
+}
+
+enum LedgerEntryType {
+  ORDER_PAYMENT
+  PROCESSING_FEE
+  COMMISSION_ACCRUAL
+  COMMISSION_REVERSAL
+  TRANSFER
+  TRANSFER_REVERSAL
+  REFUND
+  ADJUSTMENT
+}
+
+enum StripeEventStatus {
+  PROCESSING
+  DONE
+  FAILED
+}
+
+// Append-only (database trigger): fix a mistake with a compensating journal.
+// Write only through postJournal(). Debits are positive, credits are negative,
+// and every journal adds up to zero.
+model MarketLedgerEntry {
+  id             String          @id @default(cuid())
+  journalId      String
+  idempotencyKey String          @unique
+  account        LedgerAccount
+  amountCents    Int
+  currency       String          @default("usd")
+  sellerId       String?
+  affiliateId    String?
+  orderId        String? // the foreign keys for orderId, subOrderId and lineId are added with the order tables
+  subOrderId     String?
+  lineId         String?
+  type           LedgerEntryType
+  stripeRef      String? // the Stripe object that moved the money: ch_, tr_, trr_ or re_
+  simulated      Boolean         @default(false)
+  memo           String?
+  createdAt      DateTime        @default(now())
+
+  seller    Seller?              @relation(fields: [sellerId], references: [id], onDelete: Restrict)
+  affiliate AffiliateAssignment? @relation(fields: [affiliateId], references: [id], onDelete: Restrict)
+
+  @@index([journalId])
+  @@index([sellerId, createdAt])
+  @@index([orderId])
+  @@index([account, createdAt])
+  @@index([lineId])
+  @@index([stripeRef])
+}
+
+// One row per Stripe event id, so a replayed webhook does nothing. See event-log.ts.
+model StripeEventLog {
+  id          String            @id // the Stripe event id
+  type        String
+  status      StripeEventStatus @default(PROCESSING)
+  receivedAt  DateTime          @default(now())
+  claimedAt   DateTime          @default(now()) // start of the latest attempt
+  processedAt DateTime?
+  error       String?
+  updatedAt   DateTime          @updatedAt
+
+  @@index([status, claimedAt])
 }

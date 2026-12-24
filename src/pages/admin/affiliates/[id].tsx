@@ -302,6 +302,13 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
             e.id === entryId ? { ...e, status: updated.status } : e
           ),
         }));
+      } else {
+        const failed = await res.json().catch(() => ({}));
+        setLedgerResult({ ok: false, message: failed.error ?? "That didn't work. Reload and try again." });
+        // A blocked marketplace commission comes back already reversed.
+        if (failed.status === "REVERSED") {
+          setAffiliate((prev) => ({ ...prev, ledgerEntries: prev.ledgerEntries.map((e) => (e.id === entryId ? { ...e, status: "REVERSED" } : e)) }));
+        }
       }
     } finally {
       setTransitioningEntry((prev) => {
@@ -491,7 +498,7 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
                       <label className="block text-xs font-semibold text-slate-600 mb-1 dark:text-slate-300">Type</label>
                       <select value={ruleForm.type} onChange={(e) => setRuleForm((f) => ({ ...f, type: e.target.value }))} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400">
                         <option value="PERCENTAGE">Percentage</option>
-                        <option value="FLAT">Flat $</option>
+                        <option value="FLAT" disabled={ruleForm.appliesTo === "MARKET"}>Flat $</option>
                       </select>
                     </div>
                     <div>
@@ -509,14 +516,21 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
                       {/* Fixed set, not free text -- appliesTo is matched by exact string
                           equality in pickRule() (src/lib/commission.ts), so a typo here
                           (e.g. "Book" vs "BOOK") would silently produce $0 commission with
-                          no error. Only MEMBERSHIP and BOOK are wired to an actual
-                          attribution path today; DIGITAL/PHYSICAL exist as ProductType
+                          no error. MEMBERSHIP, BOOK and MARKET are wired to an actual
+                          attribution path. MARKET is explicit only and never matched
+                          by the catch-all, and it has to be a percentage; DIGITAL/PHYSICAL exist as ProductType
                           values but nothing computes them for commission purposes yet. */}
-                      <select value={ruleForm.appliesTo} onChange={(e) => setRuleForm((f) => ({ ...f, appliesTo: e.target.value }))} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400">
-                        <option value="">All products except Book (catch-all)</option>
+                      <select value={ruleForm.appliesTo} onChange={(e) => setRuleForm((f) => ({ ...f, appliesTo: e.target.value, ...(e.target.value === "MARKET" ? { type: "PERCENTAGE" } : {}) }))} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400">
+                        <option value="">All products except Book and Marketplace (catch-all)</option>
                         <option value="MEMBERSHIP">Membership</option>
                         <option value="BOOK">Book</option>
+                        <option value="MARKET">Marketplace</option>
                       </select>
+                      {ruleForm.appliesTo === "MARKET" && (
+                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                          Marketplace rules are always a percentage of the list price, and never pay more than our fee on the item. Sellers don&apos;t earn on their own items.
+                        </p>
+                      )}
                     </div>
                   </div>
                   <button type="submit" disabled={addingRule || !ruleForm.name || !ruleForm.rate} className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-40 dark:bg-sky-700 dark:hover:bg-sky-800">
@@ -535,7 +549,7 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
                         <p className={`font-semibold text-sm ${r.active ? "text-slate-900 dark:text-slate-100" : "text-slate-500 line-through dark:text-slate-400"}`}>{r.name}</p>
                         <p className="text-xs text-slate-500 mt-0.5 dark:text-slate-400">
                           {r.type === "PERCENTAGE" ? pct(r.rate) : fmt(r.rate)} &middot; {r.pendingDays}d pending
-                          {r.appliesTo ? ` · ${r.appliesTo}` : " · all products except Book"}
+                          {r.appliesTo ? ` · ${r.appliesTo}` : " · all products except Book and Marketplace"}
                         </p>
                       </div>
                       {r.active && (

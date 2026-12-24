@@ -24,6 +24,10 @@ type CleanupTask = { name: string; run: () => Promise<number> };
 // Each model's cleanup is now an independent task run via Promise.allSettled
 // — one task's failure can never block any other task from running, and
 // failures are reported by name instead of vanishing.
+//
+// Never add a MarketLedgerEntry cleanup here. The marketplace ledger is
+// append-only (a database trigger refuses UPDATE and DELETE), and sellers or
+// affiliates it refers to can't be deleted either. Leave them in place.
 export default async function globalTeardown() {
   assertE2ETarget();
   const url = process.env.TEST_DATABASE_URL;

@@ -1,5 +1,6 @@
 import type Stripe from "stripe";
 import { db } from "@/lib/db";
+import { pickRule } from "@/lib/commission-rules";
 
 interface AttributeArgs {
   sub: Stripe.Subscription;
@@ -16,23 +17,6 @@ async function productTypeForSubscription(sub: Stripe.Subscription): Promise<str
     select: { product: { select: { type: true } } },
   });
   return price?.product.type ?? null;
-}
-
-// Most-specific-wins: a rule scoped to this product type beats the
-// catch-all (appliesTo === null); ties break on the higher rate.
-function pickRule<T extends { appliesTo: string | null; rate: unknown }>(
-  rules: T[],
-  productType: string | null
-): T | null {
-  const eligible = rules.filter((r) => r.appliesTo === null || r.appliesTo === productType);
-  if (eligible.length === 0) return null;
-
-  return eligible.reduce((best, candidate) => {
-    const bestSpecific = best.appliesTo !== null;
-    const candidateSpecific = candidate.appliesTo !== null;
-    if (candidateSpecific !== bestSpecific) return candidateSpecific ? candidate : best;
-    return Number(candidate.rate) > Number(best.rate) ? candidate : best;
-  });
 }
 
 interface BookOrderAttributeArgs {

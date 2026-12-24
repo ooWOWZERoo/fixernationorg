@@ -173,5 +173,13 @@ export function createSimulatedGateway(store: SimStore, audit: SimAudit): Stripe
       const max = limit ?? 25;
       return { data: filtered.slice(0, max), hasMore: filtered.length > max };
     },
+
+    async listTransfers({ transferGroup, limit } = {}) {
+      const rows = (await store.list(SIM_KEY_PREFIX + "tr_sim_")).map((r) => JSON.parse(r) as StoredTransfer);
+      const filtered = rows.filter((r) => !transferGroup || r.transferGroup === transferGroup).sort((a, b) => (a.id < b.id ? -1 : 1));
+      const max = limit ?? 25;
+      const data = filtered.slice(0, max).map(({ reversedCents: _reversed, ...transfer }) => transfer);
+      return { data, hasMore: filtered.length > max };
+    },
   };
 }

@@ -1,0 +1,460 @@
+import Head from "next/head";
+import Link from "next/link";
+import { useRouter } from "next/router";
+import { useState } from "react";
+import type { GetServerSideProps } from "next";
+import { AdminLayout } from "@/components/layout/AdminLayout";
+import { StatusChip, type Tone } from "@/components/dashboard/parts";
+import {
+  EmptyState, ErrorState, MarketFlagBanner, MarketHeader, SellerPicker, SimulatedBadge, SkeletonRows, SuperAdminNote, apiRequest, cardCls,
+  fmtCents, fmtDateTime, inputCls, labelCls, primaryBtn, quietBtn, tdCls, thCls, useApi,
+} from "@/components/admin/market/ui";
+import { loadMarketAdminBase, type MarketAdminBase } from "@/lib/market/admin-page";
+import type { AccrualBlockReason } from "@/lib/market/commission";
+import type { LedgerReconciliation } from "@/lib/market/reconcile";
+import type { ReconcileStatus } from "@/lib/market/reconcile-core";
+import type { NextPageWithLayout } from "@/types/next";
+
+interface Entry {
+  id: string;
+  journalId: string;
+  account: string;
+  amountCents: number;
+  type: string;
+  sellerId: string | null;
+  orderId: string | null;
+  lineId: string | null;
+  stripeRef: string | null;
+  simulated: boolean;
+  memo: string | null;
+  createdAt: string;
+  seller: { displayName: string } | null;
+}
+interface ListResponse {
+  entries: Entry[];
+  total: number;
+  simulatedCount: number;
+  lastRun: { createdAt: string; metadata: Record<string, unknown> | null } | null;
+  page: number;
+  pageSize: number;
+}
+
+const ACCOUNTS: Record<string, string> = {
+  PLATFORM_CASH: "Platform cash",
+  SELLER_PAYABLE: "Owed to sellers",
+  PLATFORM_REVENUE: "Platform revenue",
+  COMMISSION_PAYABLE: "Owed in commission",
+  TAX_PAYABLE: "Sales tax owed",
+  PROCESSING_EXPENSE: "Processing costs",
+  DISCOUNT_EXPENSE: "Discounts we funded",
+  REFUND_CLEARING: "Refunds in progress",
+  PAYOUT_CLEARING: "Payouts in progress",
+};
+const words = (v: string) => v.charAt(0) + v.slice(1).toLowerCase().replace(/_/g, " ");
+const accountName = (a: string) => ACCOUNTS[a] ?? words(a);
+
+const TABS = [
+  { key: "entries", label: "Entries" },
+  { key: "reconcile", label: "Compare with Stripe" },
+  { key: "check", label: "Commission check" },
+] as const;
+
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
+
+const AdminLedgerPage: NextPageWithLayout<MarketAdminBase> = ({ market, isSuper }) => {
+  const router = useRouter();
+  const tab = TABS.find((t) => t.key === one(router.query.tab))?.key ?? "entries";
+
+  function go(query: Record<string, string>) {
+    const kept = Object.fromEntries(Object.entries(query).filter(([, v]) => v !== ""));
+    router.replace({ pathname: router.pathname, query: kept }, undefined, { shallow: true, scroll: false });
+  }
+
+  return (
+    <div>
+      <Head><title>Marketplace ledger | Admin</title></Head>
+      <MarketFlagBanner market={market} />
+      <MarketHeader
+        current="/admin/market/ledger"
+        title="Ledger"
+        intro="Every marketplace dollar, recorded as it moves. Entries can't be edited or deleted. A mistake is fixed by adding an entry that reverses it."
+      />
+      <nav aria-label="Ledger views" className="mb-5 flex flex-wrap gap-1 border-b border-slate-200 dark:border-slate-700">
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            aria-current={tab === t.key ? "page" : undefined}
+            onClick={() => go(t.key === "entries" ? {} : { tab: t.key })}
+            className={`px-4 py-2.5 text-sm font-semibold ${tab === t.key ? "border-b-2 border-navy text-navy dark:border-sky-400 dark:text-sky-300" : "text-slate-500 hover:text-slate-800 dark:text-slate-300 dark:hover:text-white"}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </nav>
+      {tab === "entries" && (
+        <Entries
+          ready={router.isReady}
+          account={one(router.query.account)}
+          journal={one(router.query.journal)}
+          page={Math.max(1, Number(one(router.query.page)) || 1)}
+          go={go}
+        />
+      )}
+      {tab === "reconcile" && <Reconcile isSuper={isSuper} onJournal={(journal) => go({ journal })} />}
+      {tab === "check" && <CommissionCheck />}
+    </div>
+  );
+};
+
+function Entries({ ready, account, journal, page, go }: { ready: boolean; account: string; journal: string; page: number; go: (q: Record<string, string>) => void }) {
+  const params = new URLSearchParams({ page: String(page), ...(account ? { account } : {}) });
+  const { state, reload } = useApi<ListResponse>(ready ? "/api/admin/market/ledger?" + params : null);
+  const data = state.status === "ready" ? state.data : null;
+
+  return (
+    <div>
+      {journal && <JournalView key={journal} id={journal} onClose={() => go({ account, page: page > 1 ? String(page) : "" })} />}
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div className="w-64">
+          <label htmlFor="ledger-account" className={labelCls}>Account</label>
+          <select id="ledger-account" value={account} onChange={(e) => go({ account: e.target.value })} className={inputCls}>
+            <option value="">All accounts</option>
+            {Object.entries(ACCOUNTS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+          </select>
+        </div>
+        {data && data.total > 0 && (
+          <p className="text-sm text-slate-500 dark:text-slate-300" aria-live="polite">
+            {data.total.toLocaleString("en-US")} {data.total === 1 ? "entry" : "entries"}
+            {data.simulatedCount > 0 && `, ${data.simulatedCount.toLocaleString("en-US")} simulated`}
+          </p>
+        )}
+      </div>
+
+      {state.status === "error" && <ErrorState message={state.error} onRetry={reload} />}
+      {data && data.entries.length === 0 && (
+        account || page > 1
+          ? <EmptyState title="No entries here." action={<button type="button" className={quietBtn} onClick={() => go({})}>Show all entries</button>}>Nothing has been recorded that matches.</EmptyState>
+          : <EmptyState title="The ledger is empty.">Entries show up here once orders are paid.</EmptyState>
+      )}
+      {(state.status === "loading" || (data && data.entries.length > 0)) && (
+        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800" aria-busy={state.status === "loading"}>
+          <table className="w-full min-w-[52rem] text-sm">
+            <caption className="sr-only">Ledger entries, newest first</caption>
+            <thead className="bg-slate-50 dark:bg-slate-900">
+              <tr>
+                <th scope="col" className={thCls}>When</th>
+                <th scope="col" className={thCls}>Account</th>
+                <th scope="col" className={thCls}>What for</th>
+                <th scope="col" className={thCls}>Seller</th>
+                <th scope="col" className={`${thCls} text-right`}>Amount</th>
+                <th scope="col" className={thCls}>Journal</th>
+              </tr>
+            </thead>
+            {!data ? <SkeletonRows rows={6} cols={6} /> : (
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                {data.entries.map((e) => (
+                  <tr key={e.id}>
+                    <td className={`${tdCls} whitespace-nowrap`}>{fmtDateTime(e.createdAt)}</td>
+                    <td className={tdCls}>{accountName(e.account)}</td>
+                    <td className={tdCls}>{words(e.type)} {e.simulated && <SimulatedBadge />}</td>
+                    <td className={tdCls}>
+                      {e.sellerId ? <Link href={`/admin/market/sellers/${e.sellerId}`} className="underline-offset-2 hover:underline">{e.seller?.displayName ?? e.sellerId}</Link> : "None"}
+                    </td>
+                    <td className={`${tdCls} whitespace-nowrap text-right font-semibold tabular-nums`}>{fmtCents(e.amountCents)}</td>
+                    <td className={tdCls}>
+                      <button type="button" onClick={() => go({ account, page: page > 1 ? String(page) : "", journal: e.journalId })} className="break-all text-left font-mono text-xs text-navy underline-offset-2 hover:underline dark:text-sky-200">
+                        {e.journalId}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            )}
+          </table>
+        </div>
+      )}
+      <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Positive amounts are debits and negative amounts are credits, so money we owe shows as a negative.</p>
+
+      {data && data.total > data.pageSize && (
+        <div className="mt-4 flex items-center gap-2 text-sm text-slate-500 dark:text-slate-300">
+          <button type="button" className={quietBtn} disabled={page <= 1} onClick={() => go({ account, page: String(page - 1) })}>Previous</button>
+          <span>Page {data.page} of {Math.ceil(data.total / data.pageSize)}</span>
+          <button type="button" className={quietBtn} disabled={page * data.pageSize >= data.total} onClick={() => go({ account, page: String(page + 1) })}>Next</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function JournalView({ id, onClose }: { id: string; onClose: () => void }) {
+  const { state, reload } = useApi<{ journalId: string; entries: Entry[]; sumCents: number }>("/api/admin/market/ledger?journalId=" + encodeURIComponent(id));
+  return (
+    <section aria-labelledby="journal-title" data-testid="journal-view" className={`${cardCls} mb-6`}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 id="journal-title" className="font-display text-xl font-normal text-slate-900 dark:text-slate-100">Journal</h2>
+          <p className="break-all font-mono text-xs text-slate-500 dark:text-slate-300">{id}</p>
+        </div>
+        <button type="button" className={quietBtn} onClick={onClose}>Close</button>
+      </div>
+      {state.status === "loading" && <p className="mt-4 text-sm text-slate-500 dark:text-slate-300">Loading...</p>}
+      {state.status === "error" && <div className="mt-4"><ErrorState message={state.error} onRetry={reload} /></div>}
+      {state.status === "ready" && (
+        <>
+          <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+            {state.data.sumCents === 0 ? <StatusChip tone="ok">Balanced</StatusChip> : <StatusChip tone="action">Off by {fmtCents(state.data.sumCents)}</StatusChip>}
+            {state.data.entries[0].simulated && <SimulatedBadge />}
+            <span>Posted {fmtDateTime(state.data.entries[0].createdAt)}</span>
+          </p>
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[40rem] text-sm">
+              <caption className="sr-only">Entries in this journal</caption>
+              <thead className="bg-slate-50 dark:bg-slate-900">
+                <tr>
+                  <th scope="col" className={thCls}>Account</th>
+                  <th scope="col" className={`${thCls} text-right`}>Debit</th>
+                  <th scope="col" className={`${thCls} text-right`}>Credit</th>
+                  <th scope="col" className={thCls}>Order</th>
+                  <th scope="col" className={thCls}>Stripe</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                {state.data.entries.map((e) => (
+                  <tr key={e.id}>
+                    <td className={tdCls}>{accountName(e.account)}{e.memo && <span className="block text-xs text-slate-500 dark:text-slate-400">{e.memo}</span>}</td>
+                    <td className={`${tdCls} text-right tabular-nums`}>{e.amountCents > 0 ? fmtCents(e.amountCents) : ""}</td>
+                    <td className={`${tdCls} text-right tabular-nums`}>{e.amountCents < 0 ? fmtCents(-e.amountCents) : ""}</td>
+                    <td className={`${tdCls} break-all font-mono text-xs`}>{e.orderId ?? "None"}</td>
+                    <td className={`${tdCls} break-all font-mono text-xs`}>{e.stripeRef ?? "None"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+const VARIANCE_TEXT: Record<Exclude<ReconcileStatus, "matched">, { tone: Tone; text: string }> = {
+  amount_differs: { tone: "action", text: "Amounts differ" },
+  missing_in_stripe: { tone: "action", text: "Not in Stripe" },
+  missing_in_ledger: { tone: "action", text: "Not in the ledger" },
+  no_stripe_ref: { tone: "watch", text: "No Stripe id" },
+};
+
+const dayString = (d: Date) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+const plusDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+
+function Reconcile({ isSuper, onJournal }: { isSuper: boolean; onJournal: (id: string) => void }) {
+  const last = useApi<ListResponse>("/api/admin/market/ledger");
+  const lastRun = last.state.status === "ready" ? last.state.data.lastRun : null;
+  const [from, setFrom] = useState(() => dayString(plusDays(new Date(), -6)));
+  const [to, setTo] = useState(() => dayString(new Date()));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [report, setReport] = useState<LedgerReconciliation | null>(null);
+
+  async function run(e: React.FormEvent) {
+    e.preventDefault();
+    const start = new Date(from + "T00:00");
+    const end = plusDays(new Date(to + "T00:00"), 1); // the end day counts too
+    if (!(end.getTime() > start.getTime())) return setError("The end date is before the start date.");
+    setBusy(true);
+    setError(null);
+    setReport(null);
+    const res = await apiRequest<{ report: LedgerReconciliation }>("/api/admin/market/ledger/reconcile", { method: "POST", body: { from: start.toISOString(), to: end.toISOString() } });
+    setBusy(false);
+    if (!res.ok) return setError(res.error);
+    setReport(res.data.report);
+    last.reload();
+  }
+
+  const clean = report !== null && report.variances.length === 0 && report.unbalanced.length === 0;
+  return (
+    <div className="space-y-6">
+      <form onSubmit={run} className={`${cardCls} mx-auto max-w-3xl`} aria-label="Compare the ledger with Stripe">
+        <h2 className="font-display text-xl font-normal text-slate-900 dark:text-slate-100">Does the ledger match Stripe?</h2>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">This reads both sides and lists any differences. It doesn&apos;t change either one. Simulated entries are left out and counted.</p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="r-from" className={labelCls}>From</label>
+            <input id="r-from" type="date" required value={from} onChange={(e) => setFrom(e.target.value)} disabled={!isSuper} className={inputCls} />
+          </div>
+          <div>
+            <label htmlFor="r-to" className={labelCls}>To</label>
+            <input id="r-to" type="date" required value={to} onChange={(e) => setTo(e.target.value)} disabled={!isSuper} className={inputCls} />
+          </div>
+        </div>
+        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Up to 31 days at a time.</p>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <button type="submit" className={primaryBtn} disabled={!isSuper || busy}>{busy ? "Comparing..." : "Compare"}</button>
+          <SuperAdminNote isSuper={isSuper} what="run this" />
+        </div>
+        {error && <p role="alert" className="mt-3 text-sm font-semibold text-red-700 dark:text-red-300">{error}</p>}
+        {lastRun && (
+          <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-300">
+            Last run {fmtDateTime(lastRun.createdAt)}: {Number(lastRun.metadata?.matched ?? 0)} matched, {Number(lastRun.metadata?.varianceCount ?? 0)} different.
+          </p>
+        )}
+      </form>
+
+      {report && (
+        <section aria-labelledby="report-title" aria-live="polite" data-testid="reconcile-report">
+          <div className="mb-4 rounded-2xl bg-navy p-6 text-white dark:bg-navy-dark dark:ring-1 dark:ring-white/10">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-amber">Result</p>
+            <h2 id="report-title" className="mt-1 font-display text-2xl font-normal">
+              {!clean ? `${fmtCents(report.totalVarianceCents)} in differences` : report.incomplete ? "No differences in the part we checked" : report.matched === 0 ? "Nothing to compare in these dates" : "Everything matches"}
+            </h2>
+            <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+              <div><dt className="text-white/70">Matched</dt><dd className="text-lg font-bold tabular-nums">{report.matched}</dd></div>
+              <div><dt className="text-white/70">Different</dt><dd className="text-lg font-bold tabular-nums">{report.variances.length}</dd></div>
+              <div><dt className="text-white/70">Simulated, left out</dt><dd className="text-lg font-bold tabular-nums">{report.simulatedSkipped}</dd></div>
+            </dl>
+          </div>
+          {report.incomplete && <p role="alert" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">There was too much activity to check all of it. Pick fewer days and run it again.</p>}
+          {report.unbalanced.length > 0 && (
+            <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100">
+              <p className="font-semibold">Some journals don&apos;t add up to zero. That should never happen, so look into these first.</p>
+              <ul className="mt-1 list-disc pl-5">{report.unbalanced.map((u) => <li key={u.journalId}><button type="button" className="break-all font-mono text-xs underline" onClick={() => onJournal(u.journalId)}>{u.journalId}</button> is off by {fmtCents(u.offByCents)}</li>)}</ul>
+            </div>
+          )}
+          {report.variances.length > 0 && (
+            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+              <table className="w-full min-w-[52rem] text-sm">
+                <caption className="sr-only">Differences between the ledger and Stripe</caption>
+                <thead className="bg-slate-50 dark:bg-slate-900">
+                  <tr>
+                    <th scope="col" className={thCls}>Problem</th>
+                    <th scope="col" className={thCls}>Journal</th>
+                    <th scope="col" className={thCls}>Stripe id</th>
+                    <th scope="col" className={`${thCls} text-right`}>Ledger</th>
+                    <th scope="col" className={`${thCls} text-right`}>Stripe</th>
+                    <th scope="col" className={`${thCls} text-right`}>Difference</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                  {report.variances.map((v) => {
+                    const t = VARIANCE_TEXT[v.status as Exclude<ReconcileStatus, "matched">];
+                    return (
+                      <tr key={(v.stripeRef ?? "") + v.journalIds.join()}>
+                        <td className={tdCls}><StatusChip tone={t.tone}>{t.text}</StatusChip></td>
+                        <td className={tdCls}>
+                          {v.journalIds.length === 0 ? "None" : v.journalIds.map((j) => <button key={j} type="button" className="block break-all text-left font-mono text-xs underline-offset-2 hover:underline" onClick={() => onJournal(j)}>{j}</button>)}
+                        </td>
+                        <td className={`${tdCls} break-all font-mono text-xs`}>{v.stripeRef ?? "None"}{v.transferGroup && <span className="block text-slate-500 dark:text-slate-400">{v.transferGroup}</span>}</td>
+                        <td className={`${tdCls} text-right tabular-nums`}>{fmtCents(v.ledgerCents)}</td>
+                        <td className={`${tdCls} text-right tabular-nums`}>{fmtCents(v.stripeCents)}</td>
+                        <td className={`${tdCls} text-right font-semibold tabular-nums`}>{fmtCents(v.varianceCents)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {report.otherStripe.count > 0 && (
+            <p className="mt-3 text-sm text-slate-500 dark:text-slate-300">
+              Stripe also has {report.otherStripe.count} other {report.otherStripe.count === 1 ? "transaction" : "transactions"} in these dates that the ledger doesn&apos;t mention. Memberships and book sales go through the same account, so that&apos;s usually fine.
+            </p>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
+interface CheckResult {
+  code: string;
+  codeActive: boolean;
+  affiliateId: string;
+  affiliateName: string | null;
+  sellerName: string;
+  allowed: boolean;
+  reason: AccrualBlockReason | null;
+  sample: { listCents: number; feeCents: number; commissionCents: number } | null;
+}
+
+const REASON_TEXT: Record<AccrualBlockReason, string> = {
+  SELLER_OWNER: "This code belongs to the seller's owner. Sellers don't earn commission on their own items.",
+  SELLER_MEMBER: "This code belongs to someone on the seller's team. Team members don't earn commission on the seller's items.",
+  SHARED_PAYOUT_ACCOUNT: "The code's owner and the seller are paid through the same Stripe account.",
+  SELF_REFERRAL: "The buyer owns this code.",
+  NO_RULE: "The code's owner has no Marketplace commission rule. Other rules, including catch-all ones, don't count here.",
+  RULE_NOT_PERCENTAGE: "The Marketplace rule is a flat amount. It has to be a percentage.",
+  AFFILIATE_NOT_ACTIVE: "The code's owner isn't an active affiliate.",
+};
+
+function CommissionCheck() {
+  const [code, setCode] = useState("");
+  const [sellerId, setSellerId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<CheckResult | null>(null);
+
+  async function check(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setResult(null);
+    const res = await apiRequest<CheckResult>("/api/admin/market/commission-check", { method: "POST", body: { code, sellerId } });
+    setBusy(false);
+    if (res.ok) setResult(res.data);
+    else setError(res.error);
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-5">
+      <form onSubmit={check} className={cardCls} aria-label="Commission check">
+        <h2 className="font-display text-xl font-normal text-slate-900 dark:text-slate-100">Would this code earn commission?</h2>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">Pick a promo code and a seller to see the answer a real sale would get. No sale is made, but the check goes in the audit log.</p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="c-code" className={labelCls}>Promo code</label>
+            <input id="c-code" required maxLength={60} autoComplete="off" value={code} onChange={(e) => { setCode(e.target.value); setResult(null); }} className={`${inputCls} uppercase`} />
+          </div>
+          <SellerPicker value={sellerId || null} onPick={(id) => { setSellerId(id); setResult(null); }} />
+        </div>
+        <button type="submit" className={`${primaryBtn} mt-4`} disabled={busy || !code.trim() || !sellerId}>{busy ? "Checking..." : "Check"}</button>
+        {error && <p role="alert" className="mt-3 text-sm font-semibold text-red-700 dark:text-red-300">{error}</p>}
+      </form>
+
+      <div aria-live="polite">
+        {result && (
+          <section data-testid="commission-check-result" className={cardCls}>
+            <StatusChip tone={result.allowed ? "ok" : "action"}>{result.allowed ? "Allowed" : "Blocked"}</StatusChip>
+            <h3 className="mt-2 text-lg font-bold text-slate-900 dark:text-slate-100">
+              {result.code} {result.allowed ? "earns" : "doesn't earn"} commission on {result.sellerName}&apos;s items
+            </h3>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+              {result.reason
+                ? REASON_TEXT[result.reason] + " A buyer using the code still gets the discount."
+                : result.sample
+                  ? `On a ${fmtCents(result.sample.listCents)} item our fee is ${fmtCents(result.sample.feeCents)}, and ${fmtCents(result.sample.commissionCents)} of that goes to the code's owner.`
+                  : "There are no global terms in effect yet, so we can't show an amount."}
+            </p>
+            {!result.codeActive && <p className="mt-2 text-sm font-semibold text-amber-800 dark:text-amber-200">This code isn&apos;t active right now, so buyers can&apos;t use it.</p>}
+            <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+              There&apos;s no buyer in this check. In a real sale, buying with your own code also blocks the commission.
+            </p>
+            <Link href={`/admin/affiliates/${result.affiliateId}`} className="mt-3 inline-block text-sm font-semibold text-navy underline-offset-2 hover:underline dark:text-sky-200">
+              Open {result.affiliateName ?? "the code's owner"}
+            </Link>
+          </section>
+        )}
+      </div>
+    </div>
+  );
+}
+
+AdminLedgerPage.getLayout = (page) => <AdminLayout darkReady>{page}</AdminLayout>;
+
+export const getServerSideProps: GetServerSideProps<MarketAdminBase> = async (ctx) => {
+  const r = await loadMarketAdminBase(ctx);
+  if ("redirect" in r) return { redirect: r.redirect };
+  return { props: r.base };
+};
+
+export default AdminLedgerPage;

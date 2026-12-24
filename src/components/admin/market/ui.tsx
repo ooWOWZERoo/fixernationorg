@@ -83,6 +83,7 @@ const SUBNAV = [
   { href: "/admin/market/sellers", label: "Sellers" },
   { href: "/admin/market/documents", label: "Agreements" },
   { href: "/admin/market/terms", label: "Commercial terms" },
+  { href: "/admin/market/ledger", label: "Ledger" },
 ];
 
 export function MarketHeader({ title, intro, current, actions }: { title: string; intro: string; current: string; actions?: React.ReactNode }) {
@@ -239,6 +240,54 @@ export function ConfirmDialog({
       )}
     </dialog>
   );
+}
+
+/** Finds one seller by name or web address. */
+export function SellerPicker({ value, knownName, onPick }: { value: string | null; knownName?: string; onPick: (id: string) => void }) {
+  const [q, setQ] = useState("");
+  const [term, setTerm] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setTerm(q.trim()), 250);
+    return () => clearTimeout(t);
+  }, [q]);
+  const found = useApi<{ sellers: { id: string; displayName: string; slug: string }[] }>(term.length >= 2 ? "/api/admin/market/sellers?q=" + encodeURIComponent(term) : null);
+  const picked = useApi<{ seller: { displayName: string } }>(value && !knownName ? "/api/admin/market/sellers/" + encodeURIComponent(value) : null);
+  const name = knownName ?? (picked.state.status === "ready" ? picked.state.data.seller.displayName : null);
+
+  return (
+    <div>
+      <label htmlFor="t-seller" className={labelCls}>Seller</label>
+      {value ? (
+        <p className="flex items-center gap-2 text-sm">
+          <span className="font-semibold" data-testid="picked-seller">{name ?? "Loading..."}</span>
+          <button type="button" className={quietBtn} onClick={() => onPick("")}>Change</button>
+        </p>
+      ) : (
+        <>
+          <input id="t-seller" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or web address" className={inputCls} aria-describedby="t-seller-results" />
+          <div id="t-seller-results" aria-live="polite">
+            {found.state.status === "ready" && found.state.data.sellers.length === 0 && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">No seller matches that.</p>}
+            {found.state.status === "ready" && found.state.data.sellers.length > 0 && (
+              <ul className="mt-1 divide-y divide-slate-100 rounded-lg border border-slate-200 dark:divide-slate-700 dark:border-slate-700">
+                {found.state.data.sellers.slice(0, 8).map((s) => (
+                  <li key={s.id}>
+                    <button type="button" className="w-full px-3 py-2 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-700" onClick={() => onPick(s.id)}>
+                      <span className="font-semibold">{s.displayName}</span> <span className="text-xs text-slate-500 dark:text-slate-400">/{s.slug}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Signed cents as dollars, for example -$12.34. */
+export function fmtCents(cents: number): string {
+  return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
 }
 
 export function fmtDate(value: string | Date | null | undefined): string {

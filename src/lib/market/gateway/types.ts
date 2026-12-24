@@ -58,6 +58,11 @@ export interface BalanceTransactionInfo {
   sourceId: string | null;
 }
 
+export interface CreatedRange {
+  createdFrom?: number;
+  createdTo?: number;
+}
+
 export interface StripeGateway {
   readonly kind: "live" | "simulated";
   createConnectAccount(input: { sellerId: string; email?: string | null; idempotencyKey: string }): Promise<ConnectAccountInfo>;
@@ -75,5 +80,7 @@ export interface StripeGateway {
   createRefund(input: { paymentIntentId: string; amountCents?: number; metadata?: Record<string, string>; idempotencyKey: string }): Promise<RefundInfo>;
   retrieveCheckoutSession(sessionId: string): Promise<CheckoutSessionInfo>;
   retrievePaymentIntentFees(paymentIntentId: string): Promise<PaymentIntentFees>;
-  listBalanceTransactions(input?: { sourceId?: string; limit?: number; startingAfter?: string }): Promise<{ data: BalanceTransactionInfo[]; hasMore: boolean }>;
+  /** createdFrom (included) and createdTo (not included) are Unix seconds. The simulated gateway keeps no dates and ignores them. */
+  listBalanceTransactions(input?: { sourceId?: string; limit?: number; startingAfter?: string } & CreatedRange): Promise<{ data: BalanceTransactionInfo[]; hasMore: boolean }>;
+  listTransfers(input?: { transferGroup?: string; limit?: number; startingAfter?: string } & CreatedRange): Promise<{ data: TransferInfo[]; hasMore: boolean }>;
 }

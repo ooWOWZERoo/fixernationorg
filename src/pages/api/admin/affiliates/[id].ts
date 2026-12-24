@@ -4,6 +4,7 @@ import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { generateUniquePromoCode } from "@/lib/affiliate";
+import { MARKET_APPLIES_TO } from "@/lib/commission-rules";
 import { getStripe } from "@/lib/stripe";
 import { logAction, getClientIp } from "@/lib/audit";
 
@@ -45,8 +46,10 @@ const addRuleSchema = z.object({
   pendingDays: z.number().int().min(0).max(365).default(30),
   // Fixed set, not free text -- matched by exact string equality in pickRule()
   // (src/lib/commission.ts), so an arbitrary string could silently never match
-  // anything. Only MEMBERSHIP/BOOK are wired to an actual attribution path today.
-  appliesTo: z.enum(["MEMBERSHIP", "BOOK"]).optional(),
+  // anything. MEMBERSHIP, BOOK and MARKET (Fixer Market) are the ones with an
+  // attribution path. MARKET is explicit only: a catch-all (null) rule never
+  // prices a marketplace sale.
+  appliesTo: z.enum(["MEMBERSHIP", "BOOK", MARKET_APPLIES_TO]).optional(),
 });
 
 const deactivateRuleSchema = z.object({
@@ -212,6 +215,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     // ── Add commission rule ──────────────────────────────────────────────────
     if (parsed.data.action === "rule") {
       const { action: _a, ...data } = parsed.data;
+      if (data.appliesTo === MARKET_APPLIES_TO && (data.type !== "PERCENTAGE" || data.rate > 1)) {
+        return res.status(400).json({ error: "Marketplace rules must be a percentage of 100% or less." });
+      }
       const rule = await db.commissionRule.create({
         data: { ...data, affiliateId: id, appliesTo: data.appliesTo ?? null },
       });

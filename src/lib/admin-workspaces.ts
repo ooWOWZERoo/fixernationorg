@@ -134,12 +134,13 @@ export const ADMIN_WORKSPACES: AdminWorkspaceDefinition[] = [
   {
     key: "market",
     label: "Marketplace",
-    description: "Switches, sellers, agreements and commercial terms for Fixer Market, the multi-seller marketplace.",
+    description: "Switches, sellers, agreements, commercial terms and the ledger for Fixer Market, the multi-seller marketplace.",
     items: [
       { href: "/admin/market", label: "Overview" },
       { href: "/admin/market/sellers", label: "Sellers" },
       { href: "/admin/market/documents", label: "Agreements" },
       { href: "/admin/market/terms", label: "Commercial terms" },
+      { href: "/admin/market/ledger", label: "Ledger" },
     ],
   },
   { key: "analytics", label: "Analytics & intelligence", description: "Review actual membership, activation and operational performance.", items: [{href:"/admin#operational-performance",label:"Operational performance"},{href:"/admin/insights",label:"Fixer Nation Insights"}] },
