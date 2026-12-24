@@ -57,8 +57,9 @@ const PrivacyPage: NextPageWithLayout = () => {
           </p>
           <p>
             We use aggregated usage data to understand how people use the site and where we can
-            improve it. Reports show groups of people, not individuals. See "How we use website
-            analytics" below.
+            improve it. Most reports show totals for groups of people. While they are kept, a
+            few Super Admins can also see individual recent visits, including the IP address and
+            city. See "How we use website analytics" below.
           </p>
 
           <h2>Who we share it with</h2>
@@ -95,9 +96,10 @@ const PrivacyPage: NextPageWithLayout = () => {
             city it seems to be in. We delete both after 30 days. We use them to see where visits
             come from and to filter out our own team's visits and abusive traffic. We do not store
             the full web address you visited or anything you type into a form. We do not record
-            pages where you write reflections, check in, or send messages. If you are signed in, we may connect your visits to your account so we
-            can understand how people go from visiting to joining. We use this to improve the
-            site and to see which content and programs help members most.
+            pages where you write reflections, check in, or send messages. If you are signed in, we
+            may connect your visits to your account so we can understand how people go from
+            visiting to joining. We use this to improve the site and to see which content and
+            programs help members most.
           </p>
           <p>
             Separately, we count member activity from our own records: that a check-in was done,
