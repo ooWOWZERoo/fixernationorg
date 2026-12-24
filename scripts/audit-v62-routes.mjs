@@ -15,7 +15,7 @@ function counts(values) {const m = new Map(); for (const x of values) m.set(x, (
 const cartRoutes = ["/cart", "/api/checkout/cart-quote", "/api/checkout/create-cart-session", "/account/book-orders/cart/[id]"];
 // Explicit approved Fixer Nation Insights routes (docs/FNO_INSIGHTS.md); baseline remains unchanged.
 const insightsRoutes = ["/admin/insights", "/admin/insights/realtime", "/admin/insights/settings", "/api/admin/insights/realtime", "/api/admin/insights/settings", "/api/analytics/collect", "/api/public/analytics-config",
-  "/admin/insights/audience", "/admin/insights/acquisition", "/admin/insights/pages", "/admin/insights/funnels", "/admin/insights/campaigns", "/admin/insights/engagement", "/admin/insights/growth", "/api/admin/insights/report", "/api/admin/insights/export"];
+  "/admin/insights/audience", "/admin/insights/acquisition", "/admin/insights/pages", "/admin/insights/funnels", "/admin/insights/campaigns", "/admin/insights/engagement", "/admin/insights/growth", "/api/admin/insights/report", "/api/admin/insights/export", "/api/admin/insights/visits"];
 const old = counts([...baseline.routes,...cartRoutes,...insightsRoutes]), current = counts(actual);
 const missing = [...old].filter(([route,count]) => (current.get(route) || 0) < count).map(([route,count]) => ({route, expected:count, actual:current.get(route)||0}));
 const added = [...current].filter(([route,count]) => (old.get(route) || 0) < count).map(([route,count]) => ({route, expected:old.get(route)||0, actual:count}));
