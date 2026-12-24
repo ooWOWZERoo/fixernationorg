@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/analytics/admin-auth";
 import { auditAs, badInput, requireMarketAdmin, sendRuleError } from "@/lib/market/admin-api";
 import { MAX_AMOUNT_CENTS, MAX_BPS } from "@/lib/market/money";
-import { TERMS_FIELDS, TERMS_SCOPES } from "@/lib/market/terms";
+import { TERMS_FIELDS, TERMS_SCOPES, type TermsScopeName } from "@/lib/market/terms";
 import { createTermsVersion } from "@/lib/market/terms-store";
 
 const PAGE_SIZE = 100;
@@ -62,10 +62,19 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         take: PAGE_SIZE,
       }),
     ]);
-    // Names for the seller-level rows, so the history can say who they apply to.
-    const sellerIds = [...new Set(terms.filter((t) => t.scope === "SELLER" && t.scopeRef).map((t) => t.scopeRef as string))];
-    const sellers = sellerIds.length > 0 ? await db.seller.findMany({ where: { id: { in: sellerIds } }, select: { id: true, displayName: true } }) : [];
-    return res.status(200).json({ terms, total, page, pageSize: PAGE_SIZE, sellerNames: Object.fromEntries(sellers.map((s) => [s.id, s.displayName])) });
+    // Names for the rows about one category, seller or listing, so the history can say what they apply to.
+    const refs = (scope: TermsScopeName) => [...new Set(terms.flatMap((t) => (t.scope === scope && t.scopeRef ? [t.scopeRef] : [])))];
+    const [categories, sellers, listings] = await Promise.all([
+      db.marketCategory.findMany({ where: { id: { in: refs("CATEGORY") } }, select: { id: true, name: true } }),
+      db.seller.findMany({ where: { id: { in: refs("SELLER") } }, select: { id: true, displayName: true } }),
+      db.marketListing.findMany({ where: { id: { in: refs("PRODUCT") } }, select: { id: true, title: true } }),
+    ]);
+    const targetNames = Object.fromEntries([
+      ...categories.map((c) => [c.id, c.name]),
+      ...sellers.map((s) => [s.id, s.displayName]),
+      ...listings.map((l) => [l.id, l.title]),
+    ]);
+    return res.status(200).json({ terms, total, page, pageSize: PAGE_SIZE, targetNames });
   }
 
   if (req.method === "POST") {

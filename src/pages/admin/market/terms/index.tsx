@@ -6,14 +6,14 @@ import type { GetServerSideProps } from "next";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { StatusChip, type Tone } from "@/components/dashboard/parts";
 import {
-  ConfirmDialog, EmptyState, ErrorState, MarketFlagBanner, MarketHeader, SellerPicker, SuperAdminNote, apiRequest, cardCls, fmtDate, fmtDateTime,
+  ConfirmDialog, EmptyState, ErrorState, MarketFlagBanner, MarketHeader, SellerPicker, SuperAdminNote, TermsTargetPicker, apiRequest, cardCls, fmtDate, fmtDateTime,
   inputCls, labelCls, primaryBtn, quietBtn, tdCls, thCls, useApi,
 } from "@/components/admin/market/ui";
 import { loadMarketAdminBase, type MarketAdminBase } from "@/lib/market/admin-page";
 import { MarketRuleError } from "@/lib/market/errors";
-import { assertTermsInput, planSupersede, type TermsFields, type TermsRow, type TermsScopeName } from "@/lib/market/terms";
+import { assertTermsInput, planSupersede, type TermsFields, type TermsRow, type TermsScopeName, TERMS_SCOPES } from "@/lib/market/terms";
 import {
-  ALL_FIELDS, FIELD_BY_KEY, FIELD_GROUPS, OFFERED_SCOPES, SELLER_TIER_NAMES, VERSION_STATUS_TEXT, changedFields, currentRow,
+  ALL_FIELDS, FIELD_BY_KEY, FIELD_GROUPS, SCOPE_OPTION_TEXT, SELLER_TIER_NAMES, VERSION_STATUS_TEXT, changedFields, currentRow,
   formFromRow, formatField, parseForm, scopeLabel, versionStatus, type FieldDef, type TermsForm, type VersionStatus,
 } from "@/lib/market/terms-form";
 import type { NextPageWithLayout } from "@/types/next";
@@ -29,12 +29,12 @@ type RowJson = TermsFields & {
   note: string | null;
   createdAt: string;
 };
-type ListResponse = { terms: RowJson[]; total: number; page: number; pageSize: number; sellerNames: Record<string, string> };
+type ListResponse = { terms: RowJson[]; total: number; page: number; pageSize: number; targetNames: Record<string, string> };
 type Row = Omit<RowJson, "effectiveFrom" | "effectiveTo"> & TermsRow;
 
 const toRow = (r: RowJson): Row => ({ ...r, effectiveFrom: new Date(r.effectiveFrom), effectiveTo: r.effectiveTo ? new Date(r.effectiveTo) : null });
 
-const SCOPE_TEXT: Record<string, string> = { GLOBAL: "Global", TIER: "Tier", SELLER: "One seller" };
+const SCOPE_TEXT: Record<string, string> = { GLOBAL: "Global", CATEGORY: "Category", TIER: "Tier", SELLER: "One seller", PRODUCT: "One listing" };
 const STATUS_TONE: Record<VersionStatus, Tone> = { scheduled: "watch", in_effect: "ok", ended: "neutral", cancelled: "neutral" };
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
@@ -52,7 +52,7 @@ const AdminTermsPage: NextPageWithLayout<MarketAdminBase> = ({ market, isSuper }
   const [now] = useState(() => new Date());
 
   const rows = useMemo(() => (list.state.status === "ready" ? list.state.data.terms.map(toRow) : []), [list.state]);
-  const sellerNames = list.state.status === "ready" ? list.state.data.sellerNames : {};
+  const targetNames = list.state.status === "ready" ? list.state.data.targetNames : {};
 
   const groups = useMemo(() => {
     const map = new Map<string, Row[]>();
@@ -60,7 +60,7 @@ const AdminTermsPage: NextPageWithLayout<MarketAdminBase> = ({ market, isSuper }
       const k = groupKey(r.scope, r.scopeRef);
       map.set(k, [...(map.get(k) ?? []), r].sort((a, b) => b.version - a.version));
     }
-    const order = (s: string) => ["GLOBAL", "TIER", "SELLER"].indexOf(s);
+    const order = (s: TermsScopeName) => TERMS_SCOPES.indexOf(s);
     return [...map.entries()].sort(([ka, a], [kb, b]) => order(a[0].scope) - order(b[0].scope) || ka.localeCompare(kb));
   }, [rows]);
 
@@ -71,7 +71,7 @@ const AdminTermsPage: NextPageWithLayout<MarketAdminBase> = ({ market, isSuper }
     router.replace({ pathname: router.pathname, query }, undefined, { shallow: true });
   }
 
-  const scope: TermsScopeName = OFFERED_SCOPES.includes(scopeParam as TermsScopeName) ? (scopeParam as TermsScopeName) : "GLOBAL";
+  const scope: TermsScopeName = TERMS_SCOPES.includes(scopeParam as TermsScopeName) ? (scopeParam as TermsScopeName) : "GLOBAL";
 
   return (
     <div>
@@ -80,7 +80,7 @@ const AdminTermsPage: NextPageWithLayout<MarketAdminBase> = ({ market, isSuper }
       <MarketHeader
         current="/admin/market/terms"
         title="Commercial terms"
-        intro="The fees and timing that apply to sales. Terms can be set for everyone, for a tier, or for one seller. A narrower setting wins over a wider one, field by field."
+        intro="The fees and timing that apply to sales. Start with everyone, then set different terms for a category, a seller tier, one seller or one listing. If more than one applies, the one furthest down that list wins, field by field."
         actions={
           <div className="flex flex-col items-end gap-1">
             <button
@@ -140,7 +140,7 @@ const AdminTermsPage: NextPageWithLayout<MarketAdminBase> = ({ market, isSuper }
               scope={scope}
               scopeRef={scope === "GLOBAL" ? null : refParam || null}
               rows={rows}
-              sellerNames={sellerNames}
+              targetNames={targetNames}
               now={now}
               onScope={(s) => go({ new: "1", scope: s })}
               onRef={(r) => go({ new: "1", scope, ref: r })}
@@ -164,7 +164,7 @@ const AdminTermsPage: NextPageWithLayout<MarketAdminBase> = ({ market, isSuper }
                   key={key}
                   rows={g}
                   now={now}
-                  sellerName={g[0].scope === "SELLER" && g[0].scopeRef ? sellerNames[g[0].scopeRef] ?? null : null}
+                  targetName={g[0].scopeRef ? targetNames[g[0].scopeRef] ?? null : null}
                   isSuper={isSuper}
                   onNew={() => go({ new: "1", scope: g[0].scope, ...(g[0].scopeRef ? { ref: g[0].scopeRef } : {}) })}
                 />
@@ -185,10 +185,10 @@ const AdminTermsPage: NextPageWithLayout<MarketAdminBase> = ({ market, isSuper }
   );
 };
 
-function Group({ rows, now, sellerName, isSuper, onNew }: { rows: Row[]; now: Date; sellerName: string | null; isSuper: boolean; onNew: () => void }) {
+function Group({ rows, now, targetName, isSuper, onNew }: { rows: Row[]; now: Date; targetName: string | null; isSuper: boolean; onNew: () => void }) {
   const first = rows[0];
   const [open, setOpen] = useState<string | null>(null);
-  const title = scopeLabel(first.scope, first.scopeRef, sellerName);
+  const title = scopeLabel(first.scope, first.scopeRef, targetName);
   return (
     <section aria-labelledby={"g-" + first.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-slate-700">
@@ -295,12 +295,12 @@ function localToIso(value: string): string | null {
 }
 
 function NewVersion({
-  scope, scopeRef, rows, sellerNames, now, onScope, onRef, onCreated, onCancel,
+  scope, scopeRef, rows, targetNames, now, onScope, onRef, onCreated, onCancel,
 }: {
   scope: TermsScopeName;
   scopeRef: string | null;
   rows: Row[];
-  sellerNames: Record<string, string>;
+  targetNames: Record<string, string>;
   now: Date;
   onScope: (s: TermsScopeName) => void;
   onRef: (r: string) => void;
@@ -394,9 +394,8 @@ function NewVersion({
         <div>
           <label htmlFor="t-scope" className={labelCls}>Applies to</label>
           <select id="t-scope" value={scope} onChange={(e) => onScope(e.target.value as TermsScopeName)} className={inputCls}>
-            {OFFERED_SCOPES.map((s) => <option key={s} value={s}>{s === "GLOBAL" ? "Everyone (global)" : s === "TIER" ? "A seller tier" : "One seller"}</option>)}
+            {TERMS_SCOPES.map((s) => <option key={s} value={s}>{SCOPE_OPTION_TEXT[s]}</option>)}
           </select>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Category and product terms come later, with the catalog.</p>
         </div>
         {scope === "TIER" && (
           <div>
@@ -407,7 +406,10 @@ function NewVersion({
             </select>
           </div>
         )}
-        {scope === "SELLER" && <SellerPicker value={scopeRef} knownName={scopeRef ? sellerNames[scopeRef] : undefined} onPick={onRef} />}
+        {scope === "SELLER" && <SellerPicker value={scopeRef} knownName={scopeRef ? targetNames[scopeRef] : undefined} onPick={onRef} />}
+        {(scope === "CATEGORY" || scope === "PRODUCT") && (
+          <TermsTargetPicker key={scope} scope={scope} value={scopeRef} knownName={scopeRef ? targetNames[scopeRef] : undefined} onPick={onRef} />
+        )}
       </div>
 
       {needsRef ? (
@@ -495,7 +497,7 @@ function NewVersion({
         {review && (
           <>
             <p>
-              {scopeLabel(scope, scopeRef, scopeRef ? sellerNames[scopeRef] : null)}: this becomes version {sameScope.reduce((m, r) => Math.max(m, r.version), 0) + 1}.
+              {scopeLabel(scope, scopeRef, scopeRef ? targetNames[scopeRef] : null)}: this becomes version {sameScope.reduce((m, r) => Math.max(m, r.version), 0) + 1}.
               {" "}It starts {startMode === "now" ? "right away" : fmtDateTime(review.effectiveFrom)}.
             </p>
             {clearing.length > 0 && (

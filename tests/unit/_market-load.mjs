@@ -1,7 +1,8 @@
 // Test helper (not a test: the name does not match *.test.mjs).
 // Transpiles a TypeScript file and the relative modules it imports into a temp
-// directory and imports the result. Only relative imports are followed, so the
-// files under test must not use the "@/" alias or touch the database.
+// directory and imports the result. Only relative imports and "zod" are
+// resolved, so the files under test must not use the "@/" alias or touch the
+// database.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -28,6 +29,8 @@ function compile(abs) {
     if (!rel.startsWith(".")) rel = "./" + rel;
     return a + rel + b;
   });
+  // The temp directory has no node_modules, so point zod at the project's copy.
+  code = code.replace(/(from\s*["'])zod(["'])/g, (_m, a, b) => a + import.meta.resolve("zod") + b);
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   fs.writeFileSync(outFile, code);
   return outFile;

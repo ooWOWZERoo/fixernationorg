@@ -252,6 +252,44 @@ async function main() {
           effectiveFrom: now, note: "Preview test terms.", createdBy: id("superadmin"),
         } });
       }
+      // Two categories and one approved listing in each: a physical item and a service.
+      const goods = await put(tx.marketCategory, { slug: "preview-home-goods" }, {
+        id: id("market-category-goods"), slug: "preview-home-goods", name: "Preview Home Goods", sortOrder: 1,
+      });
+      const services = await put(tx.marketCategory, { slug: "preview-home-services" }, {
+        id: id("market-category-services"), slug: "preview-home-services", name: "Preview Home Services", sortOrder: 2,
+      });
+      const sellerOne = await tx.seller.findUniqueOrThrow({ where: { ownerUserId: id("seller1") } });
+      const sellerTwo = await tx.seller.findUniqueOrThrow({ where: { ownerUserId: id("seller2") } });
+      const shipping = await put(tx.shippingProfile, { id: id("market-shipping-1") }, {
+        id: id("market-shipping-1"), sellerId: sellerOne.id, name: "Preview flat rate",
+        flatRateCents: 600, freeOverCents: 7500, handlingDays: 2, shipFromZip: "17013",
+      });
+      const reviewed = { status: "APPROVED", reviewedBy: id("superadmin"), reviewedAt: now, publishedAt: now };
+      const candle = await put(tx.marketListing, { slug: "preview-beeswax-candle" }, {
+        id: id("market-listing-goods"), sellerId: sellerOne.id, type: "GOODS_PHYSICAL", title: "Preview Beeswax Candle",
+        slug: "preview-beeswax-candle", description: "Synthetic item for Preview testing only. Not for sale.",
+        categoryId: goods.id, priceCents: 1800, handlingDays: 2, shippingProfileId: shipping.id, ...reviewed,
+      });
+      await put(tx.marketListingVariant, { id: id("market-variant-goods") }, {
+        id: id("market-variant-goods"), listingId: candle.id, label: "Default", stockQty: 25,
+      });
+      const repair = await put(tx.marketListing, { slug: "preview-home-repair-visit" }, {
+        id: id("market-listing-service"), sellerId: sellerTwo.id, type: "SERVICE", title: "Preview Home Repair Visit",
+        slug: "preview-home-repair-visit", description: "Synthetic service for Preview testing only. It can't be booked.",
+        categoryId: services.id, priceCents: 12000, ...reviewed,
+      });
+      await put(tx.serviceListingDetail, { listingId: repair.id }, {
+        id: id("market-service-detail"), listingId: repair.id, durationMinutes: 90, depositBps: 2500,
+        cancelFreeHours: 48, leadTimeHours: 24, serviceAreaNote: "Carlisle, PA only.",
+      });
+      // A city territory, so the county lookup used by territory requests never finds it.
+      const carlisle = await put(tx.territory, { id: id("market-territory") }, {
+        id: id("market-territory"), name: "Preview Carlisle, PA", scope: "CITY", city: "Carlisle", state: "PA",
+      });
+      await put(tx.marketListingTerritory, { listingId_territoryId: { listingId: repair.id, territoryId: carlisle.id } }, {
+        id: id("market-listing-territory"), listingId: repair.id, territoryId: carlisle.id,
+      });
     }, { timeout: 60000 });
     console.log("[test-seed] Synthetic fixture set ready. No messages were sent.");
   } finally { await db.$disconnect(); }

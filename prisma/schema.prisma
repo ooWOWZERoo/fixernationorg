@@ -1473,7 +1473,8 @@ model Territory {
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
 
-  assignments TerritoryAssignment[]
+  assignments    TerritoryAssignment[]
+  marketListings MarketListingTerritory[]
 
   @@index([status])
   @@index([scope, state])
@@ -3260,6 +3261,9 @@ model Seller {
   members     SellerMember[]
   acceptances MarketDocumentAcceptance[]
   ledger      MarketLedgerEntry[]
+  listings    MarketListing[]
+
+  shippingProfiles ShippingProfile[]
 
   @@index([status])
   @@index([ownerUserId])
@@ -3422,4 +3426,151 @@ model StripeEventLog {
   updatedAt   DateTime          @updatedAt
 
   @@index([status, claimedAt])
+}
+
+enum ListingType {
+  GOODS_PHYSICAL
+  GOODS_DIGITAL
+  SERVICE
+}
+
+enum ListingStatus {
+  DRAFT
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+  UNPUBLISHED
+}
+
+model MarketCategory {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  name      String
+  parentId  String?
+  sortOrder Int      @default(0)
+  active    Boolean  @default(true)
+  taxCode   String? // default Stripe Tax code for listings in this category
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  parent   MarketCategory?  @relation("MarketCategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children MarketCategory[] @relation("MarketCategoryTree")
+  listings MarketListing[]
+}
+
+// Status changes go through listing-rules.ts.
+model MarketListing {
+  id                String        @id @default(cuid())
+  sellerId          String
+  type              ListingType
+  status            ListingStatus @default(DRAFT)
+  title             String
+  slug              String        @unique
+  description       String        @db.Text
+  categoryId        String
+  taxCode           String? // overrides the category's code
+  priceCents        Int // base price; a variant may override it
+  currency          String        @default("usd")
+  handlingDays      Int?
+  shippingProfileId String?
+  reviewedBy        String?
+  reviewedAt        DateTime?
+  rejectionReason   String?       @db.Text
+  publishedAt       DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  seller          Seller                   @relation(fields: [sellerId], references: [id], onDelete: Restrict)
+  category        MarketCategory           @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  shippingProfile ShippingProfile?         @relation(fields: [shippingProfileId], references: [id], onDelete: Restrict)
+  variants        MarketListingVariant[]
+  media           MarketListingMedia[]
+  serviceDetail   ServiceListingDetail?
+  territories     MarketListingTerritory[]
+
+  @@index([status, categoryId])
+  @@index([sellerId, status])
+  @@index([slug])
+}
+
+// The database checks reservedQty >= 0. The app keeps stockQty - reservedQty >= 0,
+// and keeps stockQty null for services and digital goods (stockProblem in listing-rules.ts).
+model MarketListingVariant {
+  id          String   @id @default(cuid())
+  listingId   String
+  sku         String?
+  label       String
+  priceCents  Int? // null uses the listing price
+  stockQty    Int? // null means unlimited
+  reservedQty Int      @default(0)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  listing MarketListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId])
+}
+
+model MarketListingMedia {
+  id        String           @id @default(cuid())
+  listingId String
+  kind      ProductMediaKind
+  url       String
+  sortOrder Int              @default(0)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  listing MarketListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId, sortOrder])
+}
+
+model ShippingProfile {
+  id            String   @id @default(cuid())
+  sellerId      String
+  name          String
+  flatRateCents Int
+  freeOverCents Int? // null means shipping is never free
+  handlingDays  Int
+  shipFromZip   String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  seller   Seller          @relation(fields: [sellerId], references: [id], onDelete: Restrict)
+  listings MarketListing[]
+
+  @@index([sellerId])
+}
+
+model ServiceListingDetail {
+  id               String   @id @default(cuid())
+  listingId        String   @unique
+  durationMinutes  Int
+  depositBps       Int // 0 to 10000
+  cancelFreeHours  Int?
+  cancelPolicyNote String?  @db.Text
+  leadTimeHours    Int
+  licenseNote      String?  @db.Text
+  insuranceNote    String?  @db.Text
+  serviceAreaNote  String?  @db.Text
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  listing MarketListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+}
+
+// Where a service listing is offered. Matching is in service-area.ts.
+model MarketListingTerritory {
+  id          String   @id @default(cuid())
+  listingId   String
+  territoryId String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  listing   MarketListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  territory Territory     @relation(fields: [territoryId], references: [id], onDelete: Cascade)
+
+  @@unique([listingId, territoryId])
+  @@index([territoryId])
 }

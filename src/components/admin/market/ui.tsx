@@ -285,6 +285,60 @@ export function SellerPicker({ value, knownName, onPick }: { value: string | nul
   );
 }
 
+/** Finds the category or listing a terms version applies to. With nothing typed it shows the first few. */
+export function TermsTargetPicker({ scope, value, knownName, onPick }: { scope: "CATEGORY" | "PRODUCT"; value: string | null; knownName?: string; onPick: (id: string) => void }) {
+  const [q, setQ] = useState("");
+  const [term, setTerm] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setTerm(q.trim()), 250);
+    return () => clearTimeout(t);
+  }, [q]);
+  const base = "/api/admin/market/terms/targets?scope=" + scope;
+  type Targets = { targets: { id: string; name: string; detail: string }[] };
+  const found = useApi<Targets>(value ? null : base + "&q=" + encodeURIComponent(term));
+  const picked = useApi<Targets>(value && !knownName ? base + "&id=" + encodeURIComponent(value) : null);
+  const text = scope === "CATEGORY"
+    ? { label: "Category", hint: "Search categories", none: "There are no categories yet.", missing: "That category doesn't exist." }
+    : { label: "Listing", hint: "Search by title or seller", none: "There are no listings yet.", missing: "That listing doesn't exist." };
+  const name = knownName ?? (picked.state.status === "ready" ? picked.state.data.targets[0]?.name ?? text.missing : picked.state.status === "error" ? picked.state.error : "Loading...");
+
+  return (
+    <div>
+      {value ? (
+        <>
+          <p className={labelCls}>{text.label}</p>
+          <p className="flex items-center gap-2 text-sm">
+            <span className="font-semibold" data-testid="picked-target">{name}</span>
+            <button type="button" className={quietBtn} onClick={() => onPick("")}>Change</button>
+          </p>
+        </>
+      ) : (
+        <>
+          <label htmlFor="t-target" className={labelCls}>{text.label}</label>
+          <input id="t-target" type="search" maxLength={120} value={q} onChange={(e) => setQ(e.target.value)} placeholder={text.hint} className={inputCls} aria-describedby="t-target-results" />
+          <div id="t-target-results" aria-live="polite">
+            {found.state.status === "error" && <p className="mt-1 text-xs font-semibold text-red-700 dark:text-red-300">{found.state.error}</p>}
+            {found.state.status === "ready" && found.state.data.targets.length === 0 && (
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{term ? "Nothing matches that." : text.none}</p>
+            )}
+            {found.state.status === "ready" && found.state.data.targets.length > 0 && (
+              <ul className="mt-1 divide-y divide-slate-100 rounded-lg border border-slate-200 dark:divide-slate-700 dark:border-slate-700">
+                {found.state.data.targets.map((t) => (
+                  <li key={t.id}>
+                    <button type="button" className="w-full px-3 py-2 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-700" onClick={() => onPick(t.id)}>
+                      <span className="font-semibold">{t.name}</span> <span className="text-xs text-slate-500 dark:text-slate-400">{t.detail}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 /** Signed cents as dollars, for example -$12.34. */
 export function fmtCents(cents: number): string {
   return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });

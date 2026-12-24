@@ -1,6 +1,7 @@
 import type { CommercialTerms, SellerTier } from "@prisma/client";
 import { db } from "@/lib/db";
 import { MarketRuleError } from "./errors";
+import { assertTermsTarget } from "./terms-scope";
 import { assertTermsInput, planSupersede, resolveTerms, type ResolvedTerms, type TermsFields, type TermsScopeName } from "./terms";
 
 export interface NewTermsInput extends TermsFields {
@@ -18,26 +19,20 @@ export interface NewTermsResult {
   superseded: { id: string; version: number; effectiveTo: Date }[];
 }
 
-const SELLER_TIERS: SellerTier[] = ["NEW", "TRUSTED", "TOP"];
-
 /** Adds a version and closes the ones it replaces, in one transaction. Existing rows only ever get an effectiveTo. */
 export async function createTermsVersion(input: NewTermsInput, createdBy: string): Promise<NewTermsResult> {
   const { scope, scopeRef } = input;
-  if (scope === "CATEGORY" || scope === "PRODUCT") {
-    throw new MarketRuleError("terms_scope_unavailable", "Category and product terms aren't available until the catalog is built.", 400);
-  }
-  if (scope === "TIER" && !SELLER_TIERS.some((t) => t === scopeRef)) {
-    throw new MarketRuleError("terms_invalid", "Choose a seller tier.", 400);
-  }
   return db.$transaction(async (tx) => {
     // One writer per scope at a time, so two saves can't take the same version number.
     await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${"market-terms:" + scope + ":" + (scopeRef ?? "")}))`;
     const now = new Date();
     const effectiveFrom = input.effectiveFrom ?? now;
     assertTermsInput({ ...input, effectiveFrom }, now);
-    if (scope === "SELLER" && !(await tx.seller.findUnique({ where: { id: scopeRef ?? "" }, select: { id: true } }))) {
-      throw new MarketRuleError("seller_not_found", "That seller doesn't exist.", 404);
-    }
+    await assertTermsTarget(scope, scopeRef, {
+      category: async (id) => (await tx.marketCategory.count({ where: { id } })) > 0,
+      seller: async (id) => (await tx.seller.count({ where: { id } })) > 0,
+      listing: async (id) => (await tx.marketListing.count({ where: { id } })) > 0,
+    });
     if (input.agreementVersion !== null) {
       const agreement = await tx.marketDocument.findUnique({
         where: { kind_version: { kind: "SELLER_AGREEMENT", version: input.agreementVersion } },

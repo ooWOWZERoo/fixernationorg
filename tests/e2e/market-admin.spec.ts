@@ -199,12 +199,18 @@ test.describe("market admin: Super Admin form checks (nothing is saved)", () => 
     await expect(dialog).toBeHidden();
   });
 
-  test("only global, tier and seller terms are offered", async ({ page }) => {
+  test("every terms scope is offered, and the seeded category and listing can be picked", async ({ page }) => {
     await signInAsTestSuperAdmin(page);
     await page.goto("/admin/market/terms?new=1&scope=GLOBAL");
     const options = await page.getByLabel("Applies to").locator("option").allTextContents();
-    expect(options).toHaveLength(3);
-    expect(options.join(" ")).not.toMatch(/categor|product/i);
+    expect(options).toEqual(["Everyone (global)", "One category", "A seller tier", "One seller", "One listing"]);
+    for (const [scope, label, name] of [["CATEGORY", "Category", "Preview Home Goods"], ["PRODUCT", "Listing", "Preview Beeswax Candle"]]) {
+      await page.getByLabel("Applies to").selectOption(scope);
+      await page.getByLabel(label, { exact: true }).fill(name);
+      await page.getByRole("button", { name: new RegExp(name) }).click();
+      await expect(page.getByTestId("picked-target")).toHaveText(name);
+      await expect(page.getByRole("button", { name: "Review and save" })).toBeVisible();
+    }
   });
 
   test("a Super Admin sees Publish enabled on a draft, if one exists, with a draft warning in the confirmation", async ({ page }) => {

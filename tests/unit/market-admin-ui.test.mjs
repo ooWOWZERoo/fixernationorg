@@ -5,7 +5,7 @@ import { loadTs } from "./_market-load.mjs";
 const { isDraftLabelled } = await loadTs("src/lib/market/draft-label.ts");
 const { diffLines, diffSummary, MAX_DIFF_LINES } = await loadTs("src/lib/market/text-diff.ts");
 const { describeAudit } = await loadTs("src/lib/market/audit-text.ts");
-const { resolveTerms, TERMS_FIELDS } = await loadTs("src/lib/market/terms.ts");
+const { resolveTerms, TERMS_FIELDS, TERMS_SCOPES } = await loadTs("src/lib/market/terms.ts");
 const form = await loadTs("src/lib/market/terms-form.ts");
 const { adminPageTitle } = await import("../../src/lib/admin-titles.ts");
 
@@ -115,8 +115,15 @@ test("each resolved value is attributed to the row the resolver took it from", (
   assert.equal(sources.processingPaidBy.id, "g1");
 });
 
-test("only global, tier and seller scopes are offered for now", () => {
-  assert.deepEqual([...form.OFFERED_SCOPES], ["GLOBAL", "TIER", "SELLER"]);
+test("every scope has a choice and a label", () => {
+  assert.deepEqual(Object.keys(form.SCOPE_OPTION_TEXT), [...TERMS_SCOPES]);
+  assert.equal(form.scopeLabel("GLOBAL", null), "Everyone");
+  assert.equal(form.scopeLabel("TIER", "TRUSTED"), "Trusted sellers");
+  assert.equal(form.scopeLabel("CATEGORY", "c1", "Candles"), "Candles");
+  assert.equal(form.scopeLabel("CATEGORY", "c1", null), "One category");
+  assert.equal(form.scopeLabel("SELLER", "s1"), "One seller");
+  assert.equal(form.scopeLabel("PRODUCT", "l1", "Beeswax candle"), "Beeswax candle");
+  assert.equal(form.scopeLabel("PRODUCT", "l1"), "One listing");
 });
 
 test("audit entries read as sentences and unknown actions still show", () => {

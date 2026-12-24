@@ -5,8 +5,14 @@
 import { MAX_AMOUNT_CENTS, MAX_BPS } from "./money";
 import { TERMS_FIELDS, TERMS_SCOPES, isInEffect, type FeePayerName, type TermsFields, type TermsRow, type TermsScopeName } from "./terms";
 
-/** Category and product terms are refused by the API until the catalog exists. */
-export const OFFERED_SCOPES: readonly TermsScopeName[] = TERMS_SCOPES.filter((s) => s === "GLOBAL" || s === "TIER" || s === "SELLER");
+/** What the "Applies to" list says for each scope. A PRODUCT row points at a marketplace listing. */
+export const SCOPE_OPTION_TEXT: Record<TermsScopeName, string> = {
+  GLOBAL: "Everyone (global)",
+  CATEGORY: "One category",
+  TIER: "A seller tier",
+  SELLER: "One seller",
+  PRODUCT: "One listing",
+};
 export const SELLER_TIER_NAMES = ["NEW", "TRUSTED", "TOP"] as const;
 
 export type FieldKind = "percent" | "dollars" | "days" | "payer";
@@ -217,9 +223,8 @@ export function fieldSources<T extends TermsFields & { scope: TermsScopeName }>(
   return out;
 }
 
-export function scopeLabel(scope: TermsScopeName, scopeRef: string | null, sellerName?: string | null): string {
+export function scopeLabel(scope: TermsScopeName, scopeRef: string | null, name?: string | null): string {
   if (scope === "GLOBAL") return "Everyone";
   if (scope === "TIER") return (scopeRef ? scopeRef.charAt(0) + scopeRef.slice(1).toLowerCase() : "Tier") + " sellers";
-  if (scope === "SELLER") return sellerName ? sellerName : "One seller";
-  return scope.charAt(0) + scope.slice(1).toLowerCase();
+  return name || SCOPE_OPTION_TEXT[scope];
 }
