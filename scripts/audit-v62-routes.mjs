@@ -17,7 +17,8 @@ const cartRoutes = ["/cart", "/api/checkout/cart-quote", "/api/checkout/create-c
 const insightsRoutes = ["/admin/insights", "/admin/insights/realtime", "/admin/insights/settings", "/api/admin/insights/realtime", "/api/admin/insights/settings", "/api/analytics/collect", "/api/public/analytics-config",
   "/admin/insights/audience", "/admin/insights/acquisition", "/admin/insights/pages", "/admin/insights/funnels", "/admin/insights/campaigns", "/admin/insights/engagement", "/admin/insights/growth", "/api/admin/insights/report", "/api/admin/insights/export", "/api/admin/insights/visits"];
 // Explicit approved Fixer Market routes (docs/market/BUILD_SPEC.md); baseline remains unchanged. Each market sprint appends its own.
-const marketRoutes = ["/market", "/admin/market", "/api/admin/market/flags", "/api/admin/market/readiness"];
+const marketRoutes = ["/market", "/admin/market", "/api/admin/market/flags", "/api/admin/market/readiness",
+  "/api/admin/market/sellers", "/api/admin/market/sellers/[id]", "/api/admin/market/sellers/[id]/members", "/api/admin/market/documents", "/api/admin/market/documents/[id]/publish", "/api/admin/market/terms", "/api/admin/market/terms/resolve"];
 const old = counts([...baseline.routes,...cartRoutes,...insightsRoutes,...marketRoutes]), current = counts(actual);
 const missing = [...old].filter(([route,count]) => (current.get(route) || 0) < count).map(([route,count]) => ({route, expected:count, actual:current.get(route)||0}));
 const added = [...current].filter(([route,count]) => (old.get(route) || 0) < count).map(([route,count]) => ({route, expected:old.get(route)||0, actual:count}));

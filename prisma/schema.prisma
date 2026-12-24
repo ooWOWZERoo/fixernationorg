@@ -95,6 +95,11 @@ model User {
   tbGratitudeEntries       TbGratitudeEntry[]
   tbKindnessMissions       TbKindnessMission[]
 
+  // Fixer Market. Being a seller is a capability, not a role.
+  ownedSeller              Seller?
+  sellerMemberships        SellerMember[]
+  marketDocAcceptances     MarketDocumentAcceptance[]
+
   @@index([email])
   @@index([stripeCustomerId])
 }
@@ -3179,4 +3184,165 @@ model AnalyticsDailySummary {
   durationMs        BigInt   @default(0)
   signedInSessions  Int      @default(0)
   computedAt        DateTime @default(now())
+}
+
+// ─── Fixer Market (docs/market/BUILD_SPEC.md) ─────────────────────────────────
+// Money is Int cents and rates are Int basis points.
+
+enum SellerStatus {
+  DRAFT
+  ACTIVE
+  SUSPENDED
+  CLOSED
+}
+
+enum SellerTier {
+  NEW
+  TRUSTED
+  TOP
+}
+
+enum SellerMemberRole {
+  OWNER
+  MANAGER
+  STAFF
+}
+
+enum MarketDocKind {
+  SELLER_AGREEMENT
+  BUYER_TERMS
+}
+
+enum MarketDocStatus {
+  DRAFT
+  PUBLISHED
+  RETIRED
+}
+
+enum TermsScope {
+  GLOBAL
+  CATEGORY
+  TIER
+  SELLER
+  PRODUCT
+}
+
+enum FeePayer {
+  SELLER
+  PLATFORM
+}
+
+model Seller {
+  id                       String       @id @default(cuid())
+  ownerUserId              String       @unique // one seller per owner at launch; also has an OWNER SellerMember row
+  displayName              String
+  slug                     String       @unique
+  status                   SellerStatus @default(DRAFT)
+  tier                     SellerTier   @default(NEW)
+  bio                      String?      @db.Text
+  logoUrl                  String?
+  timezone                 String       @default("America/New_York") // IANA name
+  stripeAccountId          String?      @unique
+  stripeDetailsSubmitted   Boolean      @default(false)
+  stripeTransfersActive    Boolean      @default(false)
+  stripeRequirementsDue    Json?
+  stripeSyncedAt           DateTime?
+  stripeSimulated          Boolean      @default(false)
+  agreementAcceptedVersion Int?
+  suspendedAt              DateTime?
+  suspendedReason          String?      @db.Text
+  createdByAdminId         String
+  createdAt                DateTime     @default(now())
+  updatedAt                DateTime     @updatedAt
+
+  owner       User                       @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
+  members     SellerMember[]
+  acceptances MarketDocumentAcceptance[]
+
+  @@index([status])
+  @@index([ownerUserId])
+}
+
+model SellerMember {
+  id        String           @id @default(cuid())
+  sellerId  String
+  userId    String
+  role      SellerMemberRole
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  seller Seller @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([sellerId, userId])
+  @@index([userId])
+}
+
+// Text is frozen once PUBLISHED (database trigger). A change means a new version.
+model MarketDocument {
+  id          String          @id @default(cuid())
+  kind        MarketDocKind
+  version     Int
+  title       String
+  body        String          @db.Text
+  bodyHash    String // SHA-256 hex of body
+  status      MarketDocStatus @default(DRAFT)
+  publishedAt DateTime?
+  createdBy   String
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  acceptances MarketDocumentAcceptance[]
+
+  @@unique([kind, version])
+}
+
+model MarketDocumentAcceptance {
+  id         String   @id @default(cuid())
+  documentId String
+  userId     String
+  sellerId   String?
+  orderId    String? // the foreign key is added with the order tables
+  typedName  String?
+  ip         String?
+  userAgent  String?
+  bodyHash   String
+  acceptedAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  document MarketDocument @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  user     User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  seller   Seller?        @relation(fields: [sellerId], references: [id], onDelete: Restrict)
+
+  @@unique([documentId, userId, sellerId])
+}
+
+// Append-only except effectiveTo (database trigger). A null term inherits from the wider scope.
+model CommercialTerms {
+  id                     String     @id @default(cuid())
+  scope                  TermsScope
+  scopeRef               String? // null for GLOBAL; tier name, seller id, category id or listing id otherwise
+  version                Int
+  takeRateBps            Int?
+  fixedFeeCents          Int?
+  minFeeCents            Int?
+  maxFeeCents            Int?
+  processingPaidBy       FeePayer?
+  commissionCapBps       Int?
+  commissionFundedBy     FeePayer?
+  memberDiscountFundedBy FeePayer?
+  returnWindowDays       Int?
+  payoutDelayDays        Int?
+  reserveBps             Int? // stored only, not applied yet
+  holdDaysNewSeller      Int? // stored only, not applied yet
+  effectiveFrom          DateTime
+  effectiveTo            DateTime?
+  agreementVersion       Int?
+  note                   String?    @db.Text
+  createdBy              String
+  createdAt              DateTime   @default(now())
+  updatedAt              DateTime   @updatedAt
+
+  @@index([scope, scopeRef, effectiveFrom])
 }

@@ -48,3 +48,19 @@ export class MarketDisabledError extends MarketError {
     super("market_disabled", "The marketplace is not enabled.");
   }
 }
+
+/** No GLOBAL terms row is in effect. Fees are never guessed. */
+export class TermsNotConfiguredError extends MarketError {
+  constructor() {
+    super("terms_not_configured", "No global commercial terms are in effect.");
+  }
+}
+
+/** A marketplace change was refused. `status` is the HTTP status to send. */
+export class MarketRuleError extends MarketError {
+  readonly status: number;
+  constructor(code: string, message: string, status = 409) {
+    super(code, message);
+    this.status = status;
+  }
+}

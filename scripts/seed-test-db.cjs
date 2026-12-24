@@ -1,5 +1,6 @@
 "use strict";
 
+const { createHash } = require("node:crypto");
 const { testDatabaseUrls } = require("./test-db-guard.cjs");
 const PREFIX = "fno-preview-";
 const id = (name) => PREFIX + name;
@@ -34,6 +35,9 @@ async function main() {
         ["affiliate", "Preview Affiliate", "AFFILIATE", "NONE"],
         ["admin", "Preview Admin", "CONSUMER", "ADMIN"],
         ["superadmin", "Preview Super Admin", "CONSUMER", "SUPER_ADMIN"],
+        // Selling is a capability, so these two keep the plain consumer role.
+        ["seller1", "Preview Seller One", "CONSUMER", "NONE"],
+        ["seller2", "Preview Seller Two", "CONSUMER", "NONE"],
       ];
       for (const [key, name, role, adminRole] of users) {
         await put(tx.user, { id: id(key) }, {
@@ -222,6 +226,32 @@ async function main() {
         status: "DRAFT", fromName: "Fixer Nation Preview", fromEmail: address("campaign"),
         htmlBody: "<p>Synthetic campaign content.</p>", createdBy: id("admin"),
       });
+      // Fixer Market. Published documents and terms rows are frozen by database
+      // triggers, so they are only ever created here, never updated or deleted.
+      for (const [key, name] of [["seller1", "Preview Seller One"], ["seller2", "Preview Seller Two"]]) {
+        const seller = await put(tx.seller, { ownerUserId: id(key) }, {
+          id: id("market-" + key), ownerUserId: id(key), displayName: name, slug: "preview-" + key,
+          status: "ACTIVE", bio: "Synthetic seller for Preview testing only.", createdByAdminId: id("superadmin"),
+        });
+        await put(tx.sellerMember, { sellerId_userId: { sellerId: seller.id, userId: id(key) } }, {
+          id: id("market-member-" + key), sellerId: seller.id, userId: id(key), role: "OWNER",
+        });
+      }
+      const agreementBody = "DRAFT, not counsel reviewed.\n\nSynthetic test document for the Preview site. It is not an agreement and has no legal effect.";
+      await put(tx.marketDocument, { kind_version: { kind: "SELLER_AGREEMENT", version: 1 } }, {
+        id: id("market-agreement-1"), kind: "SELLER_AGREEMENT", version: 1,
+        title: "Test Seller Agreement (DRAFT, not counsel reviewed)", body: agreementBody,
+        bodyHash: createHash("sha256").update(agreementBody, "utf8").digest("hex"),
+        status: "PUBLISHED", publishedAt: now, createdBy: id("superadmin"),
+      });
+      // Skip when any GLOBAL row exists, so versions added by QA stay in force.
+      if (!(await tx.commercialTerms.findFirst({ where: { scope: "GLOBAL" } }))) {
+        await tx.commercialTerms.create({ data: {
+          id: id("market-terms-global-1"), scope: "GLOBAL", version: 1, takeRateBps: 1500,
+          processingPaidBy: "SELLER", commissionFundedBy: "PLATFORM", memberDiscountFundedBy: "PLATFORM",
+          effectiveFrom: now, note: "Preview test terms.", createdBy: id("superadmin"),
+        } });
+      }
     }, { timeout: 60000 });
     console.log("[test-seed] Synthetic fixture set ready. No messages were sent.");
   } finally { await db.$disconnect(); }
