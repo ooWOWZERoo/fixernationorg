@@ -147,7 +147,7 @@ const HomePage: NextPageWithLayout<Props> = ({ positivityBoost }) => {
 .fn-v62 .feature .go{display:block;font-size:13px;font-weight:800;margin-top:17px}
 .fn-v62 .story{background:var(--navy);color:#fff}
 .fn-v62 .story .wrap{display:grid;grid-template-columns:1fr 1fr;gap:clamp(25px,6vw,75px);align-items:center}
-.fn-v62 .story-image{min-height:340px;background:linear-gradient(145deg,#6f8792,#203b46);border-radius:10px;position:relative;overflow:hidden}
+.fn-v62 .story-image{aspect-ratio:1586/992;width:100%;background:linear-gradient(145deg,#6f8792,#203b46);border-radius:10px;position:relative;overflow:hidden}
 .fn-v62 .story-image:before{content:"";position:absolute;inset:0;background:url("/images/community.jpg") center/cover}
 .fn-v62 .story p{color:#d8e4eb;margin:16px 0}
 .fn-v62 .founder{display:grid;grid-template-columns:.7fr 1.3fr;align-items:center;gap:clamp(25px,6vw,75px)}
@@ -181,7 +181,7 @@ const HomePage: NextPageWithLayout<Props> = ({ positivityBoost }) => {
 .fn-v62 .hero-art{min-height:240px}
 .fn-v62 .ribbon .wrap{gap:12px}
 .fn-v62 .portrait{min-height:240px}
-.fn-v62 .story-image{min-height:240px}}
+}
 @media (prefers-reduced-motion:reduce){.fn-v62 *{scroll-behavior:auto!important;transition:none!important}}
 .fn-v62 .hero .wrap{min-height:590px;grid-template-columns:1.14fr .86fr;gap:clamp(30px,5vw,70px)}
 .fn-v62 .hero h1{font-size:clamp(3.2rem,6.2vw,6.1rem);letter-spacing:-.055em}
