@@ -18,8 +18,8 @@ test("the dashboard and list pages use the sidebar names", () => {
 });
 
 test("new and detail pages name the record", () => {
-  assert.equal(adminPageTitle("/admin/blog/new"), "New blog post — Admin");
-  assert.equal(adminPageTitle("/admin/blog/[id]"), "Blog post details — Admin");
+  assert.equal(adminPageTitle("/admin/blog/new"), "New Insights post — Admin");
+  assert.equal(adminPageTitle("/admin/blog/[id]"), "Insights post details — Admin");
   assert.equal(adminPageTitle("/admin/tune-your-brain/badges/[id]"), "Badge details — Admin");
   assert.equal(adminPageTitle("/admin/message-templates/[key]"), "Message template — Admin");
 });
