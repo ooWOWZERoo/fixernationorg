@@ -21,4 +21,4 @@ Fixtures cover content, group feed, event RSVP, member plan, pathways and challe
 
 ### Fixer Market ledger rows are permanent
 
-`MarketLedgerEntry` is append-only: a database trigger refuses every UPDATE and DELETE. Seed scripts and e2e teardown must never try to delete or reset ledger rows, or the sellers and affiliates those rows refer to. To undo a test posting, post a compensating journal. Give test orders unique ids so their journals never collide.
+`MarketLedgerEntry` is append-only: a database trigger refuses every UPDATE, DELETE and TRUNCATE. Seed scripts and e2e teardown must never try to delete or reset ledger rows, or the sellers and affiliates those rows refer to. To undo a test posting, post a compensating journal. Give test orders unique ids so their journals never collide.

@@ -466,6 +466,11 @@ The M1 exit criterion "ledger reconciles to Stripe test balance transactions" ca
 8. Reconciliation: extend M1d's `reconcileLedger` to compare real charges, transfers and refunds by `transfer_group`. The M3 exit test is "test purchase from two sellers pays each seller, FNO and the referrer correctly; refund claws everything back; replayed webhooks change nothing" (needs real test mode, see section 3).
 9. Unit tests: refund proportion exactness (full refund returns every cent, including fee and commission), multi-seller allocation, reversal failure path, idempotent sweep.
 
+**Known gaps for SP-M3d** (left open by the SP-M1d review, in `src/lib/market/reconcile.ts` and `reconcile-core.ts`)
+- Transfer reversals are not flagged. A reversal in Stripe with no ledger entry is counted under `otherStripe` instead of being reported as `missing_in_ledger`, although only the marketplace makes transfers.
+- False variances at the edges of the date range. When a Stripe object has activity both inside and outside the range, ledger entries from outside are added but the matching Stripe transactions are not fetched, so a correct payment can show as `amount_differs`.
+- Reconcile matches on `stripeRef`. Every PLATFORM_CASH, PAYOUT_CLEARING and REFUND_CLEARING entry must carry the id of its Stripe object (charge, transfer, refund or reversal), or it is reported as `no_stripe_ref`.
+
 **Routing:** Opus / Opus.
 
 ### SP-M4a: Service schema, availability and slot generation

@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { loadTs } from "./_market-load.mjs";
 
 const { assertBalanced, postJournalWith } = await loadTs("src/lib/market/ledger-core.ts");
-const { claimDecision, claimEventWith, STALE_AFTER_MS } = await loadTs("src/lib/market/event-log-core.ts");
+const { claimDecision, claimEventWith, eventStore, STALE_AFTER_MS } = await loadTs("src/lib/market/event-log-core.ts");
 const { compareLedger, unbalancedJournals } = await loadTs("src/lib/market/reconcile-core.ts");
 const { createSimulatedGateway } = await loadTs("src/lib/market/gateway/simulated-core.ts");
 
@@ -12,6 +12,7 @@ const migration = fs.readFileSync(new URL("../../prisma/migrations/20261226_mark
 
 test("the migration makes the ledger append-only in the database", () => {
   assert.match(migration, /CREATE TRIGGER "MarketLedgerEntry_append_only" BEFORE UPDATE OR DELETE ON "MarketLedgerEntry"\s+FOR EACH ROW EXECUTE FUNCTION "market_ledger_append_only"\(\);/);
+  assert.match(migration, /BEFORE TRUNCATE ON "MarketLedgerEntry"\s+FOR EACH STATEMENT EXECUTE FUNCTION "market_ledger_append_only"\(\);/);
   assert.match(migration, /CREATE FUNCTION "market_ledger_append_only"\(\) RETURNS trigger[\s\S]*?BEGIN\s+RAISE EXCEPTION/);
   assert.match(migration, /CREATE UNIQUE INDEX "MarketLedgerEntry_idempotencyKey_key"/);
   // CommissionLedger must stay as it is.
@@ -92,27 +93,55 @@ test("event log: what each state means", () => {
   assert.equal(claimDecision({ status: "PROCESSING", claimedAt: ago(STALE_AFTER_MS + 1) }, now), "retry");
 });
 
-test("event log: one winner per attempt", async () => {
+// A stand-in for the table that applies the same where clauses Postgres would.
+function eventTable() {
   const rows = new Map();
-  const store = {
-    insert: async (id, type, now) => (rows.has(id) ? false : (rows.set(id, { type, status: "PROCESSING", claimedAt: now }), true)),
-    read: async (id) => ({ ...rows.get(id) }),
-    reclaim: async (id, seen, now) => {
-      const row = rows.get(id);
-      if (row.status !== seen.status || row.claimedAt.getTime() !== seen.claimedAt.getTime()) return false;
-      Object.assign(row, { status: "PROCESSING", claimedAt: now });
-      return true;
+  const same = (a, b) => (a instanceof Date ? a.getTime() === b.getTime() : a === b);
+  return {
+    rows,
+    stripeEventLog: {
+      createMany: async ({ data: [d] }) => (rows.has(d.id) ? { count: 0 } : (rows.set(d.id, { status: "PROCESSING", error: null, processedAt: null, ...d }), { count: 1 })),
+      findUnique: async ({ where }) => (rows.has(where.id) ? { ...rows.get(where.id) } : null),
+      updateMany: async ({ where, data }) => {
+        const row = rows.get(where.id);
+        if (!row || !Object.entries(where).every(([k, v]) => same(row[k], v))) return { count: 0 };
+        Object.assign(row, data);
+        return { count: 1 };
+      },
     },
   };
-  const at = (min) => new Date(Date.UTC(2026, 11, 26, 12, min));
-  assert.equal(await claimEventWith(store, "evt_1", "charge.refunded", at(0)), "new");
-  assert.equal(await claimEventWith(store, "evt_1", "charge.refunded", at(1)), "in_progress");
-  const both = await Promise.all([claimEventWith(store, "evt_1", "charge.refunded", at(6)), claimEventWith(store, "evt_1", "charge.refunded", at(6.5))]);
-  assert.deepEqual(both.sort(), ["in_progress", "retry"]);
-  rows.get("evt_1").status = "FAILED";
-  assert.equal(await claimEventWith(store, "evt_1", "charge.refunded", at(7)), "retry");
-  rows.get("evt_1").status = "DONE";
-  assert.equal(await claimEventWith(store, "evt_1", "charge.refunded", at(99)), "already_done");
+}
+const at = (min) => new Date(Date.UTC(2026, 11, 26, 12, min));
+
+test("event log: one winner per attempt", async () => {
+  const table = eventTable();
+  const store = eventStore(table);
+  const claim = (min) => claimEventWith(store, "evt_1", "charge.refunded", at(min));
+  assert.deepEqual(await claim(0), { state: "new", claimedAt: at(0) });
+  assert.deepEqual(await claim(1), { state: "in_progress", claimedAt: null });
+  const both = await Promise.all([claim(6), claim(7)]);
+  assert.deepEqual(both.map((c) => c.state).sort(), ["in_progress", "retry"]);
+  const winner = both.find((c) => c.state === "retry");
+  assert.equal(await store.finish("evt_1", winner.claimedAt, { status: "FAILED", error: "boom" }), true);
+  assert.equal(table.rows.get("evt_1").error, "boom");
+  assert.deepEqual(await claim(8), { state: "retry", claimedAt: at(8) });
+  assert.equal(await store.finish("evt_1", at(8), { status: "DONE", processedAt: at(9) }), true);
+  assert.equal(table.rows.get("evt_1").error, null);
+  assert.deepEqual(await claim(99), { state: "already_done", claimedAt: null });
+});
+
+test("event log: an attempt that was replaced can't fail or finish the newer one", async () => {
+  const table = eventTable();
+  const store = eventStore(table);
+  const old = await claimEventWith(store, "evt_2", "charge.refunded", at(0));
+  const newer = await claimEventWith(store, "evt_2", "charge.refunded", at(6));
+  assert.equal(newer.state, "retry");
+  assert.equal(await store.finish("evt_2", old.claimedAt, { status: "FAILED", error: "late" }), false);
+  assert.equal(await store.finish("evt_2", old.claimedAt, { status: "DONE", processedAt: at(7) }), false);
+  assert.deepEqual([table.rows.get("evt_2").status, table.rows.get("evt_2").error], ["PROCESSING", null]);
+  assert.equal(await store.finish("evt_2", newer.claimedAt, { status: "DONE", processedAt: at(8) }), true);
+  assert.equal(await store.finish("evt_2", newer.claimedAt, { status: "FAILED", error: "late" }), false);
+  assert.equal(table.rows.get("evt_2").status, "DONE");
 });
 
 const entry = (over) => ({ journalId: "j1", account: "PLATFORM_CASH", amountCents: 0, stripeRef: null, simulated: false, ...over });

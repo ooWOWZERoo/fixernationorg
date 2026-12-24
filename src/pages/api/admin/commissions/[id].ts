@@ -1,11 +1,12 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { getServerSession } from "next-auth";
+import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { logAction } from "@/lib/audit";
 import { sendRuleError } from "@/lib/market/admin-api";
-import { MARKET_COMMISSION_SOURCE, recheckCommissionForApproval } from "@/lib/market/commission";
+import { MARKET_COMMISSION_SOURCE, changeMarketCommission } from "@/lib/market/commission";
 
 const ADMIN_ROLES = ["ADMIN", "SUPER_ADMIN"];
 
@@ -61,24 +62,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   const { action } = parsed.data;
-  let updateData: Record<string, unknown> = {};
+  let updateData: Prisma.CommissionLedgerUpdateManyMutationInput = {};
   let auditAction = "";
+  const isMarket = entry.sourceType === MARKET_COMMISSION_SOURCE;
 
   if (action === "approve") {
     if (!["PENDING", "ON_HOLD"].includes(entry.status)) {
       return res.status(409).json({ error: "Only PENDING or ON_HOLD entries can be approved." });
-    }
-    // A seller can't earn commission on their own sales, even if they joined the seller after the sale.
-    if (entry.sourceType === MARKET_COMMISSION_SOURCE) {
-      try {
-        const actor = { id: session.user.id, email: session.user.email };
-        const check = await db.$transaction((tx) => recheckCommissionForApproval(tx, id, actor));
-        if (!check.ok) {
-          return res.status(409).json({ error: "This affiliate is now part of the seller's team or shares its payout account, so the commission was reversed instead.", code: check.reason, status: "REVERSED" });
-        }
-      } catch (err) {
-        return sendRuleError(res, err);
-      }
     }
     updateData = { status: "APPROVED", approvedAt: new Date(), approvedBy: session.user.id };
     auditAction = "commission.approved";
@@ -102,6 +92,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   if (action === "pay") {
+    if (isMarket) {
+      return res.status(409).json({ error: "Marketplace commissions are paid through seller payouts, coming in a later phase.", code: "market_commission_payout" });
+    }
     if (entry.status !== "APPROVED") {
       return res.status(409).json({ error: "Only APPROVED entries can be marked as paid." });
     }
@@ -124,20 +117,37 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     auditAction = "commission.reversed";
   }
 
-  const updated = await db.commissionLedger.update({
-    where: { id },
-    data: updateData,
-    select: {
-      id: true,
-      status: true,
-      approvedAt: true,
-      paidAt: true,
-      reversedAt: true,
-      reversalReason: true,
-      payoutBatchId: true,
-      notes: true,
-    },
-  });
+  const select = {
+    id: true,
+    status: true,
+    approvedAt: true,
+    paidAt: true,
+    reversedAt: true,
+    reversalReason: true,
+    payoutBatchId: true,
+    notes: true,
+  } as const;
+
+  let updated;
+  if (isMarket && action !== "pay") {
+    // A seller can't earn commission on their own sales, even if they joined the seller after the sale.
+    // The check, the status change and the ledger entries commit together.
+    try {
+      const actor = { id: session.user.id, email: session.user.email };
+      const result = await db.$transaction(async (tx) => {
+        const check = await changeMarketCommission(tx, id, action, updateData, actor);
+        return { check, row: await tx.commissionLedger.findUniqueOrThrow({ where: { id }, select }) };
+      });
+      if (!result.check.ok) {
+        return res.status(409).json({ error: "This affiliate is now part of the seller's team or shares its payout account, so the commission was reversed instead.", code: result.check.reason, status: "REVERSED" });
+      }
+      updated = result.row;
+    } catch (err) {
+      return sendRuleError(res, err);
+    }
+  } else {
+    updated = await db.commissionLedger.update({ where: { id }, data: updateData, select });
+  }
 
   logAction({
     actorId: session.user.id,

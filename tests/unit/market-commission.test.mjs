@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { loadTs } from "./_market-load.mjs";
 
 const { evaluateCommission, selfDealingReason, rateToBps, centsToDecimal } = await loadTs("src/lib/market/commission-guard.ts");
-const { loadCommissionContext } = await loadTs("src/lib/market/commission.ts");
+const { loadCommissionContext, changeMarketCommission } = await loadTs("src/lib/market/commission.ts");
 const { pickRule } = await loadTs("src/lib/commission-rules.ts");
 
 const base = {
@@ -130,4 +130,103 @@ test("membership and book sales can never pick a MARKET rule", () => {
   // Unchanged behaviour: specific beats catch-all, then the higher rate wins.
   assert.equal(pickRule([catchAll, book], "BOOK"), book);
   assert.equal(pickRule([{ appliesTo: null, rate: "0.05" }, catchAll], "BOOK"), catchAll);
+});
+
+// One accrued commission of 250 cents on line l1, in a fake transaction.
+function commissionTx({ status = "PENDING", refunded = 0, members = [], accrued = true } = {}) {
+  const line = { sellerId: "s1", affiliateId: "a1", orderId: "o1", subOrderId: "so1", lineId: "l1", simulated: true };
+  const entries = accrued ? [{ ...line, journalId: "line:l1:commission", account: "COMMISSION_PAYABLE", amountCents: -250 }] : [];
+  if (refunded) entries.push({ ...line, journalId: "refund:r1", account: "COMMISSION_PAYABLE", amountCents: refunded });
+  const row = { id: "c1", status, sourceType: "MARKET_ORDER_LINE", sourceRef: "l1", affiliate: { userId: "aff", stripeConnectId: null } };
+  const audits = [];
+  const hooks = {};
+  const tx = {
+    $queryRaw: async () => [],
+    auditLog: { create: async ({ data }) => void audits.push(data) },
+    seller: {
+      findUnique: async () => {
+        hooks.duringCheck?.();
+        return { ownerUserId: "owner", stripeAccountId: null, members: members.map((userId) => ({ userId })) };
+      },
+    },
+    commissionLedger: {
+      findUnique: async () => ({ ...row }),
+      updateMany: async ({ where, data }) => (where.id === row.id && where.status.in.includes(row.status) ? (Object.assign(row, data), { count: 1 }) : { count: 0 }),
+    },
+    marketLedgerEntry: {
+      findFirst: async ({ where }) => entries.find((e) => e.journalId === where.journalId && e.account === where.account) ?? null,
+      findMany: async ({ where }) => entries.filter((e) => e.journalId === where.OR[0].journalId),
+      createMany: async ({ data }) => void entries.push(...data),
+      aggregate: async ({ where }) => ({ _sum: { amountCents: entries.filter((e) => e.lineId === where.lineId && e.account === where.account).reduce((n, e) => n + e.amountCents, 0) } }),
+    },
+  };
+  const owed = () => 0 - entries.filter((e) => e.account === "COMMISSION_PAYABLE").reduce((n, e) => n + e.amountCents, 0);
+  return { tx, row, entries, audits, hooks, owed };
+}
+const admin = { id: "admin", email: "admin@example.test" };
+const changed = (e) => e.code === "commission_changed" && e.status === 409;
+
+test("approving keeps the ledger as it is", async () => {
+  for (const status of ["PENDING", "ON_HOLD"]) {
+    const f = commissionTx({ status });
+    assert.deepEqual(await changeMarketCommission(f.tx, "c1", "approve", { status: "APPROVED" }, admin), { ok: true });
+    assert.deepEqual([f.row.status, f.owed(), f.entries.length], ["APPROVED", 250, 1]);
+  }
+});
+
+test("a reversal that lands during the approval check is not overwritten", async () => {
+  const f = commissionTx();
+  f.hooks.duringCheck = () => (f.row.status = "REVERSED");
+  await assert.rejects(changeMarketCommission(f.tx, "c1", "approve", { status: "APPROVED" }, admin), changed);
+  assert.equal(f.row.status, "REVERSED");
+});
+
+test("approving a self-dealing commission reverses it and clears what is owed", async () => {
+  const f = commissionTx({ members: ["aff"] });
+  assert.deepEqual(await changeMarketCommission(f.tx, "c1", "approve", { status: "APPROVED" }, admin), { ok: false, reason: "SELLER_MEMBER" });
+  assert.deepEqual([f.row.status, f.owed()], ["REVERSED", 0]);
+});
+
+test("a manual reversal clears what is still owed, once", async () => {
+  for (const status of ["PENDING", "ON_HOLD", "APPROVED"]) {
+    for (const refunded of [0, 100, 250]) {
+      const f = commissionTx({ status, refunded });
+      await changeMarketCommission(f.tx, "c1", "reverse", { status: "REVERSED", reversalReason: "Mistake" }, admin);
+      assert.deepEqual([f.row.status, f.row.reversalReason, f.owed()], ["REVERSED", "Mistake", 0]);
+      const posted = f.entries.filter((e) => e.journalId === "line:l1:commission:reversed");
+      assert.deepEqual(posted.map((e) => [e.account, e.amountCents, e.simulated]), refunded === 250 ? [] : [["COMMISSION_PAYABLE", 250 - refunded, true], ["PLATFORM_REVENUE", refunded - 250, true]]);
+      const audit = f.audits.find((a) => a.action === "market.commission.reversed");
+      assert.deepEqual([audit.actorId, audit.metadata.reversedCents], ["admin", 250 - refunded]);
+      const count = f.entries.length;
+      await assert.rejects(changeMarketCommission(f.tx, "c1", "reverse", { status: "REVERSED" }, admin), changed);
+      assert.equal(f.entries.length, count);
+    }
+  }
+});
+
+test("hold and release can't undo a reversal", async () => {
+  for (const [action, status] of [["hold", "ON_HOLD"], ["release", "PENDING"]]) {
+    const f = commissionTx({ status: "REVERSED" });
+    await assert.rejects(changeMarketCommission(f.tx, "c1", action, { status }, admin), changed);
+    assert.equal(f.row.status, "REVERSED");
+  }
+  const f = commissionTx({ status: "APPROVED" });
+  await changeMarketCommission(f.tx, "c1", "hold", { status: "ON_HOLD" }, admin);
+  await changeMarketCommission(f.tx, "c1", "release", { status: "PENDING" }, admin);
+  assert.equal(f.row.status, "PENDING");
+});
+
+test("a commission with no ledger entry can't be approved or reversed", async () => {
+  for (const action of ["approve", "reverse"]) {
+    const f = commissionTx({ accrued: false });
+    await assert.rejects(changeMarketCommission(f.tx, "c1", action, { status: "APPROVED" }, admin), (e) => e.code === "commission_unverifiable");
+    assert.equal(f.row.status, "PENDING");
+  }
+});
+
+test("the commissions route sends marketplace rows through one transaction and refuses to pay them", () => {
+  const route = fs.readFileSync(new URL("../../src/pages/api/admin/commissions/[id].ts", import.meta.url), "utf8");
+  assert.equal(route.match(/\$transaction\(/g).length, 1);
+  assert.match(route, /\$transaction\(async \(tx\) => \{\s+const check = await changeMarketCommission\(tx,/);
+  assert.match(route, /if \(action === "pay"\) \{\s+if \(isMarket\) \{\s+return res\.status\(409\)/);
 });

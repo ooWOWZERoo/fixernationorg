@@ -107,13 +107,20 @@ export type LineCommissionResult =
 export const commissionJournalId = (lineId: string): string => "line:" + lineId + ":commission";
 
 /**
- * The authoritative self-commission check, and the accrual itself. Call it once
- * per line inside the transaction that marks the order paid. The buyer's
+ * The authoritative self-commission check, and the accrual itself. The buyer's
  * discount is separate and is never changed here.
+ *
+ * Callers (SP-M3b) must call it exactly once per line, inside the transaction
+ * that marks the order paid and only when that run-once status flip succeeded.
+ * It is not a full replay guard on its own: a line that already accrued is left
+ * alone, but a blocked or zero result posts nothing to the ledger, so a second
+ * call would check the line again with today's rules, write another audit row,
+ * and could accrue.
  */
 export async function accrueLineCommission(tx: Prisma.TransactionClient, input: LineCommissionInput, now: Date = new Date()): Promise<LineCommissionResult> {
   const journalId = commissionJournalId(input.lineId);
-  // Look first: on a replay the rule may have changed, and the first answer stands.
+  // Look first: the rule may have changed since. Only an accrued line is
+  // remembered this way. Blocked and zero lines are evaluated again.
   await lockJournal(tx, journalId);
   const posted = await tx.marketLedgerEntry.findFirst({ where: { journalId, account: "COMMISSION_PAYABLE" }, select: { amountCents: true } });
   if (posted) return { status: "already_accrued", commissionCents: -posted.amountCents };
@@ -183,7 +190,58 @@ export async function accrueLineCommission(tx: Prisma.TransactionClient, input: 
   return { status: "accrued", commissionCents, commissionLedgerId: mirror.id };
 }
 
-const APPROVABLE: CommissionLedgerStatus[] = ["PENDING", "ON_HOLD"];
+/** The statuses each admin action may start from. */
+const CHANGE_FROM = {
+  approve: ["PENDING", "ON_HOLD"],
+  hold: ["PENDING", "APPROVED"],
+  release: ["ON_HOLD"],
+  reverse: ["PENDING", "ON_HOLD", "APPROVED"],
+} satisfies Record<string, CommissionLedgerStatus[]>;
+
+export type MarketCommissionAction = keyof typeof CHANGE_FROM;
+
+/** Updates the mirror row only if its status still allows it, so a concurrent change is never overwritten. */
+async function moveMirror(tx: Prisma.TransactionClient, id: string, from: CommissionLedgerStatus[], data: Prisma.CommissionLedgerUpdateManyMutationInput): Promise<void> {
+  const { count } = await tx.commissionLedger.updateMany({ where: { id, status: { in: from } }, data });
+  if (count !== 1) throw new MarketRuleError("commission_changed", "This commission changed while it was being checked. Reload and try again.");
+}
+
+async function loadAccrual(tx: Prisma.TransactionClient, lineId: string | null) {
+  const accrual = lineId
+    ? await tx.marketLedgerEntry.findFirst({ where: { journalId: commissionJournalId(lineId), account: "COMMISSION_PAYABLE" } })
+    : null;
+  // Without the original entry there is no way to tell who the seller was or what is owed.
+  if (!lineId || !accrual?.sellerId) {
+    throw new MarketRuleError("commission_unverifiable", "This marketplace commission has no matching ledger entry, so it can't be changed.");
+  }
+  return { ...accrual, lineId, sellerId: accrual.sellerId };
+}
+
+/**
+ * Posts the compensating journal for whatever is still owed on this line, in
+ * case a refund already took some back. Returns the amount reversed. Call it
+ * after moveMirror(), in the same transaction.
+ */
+async function reverseOwed(tx: Prisma.TransactionClient, accrual: Awaited<ReturnType<typeof loadAccrual>>, suffix: "blocked" | "reversed", actor: MarketActor | "system"): Promise<number> {
+  const { lineId } = accrual;
+  const { _sum } = await tx.marketLedgerEntry.aggregate({ where: { lineId, account: "COMMISSION_PAYABLE" }, _sum: { amountCents: true } });
+  const owedCents = -(_sum.amountCents ?? 0);
+  if (owedCents <= 0) return 0;
+  const shared = {
+    type: "COMMISSION_REVERSAL" as const,
+    sellerId: accrual.sellerId, affiliateId: accrual.affiliateId,
+    orderId: accrual.orderId, subOrderId: accrual.subOrderId, lineId,
+  };
+  await postJournalWith(txLedgerStore(tx, actor), {
+    journalId: commissionJournalId(lineId) + ":" + suffix,
+    simulated: accrual.simulated,
+    entries: [
+      { ...shared, account: "COMMISSION_PAYABLE", amountCents: owedCents },
+      { ...shared, account: "PLATFORM_REVENUE", amountCents: -owedCents },
+    ],
+  });
+  return owedCents;
+}
 
 export type ApprovalCheck = { ok: true } | { ok: false; reason: SelfDealingReason };
 
@@ -206,53 +264,58 @@ export async function recheckCommissionForApproval(
   });
   if (!mirror || mirror.sourceType !== MARKET_COMMISSION_SOURCE) return { ok: true };
 
-  const lineId = mirror.sourceRef;
-  const accrual = lineId
-    ? await tx.marketLedgerEntry.findFirst({ where: { journalId: commissionJournalId(lineId), account: "COMMISSION_PAYABLE" } })
-    : null;
-  // Without the original entry there is no way to tell who the seller was, so don't approve.
-  if (!lineId || !accrual?.sellerId) {
-    throw new MarketRuleError("commission_unverifiable", "This marketplace commission has no matching ledger entry, so it can't be approved.");
-  }
-
+  const accrual = await loadAccrual(tx, mirror.sourceRef);
   const seller = await loadGuardSeller(tx, accrual.sellerId);
   const reason = selfDealingReason({ affiliateUserId: mirror.affiliate.userId, affiliateStripeConnectId: mirror.affiliate.stripeConnectId }, seller);
   if (!reason) return { ok: true };
 
-  const changed = await tx.commissionLedger.updateMany({
-    where: { id: commissionLedgerId, status: { in: APPROVABLE } },
-    data: {
-      status: "REVERSED",
-      reversedAt: now,
-      reversedBy: actor === "system" ? "system:market" : actor.id ?? null,
-      reversalReason: "Self-commission: " + reason,
-    },
+  await moveMirror(tx, commissionLedgerId, CHANGE_FROM.approve, {
+    status: "REVERSED",
+    reversedAt: now,
+    reversedBy: actor === "system" ? "system:market" : actor.id ?? null,
+    reversalReason: "Self-commission: " + reason,
   });
-  if (changed.count !== 1) throw new MarketRuleError("commission_changed", "This commission changed while it was being checked. Reload and try again.");
-
-  // Whatever is still owed on this line, in case a refund already took some back.
-  const { _sum } = await tx.marketLedgerEntry.aggregate({ where: { lineId, account: "COMMISSION_PAYABLE" }, _sum: { amountCents: true } });
-  const owedCents = -(_sum.amountCents ?? 0);
-  if (owedCents > 0) {
-    const shared = {
-      type: "COMMISSION_REVERSAL" as const,
-      sellerId: accrual.sellerId, affiliateId: accrual.affiliateId,
-      orderId: accrual.orderId, subOrderId: accrual.subOrderId, lineId,
-    };
-    await postJournalWith(txLedgerStore(tx, actor), {
-      journalId: commissionJournalId(lineId) + ":blocked",
-      simulated: accrual.simulated,
-      entries: [
-        { ...shared, account: "COMMISSION_PAYABLE", amountCents: owedCents },
-        { ...shared, account: "PLATFORM_REVENUE", amountCents: -owedCents },
-      ],
-    });
-  }
+  const reversedCents = await reverseOwed(tx, accrual, "blocked", actor);
   await marketAuditTx(tx, "market.commission.blocked", {
     actor,
     resource: "CommissionLedger",
     resourceId: commissionLedgerId,
-    metadata: { reason, stage: "approval", reversedCents: Math.max(owedCents, 0), lineId, sellerId: accrual.sellerId, simulated: accrual.simulated },
+    metadata: { reason, stage: "approval", reversedCents, lineId: accrual.lineId, sellerId: accrual.sellerId, simulated: accrual.simulated },
   });
   return { ok: false, reason };
+}
+
+/**
+ * One admin action on a marketplace commission. The approval check, the status
+ * change and any ledger journal all happen in the caller's transaction, which
+ * must be committed when this returns `ok: false`: the commission was reversed.
+ * There is no "pay" here: that comes with seller payouts (SP-M3d).
+ */
+export async function changeMarketCommission(
+  tx: Prisma.TransactionClient,
+  commissionLedgerId: string,
+  action: MarketCommissionAction,
+  data: Prisma.CommissionLedgerUpdateManyMutationInput,
+  actor: MarketActor | "system",
+): Promise<ApprovalCheck> {
+  if (action === "approve") {
+    const check = await recheckCommissionForApproval(tx, commissionLedgerId, actor);
+    if (!check.ok) return check;
+  }
+  if (action !== "reverse") {
+    await moveMirror(tx, commissionLedgerId, CHANGE_FROM[action], data);
+    return { ok: true };
+  }
+
+  const mirror = await tx.commissionLedger.findUnique({ where: { id: commissionLedgerId }, select: { sourceRef: true } });
+  const accrual = await loadAccrual(tx, mirror?.sourceRef ?? null);
+  await moveMirror(tx, commissionLedgerId, CHANGE_FROM.reverse, data);
+  const reversedCents = await reverseOwed(tx, accrual, "reversed", actor);
+  await marketAuditTx(tx, "market.commission.reversed", {
+    actor,
+    resource: "CommissionLedger",
+    resourceId: commissionLedgerId,
+    metadata: { reversedCents, lineId: accrual.lineId, sellerId: accrual.sellerId, simulated: accrual.simulated },
+  });
+  return { ok: true };
 }

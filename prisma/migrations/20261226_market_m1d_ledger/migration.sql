@@ -69,3 +69,6 @@ END;
 $$;
 CREATE TRIGGER "MarketLedgerEntry_append_only" BEFORE UPDATE OR DELETE ON "MarketLedgerEntry"
   FOR EACH ROW EXECUTE FUNCTION "market_ledger_append_only"();
+-- TRUNCATE skips row triggers, so it needs its own.
+CREATE TRIGGER "MarketLedgerEntry_no_truncate" BEFORE TRUNCATE ON "MarketLedgerEntry"
+  FOR EACH STATEMENT EXECUTE FUNCTION "market_ledger_append_only"();
