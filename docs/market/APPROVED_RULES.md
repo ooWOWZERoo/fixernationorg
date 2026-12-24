@@ -1,0 +1,61 @@
+# Fixer Market: approved business rules
+
+**Approved by the owner on 2026-12-24** with the instruction "approve business rules to match what Amazon and Etsy do". This file replaces the "proposed defaults" table in `BUILD_SPEC.md` section 4 (O2 and O3). Every value below is stored as configuration (a terms row or a `Setting`), never as a constant in code, so the owner can change it without a release.
+
+Where Amazon and Etsy publish a rule, we follow it. Where they don't (services), the earlier default stays and is marked. Facts about Amazon and Etsy come from public help pages and seller blogs found on 2026-12-24. They are marketplace practice, not legal advice, and not counsel reviewed (D12).
+
+## Approved rules
+
+| # | Rule | Value | Matches |
+|---|---|---|---|
+| R1 | Take rate base | 15% of list price times quantity, shipping excluded (decision D3 stands) | Differs on purpose: both Amazon and Etsy also charge on shipping. Owner can revisit (backlog B4). |
+| R2 | Shipping | Each seller sets flat-rate shipping profiles, with an optional free-over amount | Etsy shipping profiles |
+| R3 | Proof of shipping | A goods order can only be marked shipped with a carrier and a tracking number | Amazon and Etsy both require tracking |
+| R4 | Delivery confirmed | Buyer taps "received", or automatically 14 days after the ship date. Setting: `autoDeliveryDays` | Both pay out on delivery; we have no carrier-tracking feed yet (backlog B2) |
+| R5 | Payout eligibility | 7 days after delivery. Setting: `payoutDelayDays` | Amazon "delivery date + 7" |
+| R6 | Payout schedule | Weekly sweep, every Monday. Setting: `payoutCadence` | Etsy default (weekly, Mondays); Amazon is every two weeks |
+| R7 | New sellers | Tier NEW sellers wait 14 days after delivery instead of 7, until the seller is 90 days old or promoted. Settings: `newSellerDelayDays`, `newSellerPeriodDays` | Etsy: new sellers' funds are available 14 to 20 days after a sale. Whether to also hold back a percentage is an M5 decision. |
+| R8 | Refunds | Our take fee and any commission come back in proportion to the refund. The card processing fee does not come back, so the seller carries it. Tax is returned in full. A Super Admin can waive the processing share for one order, with a reason | Stripe never returns processing fees. Amazon and Etsy keep card fees out of refunds for the seller (not confirmed on a primary page for Etsy). **This replaces the earlier default where FNO absorbed the fee.** |
+| R9 | Seller owes money | Netted against the next payout and visible to admin. If no payout is due, it shows as a balance owed | Both marketplaces recover from future earnings |
+| R10 | Stock reservation | 30 minutes at checkout | Stripe's minimum session life |
+| R11 | Commission | Paid from FNO's take, percentage rules only, capped at the line fee; no commission to a seller, their team, a shared payout account, or the buyer themselves; the buyer keeps the discount | Owner rules (D4, no-self-commission) |
+| R12 | Member discounts | FNO funds them unless the seller opts in | D4 |
+| R13 | Super Admin only | Flags, terms, document publishing, refunds, payout holds | Governing rules |
+| R14 | Service capacity | One booking at a time per seller | **No Amazon or Etsy equivalent.** Default kept. |
+| R15 | Service cancellation | Free up to 48 hours before the start. Later cancels and no-shows forfeit the deposit. If the seller cancels, the buyer gets everything back | **No Amazon or Etsy equivalent.** Default kept. |
+| R16 | Service balance | A second payment link at completion, valid 7 days. If unpaid, the seller gets the deposit only and the order lands in an admin queue. Auto-release 7 days after the balance is paid | Follows R5 |
+
+## Provisional rules for M5 (trust)
+
+These follow Amazon and Etsy and are the starting values for the M5 spec. Revisit before M5 is built.
+
+| Rule | Value | Matches |
+|---|---|---|
+| Buyer protection window | 90 days from the estimated delivery date | Amazon A-to-z (secondary sources) |
+| Seller response time | 48 hours to answer a buyer's help request or a case | Etsy |
+| Who pays for a lost dispute | The seller. The amount is taken from their balance or next payout. FNO carries fraud losses it chooses to cover | Etsy recoups from the seller's account |
+| Seller performance target | Order defect rate under 1% | Amazon (official) |
+| Return policy | Each seller states their own return terms on the listing; FNO protection covers "not received" and "not as described" | Etsy shop policies |
+
+## Backlog (decided to defer)
+
+| # | Item | Note |
+|---|---|---|
+| B1 | **Tax-exempt status** | The owner confirms FNO is **not** tax exempt today. Treat FNO as an ordinary taxable business. The question stays in the backlog and does not block anything. Stripe Tax setup still needs a head-office address. |
+| B2 | Carrier-tracking integration | Delivery confirmed from carrier events instead of a 14-day timer |
+| B3 | Refund administration fee | Amazon keeps a small fee on some refunds. Not confirmed, not adopted. |
+| B4 | Take fee on shipping | Amazon and Etsy charge on shipping; D3 does not |
+| B5 | INFORM Consumers Act | May apply once a seller passes 200 sales and $5,000 in 12 months. M5 adds a warning only. |
+| B6 | Counsel review (D12) | Owner chose not to engage counsel. Risk logged. |
+| B7 | Amazon late-shipment and cancellation thresholds | Could not be confirmed. Scorecard targets set at M5. |
+
+## Sources (checked 2026-12-24)
+
+- [Etsy: How to Receive Your Etsy Payments Deposit](https://help.etsy.com/hc/articles/360046998234)
+- [Etsy: Why Hasn't My Money Been Deposited Yet?](https://help.etsy.com/hc/articles/360002080688)
+- [Etsy: What is a Payment Account Reserve?](https://help.etsy.com/hc/articles/360058722214)
+- [Etsy: How to Resolve a Case from a Buyer](https://help.etsy.com/hc/articles/360016126873)
+- [Etsy Purchase Protection](https://help.etsy.com/hc/articles/7471925990807)
+- [Amazon: Order defect rate](https://sellercentral.amazon.com/gp/help/external/G200285170)
+- [Amazon: A-to-z Guarantee claims](https://sellercentral.amazon.com/gp/help/external/G27951)
+- [Feedvisor: Amazon payments](https://feedvisor.com/university/getting-paid/) (third party, for "delivery date + 7")

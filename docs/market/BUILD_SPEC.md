@@ -622,7 +622,9 @@ The M1 exit criterion "ledger reconciles to Stripe test balance transactions" ca
 - **O4: Acknowledge the M1 reconcile exit-criterion trim** (reconcile is proven at M3d, not M1d).
 - **O5: Pilot sellers (5–10)** and the **tax-exempt question** (D12, still unanswered). Neither blocks M0–M4; both gate the pilot.
 
-**Proposed defaults for O2 and O3 (flagged; all are config, not code)**
+**O2 and O3 are APPROVED (owner, 2026-12-24). The authoritative values are in `docs/market/APPROVED_RULES.md`; where it differs from the table below, it wins.** Changes from the table: tracking number required to mark shipped (R3); payout is weekly, 7 days after delivery, 14 days for NEW-tier sellers (R5-R7); on a refund the processing fee is NOT returned and the seller carries it, with a Super Admin waiver per order (R8, replaces "FNO absorbs"). The tax-exempt question is moved to the backlog (FNO is not tax exempt).
+
+**Original proposed defaults for O2 and O3 (flagged; all are config, not code)**
 
 | Topic | Default | Why it needs a look |
 |---|---|---|
