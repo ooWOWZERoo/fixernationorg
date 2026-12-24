@@ -131,6 +131,14 @@ export const ADMIN_WORKSPACES: AdminWorkspaceDefinition[] = [
       { href: "/admin/audit", label: "Audit log" },
     ],
   },
+  {
+    key: "market",
+    label: "Marketplace",
+    description: "Switches and readiness checks for Fixer Market, the multi-seller marketplace.",
+    items: [
+      { href: "/admin/market", label: "Overview" },
+    ],
+  },
   { key: "analytics", label: "Analytics & intelligence", description: "Review actual membership, activation and operational performance.", items: [{href:"/admin#operational-performance",label:"Operational performance"},{href:"/admin/insights",label:"Fixer Nation Insights"}] },
 ];
 

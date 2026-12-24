@@ -49,6 +49,7 @@ const SECTIONS: Record<string, Section> = {
   "/admin/audit": { label: "Audit log", one: "audit entry" },
   "/admin/blocked-emails": { label: "Blocked emails", one: "blocked email" },
   "/admin/insights": { label: "Fixer Nation Insights", one: "report" },
+  "/admin/market": { label: "Marketplace", one: "marketplace record" },
 };
 
 // Pages whose name is not just "<section> list/new/details".

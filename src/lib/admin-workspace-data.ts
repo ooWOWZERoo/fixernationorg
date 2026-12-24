@@ -87,7 +87,7 @@ export async function loadAdminWorkspace(workspace: AdminWorkspaceDefinition): P
         const audit=await db.auditLog.findMany({take,orderBy:created,select:{id:true,action:true,resource:true,actorEmail:true,createdAt:true}});
         rows=audit.map(a=>row(a.id,a.action,a.resource,a.createdAt.toISOString(),"/admin/audit",a.actorEmail||"System"));break;
       }
-      case "analytics": case "settings": break;
+      case "analytics": case "settings": case "market": break;
     }
     return {key,rows,error:false};
   } catch (error) {

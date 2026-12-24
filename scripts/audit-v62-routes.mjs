@@ -16,7 +16,9 @@ const cartRoutes = ["/cart", "/api/checkout/cart-quote", "/api/checkout/create-c
 // Explicit approved Fixer Nation Insights routes (docs/FNO_INSIGHTS.md); baseline remains unchanged.
 const insightsRoutes = ["/admin/insights", "/admin/insights/realtime", "/admin/insights/settings", "/api/admin/insights/realtime", "/api/admin/insights/settings", "/api/analytics/collect", "/api/public/analytics-config",
   "/admin/insights/audience", "/admin/insights/acquisition", "/admin/insights/pages", "/admin/insights/funnels", "/admin/insights/campaigns", "/admin/insights/engagement", "/admin/insights/growth", "/api/admin/insights/report", "/api/admin/insights/export", "/api/admin/insights/visits"];
-const old = counts([...baseline.routes,...cartRoutes,...insightsRoutes]), current = counts(actual);
+// Explicit approved Fixer Market routes (docs/market/BUILD_SPEC.md); baseline remains unchanged. Each market sprint appends its own.
+const marketRoutes = ["/market", "/admin/market", "/api/admin/market/flags", "/api/admin/market/readiness"];
+const old = counts([...baseline.routes,...cartRoutes,...insightsRoutes,...marketRoutes]), current = counts(actual);
 const missing = [...old].filter(([route,count]) => (current.get(route) || 0) < count).map(([route,count]) => ({route, expected:count, actual:current.get(route)||0}));
 const added = [...current].filter(([route,count]) => (old.get(route) || 0) < count).map(([route,count]) => ({route, expected:old.get(route)||0, actual:count}));
 const duplicate = [...current].filter(([,count]) => count > 1).map(([route,count]) => ({route,count}));
@@ -74,7 +76,7 @@ for (const dir of ['src/pages','src/components']) {
 }
 const unresolved = references.filter(ref => ref.status === "unresolved literal");
 const statuses = Object.fromEntries(counts(references.map(ref => ref.status)));
-const report={baseline:baseline.commit,baselineEntries:baseline.routes.length,approvedAdditions:[...cartRoutes,...insightsRoutes],currentEntries:actual.length,missing,added,duplicate,referenceCount:references.length,statuses,unresolved,references};
+const report={baseline:baseline.commit,baselineEntries:baseline.routes.length,approvedAdditions:[...cartRoutes,...insightsRoutes,...marketRoutes],currentEntries:actual.length,missing,added,duplicate,referenceCount:references.length,statuses,unresolved,references};
 const target=process.argv[2] || 'v62-route-audit.json';fs.writeFileSync(target,JSON.stringify(report,null,2)+'\n');
 console.log(JSON.stringify({baselineEntries:report.baselineEntries,currentEntries:report.currentEntries,missing:missing.length,added:added.length,duplicate,referenceCount:references.length,statuses,unresolved:unresolved.slice(0,60),report:target},null,2));
 if(missing.length||added.length) process.exitCode=1;

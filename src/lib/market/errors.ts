@@ -1,0 +1,50 @@
+// Typed errors for Fixer Market. Pure: no imports.
+
+export class MarketError extends Error {
+  readonly code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = new.target.name;
+    this.code = code;
+  }
+}
+
+/** Stripe Connect has not been switched on for this Stripe account. */
+export class ConnectNotEnabledError extends MarketError {
+  constructor(message = "Stripe Connect is not enabled on this Stripe account.") {
+    super("connect_not_enabled", message);
+  }
+}
+
+/** The simulated gateway was requested somewhere it is never allowed. */
+export class SimulatedGatewayForbiddenError extends MarketError {
+  constructor(reason: string) {
+    super("simulated_gateway_forbidden", "The simulated Stripe gateway is not allowed here: " + reason);
+  }
+}
+
+/** A simulated id reached the live gateway, or a real id reached the simulated one. */
+export class GatewayIdMismatchError extends MarketError {
+  constructor(message: string) {
+    super("gateway_id_mismatch", message);
+  }
+}
+
+export class IdempotencyKeyError extends MarketError {
+  constructor(message: string) {
+    super("idempotency_key_invalid", message);
+  }
+}
+
+/** A simulated object was asked for but was never created. */
+export class SimulatedNotFoundError extends MarketError {
+  constructor(id: string) {
+    super("simulated_not_found", "No simulated record for " + id + ".");
+  }
+}
+
+export class MarketDisabledError extends MarketError {
+  constructor() {
+    super("market_disabled", "The marketplace is not enabled.");
+  }
+}
