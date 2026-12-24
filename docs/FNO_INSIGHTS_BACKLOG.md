@@ -35,7 +35,7 @@ Collection ships **off**, so the release changes nothing for visitors except rem
 | 3.3 | `attributionWindowDays` | Stored and editable in admin, enforced nowhere. Insights does not imply a window. Decide whether commissions should honor it. Commission-relevant, so not an Insights change. |
 | 3.4 | Reporting timezone (D8) | Defaults to America/New_York. Confirm or change in Analytics Settings. |
 | 3.5 | Growth Insights limits | Approved as set (30 visitors, 20% change, 5 points, 10 members). Revisit once there is real data. |
-| 3.6 | Excluding internal IP addresses | Needs a decision on storing a hashed address. Staff and test accounts are already excluded by sign-in. |
+| 3.6 | ~~Excluding internal IP addresses~~ | Done: exact-address exclusion list in Analytics Settings, plus optional IP and city recording (see `docs/FNO_INSIGHTS.md`). Ranges (CIDR) are not supported. |
 | 3.7 | Whether `TbAnalyticsEvent` folds into the new event store | The Tune Your Brain table has no reader or writer. Decide to drop it or reuse it. |
 
 ## 4. Left out of the build on purpose (C)

@@ -7,6 +7,7 @@ import { AdminLayout } from "@/components/layout/AdminLayout";
 import type { NextPageWithLayout } from "@/types/next";
 import { InsightsHeader } from "@/components/admin/insights/InsightsTabBar";
 import { useLive } from "@/components/admin/insights/useLive";
+import { RecentVisits } from "@/components/admin/insights/RecentVisits";
 import type { LiveBreakdownRow, LiveSummary } from "@/lib/analytics/store";
 
 const CHANNEL_LABELS: Record<string, string> = {
@@ -135,6 +136,8 @@ const RealtimePage: NextPageWithLayout = () => {
               {live.data.regionGrouped && <p className="mt-3 text-xs text-ink-soft dark:text-slate-300">Places with very few visitors are grouped as Other to protect privacy.</p>}
             </Card>
           </div>
+
+          <RecentVisits />
 
           <p className="mt-6 text-xs leading-relaxed text-ink-soft dark:text-slate-300">
             These numbers only include visitors who allowed analytics, so the real number of people on the site may be higher.

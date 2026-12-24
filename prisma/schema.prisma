@@ -3045,7 +3045,10 @@ model ProductMedia {
 // ─── Fixer Nation Insights (first-party analytics) ───────────────────────────
 // Kept apart from transactional tables on purpose. The only link into them is
 // AnalyticsVisitor.userId, which is nullable and cleared if the user is deleted.
-// No row ever holds a raw IP address, a full URL, a query string, or form input.
+// No row ever holds a full URL, a query string, or form input. AnalyticsSession may
+// hold an IP address and city, but only when a Super Admin turns on "Record IP
+// address and city", only for visitors who allowed analytics, and they are erased
+// after analytics.ipRetentionDays.
 // Collection is written with raw SQL (src/lib/analytics/store.ts), so these
 // models exist for migrations and drift checks.
 
@@ -3102,6 +3105,8 @@ model AnalyticsSession {
   screenSize     String?
   authState      String   @default("guest") // guest | signed_in | member
   isNewVisitor   Boolean  @default(true)
+  ipAddress      String?
+  city           String?
 
   visitor  AnalyticsVisitor   @relation(fields: [visitorId], references: [id], onDelete: Cascade)
   events   AnalyticsEvent[]

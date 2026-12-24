@@ -14,6 +14,7 @@ import {
 } from "./sanitize";
 import { CONSENT_COOKIE, CONSENT_GRANTED, SESSION_COOKIE, VISITOR_COOKIE, isValidId, readCookie } from "./session";
 import { isTestAccountEmail, rateLimited } from "./exclusions";
+import { clientIpFromHeaders, cleanCity, isExcludedIp } from "./ip";
 import type { AuthState, CleanEvent, IngestInput } from "./store";
 
 const MEMBER_ROLES = new Set(["MEMBER", "PROVIDER", "AMBASSADOR"]);
@@ -28,6 +29,7 @@ export type Skip =
   | "bot"
   | "staff"
   | "test_account"
+  | "internal_ip"
   | "rate"
   | "empty";
 
@@ -65,6 +67,10 @@ export async function parseRequest(req: NextApiRequest, config: AnalyticsConfig,
 
   const ua = header(req, "user-agent") ?? "";
   if (config.botFiltering && isBotUserAgent(ua)) return { skip: "bot" };
+  // The address is compared with the exclusion list in memory. It is kept only
+  // when "Record IP address and city" is on (see ctx below).
+  const clientIp = clientIpFromHeaders(req.headers, req.socket?.remoteAddress);
+  if (isExcludedIp(clientIp, config.excludedIpAddresses)) return { skip: "internal_ip" };
   if (rateLimited(clientKey(req), now.getTime())) return { skip: "rate" };
 
   // Who is this? Read from the signed session token. No database call.
@@ -134,6 +140,8 @@ export async function parseRequest(req: NextApiRequest, config: AnalyticsConfig,
         screenSize: screenBucket(typeof body.vw === "number" ? body.vw : vw),
         country: geo.country,
         region: geo.region,
+        ip: config.collectIpAddress ? clientIp : null,
+        city: config.collectIpAddress ? cleanCity(header(req, "x-vercel-ip-city")) : null,
         referrerHost: refHost,
         campaign,
         channel: classifyChannel(campaign, refHost),

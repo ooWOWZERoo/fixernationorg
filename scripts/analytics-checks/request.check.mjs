@@ -103,3 +103,36 @@ test("oversized batches are cut to 20 events", async () => {
   const p = await parseRequest(req({ path: "/about", events }), cfg(), now);
   assert.equal(p.input.events.length, 20);
 });
+
+// ── IP address, city and the internal-address exclusion list ────────────────
+test("no IP address or city is kept unless Record IP address and city is on", async () => {
+  const body = { path: "/", events: [pv("/")] };
+  const off = await parseRequest(req(body, { headers: { "x-forwarded-for": "203.0.113.5, 10.0.0.1", "x-vercel-ip-city": "New%20York" } }), cfg(), now);
+  assert.equal(off.skip, null);
+  assert.equal(off.input.ctx.ip, null);
+  assert.equal(off.input.ctx.city, null);
+  const on = await parseRequest(req(body, { headers: { "x-forwarded-for": "203.0.113.5, 10.0.0.1", "x-vercel-ip-city": "New%20York" } }), cfg({ collectIpAddress: true }), now);
+  assert.equal(on.input.ctx.ip, "203.0.113.5");
+  assert.equal(on.input.ctx.city, "New York");
+});
+
+test("an address that is not an IP address is never stored", async () => {
+  const body = { path: "/", events: [pv("/")] };
+  const p = await parseRequest(req(body, { headers: { "x-forwarded-for": "not-an-address" } }), cfg({ collectIpAddress: true }), now);
+  assert.equal(p.skip, null);
+  assert.equal(p.input.ctx.ip, null);
+});
+
+test("a visit from an excluded address is skipped, with recording on or off", async () => {
+  const body = { path: "/", events: [pv("/")] };
+  const h = { headers: { "x-forwarded-for": "203.0.113.10" } };
+  assert.equal((await parseRequest(req(body, h), cfg({ excludedIpAddresses: "203.0.113.10, 198.51.100.1" }), now)).skip, "internal_ip");
+  assert.equal((await parseRequest(req(body, h), cfg({ collectIpAddress: true, excludedIpAddresses: "203.0.113.10" }), now)).skip, "internal_ip");
+  assert.equal((await parseRequest(req(body, h), cfg({ excludedIpAddresses: "203.0.113.11" }), now)).skip, null);
+});
+
+test("opting out still wins over everything IP related", async () => {
+  const body = { path: "/", events: [pv("/")] };
+  assert.equal((await parseRequest(req(body, { headers: { cookie: "fn_consent=a0" } }), cfg({ collectIpAddress: true }), now)).skip, "consent");
+  assert.equal((await parseRequest(req(body, { headers: { "sec-gpc": "1" } }), cfg({ collectIpAddress: true }), now)).skip, "gpc");
+});

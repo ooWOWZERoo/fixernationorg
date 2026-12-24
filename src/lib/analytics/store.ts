@@ -6,7 +6,10 @@
 //
 // Hard rules kept in this file:
 //  - Time always comes from the server (`now`), never from the browser.
-//  - No IP address, user agent string, full URL or query string is ever written.
+//  - No user agent string, full URL or query string is ever written. An IP address
+//    and city are written only when a Super Admin has turned on "Record IP address
+//    and city", only for a visitor who allowed analytics, and only on the visit
+//    record. They are erased after `ipRetentionDays` (see purgeExpired).
 //  - Nothing here touches a transactional table except the optional
 //    AnalyticsVisitor.userId link.
 
@@ -65,6 +68,9 @@ export interface RequestContext {
   screenSize: string | null;
   country: string | null;
   region: string | null;
+  /** Null unless "Record IP address and city" is on. */
+  ip: string | null;
+  city: string | null;
   /** Only used when a new session starts. */
   referrerHost: string | null;
   campaign: Campaign;
@@ -147,12 +153,13 @@ export async function ingest(db: RawDb, config: AnalyticsConfig, input: IngestIn
       INSERT INTO "AnalyticsSession"
         ("id", "visitorId", "startedAt", "lastActivityAt", "landingPath", "exitPath", "pageCount", "engagedMs",
          "channel", "source", "medium", "campaign", "content", "term", "refCode", "promoCode", "referrerHost",
-         "country", "region", "deviceCategory", "browser", "os", "language", "screenSize", "authState", "isNewVisitor")
+         "country", "region", "deviceCategory", "browser", "os", "language", "screenSize", "authState", "isNewVisitor",
+         "ipAddress", "city")
       VALUES
         (${sessionId}, ${visitorId}, ${now}::timestamp, ${now}::timestamp, ${landing}, ${landing}, 0, 0,
          ${ctx.channel}, ${c.source}, ${c.medium}, ${c.campaign}, ${c.content}, ${c.term}, ${c.refCode}, ${c.promoCode},
          ${ctx.referrerHost}, ${ctx.country}, ${ctx.region}, ${ctx.deviceCategory}, ${ctx.browser}, ${ctx.os},
-         ${ctx.language}, ${ctx.screenSize}, ${ctx.authState}, ${newVisitor})`;
+         ${ctx.language}, ${ctx.screenSize}, ${ctx.authState}, ${newVisitor}, ${ctx.ip ?? null}, ${ctx.city ?? null})`;
   } else if (ctx.userId) {
     // A returning session where the visitor has since signed in: link once.
     await db.$executeRaw`
@@ -418,6 +425,8 @@ export interface PurgeResult {
   visitors: number;
   failures: number;
   summaries: number;
+  /** Visit records whose stored IP address and city were erased. */
+  ips: number;
   timedOut: boolean;
 }
 
@@ -435,7 +444,7 @@ export async function purgeExpired(
   budgetMs = 20_000,
 ): Promise<PurgeResult> {
   const started = Date.now();
-  const out: PurgeResult = { presence: 0, presenceMinutes: 0, events: 0, sessions: 0, visitors: 0, failures: 0, summaries: 0, timedOut: false };
+  const out: PurgeResult = { presence: 0, presenceMinutes: 0, events: 0, sessions: 0, visitors: 0, failures: 0, summaries: 0, ips: 0, timedOut: false };
   const day = 24 * 3600_000;
   const cuts = {
     presence: new Date(now.getTime() - day),
@@ -443,6 +452,7 @@ export async function purgeExpired(
     events: new Date(now.getTime() - config.eventRetentionDays * day),
     sessions: new Date(now.getTime() - config.sessionRetentionDays * day),
     failures: new Date(now.getTime() - 30 * day),
+    ips: new Date(now.getTime() - config.ipRetentionDays * day),
   };
 
   const loop = async (run: () => Promise<number>): Promise<number> => {
@@ -458,6 +468,12 @@ export async function purgeExpired(
     }
   };
 
+  // Erase stored IP addresses and cities first; the visit record stays.
+  out.ips = await loop(
+    () => db.$executeRaw`UPDATE "AnalyticsSession" SET "ipAddress" = NULL, "city" = NULL WHERE "id" IN (
+      SELECT "id" FROM "AnalyticsSession"
+       WHERE "startedAt" < ${cuts.ips}::timestamp AND ("ipAddress" IS NOT NULL OR "city" IS NOT NULL) LIMIT ${BATCH})`,
+  );
   out.presence = await loop(
     () => db.$executeRaw`DELETE FROM "AnalyticsPresence" WHERE "sessionId" IN (
       SELECT "sessionId" FROM "AnalyticsPresence" WHERE "lastSeenAt" < ${cuts.presence}::timestamp LIMIT ${BATCH})`,
@@ -486,4 +502,32 @@ export async function purgeExpired(
   );
   out.summaries = await purgeOldSummaries(db, now);
   return out;
+}
+
+// ── Recent visits (Super Admin only) ────────────────────────────────────────
+
+export interface RecentVisit {
+  startedAt: string;
+  ipAddress: string | null;
+  city: string | null;
+  region: string | null;
+  country: string | null;
+  landingPath: string | null;
+  channel: string | null;
+  deviceCategory: string | null;
+  browser: string | null;
+  authState: string;
+  pageCount: number;
+}
+
+/** The newest visits, with the IP address and city where one was recorded. */
+export async function recentVisits(db: RawDb, limit = 100): Promise<RecentVisit[]> {
+  const n = Math.min(200, Math.max(1, Math.floor(limit)));
+  const rows = await db.$queryRaw<(Omit<RecentVisit, "startedAt"> & { startedAt: Date })[]>`
+    SELECT "startedAt", "ipAddress", "city", "region", "country", "landingPath", "channel",
+           "deviceCategory", "browser", "authState", "pageCount"
+      FROM "AnalyticsSession"
+     ORDER BY "startedAt" DESC
+     LIMIT ${n}`;
+  return rows.map((r) => ({ ...r, startedAt: new Date(r.startedAt).toISOString() }));
 }

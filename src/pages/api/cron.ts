@@ -810,7 +810,7 @@ async function runAnalyticsMaintenance(): Promise<{ message: string }> {
   clearConfigCache();
   const config = await loadAnalyticsConfig(db);
   const r = await purgeExpired(db, config);
-  const parts = `presence ${r.presence}, minutes ${r.presenceMinutes}, events ${r.events}, sessions ${r.sessions}, visitors ${r.visitors}, failures ${r.failures}, summaries ${r.summaries}`;
+  const parts = `presence ${r.presence}, minutes ${r.presenceMinutes}, events ${r.events}, sessions ${r.sessions}, visitors ${r.visitors}, failures ${r.failures}, summaries ${r.summaries}, ip addresses erased ${r.ips}`;
   return { message: `Analytics cleanup removed: ${parts}${r.timedOut ? " (stopped at time budget, will continue next run)" : ""}` };
 }
 

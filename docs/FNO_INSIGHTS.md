@@ -178,14 +178,22 @@ Defined in `src/lib/analytics/events.ts`. The browser may send: `page_view`, `pa
 
 ## What is never collected
 
-IP addresses, full URLs, query strings (only `utm_*`, a valid-looking `ref` code and `promo` code are read), the text of the page, form contents, error messages, the user agent string (only browser, OS and device families are kept), exact screen width (a bucket), exact location (country and state only).
+IP addresses (unless a Super Admin turns on IP recording, see below), full URLs, query strings (only `utm_*`, a valid-looking `ref` code and `promo` code are read), the text of the page, form contents, error messages, the user agent string (only browser, OS and device families are kept), exact screen width (a bucket), exact location (country and state only, plus city when IP recording is on).
 Pages that are never tracked: `/admin*`, `/api*`, `/design*`, `/network/messages*`, `/account/checkin`, `/account/reflections`, `/account/focus`, `/invite*`, `/reset-password`, `/forgot-password`, `/verify*`, `/unsubscribe*`. Slugs are kept only for blog, Morning Boost, resources, events, pathways and challenges (never issue topics). The not-found page never records the address that was tried.
 
 ## Consent and exclusions
 
 - Nothing is collected until the visitor chooses **Allow analytics**. The choice is a first-party cookie (`fn_consent`, 6 months) that the server also checks. Choosing **No thanks**, or a Global Privacy Control signal, means no collection. Withdrawing consent stops the tracker and clears the analytics cookies.
 - Not counted (each can be toggled by a Super Admin except where noted): staff (admins and super admins), test accounts (`*@fixernation-preview.test`, `qa-*@fixernation.org`), known bots, requests from another origin, and a per-instance request flood limit.
-- Not built yet: excluding internal IP addresses. That needs a decision on storing a hashed address.
+- **Internal IP addresses:** a Super Admin can list exact IPv4 or IPv6 addresses (up to 50) in Analytics Settings. Visits from them are skipped. The incoming address is compared in memory and not stored, and the list works even while IP recording is off.
+
+### IP address and city (optional)
+
+- Off by default. A Super Admin turns on **Record IP address and city** in Analytics Settings. Until then nothing about an address is stored.
+- When on, each new visit stores the visitor's IP address (`AnalyticsSession.ipAddress`) and city (`city`, from Vercel's `x-vercel-ip-city` header), only for visitors who chose Allow analytics. The visitor row never holds an address. Consent, Global Privacy Control, staff, test-account, bot and excluded-address rules all run first.
+- Stored addresses and cities are erased after **Erase stored IP addresses after** days (default 30, 1 to 395) by the hourly `analytics-maintenance` job. The visit record stays.
+- Super Admins see them under **Recent visits** on Real-Time Activity (newest 100, loaded on request). Each view is written to the audit log as `analytics.visits_viewed` with the row count, not the addresses. They are not in any report, CSV export or weekly email.
+- The privacy page says addresses are kept 30 days. Change the policy if you change the retention setting.
 
 ## Settings (Analytics Settings page)
 

@@ -3,6 +3,48 @@
 // Every value is held inside a safe range, so a bad row can never switch the
 // system into an unsafe state.
 
+// ── IP address helpers used by the settings parser ─────────────────────────
+// Defined here (not in ip.ts) so this file stays free of imports and runs
+// under plain `node --test`. Request-time helpers are in ip.ts.
+
+const V4 = /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
+const V6_CHARS = /^[0-9a-f:.]+$/i;
+
+export const MAX_EXCLUDED_IPS = 50;
+
+/**
+ * One clean, comparable address, or null when the text is not an IP address.
+ * IPv6 is written in its shortest lowercase form; an IPv4 address carried
+ * inside IPv6 ("::ffff:203.0.113.5") becomes the plain IPv4 address.
+ */
+export function normalizeIp(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  let s = raw.trim();
+  if (s.length === 0 || s.length > 45) return null;
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(s);
+  if (mapped) s = mapped[1];
+  if (V4.test(s)) return s;
+  if (!s.includes(":") || !V6_CHARS.test(s)) return null;
+  try {
+    const host = new URL(`http://[${s}]/`).hostname; // "[2001:db8::1]"
+    return host.startsWith("[") && host.endsWith("]") ? host.slice(1, -1) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A clean, de-duplicated, comma separated list. Anything that is not an IP address is dropped. */
+export function cleanIpList(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  const seen = new Set<string>();
+  for (const part of raw.split(/[,;\s]+/)) {
+    const ip = normalizeIp(part);
+    if (ip) seen.add(ip);
+    if (seen.size >= MAX_EXCLUDED_IPS) break;
+  }
+  return [...seen].join(",");
+}
+
 export const SETTING_PREFIX = "analytics.";
 
 export interface AnalyticsConfig {
@@ -26,6 +68,12 @@ export interface AnalyticsConfig {
   minCellSize: number;
   /** Comma separated addresses that get the weekly summary. Empty means no summary is sent. */
   weeklySummaryRecipients: string;
+  /** Store the visitor's IP address and city with each new visit (only for people who allowed analytics). Off until a Super Admin turns it on. */
+  collectIpAddress: boolean;
+  /** Stored IP addresses are erased after this many days. The visit record itself stays. */
+  ipRetentionDays: number;
+  /** Comma separated IP addresses whose visits are never counted (office, home, staff). Compared in memory, never stored. */
+  excludedIpAddresses: string;
 }
 
 export const DEFAULT_CONFIG: AnalyticsConfig = {
@@ -43,6 +91,9 @@ export const DEFAULT_CONFIG: AnalyticsConfig = {
   expectedDailyVisitors: 30,
   minCellSize: 3,
   weeklySummaryRecipients: "",
+  collectIpAddress: false,
+  ipRetentionDays: 30,
+  excludedIpAddresses: "",
 };
 
 export const LIMITS = {
@@ -53,6 +104,7 @@ export const LIMITS = {
   sessionRetentionDays: { min: 30, max: 1095 },
   expectedDailyVisitors: { min: 1, max: 1_000_000 },
   minCellSize: { min: 1, max: 50 },
+  ipRetentionDays: { min: 1, max: 395 },
 } as const;
 
 type NumericKey = keyof typeof LIMITS;
@@ -115,6 +167,9 @@ export function parseConfig(values: Record<string, unknown>): AnalyticsConfig {
     expectedDailyVisitors: clampInt(values.expectedDailyVisitors, "expectedDailyVisitors"),
     minCellSize: clampInt(values.minCellSize, "minCellSize"),
     weeklySummaryRecipients: cleanRecipients(values.weeklySummaryRecipients),
+    collectIpAddress: bool(values.collectIpAddress, DEFAULT_CONFIG.collectIpAddress),
+    ipRetentionDays: clampInt(values.ipRetentionDays, "ipRetentionDays"),
+    excludedIpAddresses: cleanIpList(values.excludedIpAddresses),
   };
   // The active window must cover at least two missed heartbeats, otherwise
   // one slow request would make a visitor flicker out of the live count.
@@ -154,4 +209,7 @@ export const SUPER_ADMIN_ONLY_KEYS: (keyof AnalyticsConfig)[] = [
   "excludeTestAccounts",
   "botFiltering",
   "weeklySummaryRecipients",
+  "collectIpAddress",
+  "ipRetentionDays",
+  "excludedIpAddresses",
 ];

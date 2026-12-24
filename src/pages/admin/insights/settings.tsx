@@ -31,14 +31,16 @@ const NUMBER_FIELDS: { key: NumKey; label: string; help: string; unit: string }[
   { key: "sessionRetentionDays", label: "Keep visit records for", unit: "days", help: "Visit and visitor records older than this are deleted." },
   { key: "expectedDailyVisitors", label: "Expected visitors per day", unit: "visitors", help: "Only used to judge whether a quiet stretch is normal. It does not limit anything." },
   { key: "minCellSize", label: "Smallest place shown on its own", unit: "visitors", help: "Locations with fewer live visitors are grouped as Other." },
+  { key: "ipRetentionDays", label: "Erase stored IP addresses after", unit: "days", help: "The IP address and city on a visit are erased after this long. The visit itself stays until its own retention ends. The privacy policy says 30 days, so update it if you change this." },
 ];
 
-const TOGGLES: { key: "enabled" | "realtimeEnabled" | "excludeStaff" | "excludeTestAccounts" | "botFiltering"; label: string; help: string }[] = [
+const TOGGLES: { key: "enabled" | "realtimeEnabled" | "excludeStaff" | "excludeTestAccounts" | "botFiltering" | "collectIpAddress"; label: string; help: string }[] = [
   { key: "enabled", label: "Collect analytics", help: "Counts visits from people who allow analytics. Nothing is collected while this is off." },
   { key: "realtimeEnabled", label: "Show live visitors", help: "Turns the live visitor count and its check-ins on or off." },
   { key: "excludeStaff", label: "Leave out staff", help: "Admins and Super Admins are not counted." },
   { key: "excludeTestAccounts", label: "Leave out test accounts", help: "QA and preview test accounts are not counted." },
   { key: "botFiltering", label: "Leave out known bots", help: "Crawlers, monitors and automated browsers are not counted." },
+  { key: "collectIpAddress", label: "Record IP address and city", help: "Saves the IP address and city of each new visit, only for people who allowed analytics. Super Admins can see them under Recent visits on Real-Time Activity. Turn this on only after the privacy policy wording has been approved and published." },
 ];
 
 const LEVEL_TONE: Record<string, { tone: Tone; text: string }> = {
@@ -197,6 +199,21 @@ const SettingsPage: NextPageWithLayout<Props> = ({ config: initial, canEditSensi
             />
             <span id="weekly-help" className="mt-1 block text-xs text-ink-soft dark:text-slate-300">
               Addresses that get a short summary every Monday morning (Eastern time), covering the last seven days. Leave it empty and nothing is sent. Up to 10 addresses, separated by commas. The same findings are always on the Growth Insights page.
+            </span>
+          </label>
+          <label className="block text-sm sm:col-span-2">
+            <span className="font-semibold text-navy dark:text-white">Leave out these IP addresses{locked("excludedIpAddresses") ? " (locked)" : ""}</span>
+            <textarea
+              rows={2}
+              value={config.excludedIpAddresses}
+              disabled={locked("excludedIpAddresses")}
+              onChange={(e) => setConfig((c) => ({ ...c, excludedIpAddresses: e.target.value }))}
+              placeholder="203.0.113.10, 2001:db8::1"
+              aria-describedby="excluded-ip-help"
+              className="mt-1 block w-full max-w-xl rounded-lg border-navy/15 text-sm"
+            />
+            <span id="excluded-ip-help" className="mt-1 block text-xs text-ink-soft dark:text-slate-300">
+              Visits from these addresses are never counted, for example your office or home connection. Exact addresses only (IPv4 or IPv6), up to 50, separated by commas. Anything that is not an address is dropped when you save. This works even while IP recording is off, and the address is never stored.
             </span>
           </label>
         </div>

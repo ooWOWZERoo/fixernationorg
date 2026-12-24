@@ -200,3 +200,47 @@ test("small regions are grouped, not shown alone", () => {
   assert.deepEqual(rows, [{ label: "NY", count: 5 }, { label: "Other", count: 3 }]);
   assert.equal(grouped, true);
 });
+
+// ── IP address and city (optional, Super Admin switch) ──────────────────────
+test("a visit stores no IP address or city unless the context carries one", async () => {
+  await db.$executeRawUnsafe(`TRUNCATE "AnalyticsPresence","AnalyticsPresenceMinute","AnalyticsEvent","AnalyticsSession","AnalyticsVisitor","AnalyticsIngestFailure" CASCADE`);
+  const r = await store.ingest(db, cfg(), { ctx: ctx(), path: "/", heartbeat: false, events: [ev("page_view", "/")] });
+  const row = (await db.$queryRaw`SELECT "ipAddress", "city" FROM "AnalyticsSession" WHERE id = ${r.sessionId}`)[0];
+  assert.equal(row.ipAddress, null);
+  assert.equal(row.city, null);
+});
+
+test("a visit stores the IP address and city it was given, on the visit record only", async () => {
+  const r = await store.ingest(db, cfg(), { ctx: ctx({ ip: "203.0.113.5", city: "New York" }), path: "/", heartbeat: false, events: [ev("page_view", "/")] });
+  const row = (await db.$queryRaw`SELECT "ipAddress", "city" FROM "AnalyticsSession" WHERE id = ${r.sessionId}`)[0];
+  assert.equal(row.ipAddress, "203.0.113.5");
+  assert.equal(row.city, "New York");
+  const visitorCols = await db.$queryRaw`SELECT column_name::text AS c FROM information_schema.columns WHERE table_name = 'AnalyticsVisitor' AND column_name IN ('ipAddress','city')`;
+  assert.equal(visitorCols.length, 0, "the visitor row never holds an address");
+});
+
+test("cleanup erases IP addresses after the retention days but keeps the visit", async () => {
+  await db.$executeRawUnsafe(`TRUNCATE "AnalyticsPresence","AnalyticsPresenceMinute","AnalyticsEvent","AnalyticsSession","AnalyticsVisitor","AnalyticsIngestFailure" CASCADE`);
+  const now = new Date("2027-06-01T00:00:00.000Z");
+  const day = 86400_000;
+  const old = await store.ingest(db, cfg(), { ctx: ctx({ now: new Date(now.getTime() - 40 * day), ip: "203.0.113.5", city: "Albany" }), path: "/", heartbeat: false, events: [ev("page_view")] });
+  const fresh = await store.ingest(db, cfg(), { ctx: ctx({ now: new Date(now.getTime() - 5 * day), ip: "198.51.100.7", city: "Buffalo" }), path: "/", heartbeat: false, events: [ev("page_view")] });
+  const res = await store.purgeExpired(db, cfg({ ipRetentionDays: 30 }), now);
+  assert.equal(res.ips, 1);
+  const oldRow = (await db.$queryRaw`SELECT "ipAddress", "city", "landingPath" FROM "AnalyticsSession" WHERE id = ${old.sessionId}`)[0];
+  const freshRow = (await db.$queryRaw`SELECT "ipAddress", "city" FROM "AnalyticsSession" WHERE id = ${fresh.sessionId}`)[0];
+  assert.equal(oldRow.ipAddress, null);
+  assert.equal(oldRow.city, null);
+  assert.equal(oldRow.landingPath, "/", "the visit itself stays");
+  assert.equal(freshRow.ipAddress, "198.51.100.7");
+  assert.equal(freshRow.city, "Buffalo");
+});
+
+test("recentVisits lists the newest first with address and city", async () => {
+  const rows = await store.recentVisits(db, 10);
+  assert.ok(rows.length >= 2);
+  assert.ok(rows[0].startedAt >= rows[1].startedAt);
+  assert.equal(rows[0].ipAddress, "198.51.100.7");
+  assert.equal(rows[1].ipAddress, null, "an erased address shows as empty");
+  assert.equal((await store.recentVisits(db, 1)).length, 1);
+});

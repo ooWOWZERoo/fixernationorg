@@ -91,9 +91,11 @@ const PrivacyPage: NextPageWithLayout = () => {
             out from your connection when you visit.
           </p>
           <p>
-            We do not store your IP address, the full web address you visited, or anything you
-            type into a form. We do not record pages where you write reflections, check in, or
-            send messages. If you are signed in, we may connect your visits to your account so we
+            If you allow analytics, we also record the IP address your connection uses and the
+            city it seems to be in. We delete both after 30 days. We use them to see where visits
+            come from and to filter out our own team's visits and abusive traffic. We do not store
+            the full web address you visited or anything you type into a form. We do not record
+            pages where you write reflections, check in, or send messages. If you are signed in, we may connect your visits to your account so we
             can understand how people go from visiting to joining. We use this to improve the
             site and to see which content and programs help members most.
           </p>
