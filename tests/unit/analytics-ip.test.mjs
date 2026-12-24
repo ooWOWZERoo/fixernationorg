@@ -1,9 +1,13 @@
-// Run: node --import ./scripts/analytics-checks/register.mjs --test tests/unit/analytics-ip.test.mjs
-// (the loader lets node find ./config from ip.ts without a file extension)
+// Run: node --test tests/unit/analytics-ip.test.mjs
+// The loader hook lets node find ./config from ip.ts without a file extension. It is registered
+// here, before the imports, so the test also passes under the plain `node --test tests/unit/*.test.mjs`
+// that the Preview build runs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizeIp, cleanIpList, isExcludedIp, clientIpFromHeaders, cleanCity } from "../../src/lib/analytics/ip.ts";
-import { parseConfig, DEFAULT_CONFIG, SUPER_ADMIN_ONLY_KEYS } from "../../src/lib/analytics/config.ts";
+import { register } from "node:module";
+register(new URL("../../scripts/analytics-checks/hooks.mjs", import.meta.url));
+const { normalizeIp, cleanIpList, isExcludedIp, clientIpFromHeaders, cleanCity } = await import("../../src/lib/analytics/ip.ts");
+const { parseConfig, DEFAULT_CONFIG, SUPER_ADMIN_ONLY_KEYS } = await import("../../src/lib/analytics/config.ts");
 
 test("IP recording is off, and addresses are erased after 30 days, by default", () => {
   const c = parseConfig({});
