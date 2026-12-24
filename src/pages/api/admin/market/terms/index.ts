@@ -62,7 +62,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         take: PAGE_SIZE,
       }),
     ]);
-    return res.status(200).json({ terms, total, page, pageSize: PAGE_SIZE });
+    // Names for the seller-level rows, so the history can say who they apply to.
+    const sellerIds = [...new Set(terms.filter((t) => t.scope === "SELLER" && t.scopeRef).map((t) => t.scopeRef as string))];
+    const sellers = sellerIds.length > 0 ? await db.seller.findMany({ where: { id: { in: sellerIds } }, select: { id: true, displayName: true } }) : [];
+    return res.status(200).json({ terms, total, page, pageSize: PAGE_SIZE, sellerNames: Object.fromEntries(sellers.map((s) => [s.id, s.displayName])) });
   }
 
   if (req.method === "POST") {

@@ -43,7 +43,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   try {
     // Only the few columns needed to label a result are selected.
-    const [users, contacts, products, applications, campaigns, posts] = await Promise.all([
+    const [users, contacts, products, applications, campaigns, posts, sellers] = await Promise.all([
       db.user.findMany({
         where: allWords(tokens, ["name", "email", "username"]),
         select: { id: true, name: true, email: true },
@@ -77,6 +77,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       db.blogPost.findMany({
         where: allWords(tokens, ["title", "slug"]),
         select: { id: true, title: true, publishedAt: true },
+        orderBy: { createdAt: "desc" },
+        take: PER_TYPE,
+      }),
+      db.seller.findMany({
+        where: allWords(tokens, ["displayName", "slug"]),
+        select: { id: true, displayName: true, slug: true, status: true },
         orderBy: { createdAt: "desc" },
         take: PER_TYPE,
       }),
@@ -128,6 +134,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         title: p.title,
         subtitle: p.publishedAt ? "Published" : "Draft",
         href: `/admin/blog/${p.id}`,
+      })),
+      ...sellers.map((s) => ({
+        type: "Seller",
+        id: s.id,
+        title: s.displayName,
+        subtitle: `${words(s.status)}, /${s.slug}`,
+        href: `/admin/market/sellers/${s.id}`,
       })),
     ].slice(0, TOTAL);
 

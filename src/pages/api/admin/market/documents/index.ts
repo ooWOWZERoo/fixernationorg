@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/analytics/admin-auth";
 import { auditAs, badInput, requireMarketAdmin } from "@/lib/market/admin-api";
+import { isDraftLabelled } from "@/lib/market/draft-label";
 import { createDocumentDraft } from "@/lib/market/documents";
 
 const kind = z.enum(["SELLER_AGREEMENT", "BUYER_TERMS"]);
@@ -16,7 +17,7 @@ const draftSchema = z
   })
   .strict();
 
-// GET: every version without its text, or one version with it (?id=). POST: save a new draft version. Any admin.
+// GET: every version without its text, or one version with it (?id=). Each carries draftLabelled, read from the start of the text. POST: save a new draft version. Any admin.
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader("Cache-Control", "no-store");
 
@@ -27,13 +28,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (parsed.data.id) {
       const document = await db.marketDocument.findUnique({ where: { id: parsed.data.id } });
       if (!document) return res.status(404).json({ error: "That document doesn't exist." });
-      return res.status(200).json({ document });
+      return res.status(200).json({ document: { ...document, draftLabelled: isDraftLabelled(document.body) } });
     }
-    const documents = await db.marketDocument.findMany({
+    const rows = await db.marketDocument.findMany({
       where: { kind: parsed.data.kind },
       orderBy: [{ kind: "asc" }, { version: "desc" }],
-      select: { id: true, kind: true, version: true, title: true, bodyHash: true, status: true, publishedAt: true, createdBy: true, createdAt: true, _count: { select: { acceptances: true } } },
+      select: { id: true, kind: true, version: true, title: true, body: true, bodyHash: true, status: true, publishedAt: true, createdBy: true, createdAt: true, _count: { select: { acceptances: true } } },
     });
+    // The text is only read here to look for the draft label; it is not sent.
+    const documents = rows.map(({ body, ...rest }) => ({ ...rest, draftLabelled: isDraftLabelled(body) }));
     return res.status(200).json({ documents });
   }
 

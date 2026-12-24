@@ -1,0 +1,52 @@
+// Turns a stored marketplace audit entry into a sentence for the seller timeline.
+// Pure: no imports. Unknown actions fall back to the action name, and metadata
+// is only ever read for the few keys listed here.
+
+type Meta = Record<string, unknown> | null | undefined;
+
+const str = (v: unknown): string | null => (typeof v === "string" && v.length > 0 ? v : null);
+const lower = (v: unknown): string => (str(v) ?? "").toLowerCase().replace(/_/g, " ");
+
+const FIELD_NAMES: Record<string, string> = {
+  displayName: "name",
+  slug: "web address",
+  tier: "tier",
+  bio: "bio",
+  logoUrl: "logo",
+  timezone: "time zone",
+  status: "status",
+};
+
+export function describeAudit(action: string, metadata: Meta): { title: string; detail: string | null } {
+  const m = (metadata ?? {}) as Record<string, unknown>;
+  switch (action) {
+    case "market.seller.created":
+      return { title: "Seller created", detail: null };
+    case "market.seller.updated": {
+      const fields = Array.isArray(m.fields) ? m.fields.filter((f): f is string => typeof f === "string") : [];
+      const names = fields.map((f) => FIELD_NAMES[f] ?? f);
+      const status = fields.includes("status") && str(m.to) ? "Status is now " + lower(m.to) : null;
+      const tier = str(m.tierFrom) && str(m.tierTo) ? "Tier went from " + lower(m.tierFrom) + " to " + lower(m.tierTo) : null;
+      const detail = [status, tier, !status && !tier && names.length > 0 ? "Changed: " + names.join(", ") : null].filter(Boolean).join(". ");
+      return { title: "Seller updated", detail: detail || null };
+    }
+    case "market.seller.suspended":
+      return { title: "Seller suspended", detail: null };
+    case "market.seller.reinstated":
+      return { title: "Seller reinstated", detail: null };
+    case "market.seller.member_added":
+      return { title: "Team member added", detail: str(m.role) ? "Role: " + lower(m.role) : null };
+    case "market.seller.member_removed":
+      return { title: "Team member removed", detail: str(m.role) ? "Role: " + lower(m.role) : null };
+    case "market.terms.created": {
+      const v = typeof m.version === "number" ? " version " + m.version : "";
+      return { title: "Terms" + v + " added for this seller", detail: null };
+    }
+    case "market.terms.superseded": {
+      const v = typeof m.version === "number" ? " version " + m.version : "";
+      return { title: "Terms" + v + " replaced", detail: typeof m.supersededByVersion === "number" ? "Version " + m.supersededByVersion + " took over" : null };
+    }
+    default:
+      return { title: action.replace(/^market\./, "").replace(/[._]/g, " "), detail: null };
+  }
+}
