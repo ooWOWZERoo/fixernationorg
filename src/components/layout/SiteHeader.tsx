@@ -23,6 +23,7 @@ const NAV_LINKS = [
     { href: "/books", label: "Fixer Reads" },
   ]},
   { href: "/network", label: "Community", dropdown: [
+    { href: "/network", label: "FN Network" },
     { href: "/events", label: "Events" },
     { href: "/providers", label: "Find a Provider" },
     { href: "/ambassadors", label: "Find an Ambassador" },
