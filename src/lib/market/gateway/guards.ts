@@ -61,6 +61,11 @@ export function assertIdempotencyKey(key: string): string {
   return key;
 }
 
+/** Builds a key in that format. Hyphens separate the parts, so any inside the id become underscores. */
+export function idempotencyKeyFor(kind: string, id: string, n?: number): string {
+  return assertIdempotencyKey("mkt-" + kind + "-" + id.replace(/-/g, "_") + (n === undefined ? "" : "-" + n));
+}
+
 /** True for the Stripe errors that mean Connect has not been signed up for. */
 export function isConnectNotEnabled(err: unknown): boolean {
   if (!err || typeof err !== "object") return false;

@@ -83,3 +83,14 @@ export async function signInAsTestMfa(page: Page) {
   }
   await signIn(page, email, password);
 }
+
+// The owner of the first seeded Fixer Market seller. Selling is a capability,
+// so this account keeps the plain consumer role.
+export async function signInAsTestSeller(page: Page) {
+  const email = process.env.TEST_SELLER1_EMAIL;
+  const password = process.env.TEST_SELLER1_PASSWORD;
+  if (!email || !password) {
+    throw new Error("TEST_SELLER1_EMAIL / TEST_SELLER1_PASSWORD not set — see .env.test");
+  }
+  await signIn(page, email, password);
+}

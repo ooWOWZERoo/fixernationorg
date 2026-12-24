@@ -1,7 +1,7 @@
 // What the account navigation shows, kept apart from how it looks so the
 // grouping and "which page am I on" rules can be tested without a browser.
 
-export type NavGroupId = "journey" | "account" | "business" | "ambassador" | "affiliate";
+export type NavGroupId = "journey" | "account" | "business" | "ambassador" | "affiliate" | "seller";
 
 export interface NavLinkDef {
   href: string;
@@ -74,12 +74,20 @@ const AFFILIATE: NavGroupDef = {
   ],
 };
 
+const SELLER: NavGroupDef = {
+  id: "seller",
+  label: "Seller",
+  links: [{ href: "/account/seller", label: "Seller home", icon: "store" }],
+};
+
 // Journey and Account for everyone, plus one role group when the role has one.
-export function navGroups(role: string): NavGroupDef[] {
+// Selling is held through a seller team, never a role, so it is passed in.
+export function navGroups(role: string, opts: { seller?: boolean } = {}): NavGroupDef[] {
   const out = [JOURNEY, ACCOUNT];
   if (role === "PROVIDER") out.push(BUSINESS);
   else if (role === "AMBASSADOR") out.push(AMBASSADOR);
   else if (role === "AFFILIATE") out.push(AFFILIATE);
+  if (opts.seller) out.push(SELLER);
   return out;
 }
 

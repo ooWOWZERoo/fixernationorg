@@ -46,6 +46,18 @@ export function describeAudit(action: string, metadata: Meta): { title: string; 
       const v = typeof m.version === "number" ? " version " + m.version : "";
       return { title: "Terms" + v + " replaced", detail: typeof m.supersededByVersion === "number" ? "Version " + m.supersededByVersion + " took over" : null };
     }
+    case "market.agreement.accepted":
+      return { title: "Seller agreement signed", detail: typeof m.version === "number" ? "Version " + m.version : null };
+    case "market.connect.account_created":
+      return { title: m.simulated === true ? "Simulated Stripe account created" : "Stripe account created", detail: null };
+    case "market.connect.link_created":
+      return { title: "Stripe setup opened", detail: null };
+    case "market.connect.status_changed":
+      return { title: "Stripe status changed", detail: m.transfersActive === true ? "Payouts are ready" : m.detailsSubmitted === true ? "Details submitted, payouts not ready" : "Details not submitted" };
+    case "market.connect.refreshed":
+      return { title: "Stripe status checked by an admin", detail: m.result === "ok" ? null : "The check didn't go through" };
+    case "market.simulated.onboarding":
+      return { title: "Simulated Stripe setup completed", detail: null };
     default:
       return { title: action.replace(/^market\./, "").replace(/[._]/g, " "), detail: null };
   }

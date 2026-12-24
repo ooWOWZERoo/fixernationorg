@@ -10,6 +10,7 @@ import {
 } from "@/components/admin/market/ui";
 import { loadMarketAdminBase, type MarketAdminBase } from "@/lib/market/admin-page";
 import { describeAudit } from "@/lib/market/audit-text";
+import { connectView, requirementList } from "@/lib/market/onboarding";
 import { canChangeStatus, type SellerStatusName } from "@/lib/market/seller-rules";
 import { FIELD_GROUPS, fieldSources, formatField, scopeLabel } from "@/lib/market/terms-form";
 import type { TermsFields, TermsScopeName } from "@/lib/market/terms";
@@ -30,8 +31,11 @@ type Seller = {
   bio: string | null;
   logoUrl: string | null;
   timezone: string;
+  stripeAccountId: string | null;
   stripeDetailsSubmitted: boolean;
   stripeTransfersActive: boolean;
+  stripeRequirementsDue: unknown;
+  stripeSyncedAt: string | null;
   stripeSimulated: boolean;
   agreementAcceptedVersion: number | null;
   suspendedAt: string | null;
@@ -53,6 +57,7 @@ const AdminSellerPage: NextPageWithLayout<Props> = ({ market, isSuper, sellerId 
   const url = "/api/admin/market/sellers/" + encodeURIComponent(sellerId);
   const { state, reload } = useApi<{ seller: Seller }>(url);
   const [notice, setNotice] = useState<string | null>(null);
+  const [checks, setChecks] = useState(0);
 
   const seller = state.status === "ready" ? state.data.seller : null;
 
@@ -87,12 +92,15 @@ const AdminSellerPage: NextPageWithLayout<Props> = ({ market, isSuper, sellerId 
         <div className="space-y-6">
           <StatusPanel seller={seller} onChanged={(msg) => { setNotice(msg); reload(); }} />
           <div className="grid gap-6 lg:grid-cols-2">
-            <SetupPanel seller={seller} />
+            <div className="space-y-6">
+              <SetupPanel seller={seller} />
+              <ConnectPanel seller={seller} onChecked={() => { setChecks((n) => n + 1); reload(); }} />
+            </div>
             <TermsPanel sellerId={seller.id} isSuper={isSuper} refreshKey={seller.tier} />
           </div>
           <ProfilePanel seller={seller} onSaved={() => { setNotice("Saved."); reload(); }} />
           <TeamPanel seller={seller} onChanged={(msg) => { setNotice(msg); reload(); }} />
-          <AuditPanel sellerId={seller.id} refreshKey={seller.status + seller.tier + seller.members.length + seller.slug + seller.displayName} />
+          <AuditPanel sellerId={seller.id} refreshKey={seller.status + seller.tier + seller.members.length + seller.slug + seller.displayName + (seller.stripeSyncedAt ?? "") + checks} />
         </div>
       )}
     </div>
@@ -189,14 +197,6 @@ function SetupPanel({ seller }: { seller: Seller }) {
       label: "Seller agreement",
       chip: seller.agreementAcceptedVersion ? <StatusChip tone="ok">{`Accepted version ${seller.agreementAcceptedVersion}`}</StatusChip> : <StatusChip tone="neutral">Not accepted yet</StatusChip>,
     },
-    {
-      label: "Stripe details",
-      chip: seller.stripeDetailsSubmitted ? <StatusChip tone="ok">Submitted</StatusChip> : <StatusChip tone="neutral">Not submitted</StatusChip>,
-    },
-    {
-      label: "Payouts",
-      chip: seller.stripeTransfersActive ? <StatusChip tone="ok">Ready</StatusChip> : <StatusChip tone="neutral">Not ready</StatusChip>,
-    },
   ];
   return (
     <section aria-labelledby="setup-title" className={cardCls}>
@@ -209,13 +209,52 @@ function SetupPanel({ seller }: { seller: Seller }) {
             <dd>{r.chip}</dd>
           </div>
         ))}
-        {seller.stripeSimulated && (
-          <div className="flex items-center justify-between gap-2 py-2.5">
-            <dt className="text-sm font-semibold text-slate-700 dark:text-slate-200">Stripe account</dt>
-            <dd><SimulatedBadge /></dd>
-          </div>
-        )}
       </dl>
+    </section>
+  );
+}
+
+function ConnectPanel({ seller, onChecked }: { seller: Seller; onChecked: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const view = connectView(seller);
+  const codes = requirementList(seller.stripeRequirementsDue);
+
+  async function refresh() {
+    setBusy(true);
+    setMessage(null);
+    const res = await apiRequest("/api/admin/market/sellers/" + encodeURIComponent(seller.id) + "/connect-refresh", { method: "POST", body: {} });
+    setBusy(false);
+    setMessage(res.ok ? { ok: true, text: "Checked with Stripe." } : { ok: false, text: res.error });
+    onChecked();
+  }
+
+  const rowCls = "flex flex-wrap items-center justify-between gap-2 py-2.5";
+  const dtCls = "text-sm font-semibold text-slate-700 dark:text-slate-200";
+  return (
+    <section aria-labelledby="connect-title" className={cardCls}>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 id="connect-title" className="font-display text-xl font-normal text-slate-900 dark:text-slate-100">Stripe Connect</h2>
+          {seller.stripeSimulated && <SimulatedBadge />}
+        </div>
+        <button type="button" onClick={refresh} disabled={busy || !seller.stripeAccountId} aria-describedby="connect-note" className={quietBtn}>{busy ? "Checking..." : "Refresh from Stripe"}</button>
+      </div>
+      <p id="connect-note" className="mt-1 text-sm text-slate-500 dark:text-slate-300">
+        {!seller.stripeAccountId ? "The owner hasn't started Stripe setup, so there's nothing to check yet." : view.syncedAt ? `Last checked ${fmtDateTime(view.syncedAt)}.` : "Not checked yet."}
+      </p>
+      <dl className="mt-3 divide-y divide-slate-100 dark:divide-slate-700">
+        <div className={rowCls}><dt className={dtCls}>Account</dt><dd className="break-all font-mono text-xs text-slate-700 dark:text-slate-200">{seller.stripeAccountId ?? "None"}</dd></div>
+        <div className={rowCls}><dt className={dtCls}>Details</dt><dd>{seller.stripeDetailsSubmitted ? <StatusChip tone="ok">Submitted</StatusChip> : <StatusChip tone="neutral">Not submitted</StatusChip>}</dd></div>
+        <div className={rowCls}><dt className={dtCls}>Payouts</dt><dd>{view.payoutsReady ? <StatusChip tone="ok">Ready</StatusChip> : <StatusChip tone="neutral">Not ready</StatusChip>}</dd></div>
+        <div className="py-2.5">
+          <dt className={dtCls}>Still needed by Stripe</dt>
+          <dd className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+            {codes.length === 0 ? (seller.stripeAccountId ? "Nothing right now." : "Unknown until setup starts.") : <ul className="list-disc break-all pl-5 font-mono text-xs">{codes.map((c) => <li key={c}>{c}</li>)}</ul>}
+          </dd>
+        </div>
+      </dl>
+      {message && <p role={message.ok ? "status" : "alert"} className={`mt-3 text-sm font-semibold ${message.ok ? "text-green-800 dark:text-green-200" : "text-red-700 dark:text-red-300"}`}>{message.text}</p>}
     </section>
   );
 }

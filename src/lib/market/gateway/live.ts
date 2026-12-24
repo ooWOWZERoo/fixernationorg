@@ -35,6 +35,7 @@ export function createLiveGateway(stripe: Stripe = getStripe()): StripeGateway {
             country: "US",
             ...(email ? { email } : {}),
             capabilities: { transfers: { requested: true } },
+            settings: { payouts: { debit_negative_balances: true } },
             metadata: { marketSellerId: sellerId },
           },
           { idempotencyKey },
@@ -61,7 +62,11 @@ export function createLiveGateway(stripe: Stripe = getStripe()): StripeGateway {
 
     async retrieveAccount(accountId) {
       assertLiveIds([accountId]);
-      return accountInfo(await stripe.accounts.retrieve(accountId));
+      try {
+        return accountInfo(await stripe.accounts.retrieve(accountId));
+      } catch (err) {
+        throw toConnectError(err);
+      }
     },
 
     async createTransfer({ amountCents, destinationAccountId, sourceTransactionId, transferGroup, metadata, idempotencyKey }) {

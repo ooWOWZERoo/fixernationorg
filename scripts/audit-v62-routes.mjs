@@ -19,7 +19,8 @@ const insightsRoutes = ["/admin/insights", "/admin/insights/realtime", "/admin/i
 // Explicit approved Fixer Market routes (docs/market/BUILD_SPEC.md); baseline remains unchanged. Each market sprint appends its own.
 const marketRoutes = ["/market", "/admin/market", "/api/admin/market/flags", "/api/admin/market/readiness",
   "/api/admin/market/sellers", "/api/admin/market/sellers/[id]", "/api/admin/market/sellers/[id]/members", "/api/admin/market/documents", "/api/admin/market/documents/[id]/publish", "/api/admin/market/terms", "/api/admin/market/terms/resolve",
-  "/admin/market/sellers", "/admin/market/sellers/[id]", "/api/admin/market/sellers/[id]/audit", "/admin/market/documents", "/admin/market/terms"];
+  "/admin/market/sellers", "/admin/market/sellers/[id]", "/api/admin/market/sellers/[id]/audit", "/admin/market/documents", "/admin/market/terms",
+  "/account/seller", "/account/seller/agreement", "/account/seller/connect/return", "/account/seller/connect/refresh", "/api/account/seller-nav", "/api/market/seller/agreement", "/api/market/seller/connect/start", "/api/market/seller/connect/status", "/api/admin/market/sellers/[id]/connect-refresh"];
 const old = counts([...baseline.routes,...cartRoutes,...insightsRoutes,...marketRoutes]), current = counts(actual);
 const missing = [...old].filter(([route,count]) => (current.get(route) || 0) < count).map(([route,count]) => ({route, expected:count, actual:current.get(route)||0}));
 const added = [...current].filter(([route,count]) => (old.get(route) || 0) < count).map(([route,count]) => ({route, expected:old.get(route)||0, actual:count}));

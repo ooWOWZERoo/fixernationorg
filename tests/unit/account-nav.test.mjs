@@ -45,3 +45,19 @@ test("a page in no group falls back to Account", () => {
   assert.equal(activeGroupId(navGroups("MEMBER"), "/account/book-orders/[id]"), "account");
   assert.equal(activeGroupId(navGroups("MEMBER"), "/somewhere/else"), "account");
 });
+
+test("Seller shows only when asked for, whatever the role, and never from the role alone", () => {
+  for (const role of ["CONSUMER", "MEMBER", "PROVIDER", "AMBASSADOR", "AFFILIATE"]) {
+    const without = navGroups(role).map((g) => g.id);
+    assert.ok(!without.includes("seller"), role);
+    assert.deepEqual(navGroups(role, { seller: false }).map((g) => g.id), without);
+    assert.deepEqual(navGroups(role, { seller: true }).map((g) => g.id), [...without, "seller"]);
+  }
+});
+
+test("seller pages open the Seller group", () => {
+  const g = navGroups("PROVIDER", { seller: true });
+  assert.equal(activeGroupId(g, "/account/seller"), "seller");
+  assert.equal(activeGroupId(g, "/account/seller/agreement"), "seller");
+  assert.equal(activeGroupId(g, "/account/business"), "business");
+});

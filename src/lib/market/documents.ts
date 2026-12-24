@@ -1,5 +1,5 @@
 import { createHash } from "crypto";
-import type { MarketDocKind, MarketDocument } from "@prisma/client";
+import type { MarketDocKind, MarketDocument, MarketDocumentAcceptance } from "@prisma/client";
 import { db } from "@/lib/db";
 import { MarketRuleError } from "./errors";
 
@@ -37,5 +37,46 @@ export async function publishDocument(id: string): Promise<{ document: MarketDoc
       data: { status: "PUBLISHED", publishedAt: new Date(), bodyHash: hashDocumentBody(draft.body) },
     });
     return { document, retiredVersions: current.map((d) => d.version) };
+  });
+}
+
+export function latestSellerAgreement(): Promise<MarketDocument | null> {
+  return db.marketDocument.findFirst({ where: { kind: "SELLER_AGREEMENT", status: "PUBLISHED" }, orderBy: { version: "desc" } });
+}
+
+export interface AgreementSignature {
+  documentId: string;
+  /** Hash of the text the signer was shown. */
+  bodyHash: string;
+  typedName: string;
+  userId: string;
+  sellerId: string;
+  ip: string | null;
+  userAgent: string | null;
+}
+
+/**
+ * Records a signature on the current seller agreement. Shares the publishing
+ * lock, so nobody can sign a version while it is being replaced. Signing twice
+ * keeps the first signature.
+ */
+export async function acceptSellerAgreement(sig: AgreementSignature): Promise<{ document: MarketDocument; acceptance: MarketDocumentAcceptance; created: boolean }> {
+  return db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${lockKey("SELLER_AGREEMENT")}))`;
+    const document = await tx.marketDocument.findFirst({ where: { kind: "SELLER_AGREEMENT", status: "PUBLISHED" }, orderBy: { version: "desc" } });
+    if (!document || document.id !== sig.documentId || document.bodyHash !== sig.bodyHash || hashDocumentBody(document.body) !== sig.bodyHash) {
+      throw new MarketRuleError("agreement_changed", "The agreement changed while you had it open. Reload the page and read the current version.");
+    }
+    const where = { documentId: document.id, userId: sig.userId, sellerId: sig.sellerId };
+    const existing = await tx.marketDocumentAcceptance.findUnique({ where: { documentId_userId_sellerId: where } });
+    const acceptance = existing ?? (await tx.marketDocumentAcceptance.create({
+      data: { ...where, typedName: sig.typedName, ip: sig.ip, userAgent: sig.userAgent, bodyHash: document.bodyHash },
+    }));
+    const { count } = await tx.seller.updateMany({
+      where: { id: sig.sellerId, status: { in: ["DRAFT", "ACTIVE"] } },
+      data: { agreementAcceptedVersion: document.version },
+    });
+    if (count === 0) throw new MarketRuleError("seller_not_open", "This seller account can't sign an agreement right now.", 403);
+    return { document, acceptance, created: !existing };
   });
 }

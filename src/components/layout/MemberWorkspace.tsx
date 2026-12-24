@@ -4,6 +4,7 @@ import { useRouter } from "next/router";
 import { useSession, signOut } from "next-auth/react";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { navGroups, isLinkActive } from "@/lib/account-nav";
+import { useShowSeller } from "@/hooks/useShowSeller";
 import { useSiteLogoUrl } from "@/hooks/useSiteLogoUrl";
 import { SiteFooter } from "./SiteFooter";
 
@@ -37,6 +38,7 @@ export function MemberWorkspace({ children }: { children: ReactNode }) {
   const { data: session } = useSession();
   const router = useRouter();
   const logoUrl = useSiteLogoUrl();
+  const showSeller = useShowSeller();
   const [open, setOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   useEffect(() => {setOpen(false);setProfileOpen(false)}, [router.asPath]);
@@ -63,6 +65,7 @@ export function MemberWorkspace({ children }: { children: ReactNode }) {
   }
   if (member) groups.push(DAILY, GROW);
   if (member) groups.push({label:"Explore Fixer Nation",links:[{href:"/books",label:"Books",icon:"▤"},{href:"/blog",label:"Insights",icon:"▤"},{href:"/resources",label:"Member library",icon:"▤"},{href:"/events",label:"Events",icon:"↗"},{href:"/ask-the-fixer",label:"Ask The Fixer",icon:"?"}]});
+  if (showSeller) groups.push({label:"Fixer Market",links:[{href:"/account/seller",label:"Seller",icon:"▤"}]});
   groups.push(ACCOUNT);
   const active = (link: WorkspaceLink) => {
     const [path,query] = link.href.split("?");
