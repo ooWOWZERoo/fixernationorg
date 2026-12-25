@@ -4,10 +4,10 @@ import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import { disconnect } from "./_market-db.mjs";
 import { loadServer } from "./_market-load.mjs";
-import { api, base, checkLedger, code, db, giveBack, plainAdmin, prepare, rnd, skip, site, sold, stripe, superAdmin, user } from "./_market-money.mjs";
+import { api, base, checkLedger, code, db, giveBack, live, liveShop, parkLive, plainAdmin, prepare, quiet, refund, refunds, rnd, shop, skip, site, sold, stripe, superAdmin, timeout, user } from "./_market-money.mjs";
 
 before(prepare);
-after(disconnect);
+after(async () => { await parkLive(); await disconnect(); });
 const REF = "Check 1042";
 
 /** A sale of one item for 50.00 that earned the affiliate 2.50. */
@@ -60,7 +60,7 @@ test("paying posts one balanced journal with the reference, and the audit entry 
 });
 
 test("the four pages agree before paying, after it, and after a part and a full refund", { skip }, async () => {
-  const s = stripe();
+  const s = live();
   const o = await earned(s);
   assert.deepEqual(await pages(o.affiliateId), { owed: 250, paid: 0 });
   assert.equal((await payIt(o.row.id)).code, 200);
@@ -75,7 +75,7 @@ test("the four pages agree before paying, after it, and after a part and a full 
 });
 
 test("a commission lowered by a refund is paid at the lower amount", { skip }, async () => {
-  const s = stripe();
+  const s = live();
   const o = await earned(s);
   await giveBack(s, o, { lines: [{ lineId: o.line.id, cents: 1833 }] });
   assert.equal((await payIt(o.row.id, { notes: "Paid the rest" })).code, 200);
@@ -140,7 +140,7 @@ for (const [name, refundCents] of [["full", 250], ["part", 100]]) {
 
 /** An affiliate with 10.00 approved, and 2.50 to come off because a sale they were paid for was refunded. */
 async function owedLessRefund() {
-  const s = stripe();
+  const s = live();
   const promoCode = await code(500, "0.05");
   const sale = async (qty) => {
     const o = await sold(s, { promoCode, items: [[{}, qty]], who: await user() });
@@ -276,4 +276,156 @@ test("commission payable adds up per affiliate, and keeps test and simulated sal
   assert.equal((await loadCommissionPayable()).simulated.rows.find((r) => r.affiliateId === o.affiliateId), undefined);
   assert.equal((await api("admin/market/ledger/commission", { as: plainAdmin, method: "GET" })).code, 200);
   assert.equal((await api("admin/market/ledger/commission", { as: { role: "MEMBER", adminRole: "NONE" }, method: "GET" })).code, 403);
+});
+
+const book = (affiliateId, amount = "4", status = "APPROVED") => db.commissionLedger.create({ data: { affiliateId, sourceType: "PROMO_CODE", description: "Book", grossAmount: "40", commissionAmount: amount, status } });
+const affiliateOf = async (promoCode) => (await db.promoCode.findUniqueOrThrow({ where: { code: promoCode } })).affiliateId;
+const inTx = (fn) => db.$transaction(fn, { timeout: 20_000, maxWait: 10_000 });
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+const approvedCents = async (affiliateId) => (await db.commissionLedger.findMany({ where: { affiliateId, status: "APPROVED" } })).reduce((n, r) => n + Math.round(Number(r.commissionAmount) * 100), 0);
+
+test("pay all leaves out simulated and test sellers' sales and their refunds, and agrees with the ledger page", { skip }, async () => {
+  const { loadCommissionPayable } = loadServer("src/lib/market/commission-views.ts", base);
+  const promoCode = await code(500, "0.05");
+  const affiliateId = await affiliateOf(promoCode);
+  const sale = async (s, isTest = false) => {
+    const o = await sold(s, { promoCode, shops: [await (s.live ? liveShop(isTest) : shop())], who: await user() });
+    const line = await db.marketOrderLine.findFirstOrThrow({ where: { subOrderId: o.sub } });
+    return { ...o, row: await db.commissionLedger.findFirstOrThrow({ where: { sourceType: "MARKET_ORDER_LINE", sourceRef: line.id } }) };
+  };
+  const [pretend, real] = [stripe(), live()];
+  const open = [];
+  // One of each still waiting, and one of each that was paid and then refunded.
+  for (const [s, isTest] of [[pretend, false], [real, true]]) {
+    open.push((await sale(s, isTest)).row.id);
+    const old = await sale(s, isTest);
+    assert.equal((await payIt(old.row.id)).code, 200);
+    await giveBack(s, old);
+    open.push((await db.commissionLedger.findFirstOrThrow({ where: { sourceType: "REVERSAL", sourceRef: { startsWith: old.row.sourceRef + ":" } } })).id);
+  }
+  // Alone, none of it can be paid.
+  assert.deepEqual((await payAll(affiliateId, 0)).body.code, "nothing_to_pay");
+  const a = await sale(real);
+  const owed = async () => (await loadCommissionPayable()).real.rows.find((r) => r.affiliateId === affiliateId)?.cents ?? 0;
+  assert.deepEqual([await owed(), (await pages(affiliateId)).owed], [250, 250]);
+
+  site.session = superAdmin;
+  const { props } = await loadServer("src/pages/admin/commissions/index.tsx", base).getServerSideProps({ req: {}, res: {}, resolvedUrl: "/", query: {} });
+  const group = props.groups.find((g) => g.affiliateId === affiliateId);
+  assert.deepEqual(group.entries.map((e) => e.id), [a.row.id]);
+  const aside = props.setAside.filter((r) => r.affiliateId === affiliateId);
+  assert.deepEqual(aside.map((r) => r.id).sort(), [...open].sort());
+  assert.deepEqual(aside.map((r) => r.why).sort(), ["simulated", "simulated", "test", "test"]);
+  const inQueue = props.groups.reduce((n, g) => n + Math.round(g.totalApproved * 100), 0);
+  assert.equal(Math.round(props.summary.find((x) => x.status === "APPROVED").total * 100), inQueue);
+
+  assert.equal((await payAll(affiliateId, 500)).body.code, "amount_changed");
+  const r = await payAll(affiliateId, 250);
+  assert.deepEqual([r.code, r.body.paidCents, r.body.rowIds], [200, 250, [a.row.id]]);
+  for (const id of open) assert.equal((await read(id)).status, "APPROVED");
+  assert.deepEqual([await owed(), (await pages(affiliateId)).owed], [0, 0]);
+  // A pretend refund doesn't need a Super Admin either.
+  await book(affiliateId);
+  assert.equal((await payAll(affiliateId, 400, { reference: undefined }, plainAdmin)).code, 200);
+});
+
+/** The single-commission route, with `between` run after it has read the row and before it changes it. */
+async function patchAfter(id, body, between) {
+  const commissionLedger = new Proxy(db.commissionLedger, { get: (t, k) => (k === "findUnique" ? (args) => (args.select.affiliateId ? t.findUnique(args).then(async (row) => { await between(); return row; }) : t.findUnique(args)) : t[k]) });
+  const slow = new Proxy(db, { get: (t, k) => (k === "commissionLedger" ? commissionLedger : typeof t[k] === "function" ? t[k].bind(t) : t[k]) });
+  const handler = loadServer("src/pages/api/admin/commissions/[id].ts", { ...base, "@/lib/db": { db: slow } }).default;
+  const res = { code: 200, setHeader() {}, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } };
+  site.session = superAdmin;
+  await quiet(() => handler({ method: "PATCH", query: { id }, body, headers: {}, socket: {} }, res));
+  return res;
+}
+
+test("a commission outside the marketplace that moved in the meantime isn't overwritten", { skip }, async () => {
+  const affiliateId = await affiliateOf(await code(500, "0.05"));
+  for (const body of [{ action: "hold" }, { action: "reverse", reason: "Wrong" }, { action: "pay", payoutBatchId: "SECOND" }]) {
+    const b = await book(affiliateId);
+    let paid;
+    const r = await patchAfter(b.id, body, async () => { assert.equal((await payAll(affiliateId, 400, { payoutBatchId: "FIRST" })).code, 200); paid = await read(b.id); });
+    assert.deepEqual([body.action, r.code, r.body.code], [body.action, 409, "commission_changed"]);
+    assert.deepEqual(await read(b.id), paid);
+    assert.equal(await db.auditLog.count({ where: { resourceId: b.id, action: { in: ["commission.held", "commission.reversed"] } } }), 0);
+  }
+  for (const [action, from] of [["approve", "PENDING"], ["release", "ON_HOLD"]]) {
+    const b = await book(affiliateId, "4", from);
+    const r = await patchAfter(b.id, { action }, () => db.commissionLedger.update({ where: { id: b.id }, data: { status: "REVERSED" } }));
+    assert.deepEqual([action, r.code, (await read(b.id)).status], [action, 409, "REVERSED"]);
+  }
+});
+
+test("pay all against hold, reverse and a single payment at the same time: paid stays paid, once", { skip }, async () => {
+  const affiliateId = await affiliateOf(await code(500, "0.05"));
+  const actions = [{ action: "hold" }, { action: "reverse", reason: "Wrong" }, { action: "pay" }];
+  for (let i = 0; i < 45; i++) {
+    const b = await book(affiliateId);
+    const body = actions[i % 3];
+    const [all, one] = await Promise.all([payAll(affiliateId, 400), wait(i % 8).then(() => api("admin/commissions/[id]", { as: superAdmin, id: b.id, method: "PATCH", body }))]);
+    assert.deepEqual([all.code, one.code].sort(), [200, 409], body.action + ": exactly one of them wins");
+    assert.equal((await read(b.id)).status, all.code === 200 ? "PAID" : { hold: "ON_HOLD", reverse: "REVERSED", pay: "PAID" }[body.action]);
+    if (body.action === "hold" && one.code === 200) await db.commissionLedger.update({ where: { id: b.id }, data: { status: "CANCELLED" } });
+    assert.equal((await payAll(affiliateId, 400)).body.code, "nothing_to_pay");
+  }
+});
+
+test("pay all and a refund that are both under way: the second one sees what the first one did", { skip }, async () => {
+  const { payAffiliateCommissions, reverseLineCommission } = loadServer("src/lib/market/commission.ts", base);
+  const s = live();
+  for (const first of ["refund", "payment"]) {
+    const o = await earned(s);
+    const hold = (fn) => inTx(async (tx) => { const r = await fn(tx); await wait(250); return r; });
+    const refundIt = (tx) => reverseLineCommission(tx, { lineId: o.line.id, refundId: "mrf_ab1", amountCents: 100 });
+    const payThem = (tx) => payAffiliateCommissions(tx, { affiliateId: o.affiliateId, expectedCents: 250, reference: REF, includeMarket: true }, { id: superAdmin.id });
+    const [a, b] = first === "refund" ? [refundIt, payThem] : [payThem, refundIt];
+    const [r1, r2] = await Promise.allSettled([hold(a), wait(100).then(() => inTx(b))]);
+    assert.equal(r1.status, "fulfilled", String(r1.reason));
+    if (first === "refund") assert.equal(r2.reason?.code, "amount_changed");
+    else assert.equal(r2.value, 100);
+    assert.deepEqual([await payable(o.line.id), await approvedCents(o.affiliateId)], first === "refund" ? [150, 150] : [-100, -100]);
+    await checkLedger(assert, o.orderId);
+  }
+});
+
+test("ten pay alls at once without any marketplace sales: one payment, and the others find nothing left", { skip }, async () => {
+  const affiliateId = await affiliateOf(await code(500, "0.05"));
+  const rows = [await book(affiliateId), await book(affiliateId), await book(affiliateId)];
+  const all = await Promise.all(Array.from({ length: 10 }, () => payAll(affiliateId, 1200)));
+  assert.deepEqual(all.map((r) => r.body.code ?? "paid").sort(), [...Array(9).fill("nothing_to_pay"), "paid"]);
+  for (const r of rows) assert.equal(await db.auditLog.count({ where: { resourceId: r.id, action: "commission.paid" } }), 1);
+});
+
+test("pay all and a refund of the same two sales take their locks in the same order", { skip }, async () => {
+  const { lockJournal } = loadServer("src/lib/market/ledger-core.ts", base);
+  const s = live();
+  const promoCode = await code(500, "0.05");
+  const o = await sold(s, { promoCode, shops: [await liveShop(), await liveShop()], who: await user() });
+  const affiliateId = await affiliateOf(promoCode);
+  const due = await approvedCents(affiliateId);
+  // Saved, but Stripe didn't answer. Then its parts are put in the order that used to lock the last line first.
+  s.fault = ({ name, when }) => { if (name === "createRefund" && when === "before") throw timeout(); };
+  assert.equal((await giveBack(s, o)).state, "waiting");
+  s.fault = null;
+  const [saved] = await refunds(o.orderId);
+  const parts = [...saved.allocation].sort((x, y) => (x.lines[0].lineId < y.lines[0].lineId ? 1 : -1));
+  await db.marketRefund.update({ where: { id: saved.id }, data: { allocation: parts } });
+  const lines = parts.map((x) => x.lines[0].lineId).reverse();
+  assert.ok(lines[0] < lines[1]);
+
+  // Both have to queue for the first line, with "Pay all" in front.
+  let release;
+  const blocker = inTx(async (tx) => { await lockJournal(tx, "line:" + lines[0] + ":commission"); await new Promise((done) => (release = done)); });
+  await wait(100);
+  const paying = payAll(affiliateId, due);
+  await wait(300);
+  const refunding = quiet(() => refund.runRefund(s.gw, saved.id, { resumed: true, by: "system" }));
+  await wait(500);
+  release();
+  const [p, r] = await Promise.allSettled([paying, refunding, blocker]);
+  assert.equal(p.value?.code, 200, String(p.reason));
+  assert.equal(r.value?.state, "done", String(r.reason));
+  assert.equal(await approvedCents(affiliateId), -due);
+  await checkLedger(assert, o.orderId);
 });

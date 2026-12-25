@@ -124,6 +124,8 @@ export interface BalanceTransactionInfo {
   transferGroup: string | null;
   paymentIntentId: string | null;
   transferId: string | null;
+  /** The charge a refund or dispute is about. */
+  chargeId: string | null;
 }
 
 export interface CreatedRange {

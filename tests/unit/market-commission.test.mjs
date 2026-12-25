@@ -226,7 +226,9 @@ test("a commission with no ledger entry can't be approved or reversed", async ()
 
 test("the commissions route sends marketplace rows through one transaction, payments too", () => {
   const route = fs.readFileSync(new URL("../../src/pages/api/admin/commissions/[id].ts", import.meta.url), "utf8");
-  assert.equal(route.match(/\$transaction\(/g).length, 1);
+  assert.equal(route.match(/\$transaction\(async/g).length, 1);
+  // The others are only changed while their status is still the one that was checked.
+  assert.doesNotMatch(route, /commissionLedger\.update\(/);
   assert.match(route, /await payMarketCommission\(tx, id, payment, actor\)\s+: await changeMarketCommission\(tx,/);
   assert.doesNotMatch(route, /market_commission_payout/);
 });

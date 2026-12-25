@@ -8,7 +8,7 @@ import { AdminLayout } from "@/components/layout/AdminLayout";
 import type { NextPageWithLayout } from "@/types/next";
 import { HeroCard, InsightPanel, StatStrip } from "@/components/dashboard/parts";
 import { startOfMonth } from "@/lib/admin-stats";
-import { MARKET_COMMISSION_SOURCE, isRefundReversal } from "@/lib/market/commission";
+import { MARKET_COMMISSION_SOURCE, isRefundReversal, loadNotPayable, type NotPayable } from "@/lib/market/commission";
 import {
   commissionHero,
   commissionInsights,
@@ -45,6 +45,16 @@ type AffiliateGroup = {
   entries: EntryRow[];
 };
 
+/** Approved, but no real money is owed for it. */
+type SetAsideRow = {
+  id: string;
+  affiliateId: string;
+  affiliate: string;
+  why: NotPayable;
+  description: string;
+  commissionAmount: string;
+};
+
 type SummaryRow = {
   status: string;
   total: number;
@@ -53,6 +63,7 @@ type SummaryRow = {
 
 interface Props {
   groups: AffiliateGroup[];
+  setAside: SetAsideRow[];
   summary: SummaryRow[];
   paidThisMonth: PaidThisMonth;
   loadedAt: string;
@@ -87,7 +98,7 @@ function payableNow(g: AffiliateGroup, isSuper: boolean) {
   return { entries, cents: entries.reduce((sum, e) => sum + Math.round(parseFloat(e.commissionAmount) * 100), 0) };
 }
 
-const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, summary, paidThisMonth, loadedAt, isSuper }) => {
+const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, setAside, summary, paidThisMonth, loadedAt, isSuper }) => {
   const [groups, setGroups] = useState(initialGroups);
   const [transitioning, setTransitioning] = useState<Set<string>>(new Set());
   const [batchId, setBatchId] = useState("");
@@ -353,9 +364,44 @@ const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, sum
           })}
         </div>
       )}
+
+      {setAside.length > 0 && <SetAside rows={setAside} />}
     </div>
   );
 };
+
+function SetAside({ rows }: { rows: SetAsideRow[] }) {
+  const cents = rows.reduce((sum, r) => sum + Math.round(parseFloat(r.commissionAmount) * 100), 0);
+  return (
+    <section aria-labelledby="set-aside-title" data-testid="commission-not-payable" className="mt-10">
+      <h2 id="set-aside-title" className="font-display text-xl font-normal text-slate-900 dark:text-slate-100">Simulated, not payable</h2>
+      <p className="mb-3 mt-1 max-w-3xl text-sm text-slate-500 dark:text-slate-400">
+        These come from simulated payments or test sellers, so no real money is owed. &quot;Pay all&quot; skips them and they aren&apos;t in the totals above. They add up to {fmt(cents / 100)}.
+      </p>
+      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+        <table className="w-full text-sm">
+          <caption className="sr-only">Approved commissions that aren&apos;t payable</caption>
+          <thead className="border-b border-slate-100 dark:border-slate-700">
+            <tr>
+              {["Affiliate", "Description", "Why"].map((h) => <th key={h} scope="col" className="px-4 py-2.5 text-left text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">{h}</th>)}
+              <th scope="col" className="px-4 py-2.5 text-right text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Commission</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+            {rows.map((r) => (
+              <tr key={r.id}>
+                <td className="px-4 py-3"><Link href={`/admin/affiliates/${r.affiliateId}`} className="font-semibold text-navy underline-offset-2 hover:underline dark:text-sky-300">{r.affiliate}</Link></td>
+                <td className="px-4 py-3 text-slate-700 dark:text-slate-200">{r.description}</td>
+                <td className="px-4 py-3 text-slate-700 dark:text-slate-200">{r.why === "simulated" ? "Simulated payment" : "Test seller"}</td>
+                <td className="px-4 py-3 text-right tabular-nums text-slate-700 dark:text-slate-200">{fmt(parseFloat(r.commissionAmount))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
 
 CommissionsPage.getLayout = (page) => <AdminLayout>{page}</AdminLayout>;
 
@@ -384,10 +430,10 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
     }
   };
 
-  const [allEntries, affiliates, paidThisMonth] = await Promise.all([
+  const [allEntries, affiliates, paidThisMonth, notPayable] = await Promise.all([
     db.commissionLedger.findMany({
       where: { status: { notIn: ["CANCELLED"] } },
-      select: { status: true, commissionAmount: true },
+      select: { id: true, status: true, commissionAmount: true },
     }),
     db.affiliateAssignment.findMany({
       select: {
@@ -415,11 +461,13 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
       },
     }),
     loadPaidThisMonth(),
+    loadNotPayable(db),
   ]);
 
   // Summary across all statuses
   const summaryMap: Record<string, { total: number; count: number }> = {};
   for (const e of allEntries) {
+    if (notPayable.has(e.id)) continue;
     if (!summaryMap[e.status]) summaryMap[e.status] = { total: 0, count: 0 };
     summaryMap[e.status].total += Number(e.commissionAmount);
     summaryMap[e.status].count += 1;
@@ -432,7 +480,14 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
   }));
 
   // Build affiliate groups — only those with approved entries
+  const setAside: SetAsideRow[] = affiliates.flatMap((a) =>
+    a.ledgerEntries.flatMap((e) => {
+      const why = notPayable.get(e.id);
+      return why ? [{ id: e.id, affiliateId: a.id, affiliate: a.user.name || a.user.email, why, description: e.description ?? e.sourceType, commissionAmount: String(e.commissionAmount) }] : [];
+    })
+  );
   const groups: AffiliateGroup[] = affiliates
+    .map((a) => ({ ...a, ledgerEntries: a.ledgerEntries.filter((e) => !notPayable.has(e.id)) }))
     .filter((a) => a.ledgerEntries.length > 0)
     .map((a) => ({
       affiliateId: a.id,
@@ -453,7 +508,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
       })),
     }));
 
-  return { props: { groups, summary, paidThisMonth, loadedAt: new Date().toISOString(), isSuper: session.user.adminRole === "SUPER_ADMIN" } };
+  return { props: { groups, setAside, summary, paidThisMonth, loadedAt: new Date().toISOString(), isSuper: session.user.adminRole === "SUPER_ADMIN" } };
 };
 
 export default CommissionsPage;

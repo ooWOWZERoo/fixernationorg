@@ -4,7 +4,7 @@ import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import { disconnect, start } from "./_market-db.mjs";
 import { loadServer } from "./_market-load.mjs";
-import { api, base, buyer, checkLedger, db, deliver, event, fees, finalize, giveBack, order, pay, plainAdmin, prepare, quiet, rnd, shop, sim, site, skip, sold, stripe, superAdmin, timeout } from "./_market-money.mjs";
+import { api, base, buyer, checkLedger, db, deliver, event, fees, finalize, giveBack, live, liveShop, order, parkLive, pay, plainAdmin, prepare, quiet, rnd, sim, site, skip, sold, stripe, superAdmin, timeout, toLive, toSim, WRITES } from "./_market-money.mjs";
 
 let reconcile, daily, ledger;
 before(async () => {
@@ -15,56 +15,10 @@ before(async () => {
   ledger = loadServer("src/lib/market/ledger.ts", base);
 });
 after(async () => {
-  // Payout sweeps in the other test files must not find these orders.
-  await db?.marketSubOrder.updateMany({ where: { order: { simulated: false } }, data: { payoutEligibleAt: new Date(Date.UTC(2200, 0, 1)) } });
+  await parkLive();
   await disconnect();
 });
 
-const swap = (v, from, to) => (v === undefined ? v : JSON.parse(JSON.stringify(v).replaceAll(from, to)));
-const toSim = (v) => swap(v, "_tst_", "_sim_");
-const toLive = (v) => swap(v, "_sim_", "_tst_");
-const WRITES = ["createConnectAccount", "createAccountLink", "createTransfer", "createTransferReversal", "createRefund", "createCheckoutSession", "expireCheckoutSession"];
-
-/** The simulated Stripe with real-looking ids, dates on its balance transactions, and charges among them. */
-function live() {
-  const s = stripe();
-  const inner = s.gw;
-  const dates = new Map();
-  s.extra = [];
-  s.asked = [];
-  const simulated = async () => toLive((await inner.listBalanceTransactions({ limit: 100_000 })).data);
-  const gw = { kind: "live" };
-  for (const [name, fn] of Object.entries(inner)) {
-    if (typeof fn !== "function") continue;
-    gw[name] = async (input) => {
-      try { return toLive(await fn(toSim(input))); }
-      finally { if (WRITES.includes(name)) for (const t of await simulated()) if (!dates.has(t.id)) dates.set(t.id, Date.now()); }
-    };
-  }
-  gw.listBalanceTransactions = async ({ sourceId, createdFrom = 0, createdTo = Infinity, startingAfter, limit = 10 } = {}) => {
-    if (sourceId) s.asked.push(sourceId);
-    const all = [...(await simulated()).map((t) => ({ ...t, at: dates.get(t.id) })), ...s.extra]
-      .filter((t) => (sourceId ? t.sourceId === sourceId : t.at / 1000 >= createdFrom && t.at / 1000 < createdTo)).sort((a, b) => (a.id < b.id ? -1 : 1));
-    const rest = startingAfter ? all.filter((t) => t.id > startingAfter) : all;
-    return { data: rest.slice(0, limit), hasMore: rest.length > limit };
-  };
-  const { listTransfers } = gw;
-  gw.listTransfers = async ({ createdFrom = 0, createdTo = Infinity, ...input } = {}) => {
-    const sentAt = new Map((await simulated()).filter((t) => t.type === "transfer").map((t) => [t.sourceId, dates.get(t.id) / 1000]));
-    const page = await listTransfers(input);
-    return { ...page, data: page.data.filter((t) => sentAt.get(t.id) >= createdFrom && sentAt.get(t.id) < createdTo) };
-  };
-  s.gw = gw;
-  s.txn = (t) => s.extra.push({ id: "txn_tst_" + rnd(), at: Date.now(), feeCents: 0, amountCents: t.netCents, transferGroup: null, paymentIntentId: null, transferId: null, ...t });
-  return s;
-}
-
-/** A shop that's set up with the real Stripe. */
-async function liveShop(isTest = false) {
-  const sh = await shop();
-  await db.seller.update({ where: { id: sh.seller.id }, data: { stripeSimulated: false, isTest, stripeAccountId: toLive(sh.seller.stripeAccountId) } });
-  return sh;
-}
 /** A delivered order for 60.00. Stripe dates the charge `early` ms before we record it. */
 async function sale(s, { isTest = false, early = 0, feePending = false } = {}) {
   const sh = await liveShop(isTest);
@@ -300,4 +254,146 @@ test("the daily check: tells admins once, and a Stripe that's down doesn't stop 
     [true, false, false, false], [true, true, true, false], [true, true, true, false], [true, false, false, true], [true, false, false, false],
   ]);
   assert.equal(await db.marketLedgerEntry.count({ where: { stripeRef: ref } }), 1);
+});
+
+test("a refund of a charge we never recorded is traced through the charge", { skip }, async () => {
+  const s = live();
+  const sh = await liveShop();
+  const { orderId } = await start(buyer, [[await sh.listing(), 1]], s.gw, { expectedTotalCents: 6000 });
+  const { transferGroup } = await order(orderId);
+  const [ours, other] = ["ch_tst_" + rnd(), "ch_tst_" + rnd()];
+  const asked = [];
+  let down = false;
+  s.gw.retrieveCharge = async (id) => { asked.push(id); if (down) throw timeout(); return { id, paymentIntentId: null, transferGroup: id === ours ? transferGroup : null }; };
+  const t0 = await mark();
+  s.txn({ type: "refund", sourceId: "re_tst_unrecorded", netCents: -6000, paymentIntentId: "pi_tst_" + rnd(), chargeId: ours });
+  s.txn({ type: "refund", sourceId: "re_tst_book", netCents: -1900, paymentIntentId: "pi_tst_" + rnd(), chargeId: other });
+  const t1 = await mark();
+  const flat = (x) => [x.variances.map((v) => [v.stripeRef, v.varianceCents, v.orderId]), x.otherStripe, x.incomplete];
+  assert.deepEqual(flat(await run(s, t0, t1)), [[["re_tst_unrecorded", 6000, orderId]], { count: 1, netCents: -1900 }, false]);
+  assert.deepEqual(asked.sort(), [ours, other].sort());
+  // Without an answer it stays with the rest, and the report says it isn't complete.
+  down = true;
+  assert.deepEqual(flat(await quiet(() => run(s, t0, t1))), [[], { count: 2, netCents: -7900 }, true]);
+  down = false;
+  assert.equal((await run(s, t0, t1, { maxLookups: 1 })).incomplete, true);
+  // A charge we know, or one in the same list, isn't asked about.
+  asked.length = 0;
+  const o = await sale(s);
+  s.txn({ type: "refund", sourceId: "re_tst_known", netCents: -100, chargeId: o.chargeId });
+  s.txn({ type: "charge", sourceId: "ch_tst_listed", netCents: 5796, transferGroup });
+  s.txn({ type: "refund", sourceId: "re_tst_listed", netCents: -200, chargeId: "ch_tst_listed" });
+  const late = await run(s, t1, await mark());
+  assert.deepEqual(late.variances.map((v) => [v.stripeRef, v.orderId]), [["ch_tst_listed", orderId], ["re_tst_listed", orderId], ["re_tst_known", o.orderId]]);
+  assert.deepEqual(asked, []);
+});
+
+// ---- The daily check, on days far from now so nothing else is in them ----
+
+const iso = (ms) => new Date(ms).toISOString();
+const dayOf = (ms) => iso(ms).slice(0, 10);
+const farDay = () => Date.UTC(2100, 0, 1) + Math.floor(Math.random() * 300_000) * 86_400_000;
+const checkAt = (dayMs, loadGateway) => quiet(() => daily.reconcileYesterday({ now: new Date(dayMs + 86_400_000 + 5_000), budgetMs: 20_000, loadGateway }));
+const runsOf = (dayMs) => db.auditLog.findMany({ where: { action: "market.ledger.reconciled", resourceId: iso(dayMs) + "/" + iso(dayMs + 86_400_000) }, orderBy: { createdAt: "asc" } });
+const alertsOf = (dayMs) => db.notification.findMany({ where: { userId: superAdmin.id, link: "/admin/market/ledger?tab=reconcile&from=" + dayOf(dayMs) + "&to=" + dayOf(dayMs) }, orderBy: { createdAt: "asc" } });
+/** A ledger entry that day which Stripe doesn't have. */
+async function problem(dayMs) {
+  const shared = { journalId: "test:" + rnd(), type: "ADJUSTMENT", simulated: false, createdAt: new Date(dayMs + 3_600_000) };
+  await db.marketLedgerEntry.createMany({ data: [
+    { ...shared, idempotencyKey: "test:" + rnd(), account: "PLATFORM_CASH", amountCents: 900, stripeRef: "ch_tst_" + rnd() },
+    { ...shared, idempotencyKey: "test:" + rnd(), account: "PLATFORM_REVENUE", amountCents: -900 },
+  ] });
+}
+const DAY = 86_400_000;
+
+test("a day that failed is reported once and checked again later, with its differences", { skip }, async () => {
+  await sale(live());
+  const s = live();
+  const up = async () => s.gw;
+  const down = async () => { throw timeout(); };
+  const d = farDay();
+  assert.deepEqual(await checkAt(d, up), { state: "matched", problems: 0 });
+  await problem(d + DAY);
+  for (let i = 0; i < 2; i++) assert.deepEqual(await checkAt(d + DAY, down), { state: "incomplete", problems: 0 });
+  assert.deepEqual((await alertsOf(d + DAY)).map((n) => n.title), ["The marketplace ledger check didn't finish"]);
+  assert.equal(await db.notification.count({ where: { userId: plainAdmin.id, body: { contains: dayOf(d + DAY) } } }), 1);
+  // Two days later. The day in between was never tried at all.
+  await problem(d + 2 * DAY);
+  assert.deepEqual(await checkAt(d + 3 * DAY, up), { state: "differences", problems: 2 });
+  assert.deepEqual((await alertsOf(d + DAY)).map((n) => n.title), ["The marketplace ledger check didn't finish", "The marketplace ledger doesn't match Stripe"]);
+  assert.equal((await alertsOf(d + 2 * DAY)).length, 1);
+  assert.deepEqual([(await runsOf(d)).length, (await runsOf(d + DAY)).length, (await runsOf(d + 2 * DAY)).length], [1, 3, 1]);
+  // Nothing is left to catch up on, and it never went further back than 31 days.
+  assert.deepEqual(await checkAt(d + 3 * DAY, up), { state: "matched", problems: 0 });
+  assert.deepEqual([(await runsOf(d + DAY)).length, (await runsOf(d - 30 * DAY)).length, (await runsOf(d - 31 * DAY)).length], [3, 1, 0]);
+});
+
+test("a day that was only partly checked is reported and tried again, even after a later day was fine", { skip }, async () => {
+  const s = live();
+  const d = farDay();
+  const cut = { ...s.gw, listBalanceTransactions: async () => ({ data: [{ id: "txn_tst_" + rnd(), type: "refund", amountCents: -5, feeCents: 0, netCents: -5, sourceId: "re_tst_" + rnd(), transferGroup: null, paymentIntentId: null, transferId: null, chargeId: "ch_tst_x" }], hasMore: false }), retrieveCharge: async () => { throw timeout(); } };
+  // Every day in the window is cut short: one message for each.
+  assert.equal((await checkAt(d, async () => cut)).state, "incomplete");
+  assert.deepEqual([(await alertsOf(d)).length, (await alertsOf(d - 5 * DAY)).length], [1, 1]);
+  assert.equal((await checkAt(d, async () => cut)).state, "incomplete");
+  assert.deepEqual([(await alertsOf(d)).length, (await runsOf(d)).length], [1, 2]);
+  assert.equal((await checkAt(d + DAY, async () => s.gw)).state, "matched");
+  assert.equal((await runsOf(d)).at(-1).metadata.incomplete, false);
+  assert.equal((await alertsOf(d)).length, 1);
+});
+
+test("daily checks running at the same time send one message", { skip }, async () => {
+  const s = live();
+  for (let i = 0; i < 5; i++) {
+    const d = farDay();
+    await problem(d);
+    // They all have their report before the first one saves it.
+    let waiting = 0, open;
+    const gate = new Promise((done) => (open = done));
+    const gw = { ...s.gw, listTransfers: async (q) => { if (q.createdFrom === d / 1000) { if (++waiting === 4) open(); await gate; } return s.gw.listTransfers(q); } };
+    await Promise.all(Array.from({ length: 4 }, () => checkAt(d, async () => gw)));
+    assert.equal((await alertsOf(d)).length, 1);
+  }
+});
+
+test("more problems on a rerun is news, the same ones aren't", { skip }, async () => {
+  const s = live();
+  const d = farDay();
+  const count = async () => (await alertsOf(d)).length;
+  await problem(d);
+  const seen = [];
+  for (const add of [false, false, true, false]) {
+    if (add) await problem(d);
+    await checkAt(d, async () => s.gw);
+    seen.push(await count());
+  }
+  assert.deepEqual(seen, [1, 1, 2, 2]);
+  assert.match((await alertsOf(d)).at(-1).body, /found 2 problems/);
+});
+
+test("the ledger page lists days that are still open, whatever the last run said", { skip }, async () => {
+  const today = Date.parse(dayOf(Date.now()));
+  const oldest = await db.marketPayment.findFirstOrThrow({ where: { simulated: false }, orderBy: { createdAt: "asc" } });
+  await db.marketPayment.update({ where: { id: oldest.id }, data: { createdAt: new Date(today - 4 * DAY + 5_000) } });
+  const made = [];
+  const record = async (from, to, metadata, createdAt = new Date()) => made.push((await db.auditLog.create({ data: { action: "market.ledger.reconciled", resource: "MarketLedgerEntry", resourceId: iso(from) + "/" + iso(to), createdAt, metadata: { from: iso(from), to: iso(to), ...metadata } } })).id);
+  const page = async () => (await api("admin/market/ledger/index", { as: plainAdmin, method: "GET" })).body;
+  try {
+    for (const n of [4, 2]) await record(today - n * DAY, today - (n - 1) * DAY, { automatic: true, incomplete: false });
+    await record(today - 3 * DAY, today - 2 * DAY, { automatic: true, incomplete: true, failed: true });
+    await record(today - 2 * DAY, today - DAY, { automatic: true, incomplete: false, matched: 5 });
+    const p = await page();
+    assert.deepEqual([p.lastRun.metadata.matched, p.openDays], [5, [dayOf(today - 3 * DAY)]]);
+    // Yesterday joins the list only once it was tried and not finished.
+    await record(today - DAY, today, { automatic: true, incomplete: true });
+    assert.deepEqual((await page()).openDays, [dayOf(today - 3 * DAY), dayOf(today - DAY)]);
+    // A run by an admin counts when the day was over by then.
+    await record(today - 3 * DAY, today - 2 * DAY, { incomplete: false }, new Date(today - 3 * DAY + 3_600_000));
+    assert.equal((await page()).openDays.length, 2);
+    await record(today - 4 * DAY, today, { incomplete: false });
+    assert.deepEqual((await page()).openDays, []);
+  } finally {
+    await db.auditLog.deleteMany({ where: { id: { in: made } } });
+    await db.marketPayment.update({ where: { id: oldest.id }, data: { createdAt: oldest.createdAt } });
+  }
 });

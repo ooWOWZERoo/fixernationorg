@@ -5,6 +5,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { loadNotPayable } from "@/lib/market/commission";
 import { isTestEmail } from "@/lib/testContacts";
 import { StatStrip, InsightPanel } from "@/components/dashboard/parts";
 import { affiliateInsights, summarizeAffiliates } from "@/lib/insights/affiliates";
@@ -228,6 +229,8 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
     };
   }
 
+  // Simulated and test sellers' sales aren't owed to anyone. The payout queue leaves them out too.
+  const notPayable = await loadNotPayable(db);
   const [affiliates, paidTotals, owedTotals] = await Promise.all([
     db.affiliateAssignment.findMany({
       include: {
@@ -259,7 +262,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
     // counted as a confirmed balance due).
     db.commissionLedger.groupBy({
       by: ["affiliateId"],
-      where: { status: "APPROVED" },
+      where: { status: "APPROVED", id: { notIn: [...notPayable.keys()] } },
       _sum: { commissionAmount: true },
     }),
   ]);

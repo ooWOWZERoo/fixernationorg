@@ -1,5 +1,6 @@
 // Compares the marketplace ledger with Stripe. Read-only: it never changes either one.
 import { db } from "@/lib/db";
+import { errorKind } from "./connect-errors";
 import { MarketRuleError } from "./errors";
 import { getGateway, type StripeGateway } from "./gateway";
 import { OUR_TRANSFER_GROUP, isSimId } from "./gateway/guards";
@@ -41,7 +42,7 @@ export interface LedgerReconciliation extends ReconcileSection, ReconcileCounts 
   test: ReconcileSection;
   /** Didn't match at first, and there were too many to look up. Not listed as differences, because they may be fine. */
   unchecked: number;
-  /** True when a limit was hit, so the report doesn't cover everything. */
+  /** True when a limit was hit or Stripe didn't answer something, so the report doesn't cover everything. */
   incomplete: boolean;
 }
 
@@ -75,19 +76,44 @@ interface About {
   sellerId: string | null;
 }
 
+const isOurGroup = (g: string | null): boolean => g !== null && g.startsWith(OUR_TRANSFER_GROUP);
+
+/**
+ * A refund or dispute names its charge but not the order. When we never recorded that charge
+ * either, only the charge itself can say if it's one of ours. Not complete when Stripe didn't say.
+ */
+async function groupsOfCharges(gw: StripeGateway, transactions: BalanceTransactionInfo[], known: ReadonlySet<string>, stopAt: number, max: number): Promise<{ groups: Map<string, string | null>; complete: boolean }> {
+  const groups = new Map<string, string | null>();
+  for (const t of transactions) if (t.sourceId && t.transferGroup) groups.set(t.sourceId, t.transferGroup);
+  const unknown = transactions.filter((t) => t.chargeId && !t.transferGroup && !known.has(t.chargeId) && !known.has(t.paymentIntentId ?? "") && !groups.has(t.chargeId));
+  const wanted = strings(unknown.map((t) => t.chargeId));
+  let complete = wanted.length <= max;
+  for (const id of wanted.slice(0, max)) {
+    if (Date.now() >= stopAt) return { groups, complete: false };
+    try {
+      groups.set(id, (await gw.retrieveCharge(id)).transferGroup);
+    } catch (err) {
+      console.error("[market] couldn't look up a charge:", id, errorKind(err));
+      complete = false;
+    }
+  }
+  return { groups, complete };
+}
+
 /** Which of Stripe's records belong to our orders, for the ones the ledger doesn't mention. */
-async function traceToOrders(transactions: BalanceTransactionInfo[], transfers: TransferInfo[]): Promise<{ ours: Set<string>; about: Map<string, About> }> {
+async function traceToOrders(gw: StripeGateway, transactions: BalanceTransactionInfo[], transfers: TransferInfo[], stopAt: number, maxLookups: number): Promise<{ ours: Set<string>; about: Map<string, About>; complete: boolean }> {
   const ours = new Set<string>();
   const about = new Map<string, About>();
-  const isOurGroup = (g: string | null) => g !== null && g.startsWith(OUR_TRANSFER_GROUP);
-  const [orders, payments, sent] = await Promise.all([
-    db.marketOrder.findMany({ where: { transferGroup: { in: strings([...transactions, ...transfers].map((t) => t.transferGroup)).filter(isOurGroup) } }, select: { id: true, transferGroup: true } }),
+  const [payments, sent] = await Promise.all([
     db.marketPayment.findMany({
-      where: { OR: [{ stripePaymentIntentId: { in: strings(transactions.map((t) => t.paymentIntentId)) } }, { stripeChargeId: { in: strings(transactions.map((t) => t.sourceId)) } }] },
+      where: { OR: [{ stripePaymentIntentId: { in: strings(transactions.map((t) => t.paymentIntentId)) } }, { stripeChargeId: { in: strings(transactions.flatMap((t) => [t.sourceId, t.chargeId])) } }] },
       select: { orderId: true, stripePaymentIntentId: true, stripeChargeId: true },
     }),
     db.marketTransfer.findMany({ where: { stripeTransferId: { in: strings(transactions.map((t) => t.transferId)) } }, select: { stripeTransferId: true, sellerId: true, subOrder: { select: { orderId: true } } } }),
   ]);
+  const { groups, complete } = await groupsOfCharges(gw, transactions, new Set(payments.flatMap((p) => strings([p.stripePaymentIntentId, p.stripeChargeId]))), stopAt, maxLookups);
+  const groupOf = (t: BalanceTransactionInfo) => t.transferGroup ?? groups.get(t.chargeId ?? "") ?? null;
+  const orders = await db.marketOrder.findMany({ where: { transferGroup: { in: strings([...transactions.map(groupOf), ...transfers.map((t) => t.transferGroup)]).filter(isOurGroup) } }, select: { id: true, transferGroup: true } });
   const byGroup = new Map(orders.map((o) => [o.transferGroup, o.id]));
   const byPayment = new Map(payments.flatMap((p) => strings([p.stripePaymentIntentId, p.stripeChargeId]).map((id) => [id, p.orderId] as const)));
   const byTransfer = new Map(sent.map((t) => [t.stripeTransferId, { orderId: t.subOrder.orderId, sellerId: t.sellerId }]));
@@ -95,12 +121,13 @@ async function traceToOrders(transactions: BalanceTransactionInfo[], transfers: 
   for (const t of transfers) about.set(t.id, { orderId: byGroup.get(t.transferGroup ?? "") ?? null, sellerId: null });
   for (const t of transactions) {
     if (!t.sourceId) continue;
-    const orderId = byGroup.get(t.transferGroup ?? "") ?? byPayment.get(t.paymentIntentId ?? "") ?? byPayment.get(t.sourceId) ?? null;
-    if (orderId || isOurGroup(t.transferGroup)) ours.add(t.sourceId);
+    const group = groupOf(t);
+    const orderId = byGroup.get(group ?? "") ?? byPayment.get(t.paymentIntentId ?? "") ?? byPayment.get(t.sourceId) ?? byPayment.get(t.chargeId ?? "") ?? null;
+    if (orderId || isOurGroup(group)) ours.add(t.sourceId);
     const known = byTransfer.get(t.transferId) ?? (orderId ? { orderId, sellerId: null } : null);
     if (known) about.set(t.sourceId, known);
   }
-  return { ours, about };
+  return { ours, about, complete };
 }
 
 /** Says whether something is about test sellers only. An order they share with a real seller counts as real. */
@@ -166,7 +193,8 @@ export async function reconcileLedger({ from, to, stopAt = Infinity, maxLookups 
     [transactions, transfers] = [t.data, r.data];
   }
 
-  const { ours, about } = await traceToOrders(transactions, transfers);
+  const { ours, about, complete } = await traceToOrders(gw, transactions, transfers, stopAt, maxLookups);
+  if (!complete) incomplete = true;
   const first = compareRows({ entries, transactions, transfers, ours });
 
   // The two sides record a payment at slightly different times, and a refund or a fee can come on

@@ -63,12 +63,13 @@ function sessionInfo(s: Stripe.Checkout.Session): CheckoutSessionInfo {
 
 /** The source comes back whole, so nothing has to be looked up to know which order it belongs to. */
 function balanceInfo(b: Stripe.BalanceTransaction): BalanceTransactionInfo {
-  const src = (b.source && typeof b.source === "object" ? b.source : {}) as { object?: string; transfer_group?: string | null; payment_intent?: string | { id: string } | null; transfer?: string | { id: string } | null };
+  const src = (b.source && typeof b.source === "object" ? b.source : {}) as { object?: string; transfer_group?: string | null; payment_intent?: string | { id: string } | null; transfer?: string | { id: string } | null; charge?: string | { id: string } | null };
   return {
     id: b.id, type: b.type, amountCents: b.amount, feeCents: b.fee, netCents: b.net, sourceId: idOf(b.source),
     transferGroup: src.transfer_group ?? null,
     paymentIntentId: idOf(src.payment_intent),
     transferId: src.object === "transfer_reversal" ? idOf(src.transfer) : null,
+    chargeId: src.object === "refund" || src.object === "dispute" ? idOf(src.charge) : null,
   };
 }
 
