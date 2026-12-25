@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { CASE_KINDS, FINISHED, allowedActions, canMessage, checkOpen, isOverdue, kindFits, type CaseAction, type CaseKind, type CaseSnapshot } from "./case-core";
 import { caseAmounts, lineFacts, loadCaseLines, loadCasePolicy } from "./cases";
+import { casePayout } from "./case-payout";
 import { latestProtection } from "./documents";
 import { openDispute } from "./refund";
 import { hasSellerRole } from "./seller-rules";
@@ -66,6 +67,8 @@ export async function loadCase(id: string, who: { side: "BUYER" | "SELLER"; user
     returns: snapshot.returns,
     /** Whether the page may mention buyer protection. */
     protection: protectionDocumentId !== null && (await latestProtection()) !== null,
+    /** Only the seller hears about their own money. */
+    payout: who.side === "SELLER" ? await casePayout(db, c.subOrderId) : null,
     actions, canAnswer, canMessage: active && canMessage(c.status),
     messages: messages.map((m) => ({ id: m.id, role: m.authorRole, body: m.body, createdAt: m.createdAt.toISOString() })),
   };

@@ -861,7 +861,7 @@ async function runMarketCredentials(): Promise<{ message: string }> {
 // Hourly. Sends buyer cases the seller didn't answer in time to our team. It refunds nobody, and does nothing while the marketplace is off.
 async function runMarketCases(): Promise<{ message: string }> {
   const r = await sweepCases();
-  return { message: r.off ? "Cases: the marketplace is off" : `Cases: ${r.escalated} sent to an admin, ${r.failed} failed${r.more ? ", more to do" : ""}` };
+  return { message: r.off ? "Cases: the marketplace is off" : `Cases: ${r.escalated} sent to an admin, ${r.reminded} returns waiting, ${r.failed} failed${r.more ? ", more to do" : ""}` };
 }
 
 const JOBS: Record<string, JobHandler> = {

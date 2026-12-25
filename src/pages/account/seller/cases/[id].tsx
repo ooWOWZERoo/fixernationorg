@@ -5,6 +5,7 @@ import { SiteLayout } from "@/components/layout/SiteLayout";
 import { CaseMessages, CaseSummary, SellerCaseActions } from "@/components/market/CaseParts";
 import { SellerShell, withSeller } from "@/components/market/seller-ui";
 import { authOptions } from "@/lib/auth";
+import { SELLER_PAYOUT_TEXT } from "@/lib/market/case-text";
 import { loadCase, type CaseView } from "@/lib/market/case-views";
 import { marketGate } from "@/lib/market/gate";
 import { sellerOrderPath } from "@/lib/market/order-text";
@@ -19,7 +20,7 @@ const SellerCasePage: NextPageWithLayout<{ c: CaseView }> = ({ c }) => (
       <Link href={sellerOrderPath(c.subOrderId)} className={link}>See the order</Link>
     </p>
     <CaseSummary c={c} side="SELLER" />
-    <p className="mt-4 text-sm text-ink-soft">Your payout for this order is on hold until our team lifts it.</p>
+    {c.payout && <p className="mt-4 text-sm text-ink-soft" data-testid="case-payout">{SELLER_PAYOUT_TEXT[c.payout]}</p>}
     <div className="mt-6 grid items-start gap-6 lg:grid-cols-[1fr_24rem]">
       <div className="lg:order-2"><SellerCaseActions c={c} /></div>
       <CaseMessages c={c} side="SELLER" />

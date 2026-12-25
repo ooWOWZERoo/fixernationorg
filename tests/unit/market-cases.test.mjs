@@ -38,6 +38,23 @@ test("each window opens and closes to the millisecond", () => {
   }
 });
 
+test("a date in a refusal says it's in UTC", () => {
+  assert.match(C.checkOpen("RETURN", goods(), POLICY, at(36)).message, /ended on April 5, 2026 \(UTC\)\.$/);
+  assert.match(C.checkOpen("NOT_RECEIVED", goods({ partStatus: "SHIPPED", deliveredAt: null }), POLICY, at(6)).message, /by March 17, 2026 \(UTC\), you can/);
+});
+
+test("admins hear about the steps they have to act on, in words that fit where the money is", () => {
+  const acts = ["ESCALATE", "TIME_OUT", "ACCEPT_REFUND", "OFFER_PARTIAL", "RETURN_RECEIVED", "RETURN_WAITING", "WITHDRAW"];
+  for (const step of [...Object.keys(RULES), "RETURN_WAITING"]) for (const payout of ["held", "sent", "free"]) {
+    const n = T.adminNotice(step, payout);
+    assert.equal(n !== null, acts.includes(step), step);
+    if (!n) continue;
+    assert.equal(/on hold/.test(n.body), payout === "held", step + " " + payout);
+    assert.equal(/already been paid/.test(n.body), payout === "sent", step + " " + payout);
+    assert.doesNotMatch(n.title + n.body, /—|escrow/i);
+  }
+});
+
 test("protection is counted from the estimated delivery date, even when the item came later", () => {
   const late = goods({ deliveredAt: at(110) });
   assert.equal(code("NOT_AS_DESCRIBED", late, at(110)), "window_closed");
@@ -86,7 +103,7 @@ test("the snapshot holds what applied when the case was opened, and only what th
 test("a case asks for no more than its share, or than is left", () => {
   const share = (o) => C.shareCents({ paidCents: 1000, lineQuantity: 3, quantity: 1, leftCents: 1000, ...o });
   assert.deepEqual([share({}), share({ quantity: 2 }), share({ quantity: 3 }), share({ quantity: 3, leftCents: 400 })], [333, 666, 1000, 400]);
-  const both = { line: 500, order: 9000 };
+  const both = { line: 500, part: 9000 };
   assert.equal(C.mostCents("NOT_RECEIVED", "line_amount_paid", both), 500);
   assert.equal(C.mostCents("NOT_RECEIVED", "order_amount_paid", both), 9000);
   assert.equal(C.mostCents("RETURN", "order_amount_paid", both), 500);
