@@ -134,7 +134,7 @@ export async function loadAdminOrder(orderId: string) {
       subOrders: {
         orderBy: { id: "asc" },
         include: {
-          seller: { select: { displayName: true } }, lines: { orderBy: { id: "asc" }, include: { booking: { select: { id: true, status: true, startAt: true, timezone: true, priceCents: true, depositCents: true, balanceCents: true } } } }, holds: { orderBy: [{ placedAt: "asc" }, { id: "asc" }] }, reserve: true,
+          seller: { select: { displayName: true } }, lines: { orderBy: { id: "asc" }, include: { booking: { select: { id: true, status: true, startAt: true, timezone: true, priceCents: true, depositCents: true, balanceCents: true, balanceDueAt: true, autoReleaseAt: true, confirmedByBuyerAt: true } } } }, holds: { orderBy: [{ placedAt: "asc" }, { id: "asc" }] }, reserve: true,
           transfers: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, status: true, amountCents: true, reversedCents: true, usesSourceCharge: true, stripeTransferId: true, failure: true, createdAt: true, sentAt: true } },
         },
       },
@@ -148,7 +148,7 @@ export async function loadAdminOrder(orderId: string) {
   const collected = collectedCents(o.payments) || (o.payments[0]?.amountCents ?? 0);
   return {
     ...order,
-    refunds: o.refunds.map(({ nonce, ...r }) => ({ ...r, bySeller: nonce.startsWith("cancel:") })),
+    refunds: o.refunds.map(({ nonce, ...r }) => ({ ...r, canceledBy: !nonce.startsWith("cancel:") ? null : o.subOrders.some((s) => s.lines.some((l) => l.booking?.status === "CANCELED_BY_BUYER")) ? ("buyer" as const) : ("seller" as const) })),
     refundedCents: o.payments.reduce((n, p) => n + p.refundedCents, 0),
     late: isLate({ status: o.status, payments: o.payments.filter((p) => p.status === "PAID") }),
     journals: journals.map((j) => j.journalId),

@@ -44,8 +44,10 @@ export async function finishOnView(orderId: string, returned: boolean, loadGatew
 /** When an admin opens an order: picks up a fee Stripe has reported since. Never throws. */
 export async function settleOnView(orderId: string, loadGateway: () => Promise<StripeGateway> = getGateway): Promise<void> {
   try {
-    const payment = await latestWithSession(orderId);
-    if (payment?.status === "PAID" && payment.processingFeeCents === null) await within(loadGateway().then((g) => settleProcessingFee(g, payment.id)), PAGE_WAIT_MS);
+    // A booking can have two: its deposit and its balance.
+    const waiting = await db.marketPayment.findMany({ where: { orderId, status: "PAID", processingFeeCents: null, stripeCheckoutSessionId: { not: null } }, orderBy: { attempt: "asc" }, select: { id: true } });
+    if (waiting.length === 0) return;
+    await within(loadGateway().then(async (g) => { for (const p of waiting) await settleProcessingFee(g, p.id); }), PAGE_WAIT_MS);
   } catch (err) {
     console.error("[market] fee wasn't checked on the order page:", orderId, errorKind(err));
   }

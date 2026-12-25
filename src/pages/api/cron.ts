@@ -17,6 +17,7 @@ import { runCredentialSweep } from "@/lib/market/credentials";
 import { getGateway } from "@/lib/market/gateway";
 import { runPayoutSweep } from "@/lib/market/payout";
 import { reconcileYesterday } from "@/lib/market/reconcile-daily";
+import { trySweepBookings } from "@/lib/market/booking-lifecycle";
 import { releaseOverdueHolds } from "@/lib/market/reservations";
 import { runRollup } from "@/lib/analytics/rollup";
 import { sendCampaignNow, continueCampaignSend, utcDayWindow } from "@/lib/send-campaign";
@@ -847,11 +848,13 @@ async function runAnalyticsWeeklySummary(): Promise<{ message: string }> {
 async function runMarketSweep(): Promise<{ message: string }> {
   const startedAt = Date.now();
   const held = await releaseOverdueHolds(getGateway);
+  // Before payouts, so a booking that was just closed is counted. Neither looks at the marketplace switch.
+  const bookings = await trySweepBookings();
   const r = await runPayoutSweep();
   const check = await reconcileYesterday({ budgetMs: Math.max(5_000, 52_000 - (Date.now() - startedAt)) });
   const reserves = r.reservesReleased > 0 ? `${r.reservesReleased} reserves released; ` : "";
   const payouts = r.paused ? "paused" : r.payoutsRan ? `${r.paid} paid, ${r.failed} failed, ${r.waiting} waiting${r.more ? ", more to do" : ""}` : "not a payout day";
-  return { message: `Marketplace: ${held ? `${held.released} holds released` : "holds not checked"}; ${r.delivery.delivered} delivered; ${reserves}payouts: ${payouts}; ledger check: ${check.state.replace(/_/g, " ")}${check.problems > 0 ? ` (${check.problems})` : ""}` };
+  return { message: `Marketplace: ${held ? `${held.released} holds released` : "holds not checked"}; ${bookings ? `${bookings.unpaid} balances not paid${bookings.left > 0 ? `, ${bookings.left} not settled` : ""}` : "bookings not checked"}; ${r.delivery.delivered} delivered; ${reserves}payouts: ${payouts}; ledger check: ${check.state.replace(/_/g, " ")}${check.problems > 0 ? ` (${check.problems})` : ""}` };
 }
 
 // Daily. Marks seller licenses and insurance past their day as expired, and sends the 30 and 7 day reminders. Badges are

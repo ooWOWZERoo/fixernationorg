@@ -24,6 +24,10 @@ export async function loadSimulatedGateway(): Promise<StripeGateway | null> {
   }
 }
 
+/** A balance page is open on this test booking and waits to be paid. */
+export const hasOpenTestBalance = async (orderId: string): Promise<boolean> =>
+  (await db.marketPayment.count({ where: { orderId, kind: "BALANCE", status: "OPEN", simulated: true, stripeCheckoutSessionId: { not: null }, expiresAt: { gt: new Date() } } })) > 0;
+
 async function testPayment(orderId: string) {
   const payment = await db.marketPayment.findFirst({ where: { orderId, simulated: true, order: { simulated: true }, stripeCheckoutSessionId: { not: null } }, orderBy: { attempt: "desc" }, include: { order: { select: { transferGroup: true } } } });
   if (!payment?.stripeCheckoutSessionId) throw new BuyerError("not_simulated", "This isn't a test order, so there's nothing to simulate.");
@@ -37,7 +41,7 @@ export async function simulatePayment(gateway: StripeGateway, a: { orderId: stri
     await lockOrder(tx, a.orderId);
     const { status } = await tx.marketPayment.findUniqueOrThrow({ where: { id }, select: { status: true } });
     if (status === "PAID") throw new BuyerError("already_paid", "This order is already paid.");
-    if (status !== "OPEN" && !a.late) throw new BuyerError("checkout_ended", "This checkout has ended. Start a new one from your cart.");
+    if (status !== "OPEN" && !a.late) throw new BuyerError("checkout_ended", "This checkout has ended, so you need to start a new one.");
     const paid = await paySimulatedSession(settingStore(tx), { sessionId, transferGroup: order.transferGroup, feePending: a.feePending, evenIfEnded: a.late });
     await marketAuditTx(tx, "market.simulated.payment", {
       ...a.by, resource: "MarketOrder", resourceId: a.orderId,

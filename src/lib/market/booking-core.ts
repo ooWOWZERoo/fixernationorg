@@ -27,25 +27,71 @@ type CollectedLine = Pick<PaidLine, "grossCents" | "platformFeeCents" | "fixedFe
 type CollectedPart = Pick<PaidSubOrder, "itemsCents" | "platformFeeCents" | "fixedFeeCents"> & { lines: CollectedLine[] };
 
 /**
- * A booking's part of an order, with only what was paid so far in place of the full price. The saved line keeps
- * the full price and fee. The ledger, refunds and the seller's earnings count what was collected.
+ * The part of a booking that one payment covers: `addCents` of the price, on top of the `beforeCents` paid earlier.
+ * What the deposit and the balance earn this way adds up to the fee on the full price, to the cent.
  */
-export function collectedPart<P extends CollectedPart>(part: P, collectedCents: number): P {
+export function paidPart<P extends CollectedPart>(part: P, beforeCents: number, addCents: number): P {
   const [line] = part.lines;
   const priceCents = line?.grossCents ?? 0;
-  if (part.lines.length !== 1 || collectedCents < 1 || collectedCents > priceCents) throw new MarketError("payment_mismatch", "This payment doesn't fit the booking's price.");
-  const earned = (cents: number) => earnedCents(cents, collectedCents, priceCents);
+  if (part.lines.length !== 1 || beforeCents < 0 || addCents < 1 || beforeCents + addCents > priceCents) throw new MarketError("payment_mismatch", "This payment doesn't fit the booking's price.");
+  const earned = (cents: number) => earnedCents(cents, beforeCents + addCents, priceCents) - earnedCents(cents, beforeCents, priceCents);
   return {
     ...part,
-    itemsCents: collectedCents,
+    itemsCents: addCents,
     platformFeeCents: earned(part.platformFeeCents),
     fixedFeeCents: earned(part.fixedFeeCents),
-    lines: [{ ...line, grossCents: collectedCents, platformFeeCents: earned(line.platformFeeCents), fixedFeeShareCents: earned(line.fixedFeeShareCents) }],
+    lines: [{ ...line, grossCents: addCents, platformFeeCents: earned(line.platformFeeCents), fixedFeeShareCents: earned(line.fixedFeeShareCents) }],
   };
 }
 
+/**
+ * A booking's part of an order, with only what was paid so far in place of the full price. The saved line keeps
+ * the full price and fee. The ledger, refunds and the seller's earnings count what was collected.
+ */
+export const collectedPart = <P extends CollectedPart>(part: P, collectedCents: number): P => paidPart(part, 0, collectedCents);
+
 /** What the buyer has paid of the price so far, before tax. */
 export const collectedCents = (payments: { status: string; amountCents: number }[]): number => payments.reduce((n, p) => (p.status === "PAID" ? n + p.amountCents : n), 0);
+
+/**
+ * How much of a payment's price was refunded, leaving out the tax that went back with it. Tax always follows the running
+ * total (refund-core.ts), so what was refunded in all belongs to exactly one amount.
+ */
+export function refundedBeforeTax(p: { amountCents: number; taxCents: number; refundedCents: number }): number {
+  let [low, high] = [0, p.amountCents];
+  while (low < high) {
+    const cents = Math.floor((low + high) / 2);
+    if (cents + earnedCents(p.taxCents, cents, p.amountCents) < p.refundedCents) low = cents + 1;
+    else high = cents;
+  }
+  return low;
+}
+
+interface PaidPayment {
+  kind: string;
+  amountCents: number;
+  taxCents: number;
+  refundedCents: number;
+  processingFeeCents: number | null;
+}
+type SplittablePart = CollectedPart & { taxCents: number; lines: (CollectedLine & { taxCents: number; refundedCents: number; commissionCents: number; processingFeeCents: number | null })[] };
+
+/**
+ * A booking's part of an order as if one of its two payments were all there is. Each Stripe refund comes off one charge,
+ * so each is worked out on that charge's own price, tax, fees and commission. `depositCommissionCents` is what the
+ * deposit earned the affiliate. The rest of the line's commission came with the balance.
+ */
+export function partOfPayment<P extends SplittablePart>(part: P, payments: PaidPayment[], payment: PaidPayment, depositCommissionCents: number): P {
+  const isBalance = payment.kind === "BALANCE";
+  const beforeCents = isBalance ? payments.reduce((n, p) => (p.kind === "DEPOSIT" ? n + p.amountCents : n), 0) : 0;
+  const own = paidPart(part, beforeCents, payment.amountCents);
+  const total = part.lines[0].commissionCents;
+  const first = payments.length > 1 ? Math.min(total, depositCommissionCents) : total;
+  return {
+    ...own, taxCents: payment.taxCents,
+    lines: [{ ...own.lines[0], taxCents: payment.taxCents, processingFeeCents: payment.processingFeeCents, refundedCents: refundedBeforeTax(payment), commissionCents: isBalance ? total - first : first }],
+  };
+}
 
 // ---- can this be booked ------------------------------------------------------
 

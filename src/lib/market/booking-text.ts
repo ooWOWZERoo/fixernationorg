@@ -5,6 +5,9 @@ import { zoneLabel } from "./slots-core";
 export const bookingPath = (bookingId: string) => "/account/bookings/" + encodeURIComponent(bookingId);
 export const SELLER_BOOKINGS_PATH = "/account/seller/bookings";
 
+/** One booking in the seller's list. */
+export const sellerBookingPath = (sellerId: string, bookingId: string) => SELLER_BOOKINGS_PATH + "?sellerId=" + encodeURIComponent(sellerId) + "&booking=" + encodeURIComponent(bookingId);
+
 const format = (tz: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", { timeZone: tz, ...options });
 export const bookingDay = (at: string | Date, tz: string): string => format(tz, { weekday: "long", month: "long", day: "numeric", year: "numeric" }).format(new Date(at));
 // Some browsers put a narrow space before AM and the server doesn't, which React would complain about.
@@ -12,6 +15,9 @@ export const bookingTime = (at: string | Date, tz: string): string => format(tz,
 /** "Monday, January 4, 2027, 10:00 AM to 11:00 AM, Eastern Time" */
 export const bookingWhen = (b: { startAt: string | Date; endAt: string | Date; timezone: string }): string =>
   bookingDay(b.startAt, b.timezone) + ", " + bookingTime(b.startAt, b.timezone) + " to " + bookingTime(b.endAt, b.timezone) + ", " + zoneLabel(b.timezone);
+
+/** "Monday, January 11, 2027 at 3:00 PM, Eastern Time" */
+export const dueText = (at: string | Date, tz: string): string => bookingDay(at, tz) + " at " + bookingTime(at, tz) + ", " + zoneLabel(tz);
 
 export type BookingState = "PENDING_PAYMENT" | "CONFIRMED" | "COMPLETED" | "AWAITING_BALANCE" | "UNPAID_BALANCE" | "CANCELED_BY_BUYER" | "CANCELED_BY_SELLER" | "NO_SHOW" | "EXPIRED" | "REFUNDED";
 
@@ -25,7 +31,7 @@ const STATUS: Record<BookingState | "LATE" | "CHECKING", StatusText> = {
   CANCELED_BY_SELLER: { tone: "neutral", text: "Canceled by the seller" },
   NO_SHOW: { tone: "neutral", text: "Missed" },
   EXPIRED: { tone: "neutral", text: "Ended without payment" },
-  REFUNDED: { tone: "neutral", text: "Deposit refunded" },
+  REFUNDED: { tone: "neutral", text: "Refunded" },
   LATE: { tone: "action", text: "Paid too late" },
   CHECKING: { tone: "watch", text: "Checking your payment" },
 };

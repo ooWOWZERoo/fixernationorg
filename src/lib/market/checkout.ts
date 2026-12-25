@@ -117,7 +117,7 @@ const ORDER_INCLUDE = { subOrders: { include: { lines: true, seller: { select: {
 /** Checkouts by one buyer take turns, so the count can't be raced. */
 export async function checkOpenCheckouts(tx: Prisma.TransactionClient, buyerId: string): Promise<void> {
   await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${"market-buyer:" + buyerId}))`;
-  const open = await tx.marketPayment.count({ where: { status: "OPEN", order: { buyerId } } });
+  const open = await tx.marketPayment.count({ where: { status: "OPEN", kind: { not: "BALANCE" }, order: { buyerId } } });
   if (open >= MAX_OPEN_CHECKOUTS) {
     throw new BuyerError("too_many_checkouts", "You already have " + open + " unpaid checkouts open, and we couldn't close them. Finish paying for one, or wait about half an hour and try again.");
   }
@@ -241,19 +241,19 @@ async function abandon(gateway: StripeGateway, created: UnpaidOrder, sessionId: 
     .catch((err) => console.error("[market] could not cancel a failed checkout, the sweep will:", order.id, errorKind(err)));
 }
 
-export type PaymentPageInput = Pick<CreateCheckoutSessionInput, "lines" | "customerEmail" | "successUrl" | "cancelUrl" | "expiresAt" | "collectShippingAddress" | "automaticTax" | "discount"> & { userId: string; failed: string };
+export type PaymentPageInput = Pick<CreateCheckoutSessionInput, "lines" | "customerEmail" | "successUrl" | "cancelUrl" | "expiresAt" | "collectShippingAddress" | "automaticTax" | "discount"> & { userId: string; failed: string; /** Left out, there can only be one page for the order. */ idempotencyKey?: string };
 
-/** Asks Stripe for the payment page of an order that is already saved. If that fails, the order is undone and the buyer is told. */
+/** Asks Stripe for the payment page of an order that is already saved. If that fails, the order is undone (for a balance, only the payment) and the buyer is told. */
 export async function openPaymentPage(gateway: StripeGateway, created: UnpaidOrder, input: PaymentPageInput): Promise<string> {
   const { order, payment } = created;
-  const { userId, failed, ...page } = input;
+  const { userId, failed, idempotencyKey = idempotencyKeyFor("checkout", order.id), ...page } = input;
   let sessionId: string | null = null;
   try {
     const session = await gateway.createCheckoutSession({
       ...page,
       transferGroup: order.transferGroup,
       metadata: { marketOrderId: order.id, marketPaymentId: payment.id, userId },
-      idempotencyKey: idempotencyKeyFor("checkout", order.id),
+      idempotencyKey,
     });
     sessionId = session.id;
     if (!session.url) throw new Error("the checkout has no payment page");

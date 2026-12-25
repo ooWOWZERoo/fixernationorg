@@ -79,7 +79,7 @@ export function gateway() {
   // The shops made by shop() finished their Stripe setup before this gateway existed.
   const account = (k) => (k.startsWith("market.sim.acct_sim_") ? JSON.stringify({ id: k.slice("market.sim.".length), detailsSubmitted: true, chargesEnabled: true, payoutsEnabled: true, transfersActive: true, requirementsDue: [], disabledReason: null }) : null);
   const store = { get: async (k) => map.get(k) ?? account(k), set: async (k, v) => void map.set(k, v), list: async (prefix) => [...map].filter(([k]) => k.startsWith(prefix)).map(([, v]) => v) };
-  const gw = createSimulatedGateway(store, async () => {});
+  const gw = createSimulatedGateway(store, async () => {}, () => Date.now());
   const sent = [];
   return { store, sent, gw: { ...gw, createCheckoutSession: (i) => { sent.push(i); return gw.createCheckoutSession(i); } } };
 }

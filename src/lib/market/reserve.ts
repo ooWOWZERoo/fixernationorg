@@ -5,6 +5,7 @@
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { marketAuditTx } from "./audit-row";
+import { collectedCents, collectedPart } from "./booking-core";
 import { errorKind } from "./connect-errors";
 import { postJournal } from "./ledger";
 import type { JournalEntryInput } from "./ledger-core";
@@ -41,8 +42,8 @@ export async function holdReserve(tx: Tx, a: { subOrderId: string; payableCents:
   const sub = await tx.marketSubOrder.findUniqueOrThrow({
     where: { id: a.subOrderId },
     select: {
-      orderId: true, sellerId: true, status: true, payoutEligibleAt: true, lines: true,
-      seller: { select: { tier: true } }, order: { select: { simulated: true } }, reserve: { select: { id: true } },
+      orderId: true, sellerId: true, status: true, payoutEligibleAt: true, itemsCents: true, platformFeeCents: true, fixedFeeCents: true, lines: true,
+      seller: { select: { tier: true } }, order: { select: { simulated: true, payments: { select: { status: true, amountCents: true } } } }, reserve: { select: { id: true } },
       transfers: { where: { status: { not: "FAILED" } }, select: { id: true }, take: 1 },
     },
   });
@@ -50,7 +51,9 @@ export async function holdReserve(tx: Tx, a: { subOrderId: string; payableCents:
   const isFirst = sub.status === "DELIVERED" && sub.transfers.length === 0 && sub.reserve === null;
   if (!isFirst || sub.payoutEligibleAt === null || sub.seller.tier !== "NEW") return 0;
   const policy = { bps: await getPolicyNumber("reserves.newSellerBps", tx), releaseDays: await getPolicyNumber("reserves.releaseDays", tx) };
-  const cents = Math.min(reserveFor(sub.lines, policy), a.payableCents);
+  // A booking may only have had its deposit paid. Nothing is kept from money that never came in.
+  const { lines } = sub.lines.some((l) => l.type === "SERVICE") ? collectedPart(sub, collectedCents(sub.order.payments)) : sub;
+  const cents = Math.min(reserveFor(lines, policy), a.payableCents);
   if (cents <= 0 || policy.releaseDays === null) return 0;
   const { simulated } = sub.order;
   const part = { orderId: sub.orderId, subOrderId: a.subOrderId, sellerId: sub.sellerId };

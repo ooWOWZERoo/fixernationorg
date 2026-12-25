@@ -53,3 +53,16 @@ export function buildNewBookingEmail(o: BookingFacts) {
     footer: "You're getting this because you own this shop on Fixer Market.",
   });
 }
+
+/** Everything that happens after the deposit. The words come from booking-notice.ts. */
+export function buildBookingNoticeEmail(o: { simulated: boolean; orderId: string; title: string; lines: string[]; buyer: boolean; url: string }) {
+  return build({
+    subject: subjectFor(o.simulated, o.title),
+    heading: o.title,
+    greeting: "Hi there,",
+    paragraphs: [...o.lines, "Order number: " + o.orderId],
+    button: o.buyer ? "See your booking" : "See your bookings",
+    url: o.url,
+    footer: o.buyer ? "You're getting this because you booked a service on Fixer Market." : "You're getting this because you own this shop on Fixer Market.",
+  });
+}

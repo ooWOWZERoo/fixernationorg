@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
 import { auditAs, auditBy, badInput, requireMarketAdmin } from "@/lib/market/admin-api";
+import { trySweepBookings } from "@/lib/market/booking-lifecycle";
 import { sendMoneyError } from "@/lib/market/money-api";
 import { getGateway } from "@/lib/market/gateway";
 import { payPart, runPayoutSweep } from "@/lib/market/payout";
@@ -10,7 +11,7 @@ export const config = { maxDuration: 60 };
 
 const bodySchema = z.object({ subOrderId: z.string().min(1).max(64).optional() }).strict();
 
-// POST: free overdue holds and pay sellers now, whatever day it is, or retry one part of an order. Super Admin only. The run is audited
+// POST: free overdue holds, close bookings whose balance is overdue, and pay sellers now, whatever day it is, or retry one part of an order. Super Admin only. The run is audited
 // here, and each transfer is audited together with its ledger entry. Works with the marketplace off.
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader("Cache-Control", "no-store");
@@ -29,6 +30,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     await auditAs(req, actor, subOrderId ? "market.payout.retry_requested" : "market.payout.run_requested", "MarketSubOrder", subOrderId ?? "all", {});
     if (subOrderId) return res.status(200).json({ part: await payPart(await getGateway(), { subOrderId, now: new Date(), by }) });
     await releaseOverdueHolds(getGateway, by);
+    await trySweepBookings({ by });
     return res.status(200).json({ sweep: await runPayoutSweep({ force: true, by }) });
   } catch (err) {
     return sendMoneyError(res, err);

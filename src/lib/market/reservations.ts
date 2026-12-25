@@ -170,17 +170,23 @@ export async function releaseExpiredReservations(opts: ReleaseOptions): Promise<
 /**
  * Closes a buyer's own unpaid checkouts, overdue or not. One without a session
  * can close straight away: its payment page is only handed out while the
- * payment is still open, so nobody can be paying on it.
+ * payment is still open, so nobody can be paying on it. The balance of a booking holds nothing, so it stays.
  */
 export async function closeBuyerCheckouts(buyerId: string, opts: SweepOptions & { startedOnly?: boolean }): Promise<Omit<ReleaseReport, "checked" | "more">> {
   const { now = new Date(), limit = 10 } = opts;
   const open = await db.marketPayment.findMany({
-    where: { status: "OPEN", order: { buyerId }, AND: [holding(opts)], ...(opts.startedOnly ? { stripeCheckoutSessionId: { not: null } } : {}) },
+    where: { status: "OPEN", kind: { not: "BALANCE" }, order: { buyerId }, AND: [holding(opts)], ...(opts.startedOnly ? { stripeCheckoutSessionId: { not: null } } : {}) },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     take: limit,
     select: PAYMENT_SELECT,
   });
   return settlePayments(open, { ...opts, now }, (p) => (p.expiresAt <= now ? { outcome: "EXPIRED", reason: "session_expired" } : { outcome: "CANCELED", reason: REPLACED_BY_BUYER }));
+}
+
+/** Ends a booking's open balance payment, or records it if the buyer got there first. Stripe is asked, and anything in `left` isn't settled yet. */
+export async function closeBalancePayment(orderId: string, reason: string, opts: SweepOptions): Promise<Omit<ReleaseReport, "checked" | "more">> {
+  const open = await db.marketPayment.findMany({ where: { orderId, kind: "BALANCE", status: "OPEN" }, select: PAYMENT_SELECT });
+  return settlePayments(open, opts, () => ({ outcome: "EXPIRED", reason }));
 }
 
 /**

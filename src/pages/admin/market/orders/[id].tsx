@@ -11,7 +11,7 @@ import { FinishReview, PlaceHold, ReleaseHold } from "@/components/admin/market/
 import { RefundPanel } from "@/components/admin/market/RefundPanel";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { loadMarketAdminBase, type MarketAdminBase } from "@/lib/market/admin-page";
-import { bookingDay, bookingStatusText, bookingTime } from "@/lib/market/booking-text";
+import { bookingDay, bookingStatusText, bookingTime, dueText } from "@/lib/market/booking-text";
 import type { OrderCheck } from "@/lib/market/order-check";
 import { DELIVERED_BY_TEXT, HOLD_TEXT, TRANSFER_TEXT, emailText, holdRefText, journalText, noCommissionText, orderStatusText, partStatusText, paymentText } from "@/lib/market/order-text";
 import type { AdminOrder } from "@/lib/market/order-views";
@@ -227,8 +227,11 @@ function BookingFacts({ booking: b }: { booking: NonNullable<AdminOrder["subOrde
         {bookingDay(b.startAt, b.timezone)} at {bookingTime(b.startAt, b.timezone)}, seller&apos;s time.
       </p>
       <p className={`${mutedCls} mt-1`}>
-        The full price is {fmtCents(b.priceCents)}: a {fmtCents(b.depositCents)} deposit and {fmtCents(b.balanceCents)} later. The table above covers what has been paid so far. The deposit isn&apos;t paid out until the work is done.
+        The full price is {fmtCents(b.priceCents)}: a {fmtCents(b.depositCents)} deposit and {fmtCents(b.balanceCents)} later. The table above covers what has been paid so far. Nothing is paid out until the booking is finished and the wait after it is over.
       </p>
+      {b.balanceDueAt && <p className={`${mutedCls} mt-1`}>{b.status === "AWAITING_BALANCE" ? "The balance is" : "The balance was"} due by {dueText(b.balanceDueAt, b.timezone)}.</p>}
+      {b.confirmedByBuyerAt && <p className={`${mutedCls} mt-1`}>The buyer confirmed the work on {bookingDay(b.confirmedByBuyerAt, b.timezone)}.</p>}
+      {b.autoReleaseAt && <p className={`${mutedCls} mt-1`}>The seller can be paid from {bookingDay(b.autoReleaseAt, b.timezone)}.</p>}
     </div>
   );
 }

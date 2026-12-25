@@ -37,6 +37,7 @@ export function RefundPanel({ order, url, isSuper, reload }: { order: AdminOrder
 
 function RefundList({ order, url, isSuper, onDone }: { order: AdminOrder; url: string; isSuper: boolean; onDone: (r: Result) => void }) {
   const [busy, setBusy] = useState(false);
+  const booking = order.subOrders.some((s) => s.booking);
 
   async function finish(refundId: string) {
     setBusy(true);
@@ -58,7 +59,7 @@ function RefundList({ order, url, isSuper, onDone }: { order: AdminOrder; url: s
                 <span className="font-bold tabular-nums text-slate-900 dark:text-white">{fmtCents(r.amountCents)}</span>
                 <span>{fmtDateTime(r.createdAt)}</span>
               </p>
-              <p className="mt-1">{r.bySeller ? "Canceled by the seller: " : ""}{r.reason}</p>
+              <p className="mt-1">{r.canceledBy ? "Canceled by the " + r.canceledBy + ": " : ""}{r.reason}</p>
               {r.processingWaived && <p className="mt-1">Card fee on us{r.waivedCents !== null && ", " + fmtCents(r.waivedCents)}: {r.waiverReason}</p>}
               {r.failure && <p className="mt-1">{r.failure}</p>}
               {r.reversals.map((v) => (
@@ -68,11 +69,43 @@ function RefundList({ order, url, isSuper, onDone }: { order: AdminOrder; url: s
               ))}
               {r.stripeRefundId && <p className="mt-1 break-all font-mono text-xs">{r.stripeRefundId}</p>}
             </div>
+            {isSuper && r.canceledBy && booking && !unfinished && !r.processingWaived && r.status !== "FAILED" && <CoverCardFee url={url} refundId={r.id} onDone={onDone} />}
             {isSuper && unfinished && r.status !== "FAILED" && <button type="button" className={quietBtn} disabled={busy} onClick={() => finish(r.id)}>{busy ? "Asking Stripe..." : "Check with Stripe"}</button>}
           </li>
         );
       })}
     </ul>
+  );
+}
+
+/** After a booking was canceled. Goods orders get this choice before the refund is sent. */
+function CoverCardFee({ url, refundId, onDone }: { url: string; refundId: string; onDone: (r: Result) => void }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function send() {
+    setBusy(true);
+    setError(null);
+    const r = await apiRequest<{ waivedCents: number }>(url + "/refund", { method: "POST", body: { action: "waive", refundId, reason } });
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    setOpen(false);
+    onDone({ ok: true, text: "We now carry the card fee of " + fmtCents(r.data.waivedCents) + ". The seller no longer owes it." });
+  }
+
+  return (
+    <>
+      <button type="button" className={quietBtn} onClick={() => setOpen(true)} data-testid="cover-card-fee">Cover the card fee</button>
+      <ConfirmDialog open={open} title="Cover the card fee?" confirmLabel="Cover it" busy={busy} error={error} confirmDisabled={reason.trim().length < 5} onConfirm={send} onCancel={() => { setOpen(false); setError(null); }}>
+        <p>Stripe kept its fee on this refund, and the seller carries it. If you cover it, it comes out of our money and you can&apos;t change it back.</p>
+        <label className="block">
+          <span className={labelCls}>Why should we cover it?</span>
+          <textarea className={boxCls} rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} disabled={busy} />
+        </label>
+      </ConfirmDialog>
+    </>
   );
 }
 
