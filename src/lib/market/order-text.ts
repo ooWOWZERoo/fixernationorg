@@ -132,7 +132,7 @@ export function journalText(journalId: string): string {
   return "Other";
 }
 
-const EMAIL: Record<string, string> = { BUYER_ORDER_PAID: "Order confirmation to the buyer", SELLER_NEW_ORDER: "New order email to a seller", BUYER_ORDER_SHIPPED: "Shipping email to the buyer", BUYER_ORDER_CANCELED: "Cancellation email to the buyer", BUYER_REFUNDED: "Refund email to the buyer" };
+const EMAIL: Record<string, string> = { BUYER_ORDER_PAID: "Order confirmation to the buyer", SELLER_NEW_ORDER: "New order email to a seller", BUYER_ORDER_SHIPPED: "Shipping email to the buyer", BUYER_ORDER_CANCELED: "Cancellation email to the buyer", BUYER_REFUNDED: "Refund email to the buyer", BUYER_CASE: "Case email to the buyer", SELLER_CASE: "Case email to a seller" };
 export const emailText = (kind: string): string => EMAIL[kind] ?? kind;
 
 export const TRANSFER_TEXT: Record<"PENDING" | "SENT" | "FAILED", StatusText> = {

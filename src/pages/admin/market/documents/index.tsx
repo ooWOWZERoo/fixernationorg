@@ -13,7 +13,7 @@ import { isDraftLabelled } from "@/lib/market/draft-label";
 import { diffLines, diffSummary } from "@/lib/market/text-diff";
 import type { NextPageWithLayout } from "@/types/next";
 
-type Kind = "SELLER_AGREEMENT" | "BUYER_TERMS";
+type Kind = "SELLER_AGREEMENT" | "BUYER_TERMS" | "BUYER_PROTECTION";
 type Status = "DRAFT" | "PUBLISHED" | "RETIRED";
 type DocRow = {
   id: string;
@@ -31,6 +31,7 @@ type DocFull = DocRow & { body: string; bodyHash: string };
 const KINDS: { value: Kind; label: string; noun: string }[] = [
   { value: "SELLER_AGREEMENT", label: "Seller agreement", noun: "seller agreement" },
   { value: "BUYER_TERMS", label: "Buyer terms", noun: "buyer terms" },
+  { value: "BUYER_PROTECTION", label: "Buyer protection", noun: "buyer protection" },
 ];
 const STATUS_TONE: Record<Status, Tone> = { DRAFT: "watch", PUBLISHED: "ok", RETIRED: "neutral" };
 const STATUS_TEXT: Record<Status, string> = { DRAFT: "Draft", PUBLISHED: "Published", RETIRED: "Replaced" };
@@ -39,7 +40,7 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) 
 
 const AdminDocumentsPage: NextPageWithLayout<MarketAdminBase> = ({ market, isSuper }) => {
   const router = useRouter();
-  const kind: Kind = one(router.query.kind) === "BUYER_TERMS" ? "BUYER_TERMS" : "SELLER_AGREEMENT";
+  const kind: Kind = KINDS.find((k) => k.value === one(router.query.kind))?.value ?? "SELLER_AGREEMENT";
   const selectedId = one(router.query.id);
   const composing = one(router.query.new) === "1";
   const noun = KINDS.find((k) => k.value === kind)?.noun ?? "document";
@@ -76,7 +77,7 @@ const AdminDocumentsPage: NextPageWithLayout<MarketAdminBase> = ({ market, isSup
       <MarketHeader
         current="/admin/market/documents"
         title="Agreements"
-        intro="The seller agreement and buyer terms. A published version never changes: a new wording is a new version."
+        intro="The seller agreement, buyer terms and buyer protection page. A published version never changes: a new wording is a new version."
         actions={
           <button type="button" className={primaryBtn} aria-expanded={composing} onClick={() => go(composing ? { kind } : { kind, new: "1" })}>
             {composing ? "Close" : "Write a new version"}

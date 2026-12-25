@@ -74,3 +74,48 @@ export async function requireSubOrderSeller(
   }
   return { ...who, role, seller, subOrderId: sub.id };
 }
+
+export interface CaseParticipant {
+  userId: string;
+  email: string | null;
+  caseId: string;
+  side: "BUYER" | "SELLER";
+  sellerId: string;
+}
+
+/**
+ * The buyer who opened the case, or someone on the team that sold the item. Everyone else gets a 404.
+ * Whoever bought it counts as the buyer even if they've joined that team since, so they can't answer their own case.
+ * `sellerRole` is the least a team member needs. `write` also asks for a seller account that can still act.
+ */
+export async function requireCaseParticipant(
+  req: NextApiRequest,
+  res: NextApiResponse,
+  caseId: string | null,
+  opts: { side?: "BUYER" | "SELLER"; sellerRole?: SellerMemberRole; write?: boolean } = {},
+): Promise<CaseParticipant | null> {
+  const who = await signedIn(req, res);
+  if (!who) return null;
+  const c = caseId
+    ? await db.marketCase.findFirst({
+        where: { id: caseId, OR: [{ buyerId: who.userId }, { seller: { members: { some: { userId: who.userId } } } }] },
+        select: { id: true, buyerId: true, sellerId: true, seller: { select: { status: true, members: { where: { userId: who.userId }, select: { role: true } } } } },
+      })
+    : null;
+  const side = c?.buyerId === who.userId ? "BUYER" : "SELLER";
+  if (!c || (opts.side && opts.side !== side)) {
+    res.status(404).json({ error: "Not found" });
+    return null;
+  }
+  if (side === "SELLER") {
+    if (!hasSellerRole(c.seller.members[0].role, opts.sellerRole ?? "STAFF")) {
+      res.status(403).json({ error: "Only an owner or manager can answer a case. You can still send messages." });
+      return null;
+    }
+    if (opts.write && !["ACTIVE", "SUSPENDED"].includes(c.seller.status)) {
+      res.status(403).json({ error: "This seller account isn't active." });
+      return null;
+    }
+  }
+  return { ...who, caseId: c.id, side, sellerId: c.sellerId };
+}

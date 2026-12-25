@@ -5,7 +5,9 @@ import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { sendTransactionalEmail } from "@/lib/email";
 import { buildNewOrderEmail, buildOrderCanceledEmail, buildOrderPaidEmail, buildOrderShippedEmail, buildRefundEmail } from "@/lib/emails/market-order";
+import { buildCaseEmail } from "@/lib/emails/market-case";
 import { siteOrigin } from "@/lib/site-origin";
+import { buyerCasePath, noticeText, sellerCasePath, type CaseNoticeStep } from "./case-text";
 import { errorKind } from "./connect-errors";
 import { MarketError } from "./errors";
 import { adminOrderPath, buyerOrderPath, sellerOrderPath } from "./order-text";
@@ -134,6 +136,14 @@ async function buildEmail(n: { kind: string; ref: string; orderId: string; subOr
   }
   if (n.kind === "BUYER_ORDER_SHIPPED" && part?.carrier && part.trackingNumber) {
     return { to: order.buyer.email, ...buildOrderShippedEmail({ orderId: n.orderId, simulated, shopName: part.name, items: part.items, carrier: part.carrier, trackingNumber: part.trackingNumber, url: siteOrigin() + buyerOrderPath(n.orderId) }) };
+  }
+  if ((n.kind === "BUYER_CASE" || n.kind === "SELLER_CASE") && part) {
+    // The case and the step, from notifyCase().
+    const [caseId, step] = n.ref.split(":");
+    const to = n.kind === "BUYER_CASE" ? "BUYER" : "SELLER";
+    const notice = noticeText(step as CaseNoticeStep, to, part.name);
+    if (!notice) throw new MarketError("notification_unknown", "There's no such case email.");
+    return { to: to === "BUYER" ? order.buyer.email : part.seller.owner.email, ...buildCaseEmail({ notice, orderId: n.orderId, simulated, to, url: siteOrigin() + (to === "BUYER" ? buyerCasePath : sellerCasePath)(caseId) }) };
   }
   if (n.kind !== "SELLER_NEW_ORDER" || !part) throw new MarketError("notification_unknown", "There's no such order email.");
   return { to: part.seller.owner.email, ...buildNewOrderEmail({ orderId: n.orderId, simulated, shopName: part.name, items: part.items, url: siteOrigin() + sellerPath(part.sellerId) }) };

@@ -122,6 +122,21 @@ Smaller choices made while building it, also for the owner to confirm:
 - **A due reserve waits** while the order has any payout hold or an unfinished refund. Reserves are released by the daily run, and the money goes out with the next weekly payout.
 - **While payouts are paused**, debts aren't netted either, because that is part of a payout. The missed payout day is caught up by the first daily run after the pause.
 
+### Buyer cases: choices made while building (SP-M5b)
+
+All of these are **owner to confirm**.
+
+- **With the marketplace switched off, cases are off too.** Their pages can't be opened and the hourly job doesn't move them on. Payout holds that cases already placed stay in force. The M5 spec asked for open cases to keep working while the switch is off. The build brief said the opposite, and the brief was followed.
+- **Estimated delivery date** is the payment date, plus the seller's handling days, plus the automatic-delivery days. The 90 days of buyer protection run from that date even when the item arrives later.
+- **"Not received" can be reported** from the estimated delivery date, or from the day the order is marked delivered if that's earlier. A service counts from when it was marked complete, or from its booked end time.
+- **A seller's answer is an offer.** Agreeing to a refund moves no money. An admin acts on it (SP-M5c).
+- **A seller can answer once.** A late answer still counts until the case has gone to an admin.
+- **A buyer can ask us to step in** once the seller has answered or their time is up. There is no time limit yet for sending an item back.
+- **A buyer can withdraw a case** unless the item is already on its way back. The payout hold stays until an admin releases it, and admins are told. A new case on the same item is allowed while there's still time.
+- **While a bank dispute is open on the order**, a buyer can't open a case on it.
+- **Amounts are before tax.** A claim can ask for no more than is left of what the buyer paid for that item. If `protection.claimCap` is `order_amount_paid`, a protection claim can ask for up to what's left of the whole order. A return never can.
+- **Only the shop's owner gets the notices**, and at most one email an hour per case about messages, to keep mail volume down.
+
 ### How the owner confirms M5 policies
 
 Open **Marketplace, then Policy** (`/admin/market/policy`) as a Super Admin. Every value shows as "Not set", with the recommendation beside it, the approved rule it follows (if there is one), and the feature that stays off until it is set. To confirm a row, press "Use the recommended value" (or type your own) and then Save. "Fill the empty fields with the recommended values" fills the form in one go, but nothing is saved until you press Save. Each change is written to the audit log with the old and new value, and clearing a value switches its feature off again. Ordinary Admins can read the page but not change it. Until a value is saved, the code that needs it refuses to run and says which one is missing. It never uses the number in this table.

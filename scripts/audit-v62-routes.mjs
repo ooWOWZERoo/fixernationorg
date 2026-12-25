@@ -43,7 +43,9 @@ const marketRoutes = ["/market", "/admin/market", "/api/admin/market/flags", "/a
   "/api/market/seller/availability/exceptions", "/api/market/seller/availability/exceptions/[id]", "/api/market/listings/[id]/slots",
   "/admin/market/policy", "/api/admin/market/policy", "/api/admin/market/payouts/holds", "/api/admin/market/payouts/pause",
   "/admin/market/reports", "/admin/market/credentials", "/account/seller/credentials", "/api/market/listings/[id]/report", "/api/market/seller/credentials",
-  "/api/admin/market/reports", "/api/admin/market/reports/[id]", "/api/admin/market/credentials", "/api/admin/market/credentials/[id]/verify", "/api/admin/market/credentials/sweep"];
+  "/api/admin/market/reports", "/api/admin/market/reports/[id]", "/api/admin/market/credentials", "/api/admin/market/credentials/[id]/verify", "/api/admin/market/credentials/sweep",
+  "/market/protection", "/account/market-cases", "/account/market-cases/new", "/account/market-cases/[id]", "/account/seller/cases", "/account/seller/cases/[id]",
+  "/api/market/cases", "/api/market/cases/[id]", "/api/market/cases/[id]/messages", "/api/market/cases/[id]/actions", "/api/market/seller/cases", "/api/market/seller/cases/[id]/respond", "/api/admin/market/cases/sweep"];
 const old = counts([...baseline.routes,...cartRoutes,...insightsRoutes,...marketRoutes]), current = counts(actual);
 const missing = [...old].filter(([route,count]) => (current.get(route) || 0) < count).map(([route,count]) => ({route, expected:count, actual:current.get(route)||0}));
 const added = [...current].filter(([route,count]) => (old.get(route) || 0) < count).map(([route,count]) => ({route, expected:old.get(route)||0, actual:count}));

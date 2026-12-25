@@ -13,6 +13,7 @@ import { ensureContactForUser, setConsent } from "@/lib/contacts";
 import { clearConfigCache, loadConfig as loadAnalyticsConfig, purgeExpired } from "@/lib/analytics/store";
 import { runWeeklySummary } from "@/lib/analytics/weekly-summary";
 import { siteOrigin } from "@/lib/site-origin";
+import { sweepCases } from "@/lib/market/cases";
 import { runCredentialSweep } from "@/lib/market/credentials";
 import { runPayoutSweep } from "@/lib/market/payout";
 import { reconcileYesterday } from "@/lib/market/reconcile-daily";
@@ -857,6 +858,12 @@ async function runMarketCredentials(): Promise<{ message: string }> {
   return { message: `Credentials: ${r.expired} expired, ${r.warned30} warned at 30 days, ${r.warned7} warned at 7 days, ${r.needAttention} listings need a credential${r.more ? ", more to do" : ""}` };
 }
 
+// Hourly. Sends buyer cases the seller didn't answer in time to our team. It refunds nobody, and does nothing while the marketplace is off.
+async function runMarketCases(): Promise<{ message: string }> {
+  const r = await sweepCases();
+  return { message: r.off ? "Cases: the marketplace is off" : `Cases: ${r.escalated} sent to an admin, ${r.failed} failed${r.more ? ", more to do" : ""}` };
+}
+
 const JOBS: Record<string, JobHandler> = {
   "health-check": async () => ({ message: "Health check OK" }),
   "campaign-scheduler": runCampaignScheduler,
@@ -876,6 +883,7 @@ const JOBS: Record<string, JobHandler> = {
   "analytics-weekly-summary": runAnalyticsWeeklySummary,
   "market-sweep": runMarketSweep,
   "market-credentials": runMarketCredentials,
+  "market-cases": runMarketCases,
 };
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {

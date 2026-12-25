@@ -5,15 +5,20 @@ import { StatusChip } from "@/components/dashboard/parts";
 import { SiteLayout } from "@/components/layout/SiteLayout";
 import { AcceptButton, CancelOrder, TrackingForm } from "@/components/market/SellerOrderActions";
 import { SellerShell, sellerCard, withSeller } from "@/components/market/seller-ui";
+import { caseStatusText, sellerCasePath } from "@/lib/market/case-text";
+import { loadOrderCases, type OrderCases } from "@/lib/market/case-views";
+import { isMarketEnabled } from "@/lib/market/flags";
 import { DELIVERED_BY_TEXT, HANDLING_TEXT, SELLER_HOLD_TEXT, SELLER_RESERVE_TEXT, SELLER_WAIT_TEXT, sellerPartStatusText } from "@/lib/market/order-text";
 import { loadSellerOrderPage, type SellerOrder } from "@/lib/market/seller-orders";
 import type { NextPageWithLayout } from "@/types/next";
 
 interface Props {
   order: SellerOrder;
+  /** Empty while the marketplace is off, because cases can't be opened then. */
+  cases: OrderCases;
 }
 
-const SellerOrderPage: NextPageWithLayout<Props> = ({ order: o }) => {
+const SellerOrderPage: NextPageWithLayout<Props> = ({ order: o, cases }) => {
   const status = sellerPartStatusText(o.status);
   const handling = o.handling === "due_soon" || o.handling === "late" ? HANDLING_TEXT[o.handling] : null;
   const toShip = o.status === "PAID" || o.status === "ACCEPTED";
@@ -38,6 +43,18 @@ const SellerOrderPage: NextPageWithLayout<Props> = ({ order: o }) => {
         </p>
       )}
       {!o.canAct && <p role="note" className="mt-4 rounded-xl border border-navy/10 bg-cream-panel px-4 py-3 text-sm text-ink">This seller account isn&apos;t active, so this order can&apos;t be changed here.</p>}
+
+      {cases.length > 0 && (
+        <section className={`${sellerCard} mt-4`} aria-labelledby="cases-title" data-testid="order-cases">
+          <h2 id="cases-title" className="font-bold text-navy">Cases on this order</h2>
+          <ul className="mt-3 space-y-2">
+            {cases.map((c) => {
+              const s = caseStatusText("SELLER", c.status);
+              return <li key={c.id} className="flex flex-wrap items-center gap-2 text-ink"><StatusChip tone={s.tone}>{s.text}</StatusChip><Link href={sellerCasePath(c.id)} className="font-semibold text-navy underline underline-offset-2">{c.title}</Link></li>;
+            })}
+          </ul>
+        </section>
+      )}
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
         <div className="space-y-6">
@@ -162,7 +179,8 @@ SellerOrderPage.getLayout = (p) => <SiteLayout>{p}</SiteLayout>;
 export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
   const r = await loadSellerOrderPage(ctx);
   if ("stop" in r) return r.stop;
-  return { props: { order: JSON.parse(JSON.stringify(r.order)) } };
+  const cases = (await isMarketEnabled()) ? await loadOrderCases({ subOrderId: r.order.id }) : [];
+  return { props: { order: JSON.parse(JSON.stringify(r.order)), cases } };
 };
 
 export default SellerOrderPage;

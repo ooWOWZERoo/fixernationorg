@@ -15,10 +15,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
   const session = await getServerSession(req, res, authOptions);
   const userId = session?.user?.id;
-  if (!userId) return res.status(200).json({ show: false, orders: false });
+  if (!userId) return res.status(200).json({ show: false, orders: false, cases: false });
+  const on = await isMarketEnabled();
   const [membership, orders] = await Promise.all([
-    isMarketEnabled().then((on) => (on ? db.sellerMember.findFirst({ where: { userId }, select: { id: true } }) : null)),
+    on ? db.sellerMember.findFirst({ where: { userId }, select: { id: true } }) : null,
     hasBuyerOrders(userId),
   ]);
-  return res.status(200).json({ show: membership !== null, orders });
+  return res.status(200).json({ show: membership !== null, orders, cases: on && orders });
 }

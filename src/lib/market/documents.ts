@@ -106,6 +106,12 @@ export function buyerTermsUsable(doc: Pick<MarketDocument, "title" | "body"> | n
   return doc !== null && !(isProduction(marketEnv()) && (isDraftLabelled(doc.body) || isDraftLabelled(doc.title)));
 }
 
+/** The buyer protection text people can see, under the same draft rule. Null hides every mention of buyer protection. */
+export async function latestProtection(client: Pick<Prisma.TransactionClient, "marketDocument"> = db): Promise<MarketDocument | null> {
+  const doc = await client.marketDocument.findFirst({ where: { kind: "BUYER_PROTECTION", status: "PUBLISHED" }, orderBy: { version: "desc" } });
+  return buyerTermsUsable(doc) ? doc : null;
+}
+
 export interface BuyerAcceptance {
   documentId: string;
   /** Hash of the text the buyer was shown. */

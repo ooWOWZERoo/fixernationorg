@@ -44,7 +44,8 @@ async function refundablePayment(tx: Tx, orderId: string) {
   return { ...payment, paymentIntentId: payment.stripePaymentIntentId, orderSimulated: order.simulated };
 }
 
-const openDispute = (tx: Tx, orderId: string) => tx.marketPayoutHold.findFirst({ where: { subOrder: { orderId }, reason: "CHARGEBACK", releasedAt: null }, select: { id: true } });
+/** A bank dispute that's still open on any part of the order, or null. */
+export const openDispute = (tx: Tx, orderId: string) => tx.marketPayoutHold.findFirst({ where: { subOrder: { orderId }, reason: "CHARGEBACK", releasedAt: null }, select: { id: true } });
 
 // ---- Showing it before it's done ----
 

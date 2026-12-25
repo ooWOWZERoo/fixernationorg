@@ -46,6 +46,8 @@ const ACCOUNT: NavGroupDef = {
 
 const MARKET_ORDERS: NavLinkDef = { href: "/account/market-orders", label: "Market orders", icon: "store" };
 
+const MARKET_CASES: NavLinkDef = { href: "/account/market-cases", label: "Returns and problems", icon: "flag" };
+
 const BUSINESS: NavGroupDef = {
   id: "business",
   label: "Business",
@@ -82,6 +84,7 @@ const SELLER: NavGroupDef = {
   links: [
     { href: "/account/seller", label: "Seller home", icon: "store" },
     { href: "/account/seller/orders", label: "Orders", icon: "box" },
+    { href: "/account/seller/cases", label: "Cases", icon: "flag" },
     { href: "/account/seller/listings", label: "My listings", icon: "list" },
     { href: "/account/seller/shipping", label: "Shipping", icon: "route" },
     { href: "/account/seller/availability", label: "Availability", icon: "calendar" },
@@ -91,9 +94,10 @@ const SELLER: NavGroupDef = {
 
 // Journey and Account for everyone, plus one role group when the role has one.
 // Selling is held through a seller team, never a role, so it is passed in.
-// Market orders shows once someone has one.
-export function navGroups(role: string, opts: { seller?: boolean; marketOrders?: boolean } = {}): NavGroupDef[] {
-  const out = [JOURNEY, opts.marketOrders ? { ...ACCOUNT, links: [...ACCOUNT.links, MARKET_ORDERS] } : ACCOUNT];
+// Market orders shows once someone has one. Cases follow the marketplace switch too.
+export function navGroups(role: string, opts: { seller?: boolean; marketOrders?: boolean; marketCases?: boolean } = {}): NavGroupDef[] {
+  const market = [...(opts.marketOrders ? [MARKET_ORDERS] : []), ...(opts.marketCases ? [MARKET_CASES] : [])];
+  const out = [JOURNEY, market.length > 0 ? { ...ACCOUNT, links: [...ACCOUNT.links, ...market] } : ACCOUNT];
   if (role === "PROVIDER") out.push(BUSINESS);
   else if (role === "AMBASSADOR") out.push(AMBASSADOR);
   else if (role === "AFFILIATE") out.push(AFFILIATE);

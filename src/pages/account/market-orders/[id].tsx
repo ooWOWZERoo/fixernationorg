@@ -12,6 +12,9 @@ import { BuyerReceivedButton } from "@/components/market/BuyerReceivedButton";
 import { sellerCard, sellerPrimaryBtn, sellerQuietBtn } from "@/components/market/seller-ui";
 import { useMarketCart } from "@/components/market/useMarketCart";
 import { authOptions } from "@/lib/auth";
+import { buyerCasePath, caseStatusText } from "@/lib/market/case-text";
+import { loadOrderCases, type OrderCases } from "@/lib/market/case-views";
+import { isMarketEnabled } from "@/lib/market/flags";
 import { finishOnView } from "@/lib/market/order-check";
 import { orderStatusText, partStatusText } from "@/lib/market/order-text";
 import { loadBuyerOrder, type BuyerOrder } from "@/lib/market/order-views";
@@ -25,6 +28,8 @@ interface Props {
   /** False when Stripe couldn't be asked. */
   checked: boolean;
   canSimulate: boolean;
+  /** Null while the marketplace is off, and until the order is paid. */
+  cases: OrderCases | null;
 }
 
 function headline({ order, returned, checked, canSimulate }: Props): { title: string; text: React.ReactNode } {
@@ -120,6 +125,7 @@ const MarketOrderPage: NextPageWithLayout<Props> = (props) => {
               </section>
             );
           })}
+          {props.cases && <Problems orderId={order.id} cases={props.cases} />}
         </div>
 
         <section className={sellerCard} aria-labelledby="totals-title">
@@ -140,6 +146,23 @@ const MarketOrderPage: NextPageWithLayout<Props> = (props) => {
     </section>
   );
 };
+
+function Problems({ orderId, cases }: { orderId: string; cases: OrderCases }) {
+  return (
+    <section className={sellerCard} aria-labelledby="problems-title" data-testid="order-cases">
+      <h2 id="problems-title" className="font-bold text-navy">Something not right?</h2>
+      {cases.length > 0 && (
+        <ul className="mt-3 space-y-2">
+          {cases.map((c) => {
+            const s = caseStatusText("BUYER", c.status);
+            return <li key={c.id} className="flex flex-wrap items-center gap-2 text-ink"><StatusChip tone={s.tone}>{s.text}</StatusChip><Link href={buyerCasePath(c.id)} className="font-semibold text-navy underline underline-offset-2">Your case about {c.title}</Link></li>;
+          })}
+        </ul>
+      )}
+      <Link href={"/account/market-cases/new?order=" + encodeURIComponent(orderId)} className={sellerQuietBtn + " mt-3"}>Return or report a problem</Link>
+    </section>
+  );
+}
 
 function Row({ label, cents }: { label: string; cents: number }) {
   return (
@@ -217,7 +240,8 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
   const order = await loadBuyerOrder(id, userId);
   if (!order) return { notFound: true };
   const canSimulate = order.simulated && order.status === "PENDING" && !order.checking && (await loadSimulatedGateway()) !== null;
-  return { props: { order, returned, checked, canSimulate } };
+  const cases = order.paidAt && (await isMarketEnabled()) ? await loadOrderCases({ orderId: id, buyerId: userId }) : null;
+  return { props: { order, returned, checked, canSimulate, cases } };
 };
 
 export default MarketOrderPage;

@@ -102,6 +102,7 @@ model User {
   marketDocAcceptances     MarketDocumentAcceptance[]
   marketOrders             MarketOrder[]
   marketBookings           Booking[]
+  marketCases              MarketCase[]
 
   @@index([email])
   @@index([stripeCustomerId])
@@ -3223,6 +3224,7 @@ enum SellerMemberRole {
 enum MarketDocKind {
   SELLER_AGREEMENT
   BUYER_TERMS
+  BUYER_PROTECTION
 }
 
 enum MarketDocStatus {
@@ -3286,6 +3288,7 @@ model Seller {
   availabilityRules      AvailabilityRule[]
   availabilityExceptions AvailabilityException[]
   bookings               Booking[]
+  cases                  MarketCase[]
 
   @@index([status])
   @@index([ownerUserId])
@@ -3349,6 +3352,7 @@ model MarketDocument {
   updatedAt   DateTime        @updatedAt
 
   acceptances MarketDocumentAcceptance[]
+  cases       MarketCase[]
 
   @@unique([kind, version])
 }
@@ -3746,6 +3750,7 @@ model MarketOrder {
   ledger      MarketLedgerEntry[]
   notifications MarketNotification[]
   refunds     MarketRefund[]
+  cases       MarketCase[]
 
   @@index([buyerId, createdAt])
   @@index([status, expiresAt])
@@ -3794,6 +3799,7 @@ model MarketSubOrder {
   notifications MarketNotification[]
   transfers MarketTransfer[]
   refunds   MarketRefund[]
+  cases     MarketCase[]
 
   @@unique([orderId, sellerId])
   @@index([sellerId, status])
@@ -3833,6 +3839,7 @@ model MarketOrderLine {
   variant  MarketListingVariant? @relation(fields: [variantId], references: [id], onDelete: Restrict)
   ledger   MarketLedgerEntry[]
   booking  Booking?
+  cases    MarketCase[]
 
   @@index([subOrderId])
   @@index([listingId])
@@ -4024,6 +4031,7 @@ model MarketRefund {
   payment   MarketPayment            @relation(fields: [paymentId], references: [id], onDelete: Restrict)
   subOrder  MarketSubOrder?          @relation(fields: [subOrderId], references: [id], onDelete: Restrict)
   reversals MarketTransferReversal[]
+  case      MarketCase?
 
   @@index([orderId])
   @@index([paymentId])
@@ -4110,6 +4118,7 @@ model Booking {
   listing   MarketListing   @relation(fields: [listingId], references: [id], onDelete: Restrict)
   seller    Seller          @relation(fields: [sellerId], references: [id], onDelete: Restrict)
   buyer     User            @relation(fields: [buyerId], references: [id], onDelete: Restrict)
+  cases     MarketCase[]
 
   @@index([sellerId, startAt])
   @@index([buyerId])
@@ -4194,4 +4203,103 @@ model MarketSellerCredential {
 
   @@index([sellerId, kind, status])
   @@index([status, expiresAt])
+}
+
+enum MarketCaseKind {
+  RETURN
+  NOT_RECEIVED
+  NOT_AS_DESCRIBED
+  SERVICE_PROBLEM
+}
+
+enum MarketCaseStatus {
+  OPEN // waiting for the seller
+  SELLER_RESPONDED
+  AWAITING_RETURN
+  RETURN_IN_TRANSIT
+  RETURN_RECEIVED
+  ESCALATED // waiting for an admin
+  RESOLVED
+  WITHDRAWN
+}
+
+enum MarketCaseOutcome {
+  REFUND_FULL
+  REFUND_PARTIAL
+  REPLACEMENT
+  NO_REFUND
+}
+
+enum MarketCaseAuthor {
+  BUYER
+  SELLER
+  ADMIN
+  SYSTEM
+}
+
+// A buyer's return or problem with one order line. A partial unique index allows one unresolved case per line.
+// The seller's answer is a proposal: it never moves money.
+model MarketCase {
+  id                   String             @id @default(cuid())
+  orderId              String
+  subOrderId           String
+  lineId               String
+  bookingId            String?
+  buyerId              String
+  sellerId             String
+  kind                 MarketCaseKind
+  status               MarketCaseStatus   @default(OPEN)
+  quantity             Int
+  buyerStatement       String             @db.Text
+  requestedCents       Int // before tax, like refunds
+  policySnapshot       Json // the policy and dates in force when it was opened, see case-core.ts
+  protectionDocumentId String?
+  sellerDueAt          DateTime?
+  proposedOutcome      MarketCaseOutcome? // what the seller offered
+  proposedCents        Int? // before tax
+  sellerRespondedAt    DateTime?
+  escalatedAt          DateTime?
+  returnCarrier        String?
+  returnTracking       String?
+  returnReceivedAt     DateTime?
+  outcome              MarketCaseOutcome?
+  resolvedCents        Int?
+  resolvedBy           String?
+  resolvedAt           DateTime?
+  marketRefundId       String?            @unique
+  simulated            Boolean            @default(false)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  order              MarketOrder         @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  subOrder           MarketSubOrder      @relation(fields: [subOrderId], references: [id], onDelete: Restrict)
+  line               MarketOrderLine     @relation(fields: [lineId], references: [id], onDelete: Restrict)
+  booking            Booking?            @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  buyer              User                @relation(fields: [buyerId], references: [id], onDelete: Restrict)
+  seller             Seller              @relation(fields: [sellerId], references: [id], onDelete: Restrict)
+  protectionDocument MarketDocument?     @relation(fields: [protectionDocumentId], references: [id], onDelete: Restrict)
+  marketRefund       MarketRefund?       @relation(fields: [marketRefundId], references: [id], onDelete: Restrict)
+  messages           MarketCaseMessage[]
+
+  @@index([status, sellerDueAt])
+  @@index([sellerId, status])
+  @@index([buyerId])
+  @@index([orderId])
+  @@index([subOrderId])
+  @@index([lineId])
+}
+
+// Evidence, so a trigger blocks UPDATE, DELETE and TRUNCATE.
+model MarketCaseMessage {
+  id           String           @id @default(cuid())
+  caseId       String
+  authorUserId String? // no foreign key: a row here can't be changed when an account goes
+  authorRole   MarketCaseAuthor
+  body         String           @db.Text
+  adminOnly    Boolean          @default(false)
+  createdAt    DateTime         @default(now())
+
+  case MarketCase @relation(fields: [caseId], references: [id], onDelete: Restrict)
+
+  @@index([caseId, createdAt])
 }

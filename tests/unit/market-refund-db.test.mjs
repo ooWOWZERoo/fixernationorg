@@ -488,7 +488,7 @@ test("each person sees the refund in their own words, and only a Super Admin get
   assert.match(buyerPage, /\$10\.00/);
   assert.doesNotMatch(buyerPage, /arrived broken|Our mistake|card fee|commission|waive/i);
   const fresh = await paid(s);
-  const seller = async (id) => html("src/pages/account/seller/orders/[id].tsx", "default", { order: json(await loadSellerOrder(id, fresh.owner.id)) });
+  const seller = async (id) => html("src/pages/account/seller/orders/[id].tsx", "default", { order: json(await loadSellerOrder(id, fresh.owner.id)), cases: [] });
   assert.match(await seller(fresh.sub), /cancel-order/);
   await cancel(s, fresh);
   const canceled = await seller(fresh.sub);

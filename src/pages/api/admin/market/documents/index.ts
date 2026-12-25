@@ -6,7 +6,7 @@ import { auditAs, badInput, requireMarketAdmin } from "@/lib/market/admin-api";
 import { isDraftLabelled } from "@/lib/market/draft-label";
 import { createDocumentDraft } from "@/lib/market/documents";
 
-const kind = z.enum(["SELLER_AGREEMENT", "BUYER_TERMS"]);
+const kind = z.enum(["SELLER_AGREEMENT", "BUYER_TERMS", "BUYER_PROTECTION"]);
 const querySchema = z.object({ kind: kind.optional(), id: z.string().min(1).max(64).optional() });
 // The body is stored exactly as sent, because its hash is what people accept.
 const draftSchema = z

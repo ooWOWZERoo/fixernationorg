@@ -61,7 +61,7 @@ export function AccountNav() {
   const role = session?.user?.role ?? "CONSUMER";
   const inWorkspace = useMemberWorkspace();
   const market = useMarketNav();
-  const groups = navGroups(role, { seller: market.seller, marketOrders: market.orders });
+  const groups = navGroups(role, { seller: market.seller, marketOrders: market.orders, marketCases: market.cases });
   const currentGroup = activeGroupId(groups, router.pathname);
 
   const [picked, setPicked] = useState<NavGroupId | null>(null);
