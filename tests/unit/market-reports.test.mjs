@@ -80,7 +80,8 @@ test("the admin actions need a written note", () => {
 
 function world({ policy = { configured: true, value: 3 } } = {}) {
   const state = {
-    listings: [{ id: "l1", slug: "soy", title: "Soy candle", status: "APPROVED", unpublishedBy: null, seller: { id: "s1", displayName: "Wax Co", isTest: false } }],
+    listings: [{ id: "l1", slug: "soy", title: "Soy candle", status: "APPROVED", unpublishedBy: null, sellerId: "s1", seller: { id: "s1", displayName: "Wax Co", isTest: false } }],
+    sellers: [{ id: "s1", ownerUserId: "owner1", members: ["owner1", "staff1"] }, { id: "s2", ownerUserId: "owner2", members: [] }, { id: "s3", ownerUserId: "owner3", members: [] }],
     reports: [], audit: [], limiterHits: new Map(), unpublished: [], failUnique: false,
   };
   const matches = (row, where = {}) => Object.entries(where).every(([k, v]) => (v && typeof v === "object" && v.in ? v.in.includes(row[k]) : row[k] === v));
@@ -108,6 +109,10 @@ function world({ policy = { configured: true, value: 3 } } = {}) {
   const client = {
     marketListing: { findFirst: async ({ where }) => state.listings.find((l) => l.slug === where.slug && where.status === "APPROVED" && l.status === "APPROVED") ?? null, findUnique: async ({ where }) => state.listings.find((l) => l.id === where.id) ?? null },
     marketListingReport: reportTable,
+    seller: {
+      findUnique: async ({ where, select }) => { const s = state.sellers.find((x) => x.id === where.id); return s ? { ownerUserId: s.ownerUserId, members: s.members.filter((m) => m === select.members.where.userId).map((id) => ({ id })) } : null; },
+      findMany: async ({ where }) => state.sellers.filter((s) => where.id.in.includes(s.id) && (s.ownerUserId === where.OR[0].ownerUserId || s.members.includes(where.OR[1].members.some.userId))).map((s) => ({ id: s.id })),
+    },
     auditLog: { create: async ({ data }) => void state.audit.push(data) },
   };
   const db = { ...client, $transaction: async (fn) => fn(client) };
@@ -123,6 +128,8 @@ function world({ policy = { configured: true, value: 3 } } = {}) {
     "@/lib/market/policy": { getPolicy: async () => policy },
     "@/lib/market/moderation": { forceUnpublish: async (by, id, reason) => { state.unpublished.push([id, reason]); state.listings.find((l) => l.id === id).status = "UNPUBLISHED"; state.listings.find((l) => l.id === id).unpublishedBy = "ADMIN"; } },
     "@/lib/market/errors": errors,
+    "@/lib/auth": { authOptions: {} },
+    "next-auth": { getServerSession: async () => null },
   };
   return { state, stubs };
 }
@@ -175,10 +182,10 @@ test("ten a day, then a plain refusal. Another person is unaffected", async () =
   const w = world();
   const { submitReport } = load(w);
   for (let i = 0; i < 10; i++) {
-    w.state.listings.push({ id: "x" + i, slug: "item-" + i, title: "Item " + i, status: "APPROVED", seller: { id: "s1", displayName: "Wax Co", isTest: false } });
+    w.state.listings.push({ sellerId: "s1", id: "x" + i, slug: "item-" + i, title: "Item " + i, status: "APPROVED", seller: { id: "s1", displayName: "Wax Co", isTest: false } });
     await submitReport(me, "item-" + i, { reason: "MISLEADING" }, ctx);
   }
-  w.state.listings.push({ id: "x11", slug: "item-11", title: "Item 11", status: "APPROVED", seller: { id: "s1", displayName: "Wax Co", isTest: false } });
+  w.state.listings.push({ sellerId: "s1", id: "x11", slug: "item-11", title: "Item 11", status: "APPROVED", seller: { id: "s1", displayName: "Wax Co", isTest: false } });
   await rejects(submitReport(me, "item-11", { reason: "MISLEADING" }, ctx), "report_rate_limited", 429);
   assert.equal(w.state.reports.length, 10);
   await submitReport({ id: "u2", email: "u2@example.test" }, "item-11", { reason: "MISLEADING" }, ctx);
@@ -200,7 +207,7 @@ test("a listing the public can't see can't be reported, and bad input never reac
 test("the queue: grouped by listing, UNSAFE first, and no priority change without a threshold", async () => {
   const build = async (policy) => {
     const w = world({ policy });
-    w.state.listings.push({ id: "l2", slug: "knife", title: "Knife", status: "APPROVED", seller: { id: "s2", displayName: "Edge", isTest: false } }, { id: "l3", slug: "mug", title: "Mug", status: "APPROVED", seller: { id: "s3", displayName: "Clay", isTest: false } });
+    w.state.listings.push({ id: "l2", slug: "knife", title: "Knife", status: "APPROVED", sellerId: "s2", seller: { id: "s2", displayName: "Edge", isTest: false } }, { id: "l3", slug: "mug", title: "Mug", status: "APPROVED", sellerId: "s3", seller: { id: "s3", displayName: "Clay", isTest: false } });
     const { submitReport } = load(w);
     const user = (n) => ({ id: "u" + n, email: "u" + n + "@example.test" });
     await submitReport(user(1), "soy", { reason: "MISLEADING" }, ctx);
@@ -208,7 +215,7 @@ test("the queue: grouped by listing, UNSAFE first, and no priority change withou
     await submitReport(user(3), "soy", { reason: "MISLEADING" }, ctx);
     await submitReport(user(4), "mug", { reason: "MISLEADING" }, ctx);
     await submitReport(user(5), "knife", { reason: "UNSAFE" }, ctx);
-    return load(w).listReportGroups();
+    return load(w).listReportGroups("a1");
   };
   const withThreshold = await build({ configured: true, value: 3 });
   assert.deepEqual(withThreshold.groups.map((g) => g.listing.slug), ["knife", "soy", "mug"]);
@@ -253,6 +260,32 @@ test("taking a reported listing down goes through the normal takedown, then clos
   // A draft isn't on the shop: dismiss instead.
   w.state.listings[0].status = "DRAFT";
   await rejects(svc.takeDownReported(by, "a1", "l1", "x"), "listing_not_live", 409);
+});
+
+test("an admin who owns or works for the shop can't act on its reports and doesn't see who sent them", async () => {
+  const w = world();
+  const svc = load(w);
+  await svc.submitReport(me, "soy", { reason: "UNSAFE" }, ctx);
+  for (const id of ["owner1", "staff1"]) {
+    const by = { actor: { id, email: id + "@example.test" }, ip: null };
+    await rejects(svc.dismissReports(by, id, "l1", "Looks fine"), "report_self", 403);
+    await rejects(svc.takeDownReported(by, id, "l1", "Off it goes"), "report_self", 403);
+    const [g] = (await svc.listReportGroups(id)).groups;
+    assert.equal(g.ownShop, true);
+    assert.doesNotMatch(JSON.stringify(g), /u1/, "no trace of the reporter");
+  }
+  assert.equal(w.state.reports[0].status, "OPEN");
+  assert.deepEqual(w.state.unpublished, []);
+  const [other] = (await svc.listReportGroups("a1")).groups;
+  assert.deepEqual([other.ownShop, other.reports[0].reporter.email], [false, "u1@example.test"]);
+});
+
+test("nobody can report their own shop's listing", async () => {
+  const w = world();
+  const { submitReport } = load(w);
+  for (const id of ["owner1", "staff1"]) await rejects(submitReport({ id, email: id + "@example.test" }, "soy", { reason: "UNSAFE" }, ctx), "report_own_shop", 409);
+  assert.equal(w.state.reports.length, 0);
+  assert.equal(w.state.limiterHits.size, 0, "it doesn't use up the daily limit");
 });
 
 // ---- the seller never learns who reported -------------------------------------------------

@@ -302,7 +302,7 @@ function CategoryForm({
           ))}
         </div>
         <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {isSuper ? "Leave both off for no requirement. Live listings aren't hidden if a seller loses one; they show up under Credentials." : <SuperAdminNote isSuper={isSuper} what="change which credentials a category needs" />}
+          {isSuper ? "Leave both off to add nothing. A subcategory also needs whatever the category above it needs. You can only turn on a type that's open under Policy. Live listings aren't hidden if a seller loses one; they show up under Credentials." : <SuperAdminNote isSuper={isSuper} what="change which credentials a category needs" />}
         </div>
       </fieldset>
       <div className="flex gap-2 sm:col-span-2">
