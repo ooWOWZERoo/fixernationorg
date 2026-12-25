@@ -1,7 +1,7 @@
 // What a seller still has to do before a listing can go to review. Pure: no imports.
 // The submit API runs this on every submit, and moderation runs it again before an
 // approval or a reinstatement, so the page and both servers give the same answer.
-import { missingCredentialMessage, type CredentialKind } from "./credential-rules";
+import { missingCredentialMessage, type CredentialKind, type MissingDetail } from "./credential-rules";
 
 export interface GoLiveInput {
   sellerStatus: string;
@@ -19,6 +19,8 @@ export interface GoLiveInput {
   hasShippingProfile: boolean;
   /** Credentials the listing's category asks for that the seller can't show (M5f). Left out means none. */
   missingCredentials?: readonly CredentialKind[];
+  /** Which states have no license, and which kinds can't be sent yet. */
+  missingDetail?: MissingDetail;
 }
 
 /** Plain-language reasons the listing can't be submitted yet. Empty means it can. */
@@ -31,7 +33,7 @@ export function goLiveProblems(i: GoLiveInput): string[] {
   if (i.connect !== "ready") out.push("Finish Stripe setup so you can be paid.");
   else if (i.accountUnusable) out.push("Your Stripe account was a simulated one. Set up a real account.");
   if (!i.categoryActive) out.push("Pick a category that's still open.");
-  if (i.missingCredentials && i.missingCredentials.length > 0) out.push(missingCredentialMessage(i.missingCredentials));
+  if (i.missingCredentials && i.missingCredentials.length > 0) out.push(missingCredentialMessage(i.missingCredentials, i.missingDetail));
   if (i.type === "GOODS_PHYSICAL") {
     if (i.imageCount < 1) out.push("Add at least one picture of the item.");
     if (!i.hasShippingProfile) out.push("Choose a shipping profile so buyers know what shipping costs.");

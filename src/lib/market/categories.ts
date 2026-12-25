@@ -4,7 +4,8 @@
 import { Prisma, type MarketCategory } from "@prisma/client";
 import { db } from "@/lib/db";
 import { marketAuditTx, type AuditBy } from "./audit-row";
-import { requirementJson, type CredentialKind } from "./credential-rules";
+import { closedKinds } from "./credential-policy";
+import { KIND_LABEL, parseRequirement, requirementJson, type CredentialKind } from "./credential-rules";
 import { categoryNameProblem, deleteProblem, parentProblem, reorderProblem, taxCodeProblem } from "./category-rules";
 import { MarketRuleError } from "./errors";
 import { freeCategorySlug } from "./listings";
@@ -68,6 +69,14 @@ function checkRequirement(kinds: CredentialKind[] | null | undefined, isSuper: b
   if (kinds !== undefined && !isSuper) throw bad("credential_super_admin", "Only a Super Admin can change which credentials a category needs.", 403);
 }
 
+/** Sellers can't send a kind the owner hasn't opened, so asking for one would shut everybody out of the category. */
+async function checkKindsOpen(tx: Prisma.TransactionClient, added: CredentialKind[]): Promise<void> {
+  const closed = await closedKinds(added, tx);
+  if (closed.length === 0) return;
+  const what = closed.map((k) => KIND_LABEL[k].toLowerCase()).join(" and ");
+  throw bad("credential_checking_closed", "Sellers can't send a " + what + " yet, so nobody could list here. Set the badge types and expiry rule under Policy first.", 409);
+}
+
 async function guardSlug<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
@@ -92,6 +101,7 @@ export async function createCategory(by: AuditBy, input: CategoryInput, isSuper:
     db.$transaction(async (tx) => {
       await lock(tx);
       await checkParent(tx, undefined, parentId);
+      await checkKindsOpen(tx, input.requiresCredential ?? []);
       const row = await tx.marketCategory.create({
         data: {
           name, parentId, slug: input.slug ?? (await freeCategorySlug(name, tx)), active: input.active ?? true,
@@ -135,6 +145,8 @@ export async function updateCategory(by: AuditBy, id: string, patch: Partial<Cat
       set("taxCode", patch.taxCode);
       const needs = patch.requiresCredential === undefined ? undefined : requirementJson(patch.requiresCredential ?? []);
       if (needs !== undefined && JSON.stringify(needs) !== JSON.stringify(before.requiresCredential ?? null)) {
+        const had = parseRequirement(before.requiresCredential);
+        await checkKindsOpen(tx, (needs?.kinds ?? []).filter((k) => !had.includes(k)));
         data.requiresCredential = needs ?? Prisma.DbNull;
         fields.push("requiresCredential");
       }

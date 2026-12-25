@@ -77,7 +77,14 @@ test("a credential can't be VERIFIED without what was checked, and never holds m
   const base = { sellerId: s.seller.id, kind: "INSURANCE", issuer: "Acme Mutual", submittedBy: s.owner.id };
   await assert.rejects(db.marketSellerCredential.create({ data: { ...base, status: "VERIFIED" } }), /verified_needs_check/);
   await assert.rejects(db.marketSellerCredential.create({ data: { ...base, status: "VERIFIED", verifiedAt: new Date(), expiresAt: day("2030-01-01"), checkedSource: "x" } }), /verified_needs_check/);
-  await db.marketSellerCredential.create({ data: { ...base, status: "VERIFIED", verifiedAt: new Date(), expiresAt: day("2030-01-01"), checkedSource: "lookup", checkedNote: "ok" } });
+  await db.marketSellerCredential.create({ data: { ...base, status: "VERIFIED", verifiedBy: admin.id, verifiedAt: new Date(), expiresAt: day("2030-01-01"), checkedSource: "lookup", checkedNote: "ok" } });
+  // The later check: who checked it has to be there, and blank text doesn't count.
+  const full = { ...base, status: "VERIFIED", verifiedBy: admin.id, verifiedAt: new Date(), expiresAt: day("2030-01-01"), checkedSource: "lookup", checkedNote: "ok" };
+  for (const over of [{ verifiedBy: null }, { verifiedBy: " " }, { checkedSource: "" }, { checkedSource: " \n\t" }, { checkedNote: "" }, { checkedNote: "  " }]) {
+    await assert.rejects(db.marketSellerCredential.create({ data: { ...full, ...over } }), /verified_who_and_what/, JSON.stringify(over));
+  }
+  const [con] = await db.$queryRaw`SELECT convalidated FROM pg_constraint WHERE conname = 'MarketSellerCredential_verified_who_and_what'`;
+  assert.equal(con.convalidated, true);
   await assert.rejects(db.marketSellerCredential.create({ data: { ...base, referenceLast4: "12345" } }), /reference_last4/);
   // One request waiting per seller, kind and state; a second state is fine.
   const lic = { ...base, kind: "LICENSE", jurisdiction: "TX" };
@@ -128,7 +135,7 @@ test("the admin queue reads the reporter; dismissing and taking down close repor
   const ctx = { includeTestSellers: true, ip: null };
   await reports.submitReport({ id: a.id, email: a.email }, listing.slug, { reason: "IP_CLAIM", details: "My photo" }, ctx);
   await reports.submitReport({ id: b.id, email: b.email }, listing.slug, { reason: "MISLEADING" }, ctx);
-  const q = await reports.listReportGroups();
+  const q = await reports.listReportGroups(admin.id);
   const g = q.groups.find((x) => x.listing.id === listing.id);
   assert.equal(g.openCount, 2);
   assert.equal(g.urgent, true);
@@ -246,7 +253,7 @@ test("expiry: judged at read time even if the job never ran, and the job warns a
   // A job that was off for weeks sends only the 7 day notice, not both.
   const s2 = await shop();
   const c2 = await db.marketSellerCredential.create({
-    data: { sellerId: s2.seller.id, kind: "INSURANCE", issuer: "I", submittedBy: s2.owner.id, status: "VERIFIED", verifiedAt: new Date("2027-01-02T12:00:00Z"), checkedSource: "l", checkedNote: "n", expiresAt: day("2027-06-10") },
+    data: { sellerId: s2.seller.id, kind: "INSURANCE", issuer: "I", submittedBy: s2.owner.id, status: "VERIFIED", verifiedBy: admin.id, verifiedAt: new Date("2027-01-02T12:00:00Z"), checkedSource: "l", checkedNote: "n", expiresAt: day("2027-06-10") },
   });
   const sent2 = mails.length;
   r = await run("2027-06-05T15:00:00Z");
@@ -261,7 +268,7 @@ test("categories that need a credential: listing checks, the attention list, and
   const parent = await db.marketCategory.create({ data: { slug: "reg-" + rnd(), name: "Regulated " + rnd(), requiresCredential: { kinds: ["LICENSE"] } } });
   const child = await db.marketCategory.create({ data: { slug: "reg-kid-" + rnd(), name: "Kid " + rnd(), parentId: parent.id } });
   const { listing } = await listed(s, { categoryId: child.id });
-  const full = () => db.marketListing.findUniqueOrThrow({ where: { id: listing.id }, include: { serviceDetail: true, territories: true, media: true } });
+  const full = () => db.marketListing.findUniqueOrThrow({ where: { id: listing.id }, include: listingsLib.LISTING_INCLUDE });
   const problems = async () => listingsLib.listingReadiness(s.seller.id, await full());
   const wants = (list) => list.some((p) => /needs a checked license/.test(p));
   assert.equal(wants(await problems()), true, "a subcategory follows the category above it");
@@ -282,7 +289,124 @@ test("categories that need a credential: listing checks, the attention list, and
   // A category with no requirement asks for nothing.
   const free = await db.marketCategory.create({ data: { slug: "free-" + rnd(), name: "Free " + rnd() } });
   const { listing: ok } = await listed(s, { categoryId: free.id });
-  const okFull = await db.marketListing.findUniqueOrThrow({ where: { id: ok.id }, include: { serviceDetail: true, territories: true, media: true } });
+  const okFull = await db.marketListing.findUniqueOrThrow({ where: { id: ok.id }, include: listingsLib.LISTING_INCLUDE });
   assert.equal(wants(await listingsLib.listingReadiness(s.seller.id, okFull)), false);
   assert.equal(rules.hasValidCredential({ timezone: "UTC", credentials: [] }, free, new Date()), true);
+});
+
+const place = (state) => db.territory.create({ data: { name: "Place " + rnd(), scope: "STATE", state } });
+const licensed = (s, jurisdiction, over = {}) =>
+  db.marketSellerCredential.create({ data: { sellerId: s.seller.id, kind: "LICENSE", issuer: "Board", jurisdiction, submittedBy: s.owner.id, status: "VERIFIED", verifiedBy: admin.id, verifiedAt: new Date("2027-01-02T12:00:00Z"), checkedSource: "lookup", checkedNote: "ok", expiresAt: day("2099-01-01"), ...over } });
+
+test("a listing needs a license for every state it's offered in, and a live one can't grow into another", { skip }, async () => {
+  await setPolicy("LICENSE,INSURANCE", "admin_sets_date");
+  const s = await shop();
+  const cat = await db.marketCategory.create({ data: { slug: "lic-" + rnd(), name: "Lic " + rnd(), requiresCredential: { kinds: ["LICENSE"] } } });
+  const { listing } = await listed(s, { categoryId: cat.id });
+  const [tx, ca, typo] = [await place("Texas"), await place("CA"), await place("Califronia")];
+  const cover = async (...places) => {
+    await db.marketListingTerritory.deleteMany({ where: { listingId: listing.id } });
+    await db.marketListingTerritory.createMany({ data: places.map((t) => ({ listingId: listing.id, territoryId: t.id })) });
+  };
+  const problem = async () => (await listingsLib.listingReadiness(s.seller.id, await listingsLib.getListing(s.seller.id, listing.id))).find((p) => /checked license/.test(p)) ?? null;
+  const flagged = async () => (await creds.listCredentialAttention()).some((a) => a.listingId === listing.id);
+  await licensed(s, "TX");
+  await cover(tx);
+  assert.deepEqual([await problem(), await flagged()], [null, false]);
+  await cover(ca);
+  assert.match(await problem(), /Still missing: CA/);
+  assert.equal(await flagged(), true, "the admin's list agrees");
+  await cover(tx, ca);
+  assert.match(await problem(), /Still missing: CA/);
+  await cover(typo);
+  assert.match(await problem(), /doesn't say which state/);
+  // Live, licensed in Texas only: California is refused and nothing moves. Taking it on after a check is fine.
+  await cover(tx);
+  await rejects(listingsLib.setListingTerritories(who(s), listing.id, [tx.id, ca.id]), "credential_missing");
+  await rejects(listingsLib.setListingTerritories(who(s), listing.id, [typo.id]), "credential_missing");
+  assert.equal(await db.marketListingTerritory.count({ where: { listingId: listing.id } }), 1);
+  await licensed(s, "CA");
+  await listingsLib.setListingTerritories(who(s), listing.id, [tx.id, ca.id]);
+  assert.equal(await problem(), null);
+});
+
+test("only the shop owner can send a credential, and only the owner's page gets the application hints", { skip }, async () => {
+  await setPolicy("LICENSE,INSURANCE", "admin_sets_date");
+  const s = await shop();
+  const input = { kind: "LICENSE", issuer: "Board", jurisdiction: "TX" };
+  for (const role of ["STAFF", "MANAGER"]) {
+    const w = who(s);
+    await rejects(creds.submitCredential({ ...w, ctx: { ...w.ctx, role } }, input), "credential_owner_only");
+  }
+  assert.equal(await db.marketSellerCredential.count({ where: { sellerId: s.seller.id } }), 0);
+  await db.userApplication.create({ data: { userId: s.owner.id, email: s.owner.email, type: "PROVIDER", providerDetail: { create: { licenseNumber: "LIC-998877", insuranceCarrier: "SecretCarrier" } } } });
+  const flag = { key: "market.enabled", value: "1" };
+  const was = await db.setting.findUnique({ where: { key: flag.key } });
+  await db.setting.upsert({ where: { key: flag.key }, create: flag, update: flag });
+  try {
+    for (const role of ["OWNER", "MANAGER", "STAFF"]) {
+      let id = s.owner.id;
+      if (role !== "OWNER") {
+        id = (await user()).id;
+        await db.sellerMember.create({ data: { sellerId: s.seller.id, userId: id, role } });
+      }
+      const page = loadServer("src/pages/account/seller/credentials.tsx", {
+        ...stubs, "@/lib/auth": { authOptions: {} }, "next-auth": { getServerSession: async () => ({ user: { id, email: "x@example.test" } }) }, "next/router": { useRouter: () => ({}) },
+        "@/components/account/AccountNav": { AccountNav: () => null }, "@/components/layout/SiteLayout": { SiteLayout: () => null },
+      });
+      const r = await page.getServerSideProps({ req: { headers: {}, socket: {} }, res: { setHeader() {} }, query: {}, params: {}, resolvedUrl: "/account/seller/credentials" });
+      assert.ok(r.props, role + " can open the page: " + JSON.stringify(r));
+      assert.equal(r.props.isOwner, role === "OWNER");
+      if (role === "OWNER") assert.deepEqual([r.props.hints.licenseLast4, r.props.hints.insuranceCarrier], ["8877", "SecretCarrier"]);
+      else assert.doesNotMatch(JSON.stringify(r.props), /8877|SecretCarrier/, role);
+    }
+  } finally {
+    if (was) await db.setting.update({ where: { key: flag.key }, data: { value: was.value } });
+    else await db.setting.delete({ where: { key: flag.key } });
+  }
+});
+
+test("no expiry emails about a record a newer check already replaced", { skip }, async () => {
+  const s = await shop();
+  const mine = () => mails.filter((m) => m.to === s.owner.email).length;
+  const run = (iso) => creds.runCredentialSweep({ now: new Date(iso), by: by(admin) });
+  const old = await licensed(s, "TX", { expiresAt: day("2027-09-10") });
+  const next = await licensed(s, "TX", { expiresAt: day("2028-09-10") });
+  await licensed(s, "CA", { expiresAt: day("2029-09-10") });
+  await run("2027-08-20T15:00:00Z");
+  await run("2027-09-05T15:00:00Z");
+  assert.equal(mine(), 0, "no reminders");
+  await run("2027-09-12T15:00:00Z");
+  assert.equal(mine(), 0, "no 'has expired' either");
+  assert.equal((await db.marketSellerCredential.findUniqueOrThrow({ where: { id: old.id } })).status, "EXPIRED", "it's still marked");
+  assert.equal(await audits("market.credential.expired", old.id), 1);
+  // The California license doesn't replace the Texas one, so its own reminder goes out.
+  await run("2028-09-05T15:00:00Z");
+  assert.equal(mine(), 1);
+  assert.ok((await db.marketSellerCredential.findUniqueOrThrow({ where: { id: next.id } })).expiryWarned7At);
+});
+
+test("a category can't ask for a credential sellers can't send yet, and a listing stuck behind one says why", { skip }, async () => {
+  const s0 = { ...stubs, "@/lib/auth": { authOptions: {} }, "next-auth": { getServerSession: async () => null } };
+  const cats = loadServer("src/lib/market/categories.ts", s0);
+  const needs = (kinds) => ({ name: "Cat " + rnd(), requiresCredential: kinds });
+  await setPolicy("LICENSE", null);
+  await rejects(cats.createCategory(by(admin), needs(["LICENSE"]), true), "credential_checking_closed");
+  await setPolicy(null, "admin_sets_date");
+  await rejects(cats.createCategory(by(admin), needs(["LICENSE"]), true), "credential_checking_closed");
+  await setPolicy("LICENSE", "admin_sets_date");
+  const c = await cats.createCategory(by(admin), needs(["LICENSE"]), true);
+  await rejects(cats.updateCategory(by(admin), c.id, { requiresCredential: ["LICENSE", "INSURANCE"] }, true), "credential_checking_closed");
+  assert.deepEqual((await db.marketCategory.findUniqueOrThrow({ where: { id: c.id } })).requiresCredential, { kinds: ["LICENSE"] });
+  // The policy is cleared later: the seller isn't sent to a closed form, and the requirement can still be taken off.
+  await setPolicy(null, null);
+  const s = await shop();
+  const { listing } = await listed(s, { categoryId: c.id });
+  const problems = await listingsLib.listingReadiness(s.seller.id, await listingsLib.getListing(s.seller.id, listing.id));
+  const said = problems.find((p) => /checked license/.test(p));
+  assert.match(said, /site owner hasn't opened license checks yet/);
+  assert.doesNotMatch(said, /Send yours/);
+  await assert.rejects(creds.submitCredential(who(s), { kind: "LICENSE", issuer: "Board", jurisdiction: "TX" }), /site owner hasn't opened/);
+  await cats.updateCategory(by(admin), c.id, { requiresCredential: [] }, true);
+  assert.equal((await db.marketCategory.findUniqueOrThrow({ where: { id: c.id } })).requiresCredential, null);
 });

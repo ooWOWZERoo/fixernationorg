@@ -10,12 +10,12 @@ import { siteOrigin } from "@/lib/site-origin";
 import { marketAuditTx, type AuditBy } from "./audit-row";
 import { errorKind } from "./connect-errors";
 import {
-  CREDENTIAL_KINDS, KIND_LABEL, buildBadges, credentialInputSchema, daysUntilExpiry, effectiveRequirement, effectiveStatus, expiryDay, expiryProblem, isExpired,
+  CHECKING_CLOSED, KIND_LABEL, buildBadges, credentialInputSchema, daysUntilExpiry, effectiveRequirement, effectiveStatus, expiryDay, expiryProblem, isExpired, isReplaced,
   localDay, missingCredentialKinds, normalizeCredentialInput, parseDay, reminderDue, safeZone,
   type Badge, type CredentialDecision, type CredentialKind, type CredentialStatus,
 } from "./credential-rules";
+import { loadCredentialPolicy, type CredentialPolicy } from "./credential-policy";
 import { MarketRuleError } from "./errors";
-import { getPolicy } from "./policy";
 import { isSellerSelf } from "./seller-access";
 import type { Who } from "./seller-listings";
 
@@ -29,18 +29,7 @@ const lower = (kind: CredentialKind) => KIND_LABEL[kind].toLowerCase();
 
 // ---- the owner's switches ------------------------------------------------------
 
-export type CredentialPolicy =
-  | { open: true; kinds: CredentialKind[]; expiryRule: "admin_sets_date" | "issuer_date_required" }
-  | { open: false; message: string };
-
-/** Credentials stay closed until a Super Admin has set which kinds exist and how they expire. */
-export async function loadCredentialPolicy(client: Parameters<typeof getPolicy>[1] = db): Promise<CredentialPolicy> {
-  const [types, rule] = await Promise.all([getPolicy("badges.types", client), getPolicy("badges.expiryRule", client)]);
-  if (!types.configured || !rule.configured || !Array.isArray(types.value) || (rule.value !== "admin_sets_date" && rule.value !== "issuer_date_required")) {
-    return { open: false, message: "Credential badges aren't open yet. A Super Admin turns them on under Policy." };
-  }
-  return { open: true, kinds: CREDENTIAL_KINDS.filter((k) => (types.value as string[]).includes(k)), expiryRule: rule.value };
-}
+export { loadCredentialPolicy, type CredentialPolicy };
 
 const closed = (policy: Extract<CredentialPolicy, { open: false }>) => new MarketRuleError("credentials_closed", policy.message, 409);
 
@@ -111,14 +100,15 @@ async function tellSeller(seller: { id: string; ownerUserId: string }, kind: Cre
 
 // ---- the seller sends one ----------------------------------------------------------
 
-/** Only the owner of the shop may send one (the route checks the role again). */
+/** Only the owner of the shop may send one, whoever calls this. */
 export async function submitCredential(who: Who, raw: unknown): Promise<CredentialView> {
   const { ctx, ip } = who;
+  if (ctx.role !== "OWNER") throw new MarketRuleError("credential_owner_only", "Only the shop owner can send a license or insurance.", 403);
   const parsed = credentialInputSchema.safeParse(raw);
   if (!parsed.success) throw new MarketRuleError("credential_invalid", parsed.error.issues[0]?.message ?? "Please check the form.", 400);
   const input = normalizeCredentialInput(parsed.data);
   const policy = await loadCredentialPolicy();
-  if (!policy.open) throw closed(policy);
+  if (!policy.open) throw new MarketRuleError("credentials_closed", CHECKING_CLOSED, 409);
   if (!policy.kinds.includes(input.kind)) throw new MarketRuleError("credential_kind_closed", "We aren't checking " + lower(input.kind) + " yet.", 409);
   const tz = safeZone(ctx.seller.timezone);
   const now = new Date();
@@ -209,13 +199,14 @@ export async function listCredentialAttention(now = new Date()) {
     take: 500,
     select: {
       id: true, title: true,
+      territories: { select: { territory: { select: { state: true } } } },
       category: { select: { name: true, requiresCredential: true, parent: { select: { requiresCredential: true } } } },
       seller: { select: { id: true, displayName: true, timezone: true, credentials: { where: { status: "VERIFIED" }, select: { kind: true, status: true, jurisdiction: true, expiresAt: true, verifiedAt: true } } } },
     },
   });
   const out: { listingId: string; title: string; categoryName: string; sellerId: string; sellerName: string; missing: CredentialKind[] }[] = [];
   for (const l of listings) {
-    const missing = missingCredentialKinds({ timezone: l.seller.timezone, credentials: l.seller.credentials }, l.category, now);
+    const missing = missingCredentialKinds({ timezone: l.seller.timezone, credentials: l.seller.credentials }, l.category, now, { states: l.territories.map((t) => t.territory.state) });
     if (missing.length > 0) out.push({ listingId: l.id, title: l.title, categoryName: l.category.name, sellerId: l.seller.id, sellerName: l.seller.displayName, missing });
   }
   return out;
@@ -272,6 +263,12 @@ export interface SweepReport {
   more: boolean;
 }
 
+/** True when a newer check already covers what this row covered. Telling the seller it's running out would only confuse them. */
+async function alreadyReplaced(row: Row & { sellerId: string }, now: Date, tz: string): Promise<boolean> {
+  const others = await db.marketSellerCredential.findMany({ where: { sellerId: row.sellerId, kind: row.kind, status: "VERIFIED", id: { not: row.id } }, select: { kind: true, status: true, jurisdiction: true, expiresAt: true, verifiedAt: true } });
+  return isReplaced(row, others, now, tz);
+}
+
 /**
  * Marks credentials past their day as EXPIRED and sends the 30 and 7 day reminders, each once. Nothing here is
  * needed for correctness: badges are judged again whenever they're read. It never hides a listing and never
@@ -302,12 +299,13 @@ export async function runCredentialSweep(opts: { now?: Date; by?: AuditBy | null
       }, TX);
       if (done) {
         report.expired++;
-        await tellSeller(row.seller, "expired", what, null);
+        if (!(await alreadyReplaced(row, now, tz))) await tellSeller(row.seller, "expired", what, null);
       }
       continue;
     }
     const due = reminderDue(row, now, tz);
-    if (due === null) continue;
+    // Not marked as sent, so the reminder still goes out if the newer one is taken off.
+    if (due === null || (await alreadyReplaced(row, now, tz))) continue;
     const claimed = await db.marketSellerCredential.updateMany({
       where: { id: row.id, status: "VERIFIED", ...(due === 30 ? { expiryWarned30At: null } : { expiryWarned7At: null }) },
       data: due === 30 ? { expiryWarned30At: now } : { expiryWarned7At: now },
