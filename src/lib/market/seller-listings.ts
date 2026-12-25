@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { marketAuditTx } from "./audit-row";
 import { MarketRuleError } from "./errors";
 import { isSimulatedGateway } from "./connect";
+import { missingCredentialKinds, type CredentialKind } from "./credential-rules";
 import { latestSellerAgreement } from "./documents";
 import type { ListingInput } from "./listing-input";
 import { goLiveProblems } from "./listing-gate";
@@ -246,15 +247,17 @@ export async function deleteListing(who: Who, id: string): Promise<void> {
 export async function listingReadiness(
   sellerId: string,
   listing: Pick<ListingRow, "type" | "categoryId" | "serviceDetail" | "territories" | "media" | "shippingProfileId">,
-  client: Pick<Prisma.TransactionClient, "seller" | "marketCategory"> = db,
+  client: Pick<Prisma.TransactionClient, "seller" | "marketCategory" | "marketSellerCredential"> = db,
 ): Promise<string[]> {
   const seller = await client.seller.findUnique({ where: { id: sellerId } });
   if (!seller) throw new MarketRuleError("seller_not_found", "That seller doesn't exist.", 404);
   const [agreement, category, simulatedGateway] = await Promise.all([
     latestSellerAgreement(),
-    client.marketCategory.findUnique({ where: { id: listing.categoryId }, select: { active: true, parent: { select: { active: true } } } }),
+    client.marketCategory.findUnique({ where: { id: listing.categoryId }, select: { active: true, requiresCredential: true, parent: { select: { active: true, requiresCredential: true } } } }),
     isSimulatedGateway(),
   ]);
+  const credentials = category ? await client.marketSellerCredential.findMany({ where: { sellerId, status: "VERIFIED" }, select: { kind: true, status: true, jurisdiction: true, expiresAt: true, verifiedAt: true } }) : [];
+  const missingCredentials: CredentialKind[] = category ? missingCredentialKinds({ timezone: seller.timezone, credentials }, category, new Date()) : [];
   const connect = connectView(seller);
   return goLiveProblems({
     sellerStatus: seller.status,
@@ -267,6 +270,7 @@ export async function listingReadiness(
     territoryCount: listing.territories.length,
     imageCount: listing.media.filter((m) => m.kind === "IMAGE").length,
     hasShippingProfile: listing.shippingProfileId !== null,
+    missingCredentials,
   });
 }
 

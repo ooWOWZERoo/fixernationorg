@@ -98,6 +98,7 @@ model User {
   // Fixer Market. Being a seller is a capability, not a role.
   ownedSeller              Seller?
   sellerMemberships        SellerMember[]
+  marketListingReports     MarketListingReport[]
   marketDocAcceptances     MarketDocumentAcceptance[]
   marketOrders             MarketOrder[]
   marketBookings           Booking[]
@@ -3273,6 +3274,7 @@ model Seller {
   acceptances MarketDocumentAcceptance[]
   ledger      MarketLedgerEntry[]
   listings    MarketListing[]
+  credentials MarketSellerCredential[]
 
   shippingProfiles ShippingProfile[]
   invitation       SellerInvitation?
@@ -3513,6 +3515,8 @@ model MarketCategory {
   sortOrder Int      @default(0)
   active    Boolean  @default(true)
   taxCode   String? // default Stripe Tax code for listings in this category
+  // Null: no credential needed. Otherwise { "kinds": ["LICENSE", "INSURANCE"] }: a seller needs a verified, unexpired credential of each kind to list or book here (credential-rules.ts).
+  requiresCredential Json?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -3555,6 +3559,7 @@ model MarketListing {
   territories     MarketListingTerritory[]
   orderLines      MarketOrderLine[]
   bookings        Booking[]
+  reports         MarketListingReport[]
 
   @@index([status, categoryId])
   @@index([sellerId, status])
@@ -4066,4 +4071,85 @@ model Booking {
 
   @@index([sellerId, startAt])
   @@index([buyerId])
+}
+
+enum MarketReportReason {
+  PROHIBITED
+  COUNTERFEIT
+  UNSAFE
+  MISLEADING
+  IP_CLAIM
+  OTHER
+}
+
+enum MarketReportStatus {
+  OPEN
+  ACTIONED
+  DISMISSED
+}
+
+enum MarketCredentialKind {
+  LICENSE
+  INSURANCE
+}
+
+enum MarketCredentialStatus {
+  SUBMITTED
+  VERIFIED
+  REJECTED
+  EXPIRED
+  REVOKED
+}
+
+// A buyer's report about a listing. The reporter is for admins only: no seller view or API ever selects reporterUserId.
+// One OPEN report per user and listing (partial unique index, kept in SQL only).
+model MarketListingReport {
+  id             String             @id @default(cuid())
+  listingId      String
+  reporterUserId String?
+  reason         MarketReportReason
+  details        String             @default("") @db.Text
+  status         MarketReportStatus @default(OPEN)
+  resolvedBy     String?
+  resolvedAt     DateTime?
+  resolution     String?            @db.Text
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  listing  MarketListing @relation(fields: [listingId], references: [id], onDelete: Restrict)
+  reporter User?         @relation(fields: [reporterUserId], references: [id], onDelete: Restrict)
+
+  @@index([listingId, status])
+  @@index([status, reason])
+  @@index([reporterUserId, createdAt])
+}
+
+// A seller's license or insurance, checked by an admin. The full license or policy number is never stored: only the last four characters.
+// One SUBMITTED row per seller, kind and state (partial unique index, kept in SQL only).
+model MarketSellerCredential {
+  id               String                 @id @default(cuid())
+  sellerId         String
+  kind             MarketCredentialKind
+  status           MarketCredentialStatus @default(SUBMITTED)
+  issuer           String
+  referenceLast4   String?
+  jurisdiction     String? // two-letter state; required for a license
+  expiresAt        DateTime? // a calendar day stored as UTC midnight; good through that whole day in the seller's time zone
+  checkedSource    String?                @db.Text
+  checkedNote      String?                @db.Text
+  verifiedBy       String?
+  verifiedAt       DateTime?
+  decisionNote     String?                @db.Text
+  decidedBy        String?
+  decidedAt        DateTime?
+  submittedBy      String
+  expiryWarned30At DateTime?
+  expiryWarned7At  DateTime?
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+
+  seller Seller @relation(fields: [sellerId], references: [id], onDelete: Restrict)
+
+  @@index([sellerId, kind, status])
+  @@index([status, expiresAt])
 }

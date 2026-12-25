@@ -1,7 +1,9 @@
 import Image from "next/image";
 import type { GetServerSideProps } from "next";
 import { SiteLayout } from "@/components/layout/SiteLayout";
+import { CredentialBadges } from "@/components/market/CredentialBadges";
 import { BrowseForm, Breadcrumbs, EmptyResults, ListingGrid, MarketHead, Pager, ResultCount, SECTION, type MetaProps } from "@/components/market/Storefront";
+import type { Badge } from "@/lib/market/credential-rules";
 import { marketGate } from "@/lib/market/gate";
 import { lenientSearchParams, resultCountText, type PublicCard } from "@/lib/market/storefront-core";
 import { loadSeller, pageMeta, searchLimited, showTestSellers } from "@/lib/market/storefront";
@@ -17,9 +19,10 @@ interface Props {
   total: number;
   page: number;
   pages: number;
+  badges: Badge[];
 }
 
-const SellerStorePage: NextPageWithLayout<Props> = ({ meta, seller, q, type, limited, cards, total, page, pages }) => {
+const SellerStorePage: NextPageWithLayout<Props> = ({ meta, seller, q, type, limited, cards, total, page, pages, badges }) => {
   const path = "/market/s/" + seller.slug;
   return (
     <div className={SECTION + " py-10"}>
@@ -35,6 +38,7 @@ const SellerStorePage: NextPageWithLayout<Props> = ({ meta, seller, q, type, lim
         <div>
           <h1 className="font-display text-4xl text-navy">{seller.displayName}</h1>
           {seller.bio && <p className="mt-2 max-w-3xl whitespace-pre-line text-lg text-ink">{seller.bio}</p>}
+          {badges.length > 0 && <div className="mt-3"><CredentialBadges badges={badges} /></div>}
         </div>
       </div>
 
@@ -73,7 +77,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
   if (limited) ctx.res.statusCode = 429;
   const meta = await pageMeta(ctx.res, data.isTestSeller);
   const r = limited ? { cards: [], total: 0, page: 1, pages: 1 } : data.results;
-  return { props: { meta, seller: data.seller, q: params.q ?? null, type: params.type ?? null, limited, cards: r.cards, total: r.total, page: r.page, pages: r.pages } };
+  return { props: { meta, seller: data.seller, q: params.q ?? null, type: params.type ?? null, limited, cards: r.cards, total: r.total, page: r.page, pages: r.pages, badges: data.badges } };
 };
 
 export default SellerStorePage;

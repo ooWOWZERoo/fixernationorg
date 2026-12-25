@@ -47,4 +47,5 @@ export const SELLER_SELECT = {
   bio: true,
   logoUrl: true,
   isTest: true,
+  timezone: true,
 } satisfies Prisma.SellerSelect;

@@ -4,7 +4,10 @@ import type { GetServerSidePropsContext, NextApiRequest, NextApiResponse } from 
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { normalizeStateAbbr } from "@/lib/us-states";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { loadSellerBadges } from "./credentials";
+import type { Badge } from "./credential-rules";
 import { isBookingEnabled, isCheckoutEnabled, isMarketEnabled, marketEnv } from "./flags";
 import { listingSearchWhere, type ListingSearch } from "./listing-search-core";
 import { getGateway } from "./gateway";
@@ -112,7 +115,19 @@ export async function loadCategory(slug: string, params: SearchParams, includeTe
   };
 }
 
-export async function loadListing(slug: string, includeTestSellers: boolean): Promise<{ listing: PublicListing; isTestSeller: boolean; checkoutOpen: boolean; bookingOpen: boolean; cartOptions: CartOption[] } | null> {
+/** Checked-credential badges for a service listing, worded for the states it is offered in. Other listings never show one. */
+async function listingBadges(slug: string): Promise<Badge[]> {
+  const row = await db.marketListing.findUnique({
+    where: { slug },
+    select: { type: true, seller: { select: { id: true, timezone: true } }, territories: { select: { territory: { select: { state: true, status: true } } } } },
+  });
+  if (!row || row.type !== "SERVICE") return [];
+  const areas = row.territories.map((t) => t.territory).filter((t) => t.status !== "INACTIVE");
+  const known = areas.map((t) => normalizeStateAbbr(t.state));
+  return loadSellerBadges(row.seller.id, row.seller.timezone, { states: [...new Set(known.filter((s): s is string => s !== null))], unknownAreas: known.filter((s) => s === null).length });
+}
+
+export async function loadListing(slug: string, includeTestSellers: boolean): Promise<{ listing: PublicListing; isTestSeller: boolean; checkoutOpen: boolean; bookingOpen: boolean; cartOptions: CartOption[]; badges: Badge[] } | null> {
   const load = () => db.marketListing.findFirst({ where: { ...listingSearchWhere({ includeTestSellers }), slug }, select: DETAIL_SELECT });
   let row = await load();
   if (!row) return null;
@@ -126,12 +141,13 @@ export async function loadListing(slug: string, includeTestSellers: boolean): Pr
     if (!row) return null;
     cartOptions = toCartOptions(row);
   }
-  return { listing: toPublicListing(row), isTestSeller: row.seller.isTest, checkoutOpen, bookingOpen, cartOptions };
+  return { listing: toPublicListing(row), isTestSeller: row.seller.isTest, checkoutOpen, bookingOpen, cartOptions, badges: await listingBadges(slug) };
 }
 
 export async function loadSeller(slug: string, params: SearchParams, includeTestSellers: boolean) {
   const seller = await db.seller.findFirst({ where: { slug, status: "ACTIVE", ...(includeTestSellers ? {} : { isTest: false }) }, select: SELLER_SELECT });
   if (!seller) return null;
   const results = await runSearch({ q: params.q, type: params.type, page: params.page, sellerId: seller.id, includeTestSellers });
-  return { seller: { displayName: seller.displayName, slug: seller.slug, bio: seller.bio, logoUrl: safeImageUrl(seller.logoUrl) }, isTestSeller: seller.isTest, results };
+  const badges = await loadSellerBadges(seller.id, seller.timezone);
+  return { seller: { displayName: seller.displayName, slug: seller.slug, bio: seller.bio, logoUrl: safeImageUrl(seller.logoUrl) }, isTestSeller: seller.isTest, results, badges };
 }
