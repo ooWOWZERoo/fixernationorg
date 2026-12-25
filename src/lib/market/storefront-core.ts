@@ -90,6 +90,9 @@ export function shippingNote(
   return { flat, freeOver };
 }
 
+/** Shown with every seller-written license or insurance note, so it can't pass for a checked credential (U7). */
+export const SELLER_PROVIDED_LABEL = "Provided by the seller, not checked";
+
 export function durationText(minutes: number): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;

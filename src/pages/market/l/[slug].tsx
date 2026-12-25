@@ -5,7 +5,7 @@ import { SiteLayout } from "@/components/layout/SiteLayout";
 import { AddToCart } from "@/components/market/AddToCart";
 import { Breadcrumbs, FOCUS, MarketHead, SECTION, type MetaProps } from "@/components/market/Storefront";
 import { marketGate } from "@/lib/market/gate";
-import { buyAction, listingJsonLd, priceText, stockLabel, type CartOption, type PublicListing } from "@/lib/market/storefront-core";
+import { SELLER_PROVIDED_LABEL, buyAction, listingJsonLd, priceText, stockLabel, type CartOption, type PublicListing } from "@/lib/market/storefront-core";
 import { formatCents } from "@/lib/market/terms-form";
 import { loadListing, pageMeta, showTestSellers } from "@/lib/market/storefront";
 import type { NextPageWithLayout } from "@/types/next";
@@ -28,6 +28,16 @@ function Fact({ term, children }: { term: string; children: React.ReactNode }) {
       <dt className="text-sm font-bold text-navy">{term}</dt>
       <dd className="text-ink">{children}</dd>
     </div>
+  );
+}
+
+/** Seller-written text, always followed by the label that says it hasn't been checked. */
+function SellerWritten({ text }: { text: string }) {
+  return (
+    <>
+      <span className="block whitespace-pre-line">{text}</span>
+      <span className="mt-1 block text-sm text-ink-soft">{SELLER_PROVIDED_LABEL}</span>
+    </>
   );
 }
 
@@ -168,12 +178,9 @@ const ListingPage: NextPageWithLayout<Props> = ({ meta, listing: l, checkoutOpen
                 {s.serviceAreaNote && <span className="block whitespace-pre-line">{s.serviceAreaNote}</span>}
               </Fact>
             )}
-            {s.licenseNote && <Fact term="License">{s.licenseNote}</Fact>}
-            {s.insuranceNote && <Fact term="Insurance">{s.insuranceNote}</Fact>}
+            {s.licenseNote && <Fact term="License details"><SellerWritten text={s.licenseNote} /></Fact>}
+            {s.insuranceNote && <Fact term="Insurance details"><SellerWritten text={s.insuranceNote} /></Fact>}
           </dl>
-          {(s.licenseNote || s.insuranceNote) && (
-            <p className="mt-3 text-sm text-ink-soft">The seller wrote the license and insurance notes. We haven&apos;t checked them.</p>
-          )}
         </section>
       )}
 

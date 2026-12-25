@@ -57,6 +57,7 @@ const SECTIONS: Record<string, Section> = {
   "/admin/market/categories": { label: "Categories", one: "category" },
   "/admin/market/documents": { label: "Agreements", one: "agreement" },
   "/admin/market/terms": { label: "Commercial terms", one: "terms version" },
+  "/admin/market/policy": { label: "Marketplace policy", one: "policy value" },
   "/admin/market/ledger": { label: "Ledger", one: "ledger entry" },
 };
 

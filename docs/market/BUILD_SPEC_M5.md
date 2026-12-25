@@ -450,6 +450,6 @@ DMCA agent and takedown procedure; product recalls; INFORM identity verification
 1. Get explicit owner authorization for M5.
 2. Fold U1-U7 into the M2-M4 sprints. U1 and U5 matter most.
 3. Re-check every M2-M4 name in this file against the real code after M4c.
-4. Get answers for the decisions marked as blocking a build: OD3, OD7, OD9, OD10, OD11, OD17, OD18, OD19.
+4. Open decisions: the owner authorized M5 on 2026-12-25 without answering them, so each one is settled as a build assumption in `APPROVED_RULES.md`, section "M5 build assumptions (2026-12-25)". Approved rules win (90-day protection window, 48-hour seller response, seller pays a lost dispute); every other decision uses the recommended default above. Each is marked "owner to confirm", and each policy value stays unset in the database until a Super Admin saves it on `/admin/market/policy`.
 5. Order: M5a → M5b → M5c → M5d → M5g → M5h, with M5e and M5f any time after M5a and before M5g.
 6. Run `fno-verify` scoped to `market-*` specs only. Never push to `main`.

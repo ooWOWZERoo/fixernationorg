@@ -60,6 +60,53 @@ Found while testing M3d-1. Nothing here is built. Each row says what happens unt
 | B9 | **Orders still waiting for Stripe's card fee on payout day** | They are skipped and wait for the next weekly payout. The Payouts page shows how many there are, and a Super Admin can use "Run now" once the fee is in. |
 | B11 | **Settling the negative row after a paid commission is refunded** | "Pay all" pays the net amount and closes the negative rows in the same transaction (SP-M3d-2, from the M3d-1 test review; owner to confirm). Marking one commission as paid by itself pays it in full and leaves the negative row open for the next "Pay all". |
 
+## M5 build assumptions (2026-12-25)
+
+The owner authorized M5 on 2026-12-25 ("Build M5 too") without answering the 24 open decisions in `BUILD_SPEC_M5.md` section 0. So each one was settled by this rule, and no approved rule above was changed:
+
+1. The approved rules win. The "Provisional rules for M5" and R1 to R16 above beat the spec's suggestions. That is why the buyer protection window is 90 days from the estimated delivery date (the spec said 30 days from delivery), the seller response time is 48 hours (the spec said 3 business days), and a lost dispute is paid by the seller.
+2. For every other decision, the spec's recommended default is used as a **build assumption**. It is not an approved rule.
+3. No value is switched on by this table. Each policy value starts unset in the database, and the feature that needs it stays off until a Super Admin sets it (see below). Code never falls back to a value written here.
+
+Every row is **owner to confirm**.
+
+| ID | Decision | Value used | Basis | Stored in | Used by |
+|---|---|---|---|---|---|
+| OD1 | New-seller reserve | 10% of the seller's net earnings, sellers on the New tier only | Spec default | `reserves.newSellerBps` (1000) | M5a |
+| OD2 | How long a reserve is held | 90 days after the order becomes eligible for payout | Spec default | `reserves.releaseDays` | M5a |
+| OD3 | New-seller hold | 7 extra days on the payout date for New-tier sellers, which gives the 14 days in R7 | Spec default, consistent with R7 | `holds.newSellerDays` | M5a |
+| OD4 | When a seller stops being New | An admin decides. No automatic promotion. R7's 90-day end of the longer payout wait is untouched | Spec default | `Seller.tier` (code) | none |
+| OD5 | Returns | 30-day window from delivery. The seller pays return shipping when the item is wrong or faulty, the buyer pays for a change of mind. No restocking fee. Each seller also states their own terms on the listing | Spec default, plus the provisional rule on return policy | `returns.windowDays`, `returns.shippingPayer`, `returns.restockingFeeBps` | M5b |
+| OD6 | Buyer protection | Covers "not received" and "not as described" (and a service not done, or done very differently). Window is 90 days from the estimated delivery date, or the service date for a booking. A claim pays at most what the buyer paid for that item or service | Provisional rule (90 days, not 30) | `protection.windowDays`, `protection.claimCap` | M5b |
+| OD7 | Who pays when the seller's money can't cover a protection refund | The seller first (reserve, then next payouts), then Fixer Nation covers the rest | Provisional rule and spec default | `protection.shortfallPayer` | M5c |
+| OD8 | Seller response time on a case | 48 hours, then the case goes to an admin. No automatic refund | Provisional rule (48 hours, not 3 business days) | `cases.sellerResponseHours` | M5b |
+| OD9 | Who decides a case | An admin recommends. A Super Admin approves anything that moves money | Spec default, matches R13 | code | M5c |
+| OD10 | Who bears a lost chargeback | The seller bears the disputed amount, taken from their balance or next payout. Fixer Nation bears fraud-reason losses and all Stripe dispute fees | Provisional rule and spec default | `disputes.lossBearer` | M5d |
+| OD11 | When to take back money already sent | Hold unsent money at once. Reverse sent money only after a loss or when we accept the dispute | Spec default | `disputes.reversalTiming` | M5d |
+| OD12 | Internal deadline for dispute evidence | The seller has 72 hours. Fixer Nation submits at least 48 hours before Stripe's due date | Spec default | `disputes.sellerEvidenceHours`, `disputes.submitBufferHours` | M5d |
+| OD13 | Who can review, and until when | The buyer of that item or service, once it is delivered or completed, for 90 days. A refund doesn't remove the right to review | Spec default | `reviews.windowDays` | M5e |
+| OD14 | Are reviews checked before they appear | Yes, for the pilot. The same checks for every star rating | Spec default | `reviews.premoderate` | M5e |
+| OD15 | Editing and replying | One edit within 14 days, checked again. One seller reply, also checked | Spec default | `reviews.editWindowDays`, `reviews.sellerReply` | M5e |
+| OD16 | Reports that hide a listing | None. Three open reports raise a listing's priority. Only an admin hides it | Spec default | `reports.priorityThreshold` | M5f |
+| OD17 | Who can report a listing | Any signed-in user, with a rate limit | Spec default | code | M5f |
+| OD18 | Badges | License and Insurance only. An admin checks the issuer's own records, writes down what they looked at, and sets an expiry | Spec default | `badges.types`, `badges.expiryRule` | M5f |
+| OD19 | Unlicensed or uninsured services | Allowed with no badge, except in categories the owner marks "license required" | Spec default | `MarketCategory.requiresCredential` (code and data) | M5f |
+| OD20 | Scorecards | Order defect rate, late shipments, response time, seller cancellations and rating. Admin and the seller only. No automatic penalty. Nothing shown under 10 orders. Defect target is under 1% | Provisional rule (1% target), otherwise spec default | `scorecard.metrics`, `scorecard.minOrders`, `scorecard.defectTargetBps` | M5g |
+| OD21 | Auto-cancel orders a seller never ships | Off. An overdue order goes to an admin queue | Spec default | `sla.autoCancel` | M5g |
+| OD22 | Public link to /market in the site header | Off until the owner turns it on, after the launch gate is signed | Spec default | `launch.headerLink` (the gate itself is built in M5h) | M5h |
+| OD23 | Test period for the zero-variance check | 14 consecutive daily runs, including a refund, a lost dispute and a booking | Spec default | `launch.reconcileDays` | M5h |
+| OD24 | Policy wording | The owner writes or approves it. It ships labelled "DRAFT, not counsel reviewed" | Spec default | `MarketDocument` (not the policy store) | Launch gate item 4 |
+
+Three things in this table lean on the owner's earlier words and are worth a second look:
+
+- The provisional rule says "each seller states their own return terms on the listing". OD5's 30-day window is kept as the platform default for when the seller's terms say nothing. If the owner wants no platform default, leave `returns.windowDays` unset.
+- The provisional rule says Fixer Nation carries fraud losses "it chooses to cover". OD10's default makes that automatic. If the owner wants it decided case by case, say so before M5d is built.
+- OD1 to OD3 are also fields on the commercial terms rows (`reserveBps`, `reserveReleaseDays`, `holdDaysNewSeller`). The policy values record the owner's confirmation. The M5a build sprint decides which one the payout code reads, and it must read only one.
+
+### How the owner confirms M5 policies
+
+Open **Marketplace, then Policy** (`/admin/market/policy`) as a Super Admin. Every value shows as "Not set", with the recommendation beside it, the approved rule it follows (if there is one), and the feature that stays off until it is set. To confirm a row, press "Use the recommended value" (or type your own) and then Save. "Fill the empty fields with the recommended values" fills the form in one go, but nothing is saved until you press Save. Each change is written to the audit log with the old and new value, and clearing a value switches its feature off again. Ordinary Admins can read the page but not change it. Until a value is saved, the code that needs it refuses to run and says which one is missing. It never uses the number in this table.
+
 ## Sources (checked 2026-12-24)
 
 - [Etsy: How to Receive Your Etsy Payments Deposit](https://help.etsy.com/hc/articles/360046998234)
