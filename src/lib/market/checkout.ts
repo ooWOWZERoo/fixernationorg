@@ -15,6 +15,7 @@ import { checkoutExpiresAt } from "./gateway/checkout";
 import { idempotencyKeyFor } from "./gateway/guards";
 import type { CheckoutLineInput, StripeGateway } from "./gateway/types";
 import { reserveVariantStock } from "./listing-stock";
+import { buyerOrderPath } from "./order-text";
 import { sellerOwedCents } from "./pricing";
 import { loadPromo, quoteMarketCart, sellerPaysForDiscount, shippingDiscountFor, type Promo, type SellableCart } from "./quote";
 import { closeBuyerCheckouts, closeOpenPayment, releaseExpiredReservations } from "./reservations";
@@ -259,7 +260,7 @@ export async function startMarketCheckout(input: StartCheckoutInput, deps: Start
     const session = await gateway.createCheckoutSession({
       lines: stripeLines(created),
       customerEmail: input.buyer.email,
-      successUrl: origin + "/market/checkout/return?order=" + order.id,
+      successUrl: origin + buyerOrderPath(order.id) + "?checkout=success",
       cancelUrl: origin + "/market/cart?checkout=canceled",
       expiresAt,
       transferGroup: order.transferGroup,

@@ -63,3 +63,12 @@ test("seller pages open the Seller group", () => {
   assert.deepEqual(g.find((x) => x.id === "seller").links.map((l) => l.href), ["/account/seller", "/account/seller/listings", "/account/seller/shipping"]);
   assert.equal(activeGroupId(g, "/account/business"), "business");
 });
+
+test("Market orders joins Account only for someone who has one", () => {
+  for (const role of ["CONSUMER", "PROVIDER"]) {
+    assert.ok(!hrefs(role).includes("/account/market-orders"));
+    const account = navGroups(role, { marketOrders: true }).find((g) => g.id === "account");
+    assert.equal(account.links.at(-1).href, "/account/market-orders");
+    assert.equal(activeGroupId(navGroups(role, { marketOrders: true }), "/account/market-orders/[id]"), "account");
+  }
+});

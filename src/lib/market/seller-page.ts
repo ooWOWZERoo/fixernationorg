@@ -17,9 +17,10 @@ export type SellerPageResult =
   | { choose: SellerChoice[] }
   | { seller: Seller; role: SellerMemberRole; userId: string; email: string | null };
 
-export async function loadSellerPage(ctx: GetServerSidePropsContext): Promise<SellerPageResult> {
+/** `existingRecords` skips only the marketplace switch, as in sellerRequest(). */
+export async function loadSellerPage(ctx: GetServerSidePropsContext, opts: { existingRecords?: boolean } = {}): Promise<SellerPageResult> {
   ctx.res.setHeader("Cache-Control", "private, no-store");
-  const gate = await marketGate(ctx);
+  const gate = opts.existingRecords ? null : await marketGate(ctx);
   if (gate) return { stop: gate };
   const session = await getServerSession(ctx.req, ctx.res, authOptions);
   const userId = session?.user?.id;

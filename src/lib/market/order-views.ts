@@ -1,0 +1,136 @@
+// What buyers and admins see about an order. The buyer's version is picked field
+// by field, so fees, earnings, terms and internal notes can't slip into it.
+import type { Prisma } from "@prisma/client";
+import { db } from "@/lib/db";
+import { lineNetCents } from "./finalize-core";
+
+export const ORDERS_PER_PAGE = 20;
+
+/** Abandoned checkouts aren't orders to a buyer. One that was paid late is, because their money is in it. */
+const BUYER_ORDERS: Prisma.MarketOrderWhereInput = { OR: [{ status: { notIn: ["CANCELED", "EXPIRED"] } }, { payments: { some: { status: "PAID" } } }] };
+const PAID_PAYMENTS = { where: { status: "PAID" }, select: { id: true } } as const;
+const isLate = (o: { status: string; payments: unknown[] }) => (o.status === "EXPIRED" || o.status === "CANCELED") && o.payments.length > 0;
+
+/** Null when this person has never ordered anything. */
+export async function loadBuyerOrders(buyerId: string, page: number) {
+  const where = { buyerId, ...BUYER_ORDERS };
+  const total = await db.marketOrder.count({ where });
+  if (total === 0) return null;
+  const rows = await db.marketOrder.findMany({
+    where,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    skip: (page - 1) * ORDERS_PER_PAGE,
+    take: ORDERS_PER_PAGE,
+    select: {
+      id: true, status: true, totalCents: true, simulated: true, createdAt: true, payments: PAID_PAYMENTS,
+      subOrders: { orderBy: { id: "asc" }, select: { seller: { select: { displayName: true } }, lines: { orderBy: { id: "asc" }, select: { titleSnapshot: true, quantity: true } } } },
+    },
+  });
+  return {
+    total,
+    pages: Math.ceil(total / ORDERS_PER_PAGE),
+    orders: rows.map((o) => ({
+      id: o.id, status: o.status, late: isLate(o), totalCents: o.totalCents, simulated: o.simulated, createdAt: o.createdAt.toISOString(),
+      sellers: o.subOrders.map((s) => s.seller.displayName),
+      items: o.subOrders.flatMap((s) => s.lines.map((l) => ({ title: l.titleSnapshot, quantity: l.quantity }))),
+    })),
+  };
+}
+
+export const hasBuyerOrders = async (buyerId: string): Promise<boolean> => (await db.marketOrder.findFirst({ where: { buyerId, ...BUYER_ORDERS }, select: { id: true } })) !== null;
+
+export async function loadBuyerOrder(orderId: string, buyerId: string) {
+  const o = await db.marketOrder.findFirst({
+    where: { id: orderId, buyerId },
+    select: {
+      id: true, status: true, simulated: true, createdAt: true, paidAt: true, expiresAt: true, taxCalculated: true, promoCode: true,
+      subtotalCents: true, shippingCents: true, discountCents: true, taxCents: true, totalCents: true, payments: PAID_PAYMENTS,
+      subOrders: {
+        orderBy: { id: "asc" },
+        select: {
+          id: true, status: true, shippingCents: true, handlingDays: true, shippedAt: true, deliveredAt: true, carrier: true, trackingNumber: true,
+          seller: { select: { displayName: true } },
+          lines: { orderBy: { id: "asc" }, select: { id: true, variantId: true, titleSnapshot: true, quantity: true, grossCents: true } },
+        },
+      },
+    },
+  });
+  if (!o) return null;
+  const { payments: _payments, subOrders, createdAt, paidAt, expiresAt, ...rest } = o;
+  return {
+    ...rest,
+    late: isLate(o),
+    createdAt: createdAt.toISOString(),
+    paidAt: paidAt?.toISOString() ?? null,
+    expiresAt: expiresAt.toISOString(),
+    parts: subOrders.map(({ seller, shippedAt, deliveredAt, ...s }) => ({
+      ...s, seller: seller.displayName, shippedAt: shippedAt?.toISOString() ?? null, deliveredAt: deliveredAt?.toISOString() ?? null,
+    })),
+  };
+}
+
+export type BuyerOrder = NonNullable<Awaited<ReturnType<typeof loadBuyerOrder>>>;
+export type BuyerOrders = NonNullable<Awaited<ReturnType<typeof loadBuyerOrders>>>;
+
+const NEEDS_REVIEW: Prisma.MarketOrderWhereInput = { OR: [{ reviewReason: { not: null } }, { subOrders: { some: { holds: { some: { releasedAt: null } } } } }] };
+
+export async function loadAdminOrders(a: { view: "all" | "review"; page: number }) {
+  const where = a.view === "review" ? NEEDS_REVIEW : {};
+  const [total, reviewCount, rows] = await Promise.all([
+    db.marketOrder.count({ where }),
+    db.marketOrder.count({ where: NEEDS_REVIEW }),
+    db.marketOrder.findMany({
+      where,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: (a.page - 1) * ORDERS_PER_PAGE,
+      take: ORDERS_PER_PAGE,
+      select: {
+        id: true, status: true, totalCents: true, simulated: true, createdAt: true, reviewReason: true,
+        buyer: { select: { name: true, email: true } },
+        payments: { orderBy: { attempt: "desc" }, take: 1, select: { status: true, processingFeeCents: true } },
+        subOrders: { orderBy: { id: "asc" }, select: { seller: { select: { displayName: true } }, _count: { select: { holds: { where: { releasedAt: null } } } } } },
+      },
+    }),
+  ]);
+  return {
+    total, reviewCount, page: a.page, pageSize: ORDERS_PER_PAGE,
+    orders: rows.map(({ subOrders, payments, ...o }) => ({
+      ...o,
+      createdAt: o.createdAt.toISOString(),
+      late: isLate({ status: o.status, payments: payments.filter((p) => p.status === "PAID") }),
+      payment: payments[0] ?? null,
+      sellers: subOrders.map((s) => s.seller.displayName),
+      holds: subOrders.reduce((n, s) => n + s._count.holds, 0),
+    })),
+  };
+}
+
+/** Read-only. The delivery address isn't in it: only the seller needs that, and gets it with their part of the order. */
+export async function loadAdminOrder(orderId: string) {
+  const o = await db.marketOrder.findUnique({
+    where: { id: orderId },
+    include: {
+      buyer: { select: { name: true, email: true } },
+      payments: { orderBy: [{ attempt: "asc" }, { id: "asc" }] },
+      subOrders: {
+        orderBy: { id: "asc" },
+        include: { seller: { select: { displayName: true } }, lines: { orderBy: { id: "asc" } }, holds: { orderBy: [{ placedAt: "asc" }, { id: "asc" }] } },
+      },
+    },
+  });
+  if (!o) return null;
+  const journals = await db.marketLedgerEntry.findMany({ where: { orderId }, distinct: ["journalId"], orderBy: { journalId: "asc" }, select: { journalId: true } });
+  const { shippingAddress: _address, ...order } = o;
+  return {
+    ...order,
+    late: isLate({ status: o.status, payments: o.payments.filter((p) => p.status === "PAID") }),
+    journals: journals.map((j) => j.journalId),
+    subOrders: o.subOrders.map(({ lines, shippingProfileSnapshot: _snapshot, ...s }) => {
+      const rows = lines.map(({ termsSnapshot, ...l }) => ({ ...l, netCents: lineNetCents({ ...l, termsSnapshot }) }));
+      return { ...s, lines: rows, shippingNetCents: s.sellerNetCents - rows.reduce((n, l) => n + l.netCents, 0) };
+    }),
+  };
+}
+
+export type AdminOrder = NonNullable<Awaited<ReturnType<typeof loadAdminOrder>>>;
+export type AdminOrders = Awaited<ReturnType<typeof loadAdminOrders>>;

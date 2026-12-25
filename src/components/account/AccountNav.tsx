@@ -3,7 +3,7 @@ import { useMemberWorkspace } from "@/components/layout/MemberWorkspace";
 import { useRouter } from "next/router";
 import { useSession } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
-import { useShowSeller } from "@/hooks/useShowSeller";
+import { useMarketNav } from "@/hooks/useMarketNav";
 import { activeGroupId, isLinkActive, navGroups, type NavGroupId } from "@/lib/account-nav";
 
 // Small stroke icons, always shown next to the word and hidden from screen readers.
@@ -58,7 +58,8 @@ export function AccountNav() {
   const router = useRouter();
   const role = session?.user?.role ?? "CONSUMER";
   const inWorkspace = useMemberWorkspace();
-  const groups = navGroups(role, { seller: useShowSeller() });
+  const market = useMarketNav();
+  const groups = navGroups(role, { seller: market.seller, marketOrders: market.orders });
   const currentGroup = activeGroupId(groups, router.pathname);
 
   const [picked, setPicked] = useState<NavGroupId | null>(null);

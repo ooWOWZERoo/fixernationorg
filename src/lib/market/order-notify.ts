@@ -5,9 +5,7 @@ import { buildNewOrderEmail, buildOrderPaidEmail } from "@/lib/emails/market-ord
 import { createNotification } from "@/lib/notifications";
 import { siteOrigin } from "@/lib/site-origin";
 import { errorKind } from "./connect-errors";
-
-export const buyerOrderPath = (orderId: string) => "/account/market-orders/" + encodeURIComponent(orderId);
-export const adminOrderPath = (orderId: string) => "/admin/market/orders/" + encodeURIComponent(orderId);
+import { adminOrderPath, buyerOrderPath } from "./order-text";
 
 async function email(what: string, to: string, message: { subject: string; html: string; text: string }): Promise<void> {
   try {

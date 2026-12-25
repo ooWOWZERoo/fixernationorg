@@ -15,7 +15,7 @@ const compiled = new Map();
 
 function resolveSource(fromFile, spec) {
   const base = path.resolve(path.dirname(fromFile), spec);
-  for (const candidate of [base + ".ts", path.join(base, "index.ts")]) if (fs.existsSync(candidate)) return candidate;
+  for (const candidate of [base + ".ts", base + ".tsx", path.join(base, "index.ts")]) if (fs.existsSync(candidate)) return candidate;
   throw new Error("Cannot resolve " + spec + " from " + fromFile);
 }
 
@@ -43,7 +43,7 @@ export async function loadTs(relativeToRepo) {
 }
 
 /**
- * Loads server code that uses "@/" imports, such as an API route, with some
+ * Loads server code that uses "@/" imports, such as an API route or a page, with some
  * modules replaced: stubs maps "@/lib/db" or a package name to a fake module.
  * Everything else is the real code. Each call gets fresh modules.
  */
@@ -54,7 +54,7 @@ export function loadServer(relativeToRepo, stubs) {
     if (modules.has(abs)) return modules.get(abs).exports;
     const mod = { exports: {} };
     modules.set(abs, mod);
-    const code = ts.transpileModule(fs.readFileSync(abs, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText;
+    const code = ts.transpileModule(fs.readFileSync(abs, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true, jsx: ts.JsxEmit.ReactJSX } }).outputText;
     const requireFrom = (spec) => {
       if (Object.hasOwn(stubs, spec)) return stubs[spec];
       if (!spec.startsWith("@/") && !spec.startsWith(".")) return nodeRequire(spec);

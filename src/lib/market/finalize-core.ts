@@ -166,3 +166,13 @@ export function processingEntries(orderId: string, chargeId: string, feeCents: n
   }
   return [{ account: "PLATFORM_CASH" as const, amountCents: -feeCents, type, orderId, stripeRef: chargeId }, ...sums.values()].filter((e) => e.amountCents !== 0);
 }
+
+/** What one line adds to the seller's net. Shipping and any discount on it are on top, for the whole part. */
+export function lineNetCents(l: PaidLine & { processingFeeCents: number | null }): number {
+  const terms = lineTerms(l);
+  return (
+    l.grossCents - l.platformFeeCents - l.fixedFeeShareCents -
+    sellerFundedDiscountCents([{ discountCents: l.discountCents, fundedBy: terms.memberDiscountFundedBy }], 0) -
+    (terms.processingPaidBy === "SELLER" ? l.processingFeeCents ?? 0 : 0)
+  );
+}

@@ -66,8 +66,8 @@ test.describe("checkout on", () => {
     await page.getByRole("button", { name: "Remove" }).click();
     await expect(pay).toBeEnabled();
     await pay.click();
-    await expect(page).toHaveURL(/\/market\/checkout\/return\?order=/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Payment simulation arrives in the next sprint");
+    await expect(page).toHaveURL(/\/account\/market-orders\/[^/?]+\?checkout=success/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your test order is ready to pay");
   });
 
   test("a seller can't buy from their own shop", async ({ page }) => {

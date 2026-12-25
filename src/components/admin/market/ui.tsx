@@ -80,6 +80,7 @@ export function MarketFlagBanner({ market }: { market: MarketAdminBase["market"]
 }
 
 const SUBNAV = [
+  { href: "/admin/market/orders", label: "Orders" },
   { href: "/admin/market/sellers", label: "Sellers" },
   { href: "/admin/market/moderation", label: "Listing review" },
   { href: "/admin/market/categories", label: "Categories" },
@@ -370,4 +371,15 @@ export function fmtDateTime(value: string | Date | null | undefined): string {
   const d = typeof value === "string" ? new Date(value) : value;
   if (Number.isNaN(d.getTime())) return "";
   return d.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+/** A date in the reader's own time zone, for pages built on the server, which can't know it yet. */
+export function When({ value, time = false }: { value: string | null; time?: boolean }) {
+  const [here, setHere] = useState(false);
+  useEffect(() => setHere(true), []);
+  if (!value) return null;
+  const text = new Date(value).toLocaleString("en-US", {
+    month: "short", day: "numeric", year: "numeric", ...(time ? { hour: "numeric", minute: "2-digit" } : {}), ...(here ? {} : { timeZone: "UTC", ...(time ? { timeZoneName: "short" } : {}) }),
+  });
+  return <time dateTime={value}>{text}</time>;
 }

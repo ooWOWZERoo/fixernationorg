@@ -44,6 +44,8 @@ const ACCOUNT: NavGroupDef = {
   ],
 };
 
+const MARKET_ORDERS: NavLinkDef = { href: "/account/market-orders", label: "Market orders", icon: "store" };
+
 const BUSINESS: NavGroupDef = {
   id: "business",
   label: "Business",
@@ -86,8 +88,9 @@ const SELLER: NavGroupDef = {
 
 // Journey and Account for everyone, plus one role group when the role has one.
 // Selling is held through a seller team, never a role, so it is passed in.
-export function navGroups(role: string, opts: { seller?: boolean } = {}): NavGroupDef[] {
-  const out = [JOURNEY, ACCOUNT];
+// Market orders shows once someone has one.
+export function navGroups(role: string, opts: { seller?: boolean; marketOrders?: boolean } = {}): NavGroupDef[] {
+  const out = [JOURNEY, opts.marketOrders ? { ...ACCOUNT, links: [...ACCOUNT.links, MARKET_ORDERS] } : ACCOUNT];
   if (role === "PROVIDER") out.push(BUSINESS);
   else if (role === "AMBASSADOR") out.push(AMBASSADOR);
   else if (role === "AFFILIATE") out.push(AFFILIATE);

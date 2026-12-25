@@ -87,7 +87,7 @@ async function settleSession(gateway: StripeGateway, sessionId: string, paymentI
 }
 
 /** Giving up only stops the waiting. A session that closes afterwards is picked up by the next run. */
-async function within<T>(work: Promise<T>, ms: number | undefined): Promise<T> {
+export async function within<T>(work: Promise<T>, ms: number | undefined): Promise<T> {
   if (ms === undefined) return work;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {

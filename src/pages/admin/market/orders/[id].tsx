@@ -1,0 +1,281 @@
+import Head from "next/head";
+import Link from "next/link";
+import { useRouter } from "next/router";
+import { useState } from "react";
+import type { GetServerSideProps } from "next";
+import { FormMessage, StatusChip } from "@/components/dashboard/parts";
+import {
+  ErrorState, MarketFlagBanner, MarketHeader, SimulatedBadge, apiRequest, cardCls, fmtCents, fmtDateTime, primaryBtn, quietBtn, tdCls, thCls, useApi,
+} from "@/components/admin/market/ui";
+import { AdminLayout } from "@/components/layout/AdminLayout";
+import { loadMarketAdminBase, type MarketAdminBase } from "@/lib/market/admin-page";
+import type { OrderCheck } from "@/lib/market/order-check";
+import { HOLD_TEXT, journalText, noCommissionText, orderStatusText, partStatusText, paymentText } from "@/lib/market/order-text";
+import type { AdminOrder } from "@/lib/market/order-views";
+import type { NextPageWithLayout } from "@/types/next";
+
+const h2Cls = "font-display text-xl font-normal text-slate-900 dark:text-slate-100";
+const mutedCls = "text-sm text-slate-500 dark:text-slate-300";
+const tableCls = "w-full min-w-[56rem] text-sm";
+const numCls = `${tdCls} whitespace-nowrap text-right tabular-nums`;
+
+const AdminOrderPage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
+  const router = useRouter();
+  const id = typeof router.query.id === "string" ? router.query.id : null;
+  const url = id && "/api/admin/market/orders/" + encodeURIComponent(id);
+  const { state, reload } = useApi<{ order: AdminOrder; canSimulate: boolean }>(url);
+
+  return (
+    <div>
+      <Head><title>Marketplace order | Admin</title></Head>
+      <MarketFlagBanner market={market} />
+      <MarketHeader current="/admin/market/orders" title="Order" intro="What was bought, what was paid and who is owed what. This page is for reading. Refunds and payouts come later." />
+      {state.status === "loading" && <p className={mutedCls}>Loading...</p>}
+      {state.status === "error" && <ErrorState message={state.error} onRetry={reload} />}
+      {state.status === "ready" && url && (
+        <div className="space-y-6">
+          <Summary order={state.data.order} url={url} reload={reload} />
+          {state.data.canSimulate && <Simulate order={state.data.order} url={url} reload={reload} />}
+          {state.data.order.subOrders.map((s) => <Part key={s.id} part={s} />)}
+          <Payments order={state.data.order} />
+          <Ledger journals={state.data.order.journals} />
+        </div>
+      )}
+    </div>
+  );
+};
+
+function checkResult(r: OrderCheck): string {
+  if (r.payment === "nothing_to_check") return "This order never got a Stripe checkout, so there's nothing to check.";
+  if (r.payment === "not_paid") return "Stripe says this checkout hasn't been paid.";
+  if (r.fee === "pending") return "Stripe hasn't worked out its fee yet. That can take an hour. Try again later.";
+  if (r.payment === "already_paid") return r.fee === "settled" ? "The fee is settled." : "The payment and its fee are both recorded.";
+  return "We found the payment at Stripe and recorded it.";
+}
+
+function Summary({ order: o, url, reload }: { order: AdminOrder; url: string; reload: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const status = orderStatusText(o.status, o.late);
+  const latest = o.payments[o.payments.length - 1];
+  const label = !latest ? null : latest.status === "PAID" ? (latest.processingFeeCents === null ? "Settle fee" : null) : "Check with Stripe";
+
+  async function check() {
+    setBusy(true);
+    setResult(null);
+    const r = await apiRequest<OrderCheck>(url + "/check", { method: "POST" });
+    setResult(r.ok ? { ok: true, text: checkResult(r.data) } : { ok: false, text: r.error });
+    setBusy(false);
+    if (r.ok) reload();
+  }
+
+  return (
+    <section className={cardCls} aria-labelledby="order-title" data-testid="admin-order-summary">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="flex flex-wrap items-center gap-2">
+            <StatusChip tone={status.tone}>{status.text}</StatusChip>
+            {o.simulated && <SimulatedBadge />}
+          </p>
+          <h2 id="order-title" className="mt-2 break-all font-mono text-sm text-slate-700 dark:text-slate-200">{o.id}</h2>
+          <p className={`${mutedCls} mt-1`}>
+            {o.buyer.name ? o.buyer.name + ", " : ""}{o.buyer.email}. Placed {fmtDateTime(o.createdAt)}{o.paidAt && ", paid " + fmtDateTime(o.paidAt)}.
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="font-display text-4xl tabular-nums text-slate-900 dark:text-white">{fmtCents(o.totalCents)}</p>
+          <p className={mutedCls}>
+            {fmtCents(o.subtotalCents)} items, {fmtCents(o.shippingCents)} shipping{o.discountCents > 0 && ", " + fmtCents(o.discountCents) + " off" + (o.promoCode ? " with " + o.promoCode : "")}{o.taxCents > 0 && ", " + fmtCents(o.taxCents) + " tax"}
+          </p>
+        </div>
+      </div>
+      {o.reviewReason && (
+        <div role="note" data-testid="review-reason" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+          <p className="font-bold">This order needs a look</p>
+          {o.reviewReason.split("\n").map((line) => <p key={line} className="mt-1">{line}</p>)}
+        </div>
+      )}
+      {label && <button type="button" className={`${quietBtn} mt-4`} onClick={check} disabled={busy}>{busy ? "Asking Stripe..." : label}</button>}
+      <div aria-live="polite">{result && <div className="mt-3"><FormMessage ok={result.ok}>{result.text}</FormMessage></div>}</div>
+    </section>
+  );
+}
+
+function Part({ part: s }: { part: AdminOrder["subOrders"][number] }) {
+  const status = partStatusText(s.status);
+  return (
+    <section className={cardCls} aria-label={"From " + s.seller.displayName} data-testid="admin-order-part">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className={h2Cls}><Link href={"/admin/market/sellers/" + s.sellerId} className="underline-offset-2 hover:underline">{s.seller.displayName}</Link></h2>
+        <StatusChip tone={status.tone}>{status.text}</StatusChip>
+      </div>
+      <div className="mt-3 overflow-x-auto">
+        <table className={tableCls}>
+          <caption className="sr-only">What each item pays, and what {s.seller.displayName} is owed</caption>
+          <thead className="bg-slate-50 dark:bg-slate-900">
+            <tr>
+              <th scope="col" className={thCls}>Item</th>
+              {["Price", "Discount", "Our fee", "Fixed fee", "Stripe fee", "Commission", "Seller gets"].map((h) => <th key={h} scope="col" className={`${thCls} text-right`}>{h}</th>)}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+            {s.lines.map((l) => (
+              <tr key={l.id}>
+                <td className={tdCls}>
+                  {l.quantity} x {l.titleSnapshot}
+                  {l.commissionBlockedReason && <span className="block text-xs text-slate-500 dark:text-slate-400">No commission: {noCommissionText(l.commissionBlockedReason)}</span>}
+                </td>
+                <td className={numCls}>{fmtCents(l.grossCents)}</td>
+                <td className={numCls}>{fmtCents(l.discountCents)}</td>
+                <td className={numCls}>{fmtCents(l.platformFeeCents)}</td>
+                <td className={numCls}>{fmtCents(l.fixedFeeShareCents)}</td>
+                <td className={numCls}>{l.processingFeeCents === null ? "Pending" : fmtCents(l.processingFeeCents)}</td>
+                <td className={numCls}>{fmtCents(l.commissionCents)}</td>
+                <td className={numCls}>{fmtCents(l.netCents)}</td>
+              </tr>
+            ))}
+            <tr>
+              <td className={tdCls}>Shipping</td>
+              <td className={numCls}>{fmtCents(s.shippingCents)}</td>
+              <td className={numCls}>{fmtCents(s.shippingDiscountCents)}</td>
+              <td colSpan={4} />
+              <td className={numCls}>{fmtCents(s.shippingNetCents)}</td>
+            </tr>
+          </tbody>
+          <tfoot className="border-t-2 border-slate-200 font-bold dark:border-slate-600">
+            <tr>
+              <th scope="row" className={`${tdCls} text-left`}>Total</th>
+              <td className={numCls}>{fmtCents(s.itemsCents + s.shippingCents)}</td>
+              <td className={numCls}>{fmtCents(s.discountCents)}</td>
+              <td className={numCls}>{fmtCents(s.platformFeeCents)}</td>
+              <td className={numCls}>{fmtCents(s.fixedFeeCents)}</td>
+              <td className={numCls}>{s.processingFeeCents === null ? "Pending" : fmtCents(s.processingFeeCents)}</td>
+              <td className={numCls}>{fmtCents(s.commissionCents)}</td>
+              <td className={numCls} data-testid="seller-net">{fmtCents(s.sellerNetCents)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+        Commission comes out of our fee, so it doesn&apos;t change what the seller gets.{s.taxCents > 0 && " Sales tax on this part is " + fmtCents(s.taxCents) + ", and it isn't the seller's money."}
+      </p>
+      {s.trackingNumber && <p className={`${mutedCls} mt-2`}>Shipped {fmtDateTime(s.shippedAt)} with {s.carrier}, tracking number {s.trackingNumber}.</p>}
+      {s.holds.length > 0 && (
+        <div className="mt-4">
+          <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">Payout holds</h3>
+          <ul className="mt-2 space-y-2 text-sm" data-testid="holds">
+            {s.holds.map((h) => (
+              <li key={h.id} className="flex flex-wrap items-center gap-2">
+                <StatusChip tone={h.releasedAt ? "neutral" : "action"}>{h.releasedAt ? "Released" : HOLD_TEXT[h.reason]}</StatusChip>
+                <span className="text-slate-600 dark:text-slate-300">{h.note} Since {fmtDateTime(h.placedAt)}{h.refId && ", " + h.refId}.</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Payments({ order: o }: { order: AdminOrder }) {
+  return (
+    <section className={cardCls} aria-labelledby="payments-title">
+      <h2 id="payments-title" className={h2Cls}>Payments</h2>
+      <div className="mt-3 overflow-x-auto">
+        <table className={tableCls}>
+          <caption className="sr-only">Payments for this order</caption>
+          <thead className="bg-slate-50 dark:bg-slate-900">
+            <tr>
+              <th scope="col" className={thCls}>Status</th>
+              <th scope="col" className={thCls}>When</th>
+              <th scope="col" className={`${thCls} text-right`}>Total</th>
+              <th scope="col" className={`${thCls} text-right`}>Tax</th>
+              <th scope="col" className={`${thCls} text-right`}>Stripe fee</th>
+              <th scope="col" className={thCls}>Stripe charge</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+            {o.payments.map((p) => {
+              const s = paymentText(p);
+              return (
+                <tr key={p.id}>
+                  <td className={tdCls}><StatusChip tone={s.tone}>{s.text}</StatusChip></td>
+                  <td className={`${tdCls} whitespace-nowrap`}>{p.paidAt ? fmtDateTime(p.paidAt) : "Checkout end: " + fmtDateTime(p.expiresAt)}</td>
+                  <td className={numCls}>{fmtCents(p.totalCents)}</td>
+                  <td className={numCls}>{fmtCents(p.taxCents)}</td>
+                  <td className={numCls}>{p.processingFeeCents !== null ? fmtCents(p.processingFeeCents) : p.status === "PAID" ? "Pending" : "None"}</td>
+                  <td className={`${tdCls} break-all font-mono text-xs`}>{p.stripeChargeId ?? "None"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function Ledger({ journals }: { journals: string[] }) {
+  return (
+    <section className={cardCls} aria-labelledby="ledger-title">
+      <h2 id="ledger-title" className={h2Cls}>Ledger</h2>
+      {journals.length === 0 ? <p className={`${mutedCls} mt-2`}>Nothing yet. Entries are added when the order is paid.</p> : (
+        <ul className="mt-2 space-y-1 text-sm" data-testid="journals">
+          {journals.map((j) => (
+            <li key={j}>
+              <Link href={"/admin/market/ledger?journal=" + encodeURIComponent(j)} className="font-semibold text-navy underline-offset-2 hover:underline dark:text-sky-200">
+                {journalText(j)} <span className="break-all font-mono text-xs font-normal text-slate-500 dark:text-slate-400">{j}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+type SimAction = "pay" | "pay_fee_pending" | "report_fee" | "dispute" | "refund";
+
+function Simulate({ order: o, url, reload }: { order: AdminOrder; url: string; reload: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const latest = o.payments[o.payments.length - 1];
+  const actions: { key: SimAction; label: string }[] = latest?.status !== "PAID"
+    ? [{ key: "pay", label: "Simulate payment" }, { key: "pay_fee_pending", label: "Simulate payment, fee pending" }]
+    : [
+        ...(latest.processingFeeCents === null ? [{ key: "report_fee" as const, label: "Report the Stripe fee" }] : []),
+        { key: "dispute", label: "Simulate a dispute" }, { key: "refund", label: "Simulate a refund made in Stripe" },
+      ];
+
+  async function run(action: SimAction) {
+    setBusy(true);
+    setError(null);
+    const r = await apiRequest(url + "/simulate", { method: "POST", body: { action } });
+    if (!r.ok) setError(r.error);
+    setBusy(false);
+    reload();
+  }
+
+  return (
+    <section className="rounded-xl border border-dashed border-violet-300 bg-violet-50 p-5 dark:border-violet-700 dark:bg-violet-950" aria-labelledby="simulate-title" data-testid="admin-simulate">
+      <h2 id="simulate-title" className="font-bold text-violet-950 dark:text-violet-100">Test tools</h2>
+      <p className="mt-1 text-sm text-violet-950 dark:text-violet-100">
+        This is a test order, so you can try what Stripe might do. No money moves.{latest && latest.status !== "PAID" && latest.status !== "OPEN" && " This one has ended, so paying now shows what a late payment looks like."}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {actions.map((a, i) => <button key={a.key} type="button" className={i === 0 ? primaryBtn : quietBtn} disabled={busy} onClick={() => run(a.key)}>{a.label}</button>)}
+      </div>
+      {error && <div className="mt-3"><FormMessage ok={false}>{error}</FormMessage></div>}
+    </section>
+  );
+}
+
+AdminOrderPage.getLayout = (page) => <AdminLayout darkReady>{page}</AdminLayout>;
+
+export const getServerSideProps: GetServerSideProps<MarketAdminBase> = async (ctx) => {
+  const r = await loadMarketAdminBase(ctx);
+  if ("redirect" in r) return { redirect: r.redirect };
+  return { props: r.base };
+};
+
+export default AdminOrderPage;

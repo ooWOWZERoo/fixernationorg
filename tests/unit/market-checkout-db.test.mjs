@@ -13,7 +13,7 @@ test("a checkout saves the order, holds the stock and matches what Stripe is ask
   const [a, b, buyer, g] = [await shop(), await shop(), await user(), gateway()];
   const [v1, v2, v3] = [await a.listing(), await a.listing({ priceCents: 1999, shipping: 333 }), await b.listing({ priceCents: 777, shipping: 0, stockQty: null })];
   const { url: payUrl, orderId } = await start(buyer, [[v1, 1], [v3, 2], [v2, 1], [v1, 1]], g.gw);
-  assert.match(payUrl, new RegExp("/market/checkout/return\\?order=" + orderId + "$"));
+  assert.match(payUrl, new RegExp("/account/market-orders/" + orderId + "\\?checkout=success$"));
   const o = await order(orderId);
   // 2 x 5000 + 1999 + 2 x 777 = 13553 of goods. Two profiles for one seller are each charged once.
   assert.deepEqual([o.status, o.subtotalCents, o.shippingCents, o.totalCents, o.simulated, o.buyerTermsVersion], ["PENDING", 13553, 1333, 14886, true, 1]);

@@ -11,11 +11,13 @@ import type { Who } from "./seller-listings";
 /**
  * Market switch, sign-in, team membership, role and (for changes) a rate limit.
  * Reads are open to the whole team; changes need OWNER or MANAGER. Sends the
- * refusal itself and returns null.
+ * refusal itself and returns null. `existingRecords` is for orders and the like,
+ * which stay open to their seller after the marketplace is turned off. It skips
+ * that one check and nothing else.
  */
-export async function sellerRequest(req: NextApiRequest, res: NextApiResponse): Promise<Who | null> {
+export async function sellerRequest(req: NextApiRequest, res: NextApiResponse, opts: { existingRecords?: boolean } = {}): Promise<Who | null> {
   res.setHeader("Cache-Control", "private, no-store");
-  if (!(await requireMarketApi(req, res))) return null;
+  if (!opts.existingRecords && !(await requireMarketApi(req, res))) return null;
   const writes = req.method !== "GET" && req.method !== "HEAD";
   const minRole: SellerMemberRole = writes ? "MANAGER" : "STAFF";
   const ctx: SellerContext | null = await requireSellerMember(req, res, minRole);
