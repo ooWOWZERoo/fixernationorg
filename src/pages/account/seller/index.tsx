@@ -2,7 +2,7 @@ import Link from "next/link";
 import { useRouter } from "next/router";
 import { useState } from "react";
 import type { GetServerSideProps } from "next";
-import { apiRequest, DraftBadge, fmtCents, fmtDateTime, When } from "@/components/admin/market/ui";
+import { apiRequest, DraftBadge, fmtCents, fmtDateTime, SimulatedBadge, When } from "@/components/admin/market/ui";
 import { FormMessage, RingHeroCard, StatusChip, type Tone } from "@/components/dashboard/parts";
 import { SiteLayout } from "@/components/layout/SiteLayout";
 import { ConnectChip, SellerShell, StartConnectButton, sellerCard, sellerPrimaryBtn, sellerQuietBtn, withSeller } from "@/components/market/seller-ui";
@@ -114,15 +114,18 @@ function HeldMoney({ held }: { held: SellerHeldMoney }) {
   return (
     <section className={`${sellerCard} mt-4`} aria-labelledby="held-title" data-testid="held-money">
       <h3 id="held-title" className="font-bold text-navy">Money we&apos;re keeping back</h3>
-      <p className="mt-1 text-sm text-ink-soft">
-        {held.onHoldCents > 0 && fmtCents(held.onHoldCents) + " is on hold. "}
-        {held.reserveCents > 0 && fmtCents(held.reserveCents) + " is in your reserve, in case of refunds or bank disputes."}
-      </p>
+      {held.totals.map((t) => (
+        <p key={String(t.simulated)} className="mt-1 text-sm text-ink-soft">
+          {t.onHoldCents > 0 && fmtCents(t.onHoldCents) + " is on hold. "}
+          {t.reserveCents > 0 && fmtCents(t.reserveCents) + " is in your reserve, in case of refunds or bank disputes. "}
+          {t.simulated && <SimulatedBadge />}
+        </p>
+      ))}
       <ul className="mt-3 divide-y divide-navy/10">
         {held.rows.map((r) => (
           <li key={r.subOrderId} className="flex flex-wrap items-start justify-between gap-3 py-3 text-sm">
             <div className="min-w-0">
-              <Link href={sellerOrderPath(r.subOrderId)} className="font-semibold text-navy underline underline-offset-2">{r.title}</Link>
+              <Link href={sellerOrderPath(r.subOrderId)} className="font-semibold text-navy underline underline-offset-2">{r.title}</Link> {r.simulated && <SimulatedBadge />}
               {r.onHoldCents > 0 && r.holds.map((h) => <p key={h} className="mt-1 text-ink-soft">{SELLER_HOLD_TEXT[h]} It can&apos;t be paid until that&apos;s settled.</p>)}
               {r.reserveCents > 0 && <p className="mt-1 text-ink-soft">Reserve, kept until <When value={r.releaseAt} />. It goes out with the first weekly payout after that.</p>}
             </div>

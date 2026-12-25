@@ -175,7 +175,7 @@ type SavedTransfer = Awaited<ReturnType<typeof loadTransfer>>;
 /**
  * Asks Stripe for a saved transfer. `resumed` is for one that an earlier run didn't
  * finish: Stripe is asked whether it already has it first. "waiting" means the
- * answer isn't clear yet, and the next sweep looks again.
+ * answer isn't clear yet, or payouts were just paused, and the next sweep looks again.
  */
 export async function sendTransfer(gateway: StripeGateway, transferId: string, a: { resumed: boolean; now: Date; by: PayoutBy }): Promise<SendResult> {
   const t = await loadTransfer(transferId);
@@ -196,9 +196,9 @@ export async function sendTransfer(gateway: StripeGateway, transferId: string, a
     return "waiting";
   }
   if (!info && !a.resumed && (await arePayoutsPaused())) {
-    // Somebody pressed pause after this one was planned. Nobody has asked Stripe for it yet.
-    await markFailed(t, PAUSED_FAILURE, a.by, { alert: false });
-    return "failed";
+    // Somebody pressed pause after this one was planned. Another run may have asked Stripe for it
+    // already, so it stays open. A later run looks it up before it's sent or given up on.
+    return "waiting";
   }
   if (!info) {
     try {

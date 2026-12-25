@@ -233,7 +233,9 @@ function Reserves({ data }: { data: HeldMoney }) {
       <p className={`${mutedCls} mt-1`}>Part of a new seller&apos;s earnings, kept back for refunds and bank disputes. On its release date the rest goes back to what we owe the seller, and the next weekly payout sends it.</p>
       {data.reserveCount === 0 ? <p className={`${mutedCls} mt-3`}>No reserves are held. They need the reserve values on the Policy page, and terms that name a reserve.</p> : (
         <>
-          <p className="mt-3 text-sm font-semibold text-slate-800 dark:text-slate-100">{fmtCents(data.reserveCents)} held on {data.reserveCount === 1 ? "1 order" : data.reserveCount + " orders"}</p>
+          <div className="mt-3 space-y-1 text-sm font-semibold text-slate-800 dark:text-slate-100" data-testid="reserve-totals">
+            {data.reserveTotals.map((t) => <p key={String(t.simulated)}>{fmtCents(t.cents)} held on {t.count === 1 ? "1 order" : t.count + " orders"} {t.simulated && <SimulatedBadge />}</p>)}
+          </div>
           <div className="mt-3 overflow-x-auto">
             <table className={tableCls}>
               <caption className="sr-only">Seller reserves by release date</caption>

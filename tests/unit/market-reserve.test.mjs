@@ -31,7 +31,14 @@ test("no rate or no time in the terms means no reserve", () => {
   }
   // Only the line that names one counts.
   assert.equal(reserveFor([line(), line({}, { reserveBps: null })], POLICY), 404);
-  assert.throws(() => reserveFor([line({ termsSnapshot: null })], POLICY), /can't be read/);
+});
+
+test("terms that can't be read stop a reserve only while the policy is set", () => {
+  for (const termsSnapshot of [null, undefined, "x", {}, { terms: null }]) {
+    const lines = [line({ termsSnapshot })];
+    for (const policy of [{ bps: null, releaseDays: null }, { bps: null, releaseDays: 90 }, { bps: 1000, releaseDays: null }]) assert.equal(reserveFor(lines, policy), 0);
+    assert.throws(() => reserveFor(lines, POLICY), /can't be read/);
+  }
 });
 
 test("an unset policy value switches the reserve off and is never filled in", () => {

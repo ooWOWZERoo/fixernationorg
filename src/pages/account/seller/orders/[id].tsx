@@ -5,7 +5,7 @@ import { StatusChip } from "@/components/dashboard/parts";
 import { SiteLayout } from "@/components/layout/SiteLayout";
 import { AcceptButton, CancelOrder, TrackingForm } from "@/components/market/SellerOrderActions";
 import { SellerShell, sellerCard, withSeller } from "@/components/market/seller-ui";
-import { DELIVERED_BY_TEXT, HANDLING_TEXT, SELLER_HOLD_TEXT, SELLER_RESERVE_TEXT, SELLER_WAIT_TEXT, sellerPartStatusText } from "@/lib/market/order-text";
+import { DELIVERED_BY_TEXT, HANDLING_TEXT, SELLER_HOLD_TEXT, SELLER_RESERVE_TEXT, SELLER_WAIT_TEXT, sellerPartStatusText, sellerReserveEstimateText } from "@/lib/market/order-text";
 import { loadSellerOrderPage, type SellerOrder } from "@/lib/market/seller-orders";
 import type { NextPageWithLayout } from "@/types/next";
 
@@ -131,6 +131,7 @@ function Money({ money: m }: { money: SellerOrder["money"] }) {
               {m.wait === "on_hold" && m.holds.map((h) => <p key={h} className={quiet}>{SELLER_HOLD_TEXT[h]}</p>)}
               {m.wait === "waiting" && m.payoutEligibleAt && <p className={quiet}>Your payout wait ends <When value={m.payoutEligibleAt} />.</p>}
               <p className={quiet}>{SELLER_WAIT_TEXT[m.wait]}</p>
+              {m.reserveEstimate && <p className={quiet} data-testid="reserve-estimate">{sellerReserveEstimateText(m.reserveEstimate)}</p>}
             </dd>
           </div>
         )}

@@ -93,6 +93,10 @@ export const SELLER_WAIT_TEXT: Record<SellerWait, string> = {
 
 export const SELLER_RESERVE_TEXT = "We keep part of a new seller's earnings for a while, in case of refunds or bank disputes. What's left of it goes out with the first weekly payout after this date.";
 
+/** Before the first payout, when some of it may be kept back. The amount can still change with refunds or the card fee. */
+export const sellerReserveEstimateText = (r: { cents: number; releaseDays: number }): string =>
+  "About " + formatCents(r.cents) + " of this may go into a reserve first. We do that with part of a new seller's earnings, in case of refunds or bank disputes. What's left of it is released " + count(r.releaseDays, "day", "days") + " after your payout wait ends.";
+
 /** Shown before a review hold is released, and sent back when somebody tries it without confirming. */
 export const REVIEW_RELEASE_WARNING = "Once this is released, the seller can be paid in full, even if part of the order was already refunded in the Stripe Dashboard. We don't take that refund off their payout.";
 
