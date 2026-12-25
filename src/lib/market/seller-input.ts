@@ -22,3 +22,21 @@ export const accountRefShape = {
 };
 export const oneAccountRef = (v: { userId?: string; email?: string }) => !!v.userId !== !!v.email;
 export const ONE_ACCOUNT_MESSAGE = "Give either an account id or an email.";
+
+export const sellerInviteSchema = z
+  .object({
+    email: z.string().trim().toLowerCase().email("Enter a valid email.").max(320),
+    displayName: sellerProfileShape.displayName,
+    tier: sellerProfileShape.tier.default("NEW"),
+    isTest: z.boolean().default(false),
+  })
+  .strict();
+export type SellerInviteInput = z.infer<typeof sellerInviteSchema>;
+
+export const acceptInviteSchema = z
+  .object({
+    token: z.string().min(1).max(200),
+    /** Only used when the invitation creates an account. */
+    name: z.string().trim().min(2, "Enter your name.").max(100).optional(),
+  })
+  .strict();

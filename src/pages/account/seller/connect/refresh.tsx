@@ -8,12 +8,13 @@ import type { NextPageWithLayout } from "@/types/next";
 
 interface Props {
   sellerId: string;
+  isTest: boolean;
   canStart: boolean;
   simulated: boolean;
 }
 
-const ConnectRefreshPage: NextPageWithLayout<Props> = ({ sellerId, canStart, simulated }) => (
-  <SellerShell title="That Stripe link expired" tab="Stripe setup">
+const ConnectRefreshPage: NextPageWithLayout<Props> = ({ isTest, sellerId, canStart, simulated }) => (
+  <SellerShell title="That Stripe link expired" tab="Stripe setup" isTest={isTest}>
     <div className={`${sellerCard} mx-auto mt-6 max-w-3xl`}>
       <p className="text-sm text-ink">Stripe links only work once and don&apos;t last long. {canStart ? "Get a new one and carry on." : "Only the owner of an open shop can get a new one."}</p>
       {canStart && <div className="mt-4"><StartConnectButton sellerId={sellerId} simulated={simulated} label="Continue on Stripe" /></div>}
@@ -30,7 +31,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
   if ("stop" in r) return r.stop;
   if ("choose" in r) return CHOOSE_FIRST;
   const open = r.seller.status === "DRAFT" || r.seller.status === "ACTIVE";
-  return { props: { sellerId: r.seller.id, canStart: open && r.role === "OWNER", simulated: await isSimulatedGateway() } };
+  return { props: { isTest: r.seller.isTest, sellerId: r.seller.id, canStart: open && r.role === "OWNER", simulated: await isSimulatedGateway() } };
 };
 
 export default ConnectRefreshPage;

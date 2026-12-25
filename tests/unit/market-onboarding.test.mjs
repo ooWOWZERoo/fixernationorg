@@ -54,12 +54,6 @@ test("only the published version counts as signed", () => {
   assert.equal(o.agreementState(1, 2), "new_version");
 });
 
-test("ready to list needs all three", () => {
-  const ok = { status: "ACTIVE", agreement: "signed", connect: "ready" };
-  assert.equal(o.readyToList(ok), true);
-  for (const over of [{ status: "DRAFT" }, { status: "SUSPENDED" }, { agreement: "new_version" }, { connect: "in_review" }]) assert.equal(o.readyToList({ ...ok, ...over }), false);
-});
-
 test("Stripe problems become plain messages and raw errors never leak", () => {
   assert.deepEqual([connectProblem(new errors.StripeKeyModeError("details")).status, connectProblem(new errors.StripeKeyModeError("details")).message.includes("details")], [503, false]);
   const off = connectProblem(new errors.ConnectNotEnabledError());

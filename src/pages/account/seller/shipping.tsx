@@ -22,6 +22,7 @@ interface Profile {
 }
 interface Props {
   sellerId: string;
+  isTest: boolean;
   canEdit: boolean;
   profiles: Profile[];
 }
@@ -96,7 +97,7 @@ function ProfileForm({ sellerId, id, initial, onDone, onCancel }: { sellerId: st
   );
 }
 
-const ShippingPage: NextPageWithLayout<Props> = ({ sellerId, canEdit, profiles }) => {
+const ShippingPage: NextPageWithLayout<Props> = ({ isTest, sellerId, canEdit, profiles }) => {
   const router = useRouter();
   const [editing, setEditing] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
@@ -112,7 +113,7 @@ const ShippingPage: NextPageWithLayout<Props> = ({ sellerId, canEdit, profiles }
   }
 
   return (
-    <SellerShell title="Shipping profiles" tab="Shipping">
+    <SellerShell title="Shipping profiles" tab="Shipping" isTest={isTest}>
       <div className="mx-auto mt-6 max-w-3xl space-y-6">
         <Link href={sellerUrl("/account/seller/listings", sellerId)} className="text-sm font-semibold text-navy underline">Back to your listings</Link>
         <p className="text-sm text-ink-soft">A profile sets what you charge to ship and how fast you send. Pick one on each physical listing.</p>
@@ -178,7 +179,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
   const profiles: Profile[] = rows.map((p) => ({
     id: p.id, name: p.name, flatRateCents: p.flatRateCents, freeOverCents: p.freeOverCents, handlingDays: p.handlingDays, shipFromZip: p.shipFromZip, listingCount: p._count.listings,
   }));
-  return { props: { sellerId: r.seller.id, canEdit: r.canEdit, profiles } };
+  return { props: { isTest: r.seller.isTest, sellerId: r.seller.id, canEdit: r.canEdit, profiles } };
 };
 
 export default ShippingPage;

@@ -40,3 +40,8 @@ const RANK: Record<SellerRoleName, number> = { STAFF: 1, MANAGER: 2, OWNER: 3 };
 export function hasSellerRole(role: SellerRoleName, minRole: SellerRoleName): boolean {
   return RANK[role] >= RANK[minRole];
 }
+
+/** Money reports count real sellers only. Test sellers are there to try the flow. */
+export function isRealSeller(seller: { isTest: boolean }): boolean {
+  return !seller.isTest;
+}

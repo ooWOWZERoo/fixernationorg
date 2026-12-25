@@ -71,7 +71,3 @@ export function agreementState(acceptedVersion: number | null, publishedVersion:
   if (acceptedVersion === publishedVersion) return "signed";
   return acceptedVersion === null ? "to_sign" : "new_version";
 }
-
-export function readyToList(input: { status: string; agreement: AgreementState; connect: ConnectState }): boolean {
-  return input.status === "ACTIVE" && input.agreement === "signed" && input.connect === "ready";
-}

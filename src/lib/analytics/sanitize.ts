@@ -14,6 +14,7 @@ const EXCLUDED_PREFIXES = [
   "/account/reflections", // private journal
   "/account/focus", // personal goals
   "/invite", // contains a one-time token
+  "/market/invite", // so does this
   "/reset-password",
   "/forgot-password",
   "/verify",

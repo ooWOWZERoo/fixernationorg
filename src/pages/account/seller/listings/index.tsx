@@ -23,6 +23,7 @@ interface Row {
 }
 interface Props {
   sellerId: string;
+  isTest: boolean;
   canEdit: boolean;
   rows: Row[];
 }
@@ -43,14 +44,14 @@ const FILTERS: { key: ListingStatusName; label: string }[] = [
   { key: "UNPUBLISHED", label: "Unpublished" },
 ];
 
-const ListingsPage: NextPageWithLayout<Props> = ({ sellerId, canEdit, rows }) => {
+const ListingsPage: NextPageWithLayout<Props> = ({ isTest, sellerId, canEdit, rows }) => {
   const [filter, setFilter] = useState<ListingStatusName | null>(null);
   const shown = filter ? rows.filter((r) => r.status === filter) : rows;
   const count = (s: ListingStatusName) => rows.filter((r) => r.status === s).length;
   const needs = count("REJECTED");
 
   return (
-    <SellerShell title="Your listings" tab="Listings">
+    <SellerShell title="Your listings" tab="Listings" isTest={isTest}>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-ink-soft">Everything you sell on Fixer Market starts here.</p>
         <span className="flex flex-wrap gap-2">
@@ -126,7 +127,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
     id: l.id, title: l.title, type: l.type, status: l.status, priceCents: l.priceCents, category: l.category.name,
     updatedAt: l.updatedAt.toISOString(), rejectionReason: l.rejectionReason,
   }));
-  return { props: { sellerId: r.seller.id, canEdit: r.canEdit, rows } };
+  return { props: { isTest: r.seller.isTest, sellerId: r.seller.id, canEdit: r.canEdit, rows } };
 };
 
 export default ListingsPage;

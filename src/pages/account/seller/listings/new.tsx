@@ -9,14 +9,15 @@ import type { NextPageWithLayout } from "@/types/next";
 
 interface Props {
   sellerId: string;
+  isTest: boolean;
   canEdit: boolean;
   categories: Option[];
   shipping: Option[];
   preview: boolean;
 }
 
-const NewListingPage: NextPageWithLayout<Props> = ({ sellerId, canEdit, categories, shipping, preview }) => (
-  <SellerShell title="New listing" tab="New listing">
+const NewListingPage: NextPageWithLayout<Props> = ({ isTest, sellerId, canEdit, categories, shipping, preview }) => (
+  <SellerShell title="New listing" tab="New listing" isTest={isTest}>
     <div className="mx-auto mt-6 max-w-3xl space-y-6">
       <Link href={sellerUrl("/account/seller/listings", sellerId)} className="text-sm font-semibold text-navy underline">Back to your listings</Link>
       {!canEdit ? (
@@ -46,7 +47,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
   const r = await loadListingsPage(ctx);
   if ("stop" in r) return r.stop;
   const [categories, shipping] = await Promise.all([activeCategories(), shippingOptions(r.seller.id)]);
-  return { props: { sellerId: r.seller.id, canEdit: r.canEdit, categories, shipping, preview: onPreviewSite() } };
+  return { props: { isTest: r.seller.isTest, sellerId: r.seller.id, canEdit: r.canEdit, categories, shipping, preview: onPreviewSite() } };
 };
 
 export default NewListingPage;

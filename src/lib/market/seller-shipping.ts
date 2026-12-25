@@ -18,7 +18,7 @@ export async function createShippingProfile({ ctx, ip }: Who, input: ShippingPro
   return db.$transaction(async (tx) => {
     const created = await tx.shippingProfile.create({ data: { ...input, sellerId: ctx.seller.id } });
     await marketAuditTx(tx, "market.shipping.created", {
-      actor: { id: ctx.userId, email: ctx.email }, resource: "ShippingProfile", resourceId: created.id, ip, metadata: { sellerId: ctx.seller.id },
+      actor: { id: ctx.userId, email: ctx.email }, resource: "ShippingProfile", resourceId: created.id, ip, metadata: { sellerId: ctx.seller.id, isTest: ctx.seller.isTest },
     });
     return created;
   });
@@ -29,7 +29,7 @@ export async function updateShippingProfile({ ctx, ip }: Who, id: string, input:
     const done = await tx.shippingProfile.updateMany({ where: { id, sellerId: ctx.seller.id }, data: input });
     if (done.count !== 1) throw notFound();
     await marketAuditTx(tx, "market.shipping.updated", {
-      actor: { id: ctx.userId, email: ctx.email }, resource: "ShippingProfile", resourceId: id, ip, metadata: { sellerId: ctx.seller.id },
+      actor: { id: ctx.userId, email: ctx.email }, resource: "ShippingProfile", resourceId: id, ip, metadata: { sellerId: ctx.seller.id, isTest: ctx.seller.isTest },
     });
     return tx.shippingProfile.findFirstOrThrow({ where: { id, sellerId: ctx.seller.id } });
   });
@@ -43,7 +43,7 @@ export async function deleteShippingProfile({ ctx, ip }: Who, id: string): Promi
       const done = await tx.shippingProfile.deleteMany({ where: { id, sellerId: ctx.seller.id } });
       if (done.count !== 1) throw notFound();
       await marketAuditTx(tx, "market.shipping.deleted", {
-        actor: { id: ctx.userId, email: ctx.email }, resource: "ShippingProfile", resourceId: id, ip, metadata: { sellerId: ctx.seller.id },
+        actor: { id: ctx.userId, email: ctx.email }, resource: "ShippingProfile", resourceId: id, ip, metadata: { sellerId: ctx.seller.id, isTest: ctx.seller.isTest },
       });
     });
   } catch (err) {

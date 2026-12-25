@@ -23,11 +23,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!seller.stripeAccountId) return res.status(409).json({ error: "This seller hasn't started Stripe setup, so there's nothing to check." });
   try {
     const updated = await refreshConnect(seller, { actor: { id: actor.id, email: actor.email }, ip: getClientIp(req) });
-    await auditAs(req, actor, "market.connect.refreshed", "Seller", id, { result: "ok", simulated: updated.stripeSimulated });
+    await auditAs(req, actor, "market.connect.refreshed", "Seller", id, { result: "ok", simulated: updated.stripeSimulated, isTest: updated.isTest });
     return res.status(200).json({ connect: connectView(updated) });
   } catch (err) {
     const p = reportConnectProblem("Admin Connect refresh", err);
-    await auditAs(req, actor, "market.connect.refreshed", "Seller", id, { result: p.code, simulated: seller.stripeSimulated });
+    await auditAs(req, actor, "market.connect.refreshed", "Seller", id, { result: p.code, simulated: seller.stripeSimulated, isTest: seller.isTest });
     return res.status(p.status).json({ error: p.message, code: p.code });
   }
 }

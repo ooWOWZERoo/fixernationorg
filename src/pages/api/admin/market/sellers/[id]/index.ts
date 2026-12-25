@@ -3,8 +3,10 @@ import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/analytics/admin-auth";
-import { auditBy, badInput, requireMarketAdmin, uniqueConflict } from "@/lib/market/admin-api";
+import { auditBy, badInput, requireMarketAdmin, sendRuleError, uniqueConflict } from "@/lib/market/admin-api";
 import { marketAuditTx } from "@/lib/market/audit-row";
+import { loadChecklist } from "@/lib/market/checklist-data";
+import { MarketRuleError } from "@/lib/market/errors";
 import { maskText } from "@/lib/market/scrub";
 import { sellerProfileShape } from "@/lib/market/seller-input";
 import { canChangeStatus } from "@/lib/market/seller-rules";
@@ -12,6 +14,7 @@ import { canChangeStatus } from "@/lib/market/seller-rules";
 const patchSchema = z
   .object({
     ...sellerProfileShape,
+    isTest: z.boolean(),
     status: z.enum(["ACTIVE", "SUSPENDED", "CLOSED"]),
     // The audit log keeps up to 500 characters of any text, and the whole reason has to fit.
     suspendedReason: z.string().trim().min(1, "Give a reason.").max(500),
@@ -26,7 +29,7 @@ const detail = {
   members: { orderBy: { createdAt: "asc" }, include: { user: { select: { id: true, name: true, email: true } } } },
 } satisfies Prisma.SellerInclude;
 
-// GET: one seller with its team. PATCH: edit the profile, or activate, suspend, reinstate or close. Any admin.
+// GET: one seller with its team and setup checklist. PATCH: edit the profile, or activate, suspend, reinstate or close. Any admin.
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader("Cache-Control", "no-store");
   const id = String(req.query.id);
@@ -35,7 +38,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (!(await requireStaff(req, res))) return;
     const seller = await db.seller.findUnique({ where: { id }, include: detail });
     if (!seller) return res.status(404).json({ error: "That seller doesn't exist." });
-    return res.status(200).json({ seller });
+    const [{ steps }, entry] = await Promise.all([loadChecklist(seller), db.marketLedgerEntry.findFirst({ where: { sellerId: id }, select: { id: true } })]);
+    return res.status(200).json({ seller, checklist: steps, testLocked: entry !== null });
   }
 
   if (req.method === "PATCH") {
@@ -64,7 +68,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const by = auditBy(req, actor);
     try {
       const saved = await db.$transaction(async (tx) => {
-        const audit = (action: string, metadata: Record<string, unknown>) => marketAuditTx(tx, action, { ...by, resource: "Seller", resourceId: id, metadata });
+        const audit = (action: string, metadata: Record<string, unknown>) => marketAuditTx(tx, action, { ...by, resource: "Seller", resourceId: id, metadata: { ...metadata, isTest: profile.isTest ?? before.isTest } });
+        if (changed.includes("isTest")) {
+          // Moving money in or out of the reports after the fact would change past totals. The lock
+          // stops a ledger entry from being added between this check and the save.
+          await tx.$queryRaw`SELECT 1 AS locked FROM "Seller" WHERE "id" = ${id} FOR UPDATE`;
+          if (await tx.marketLedgerEntry.findFirst({ where: { sellerId: id }, select: { id: true } })) {
+            throw new MarketRuleError("seller_has_ledger", "This seller already has money in the ledger, so the test setting can't change.");
+          }
+        }
         // Matching on the status we read stops two admins from overwriting each other's status change.
         const { count } = await tx.seller.updateMany({ where: { id, status: before.status }, data });
         if (count === 0) return false;
@@ -86,7 +98,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       });
       if (!saved) return res.status(409).json({ error: "Someone else just changed this seller. Reload and try again." });
     } catch (err) {
-      if (uniqueConflict(err) === null) throw err;
+      if (uniqueConflict(err) === null) return sendRuleError(res, err);
       return res.status(409).json({ error: "Another seller already uses that web address." });
     }
     return res.status(200).json({ seller: await db.seller.findUnique({ where: { id }, include: detail }) });

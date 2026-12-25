@@ -117,7 +117,7 @@ export async function createListing(who: Who, input: ListingInput): Promise<List
         });
         await marketAuditTx(tx, "market.listing.created", {
           actor: { id: ctx.userId, email: ctx.email }, resource: "MarketListing", resourceId: created.id, ip,
-          metadata: { sellerId: ctx.seller.id, type: created.type, variantCount: created.variants.length, mediaCount: created.media.length },
+          metadata: { sellerId: ctx.seller.id, isTest: ctx.seller.isTest, type: created.type, variantCount: created.variants.length, mediaCount: created.media.length },
         });
         return created;
       }, TX);
@@ -210,7 +210,7 @@ export async function saveListing(who: Who, id: string, input: ListingInput): Pr
 
     await marketAuditTx(tx, "market.listing.updated", {
       actor: { id: ctx.userId, email: ctx.email }, resource: "MarketListing", resourceId: id, ip,
-      metadata: { sellerId: ctx.seller.id, fromStatus: before.status, toStatus: status, material },
+      metadata: { sellerId: ctx.seller.id, isTest: ctx.seller.isTest, fromStatus: before.status, toStatus: status, material },
     });
     return { listing: await loadScoped(tx, ctx.seller.id, id), fromStatus: before.status, material };
   }, TX);
@@ -229,7 +229,7 @@ export async function deleteListing(who: Who, id: string): Promise<void> {
     if (gone.count !== 1) throw new MarketRuleError("listing_changed", "This listing changed. Reload it and try again.", 409);
     await marketAuditTx(tx, "market.listing.deleted", {
       actor: { id: ctx.userId, email: ctx.email }, resource: "MarketListing", resourceId: id, ip,
-      metadata: { sellerId: ctx.seller.id, status: row.status },
+      metadata: { sellerId: ctx.seller.id, isTest: ctx.seller.isTest, status: row.status },
     });
   }, TX);
 }
@@ -276,7 +276,7 @@ export async function submitListing(who: Who, id: string): Promise<SubmitResult>
     if (moved.count !== 1) throw new MarketRuleError("listing_changed", "This listing changed. Reload it and try again.", 409);
     await marketAuditTx(tx, "market.listing.submitted", {
       actor: { id: ctx.userId, email: ctx.email }, resource: "MarketListing", resourceId: id, ip,
-      metadata: { sellerId: ctx.seller.id, type: row.type },
+      metadata: { sellerId: ctx.seller.id, isTest: ctx.seller.isTest, type: row.type },
     });
     return { ok: true as const, listing: await loadScoped(tx, ctx.seller.id, id) };
   }, TX);
@@ -292,7 +292,7 @@ export async function unpublishListing(who: Who, id: string): Promise<ListingRow
     if (moved.count !== 1) throw new MarketRuleError("listing_changed", "This listing changed. Reload it and try again.", 409);
     await marketAuditTx(tx, "market.listing.unpublished", {
       actor: { id: ctx.userId, email: ctx.email }, resource: "MarketListing", resourceId: id, ip,
-      metadata: { sellerId: ctx.seller.id },
+      metadata: { sellerId: ctx.seller.id, isTest: ctx.seller.isTest },
     });
     return loadScoped(tx, ctx.seller.id, id);
   }, TX);
@@ -320,7 +320,7 @@ export async function updateVariant(who: Who, listingId: string, variantId: stri
     }
     await marketAuditTx(tx, "market.listing.updated", {
       actor: { id: ctx.userId, email: ctx.email }, resource: "MarketListing", resourceId: listingId, ip,
-      metadata: { sellerId: ctx.seller.id, variantId, fields, fromStatus: row.status, toStatus: row.status, material: [] },
+      metadata: { sellerId: ctx.seller.id, isTest: ctx.seller.isTest, variantId, fields, fromStatus: row.status, toStatus: row.status, material: [] },
     });
     return loadScoped(tx, ctx.seller.id, listingId);
   }, TX);
@@ -348,7 +348,7 @@ export async function setListingTerritories(who: Who, listingId: string, territo
     if (status !== null && status !== row.status) await tx.marketListing.updateMany({ where: { id: listingId, sellerId: ctx.seller.id, status: row.status }, data: { status } });
     await marketAuditTx(tx, "market.listing.updated", {
       actor: { id: ctx.userId, email: ctx.email }, resource: "MarketListing", resourceId: listingId, ip,
-      metadata: { sellerId: ctx.seller.id, fields: ["service_area"], territoryCount: ids.length, fromStatus: row.status, toStatus: status ?? row.status, material: [] },
+      metadata: { sellerId: ctx.seller.id, isTest: ctx.seller.isTest, fields: ["service_area"], territoryCount: ids.length, fromStatus: row.status, toStatus: status ?? row.status, material: [] },
     });
     return loadScoped(tx, ctx.seller.id, listingId);
   }, TX);

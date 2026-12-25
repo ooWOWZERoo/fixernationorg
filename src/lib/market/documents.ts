@@ -58,6 +58,7 @@ export interface AgreementSignature {
   typedName: string;
   userId: string;
   sellerId: string;
+  isTest: boolean;
   ip: string | null;
   userAgent: string | null;
 }
@@ -87,7 +88,7 @@ export async function acceptSellerAgreement(sig: AgreementSignature, by: AuditBy
     if (!existing) {
       await marketAuditTx(tx, "market.agreement.accepted", {
         ...by, resource: "Seller", resourceId: sig.sellerId,
-        metadata: { documentId: document.id, version: document.version, bodyHash: document.bodyHash, draftText: isDraftLabelled(document.body) },
+        metadata: { documentId: document.id, version: document.version, bodyHash: document.bodyHash, draftText: isDraftLabelled(document.body), isTest: sig.isTest },
       });
     }
     return { document, acceptance, created: !existing };

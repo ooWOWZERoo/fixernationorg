@@ -48,6 +48,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         typedName: parsed.data.typedName,
         userId: ctx.userId,
         sellerId: ctx.seller.id,
+        isTest: ctx.seller.isTest,
         ip,
         userAgent: req.headers["user-agent"]?.slice(0, 500) ?? null,
       }, { actor: { id: ctx.userId, email: ctx.email }, ip });

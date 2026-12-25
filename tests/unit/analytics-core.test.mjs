@@ -76,7 +76,7 @@ test("queries and fragments are stripped from paths", () => {
 
 test("private and token pages are never tracked", () => {
   for (const p of ["/admin", "/admin/users", "/account/checkin", "/account/reflections", "/network/messages/abc",
-    "/invite/tok123", "/reset-password", "/api/cron", "/unsubscribed", "/account/focus"]) {
+    "/invite/tok123", "/market/invite/tok123", "/market/invite/[token]", "/reset-password", "/api/cron", "/unsubscribed", "/account/focus"]) {
     assert.equal(normalizePath(p), null, p);
   }
   assert.equal(isExcludedPath("/administrator-guide"), false);

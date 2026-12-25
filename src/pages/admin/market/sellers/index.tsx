@@ -6,9 +6,10 @@ import type { GetServerSideProps } from "next";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { StatusChip, type Tone } from "@/components/dashboard/parts";
 import {
-  EmptyState, ErrorState, MarketFlagBanner, MarketHeader, SimulatedBadge, SkeletonRows, apiRequest, cardCls, fmtDate, inputCls,
+  EmptyState, ErrorState, MarketFlagBanner, MarketHeader, SimulatedBadge, SkeletonRows, TestBadge, apiRequest, cardCls, fmtDate, inputCls,
   labelCls, primaryBtn, quietBtn, tdCls, thCls, useApi,
 } from "@/components/admin/market/ui";
+import { InviteSeller, SellerInvitations } from "@/components/admin/market/SellerInvites";
 import { loadMarketAdminBase, type MarketAdminBase } from "@/lib/market/admin-page";
 import type { NextPageWithLayout } from "@/types/next";
 
@@ -18,6 +19,7 @@ type SellerRow = {
   slug: string;
   status: "DRAFT" | "ACTIVE" | "SUSPENDED" | "CLOSED";
   tier: "NEW" | "TRUSTED" | "TOP";
+  isTest: boolean;
   stripeDetailsSubmitted: boolean;
   stripeTransfersActive: boolean;
   stripeSimulated: boolean;
@@ -38,6 +40,12 @@ const FILTERS: { value: string; label: string }[] = [
   { value: "CLOSED", label: "Closed" },
 ];
 
+const TEST_FILTERS: { value: string; label: string }[] = [
+  { value: "", label: "Everyone" },
+  { value: "hide", label: "Real sellers" },
+  { value: "only", label: "Test sellers" },
+];
+
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 
 function slugFromName(name: string): string {
@@ -47,16 +55,18 @@ function slugFromName(name: string): string {
 const AdminSellersPage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
   const router = useRouter();
   const status = one(router.query.status);
+  const test = TEST_FILTERS.find((f) => f.value === one(router.query.test))?.value ?? "";
   const q = one(router.query.q);
   const page = Math.max(1, Number(one(router.query.page)) || 1);
 
   const [search, setSearch] = useState(q);
   useEffect(() => setSearch(q), [q]);
 
-  function go(next: { status?: string; q?: string; page?: number }) {
-    const merged = { status, q, page: 1, ...next };
+  function go(next: { status?: string; test?: string; q?: string; page?: number }) {
+    const merged = { status, test, q, page: 1, ...next };
     const query: Record<string, string> = {};
     if (merged.status) query.status = merged.status;
+    if (merged.test) query.test = merged.test;
     if (merged.q) query.q = merged.q;
     if (merged.page > 1) query.page = String(merged.page);
     router.replace({ pathname: router.pathname, query }, undefined, { shallow: true });
@@ -72,12 +82,14 @@ const AdminSellersPage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
 
   const params = new URLSearchParams();
   if (status) params.set("status", status);
+  if (test) params.set("test", test);
   if (q) params.set("q", q);
   if (page > 1) params.set("page", String(page));
   const { state, reload, refreshing } = useApi<ListResponse>(router.isReady ? "/api/admin/market/sellers?" + params.toString() : null);
 
-  const [adding, setAdding] = useState(false);
-  const filtered = Boolean(status || q);
+  const [panel, setPanel] = useState<"add" | "invite" | null>(null);
+  const [invites, setInvites] = useState(0);
+  const filtered = Boolean(status || q || test);
 
   return (
     <div>
@@ -86,15 +98,21 @@ const AdminSellersPage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
       <MarketHeader
         current="/admin/market/sellers"
         title="Sellers"
-        intro="People and businesses who sell on Fixer Market. Each one needs an existing account to own it."
+        intro="People and businesses who sell on Fixer Market. Invite someone by email and they can set up their own shop."
         actions={
-          <button type="button" onClick={() => setAdding((a) => !a)} aria-expanded={adding} aria-controls="add-seller" className={primaryBtn}>
-            {adding ? "Close" : "Add a seller"}
-          </button>
+          <span className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setPanel(panel === "add" ? null : "add")} aria-expanded={panel === "add"} aria-controls="add-seller" className={quietBtn}>
+              {panel === "add" ? "Close" : "Add a seller"}
+            </button>
+            <button type="button" onClick={() => setPanel(panel === "invite" ? null : "invite")} aria-expanded={panel === "invite"} aria-controls="invite-seller" className={primaryBtn}>
+              {panel === "invite" ? "Close" : "Invite a seller"}
+            </button>
+          </span>
         }
       />
 
-      {adding && <AddSeller onDone={() => { setAdding(false); reload(); }} />}
+      {panel === "add" && <AddSeller onDone={() => { setPanel(null); reload(); }} />}
+      {panel === "invite" && <InviteSeller marketOn={market.on} onSent={() => { setInvites((n) => n + 1); reload(); }} onDone={() => setPanel(null)} />}
 
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <div className="min-w-[14rem] flex-1">
@@ -114,6 +132,12 @@ const AdminSellersPage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
             </button>
           ))}
         </div>
+        <div>
+          <label htmlFor="seller-test" className={labelCls}>Show</label>
+          <select id="seller-test" value={test} onChange={(e) => go({ test: e.target.value })} className={inputCls}>
+            {TEST_FILTERS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
+          </select>
+        </div>
       </div>
 
       {state.status === "error" && <ErrorState message={state.error} onRetry={reload} />}
@@ -121,11 +145,11 @@ const AdminSellersPage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
       {state.status === "ready" && state.data.sellers.length === 0 && (
         filtered ? (
           <EmptyState title="No sellers match that." action={<button type="button" className={quietBtn} onClick={() => { setSearch(""); router.replace({ pathname: router.pathname, query: {} }, undefined, { shallow: true }); }}>Clear search and filters</button>}>
-            Try a different spelling, or look at all statuses.
+            Try a different spelling, or clear the filters.
           </EmptyState>
         ) : (
-          <EmptyState title="No sellers yet." action={<button type="button" className={primaryBtn} onClick={() => setAdding(true)}>Add the first seller</button>}>
-            Add a seller once their owner has signed up for an account. Nothing shows to the public until the marketplace is switched on.
+          <EmptyState title="No sellers yet." action={<button type="button" className={primaryBtn} onClick={() => setPanel("invite")}>Invite the first seller</button>}>
+            Invite someone by email. They don't need an account yet. Nothing shows to the public until the marketplace is switched on.
           </EmptyState>
         )
       )}
@@ -164,6 +188,7 @@ const AdminSellersPage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
                       <td className={tdCls}>
                         <div className="flex flex-wrap items-center gap-1.5">
                           <StatusChip tone={STATUS_TONE[s.status]}>{STATUS_TEXT[s.status]}</StatusChip>
+                          {s.isTest && <TestBadge />}
                           {s.stripeSimulated && <SimulatedBadge />}
                         </div>
                       </td>
@@ -192,6 +217,8 @@ const AdminSellersPage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
           )}
         </div>
       )}
+
+      <SellerInvitations refreshKey={invites} />
     </div>
   );
 };

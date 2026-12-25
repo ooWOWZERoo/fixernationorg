@@ -1,6 +1,6 @@
 "use strict";
 
-const { createHash } = require("node:crypto");
+const { createHash, randomBytes } = require("node:crypto");
 const { testDatabaseUrls } = require("./test-db-guard.cjs");
 const PREFIX = "fno-preview-";
 const id = (name) => PREFIX + name;
@@ -237,6 +237,12 @@ async function main() {
           id: id("market-member-" + key), sellerId: seller.id, userId: id(key), role: "OWNER",
         });
       }
+      // An open test invitation. Its token is thrown away, so use Resend in the admin to get a working link.
+      await put(tx.sellerInvitation, { id: id("market-invitation") }, {
+        id: id("market-invitation"), email: address("invited-seller"), displayName: "Preview Invited Shop", isTest: true,
+        tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+        expiresAt: new Date(now.getTime() + 14 * 86400000), invitedByAdminId: id("superadmin"),
+      });
       const agreementBody = "DRAFT, not counsel reviewed.\n\nSynthetic test document for the Preview site. It is not an agreement and has no legal effect.";
       await put(tx.marketDocument, { kind_version: { kind: "SELLER_AGREEMENT", version: 1 } }, {
         id: id("market-agreement-1"), kind: "SELLER_AGREEMENT", version: 1,

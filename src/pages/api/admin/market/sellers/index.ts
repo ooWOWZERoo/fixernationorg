@@ -3,7 +3,8 @@ import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/analytics/admin-auth";
-import { auditAs, badInput, findAccount, requireMarketAdmin, uniqueConflict } from "@/lib/market/admin-api";
+import { auditBy, badInput, findAccount, requireMarketAdmin, uniqueConflict } from "@/lib/market/admin-api";
+import { createSellerTx } from "@/lib/market/create-seller";
 import { ONE_ACCOUNT_MESSAGE, accountRefShape, oneAccountRef, sellerProfileShape } from "@/lib/market/seller-input";
 
 const PAGE_SIZE = 50;
@@ -11,6 +12,7 @@ const PAGE_SIZE = 50;
 const querySchema = z.object({
   q: z.string().trim().max(120).optional(),
   status: z.enum(["DRAFT", "ACTIVE", "SUSPENDED", "CLOSED"]).optional(),
+  test: z.enum(["only", "hide"]).optional(),
   page: z.coerce.number().int().min(1).max(10000).default(1),
 });
 
@@ -35,10 +37,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (!(await requireStaff(req, res))) return;
     const parsed = querySchema.safeParse(req.query);
     if (!parsed.success) return badInput(res, parsed.error);
-    const { q, status, page } = parsed.data;
+    const { q, status, test, page } = parsed.data;
     const contains = { contains: q, mode: "insensitive" as const };
     const where: Prisma.SellerWhereInput = {
       ...(status ? { status } : {}),
+      ...(test ? { isTest: test === "only" } : {}),
       ...(q ? { OR: [{ displayName: contains }, { slug: contains }, { owner: { OR: [{ email: contains }, { name: contains }] } }] } : {}),
     };
     const [total, sellers] = await Promise.all([
@@ -54,6 +57,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           slug: true,
           status: true,
           tier: true,
+          isTest: true,
           stripeDetailsSubmitted: true,
           stripeTransfersActive: true,
           stripeSimulated: true,
@@ -78,17 +82,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     let seller;
     try {
-      // The owner's team row is created with the seller, so the two can't disagree.
-      seller = await db.seller.create({
-        data: { ...profile, ownerUserId: owner.id, createdByAdminId: actor.id, members: { create: { userId: owner.id, role: "OWNER" } } },
-        include: { members: true },
-      });
+      seller = await db.$transaction((tx) => createSellerTx(tx, { ...profile, ownerUserId: owner.id, createdByAdminId: actor.id }, auditBy(req, actor)));
     } catch (err) {
       const conflict = uniqueConflict(err);
       if (conflict === null) throw err;
       return res.status(409).json({ error: conflict.includes("slug") ? "Another seller already uses that web address." : "That person already owns a seller account." });
     }
-    await auditAs(req, actor, "market.seller.created", "Seller", seller.id, { ownerUserId: owner.id, slug: seller.slug, tier: seller.tier, status: seller.status });
     return res.status(201).json({ seller });
   }
 

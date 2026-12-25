@@ -8,9 +8,11 @@ import { authOptions } from "@/lib/auth";
 
 interface Props {
   token: string;
+  /** Where to go after signing in. The sign-in page only follows paths on this site. */
+  callbackUrl: string | null;
 }
 
-export default function ResetPasswordPage({ token }: Props) {
+export default function ResetPasswordPage({ token, callbackUrl }: Props) {
   const router = useRouter();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -39,7 +41,7 @@ export default function ResetPasswordPage({ token }: Props) {
       setLoading(false);
     } else {
       setDone(true);
-      setTimeout(() => router.push("/signin"), 2500);
+      setTimeout(() => router.push(callbackUrl ? "/signin?callbackUrl=" + encodeURIComponent(callbackUrl) : "/signin"), 2500);
     }
   }
 
@@ -127,5 +129,6 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
     return { redirect: { destination: "/forgot-password", permanent: false } };
   }
 
-  return { props: { token } };
+  const callbackUrl = context.query.callbackUrl;
+  return { props: { token, callbackUrl: typeof callbackUrl === "string" ? callbackUrl : null } };
 };

@@ -2,7 +2,7 @@ import Head from "next/head";
 import { useRouter } from "next/router";
 import { useState } from "react";
 import { AccountNav } from "@/components/account/AccountNav";
-import { apiRequest, SimulatedBadge } from "@/components/admin/market/ui";
+import { apiRequest, SimulatedBadge, TestBadge } from "@/components/admin/market/ui";
 import { FormMessage, StatusChip, type Tone } from "@/components/dashboard/parts";
 import type { ConnectState } from "@/lib/market/onboarding";
 
@@ -39,12 +39,13 @@ export function ConnectChip({ state, simulated }: { state: ConnectState; simulat
   );
 }
 
-export function SellerShell({ title, tab, children }: { title: string; tab: string; children: React.ReactNode }) {
+export function SellerShell({ title, tab, isTest = false, children }: { title: string; tab: string; isTest?: boolean; children: React.ReactNode }) {
   return (
     <section className="px-4 py-10 sm:px-6 lg:px-8 xl:px-10">
       <Head><title>{`${tab} | Fixer Nation`}</title></Head>
       <AccountNav />
       <h1 className="mt-6 font-display text-3xl font-normal text-navy">{title}</h1>
+      {isTest && <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink-soft"><TestBadge /> This is a test seller, set up to try things out.</p>}
       {children}
     </section>
   );

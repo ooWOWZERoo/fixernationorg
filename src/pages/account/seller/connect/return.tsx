@@ -11,6 +11,7 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import type { NextPageWithLayout } from "@/types/next";
 
 interface Props {
+  isTest: boolean;
   sellerId: string;
   connect: ConnectView;
   problem: string | null;
@@ -23,8 +24,8 @@ const TEXT: Record<ConnectView["state"], string> = {
   ready: "Stripe has what it needs, and payouts are ready.",
 };
 
-const ConnectReturnPage: NextPageWithLayout<Props> = ({ sellerId, connect, problem }) => (
-  <SellerShell title={problem ? "We couldn't check with Stripe" : "Back from Stripe"} tab="Stripe setup">
+const ConnectReturnPage: NextPageWithLayout<Props> = ({ isTest, sellerId, connect, problem }) => (
+  <SellerShell title={problem ? "We couldn't check with Stripe" : "Back from Stripe"} tab="Stripe setup" isTest={isTest}>
     <div className={`${sellerCard} mx-auto mt-6 max-w-3xl`}>
       <ConnectChip state={connect.state} simulated={connect.simulated} />
       {problem ? (
@@ -58,7 +59,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
       }
     }
   }
-  return { props: { sellerId: seller.id, connect: connectView(seller), problem } };
+  return { props: { isTest: seller.isTest, sellerId: seller.id, connect: connectView(seller), problem } };
 };
 
 export default ConnectReturnPage;

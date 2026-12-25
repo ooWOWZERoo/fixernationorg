@@ -116,7 +116,7 @@ test.describe.serial("marketplace on: seller onboarding", () => {
     }
     await expect(page.getByTestId("connect-status")).toContainText(/Ready for payouts/);
     await expect(page.getByTestId("connect-status")).toContainText(/simulated/i);
-    await expect(page.getByRole("heading", { name: "You're ready to list" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "You're all set up" })).toBeVisible();
 
     await page.getByRole("button", { name: "Check again" }).click();
     await expect(page.getByText("Checked with Stripe.")).toBeVisible();

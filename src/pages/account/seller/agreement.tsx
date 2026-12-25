@@ -14,6 +14,7 @@ import { CHOOSE_FIRST, loadSellerPage } from "@/lib/market/seller-page";
 import type { NextPageWithLayout } from "@/types/next";
 
 interface Props {
+  isTest: boolean;
   sellerId: string;
   sellerName: string;
   canSign: boolean;
@@ -23,7 +24,7 @@ interface Props {
   doc: { id: string; version: number; title: string; body: string; bodyHash: string; draft: boolean } | null;
 }
 
-const AgreementPage: NextPageWithLayout<Props> = ({ sellerId, sellerName, canSign, isOwner, state, signedAt, doc }) => {
+const AgreementPage: NextPageWithLayout<Props> = ({ isTest, sellerId, sellerName, canSign, isOwner, state, signedAt, doc }) => {
   const router = useRouter();
   const [typedName, setTypedName] = useState("");
   const [agreed, setAgreed] = useState(false);
@@ -45,7 +46,7 @@ const AgreementPage: NextPageWithLayout<Props> = ({ sellerId, sellerName, canSig
   }
 
   return (
-    <SellerShell title="Seller agreement" tab="Seller agreement">
+    <SellerShell title="Seller agreement" tab="Seller agreement" isTest={isTest}>
       <div className="mx-auto mt-6 max-w-3xl space-y-6">
         <Link href={withSeller("/account/seller", sellerId)} className="text-sm font-semibold text-navy underline">Back to {sellerName}</Link>
         {!doc && (
@@ -116,6 +117,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
   const isOwner = r.role === "OWNER";
   return {
     props: {
+      isTest: seller.isTest,
       sellerId: seller.id,
       sellerName: seller.displayName,
       isOwner,

@@ -36,7 +36,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const parsed = addSchema.safeParse(req.body);
     if (!parsed.success) return badInput(res, parsed.error);
     const { role, ...ref } = parsed.data;
-    const seller = await db.seller.findUnique({ where: { id: sellerId }, select: { status: true } });
+    const seller = await db.seller.findUnique({ where: { id: sellerId }, select: { status: true, isTest: true } });
     if (!seller) return res.status(404).json({ error: "That seller doesn't exist." });
     if (seller.status === "CLOSED") return res.status(409).json({ error: "This seller account is closed." });
     const account = await findAccount(ref);
@@ -48,17 +48,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       if (uniqueConflict(err) === null) throw err;
       return res.status(409).json({ error: "They're already on this team." });
     }
-    await auditAs(req, actor, "market.seller.member_added", "Seller", sellerId, { memberId: member.id, userId: account.id, role });
+    await auditAs(req, actor, "market.seller.member_added", "Seller", sellerId, { memberId: member.id, userId: account.id, role, isTest: seller.isTest });
     return res.status(201).json({ member });
   }
 
   const parsed = removeSchema.safeParse(req.body);
   if (!parsed.success) return badInput(res, parsed.error);
-  const member = await db.sellerMember.findFirst({ where: { id: parsed.data.memberId, sellerId } });
+  const member = await db.sellerMember.findFirst({ where: { id: parsed.data.memberId, sellerId }, include: { seller: { select: { isTest: true } } } });
   if (!member) return res.status(404).json({ error: "That person isn't on this team." });
   if (member.role === "OWNER") return res.status(409).json({ error: "The owner can't be removed." });
   const { count } = await db.sellerMember.deleteMany({ where: { id: member.id, sellerId, role: { not: "OWNER" } } });
   if (count === 0) return res.status(404).json({ error: "That person isn't on this team." });
-  await auditAs(req, actor, "market.seller.member_removed", "Seller", sellerId, { memberId: member.id, userId: member.userId, role: member.role });
+  await auditAs(req, actor, "market.seller.member_removed", "Seller", sellerId, { memberId: member.id, userId: member.userId, role: member.role, isTest: member.seller.isTest });
   return res.status(200).json({ ok: true });
 }

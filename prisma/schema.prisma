@@ -3204,6 +3204,13 @@ enum SellerTier {
   TOP
 }
 
+enum SellerInvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+}
+
 enum SellerMemberRole {
   OWNER
   MANAGER
@@ -3253,6 +3260,7 @@ model Seller {
   agreementAcceptedVersion Int?
   suspendedAt              DateTime?
   suspendedReason          String?      @db.Text
+  isTest                   Boolean      @default(false) // left out of money reports, see isRealSeller
   createdByAdminId         String
   createdAt                DateTime     @default(now())
   updatedAt                DateTime     @updatedAt
@@ -3264,9 +3272,37 @@ model Seller {
   listings    MarketListing[]
 
   shippingProfiles ShippingProfile[]
+  invitation       SellerInvitation?
 
   @@index([status])
   @@index([ownerUserId])
+  @@index([isTest])
+}
+
+// An invitation to sell for someone who has no account yet. The link's token is
+// only stored hashed. One PENDING row per email (partial unique index, kept in SQL only).
+model SellerInvitation {
+  id               String                 @id @default(cuid())
+  email            String // lowercase
+  displayName      String
+  tier             SellerTier             @default(NEW)
+  isTest           Boolean                @default(false)
+  tokenHash        String                 @unique // SHA-256 hex
+  status           SellerInvitationStatus @default(PENDING)
+  expiresAt        DateTime
+  sentAt           DateTime               @default(now())
+  invitedByAdminId String
+  acceptedAt       DateTime?
+  acceptedByUserId String?
+  sellerId         String?                @unique
+  revokedAt        DateTime?
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+
+  seller Seller? @relation(fields: [sellerId], references: [id], onDelete: SetNull)
+
+  @@index([email])
+  @@index([createdAt])
 }
 
 model SellerMember {

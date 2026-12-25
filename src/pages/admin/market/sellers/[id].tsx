@@ -5,11 +5,12 @@ import type { GetServerSideProps } from "next";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { StatusChip, type Tone } from "@/components/dashboard/parts";
 import {
-  ConfirmDialog, EmptyState, ErrorState, MarketFlagBanner, MarketHeader, SimulatedBadge, SuperAdminNote, apiRequest, cardCls,
+  ConfirmDialog, EmptyState, ErrorState, MarketFlagBanner, MarketHeader, SimulatedBadge, SuperAdminNote, TestBadge, apiRequest, cardCls,
   fmtDate, fmtDateTime, inputCls, labelCls, primaryBtn, quietBtn, tdCls, thCls, useApi,
 } from "@/components/admin/market/ui";
 import { loadMarketAdminBase, type MarketAdminBase } from "@/lib/market/admin-page";
 import { describeAudit } from "@/lib/market/audit-text";
+import { STEP_TITLES, isWaiting, nextStep, stepChip, stepText, type ChecklistStep } from "@/lib/market/checklist";
 import { connectView, requirementList } from "@/lib/market/onboarding";
 import { canChangeStatus, type SellerStatusName } from "@/lib/market/seller-rules";
 import { FIELD_GROUPS, fieldSources, formatField, scopeLabel } from "@/lib/market/terms-form";
@@ -28,6 +29,7 @@ type Seller = {
   slug: string;
   status: SellerStatusName;
   tier: "NEW" | "TRUSTED" | "TOP";
+  isTest: boolean;
   bio: string | null;
   logoUrl: string | null;
   timezone: string;
@@ -55,11 +57,12 @@ const ROLE_TEXT = { OWNER: "Owner", MANAGER: "Manager", STAFF: "Staff" } as cons
 
 const AdminSellerPage: NextPageWithLayout<Props> = ({ market, isSuper, sellerId }) => {
   const url = "/api/admin/market/sellers/" + encodeURIComponent(sellerId);
-  const { state, reload } = useApi<{ seller: Seller }>(url);
+  const { state, reload } = useApi<{ seller: Seller; checklist: ChecklistStep[]; testLocked: boolean }>(url);
   const [notice, setNotice] = useState<string | null>(null);
   const [checks, setChecks] = useState(0);
 
-  const seller = state.status === "ready" ? state.data.seller : null;
+  const data = state.status === "ready" ? state.data : null;
+  const seller = data?.seller ?? null;
 
   return (
     <div>
@@ -88,19 +91,20 @@ const AdminSellerPage: NextPageWithLayout<Props> = ({ market, isSuper, sellerId 
       )}
       {state.status === "error" && state.httpStatus !== 404 && <ErrorState message={state.error} onRetry={reload} />}
 
-      {seller && (
+      {data && seller && (
         <div className="space-y-6">
           <StatusPanel seller={seller} onChanged={(msg) => { setNotice(msg); reload(); }} />
           <div className="grid gap-6 lg:grid-cols-2">
             <div className="space-y-6">
-              <SetupPanel seller={seller} />
+              <SetupPanel steps={data.checklist} />
+              <TestPanel key={String(seller.isTest)} seller={seller} locked={data.testLocked} onChanged={(msg) => { setNotice(msg); reload(); }} />
               <ConnectPanel seller={seller} onChecked={() => { setChecks((n) => n + 1); reload(); }} />
             </div>
             <TermsPanel sellerId={seller.id} isSuper={isSuper} refreshKey={seller.tier} />
           </div>
           <ProfilePanel seller={seller} onSaved={() => { setNotice("Saved."); reload(); }} />
           <TeamPanel seller={seller} onChanged={(msg) => { setNotice(msg); reload(); }} />
-          <AuditPanel sellerId={seller.id} refreshKey={seller.status + seller.tier + seller.members.length + seller.slug + seller.displayName + (seller.stripeSyncedAt ?? "") + checks} />
+          <AuditPanel sellerId={seller.id} refreshKey={seller.status + seller.tier + seller.members.length + seller.slug + seller.displayName + seller.isTest + (seller.stripeSyncedAt ?? "") + checks} />
         </div>
       )}
     </div>
@@ -138,6 +142,7 @@ function StatusPanel({ seller, onChanged }: { seller: Seller; onChanged: (messag
           <h2 id="status-title" className="sr-only">Status</h2>
           <div className="flex flex-wrap items-center gap-2">
             <StatusChip tone={STATUS_TONE[seller.status]}>{STATUS_TEXT[seller.status]}</StatusChip>
+            {seller.isTest && <TestBadge />}
             {seller.stripeSimulated && <SimulatedBadge />}
             <span className="text-sm text-slate-500 dark:text-slate-300">{seller.tier.charAt(0) + seller.tier.slice(1).toLowerCase()} tier</span>
           </div>
@@ -191,25 +196,57 @@ function StatusPanel({ seller, onChanged }: { seller: Seller; onChanged: (messag
   );
 }
 
-function SetupPanel({ seller }: { seller: Seller }) {
-  const rows: { label: string; chip: React.ReactNode }[] = [
-    {
-      label: "Seller agreement",
-      chip: seller.agreementAcceptedVersion ? <StatusChip tone="ok">{`Accepted version ${seller.agreementAcceptedVersion}`}</StatusChip> : <StatusChip tone="neutral">Not accepted yet</StatusChip>,
-    },
-  ];
+function SetupPanel({ steps }: { steps: ChecklistStep[] }) {
+  const current = nextStep(steps);
   return (
     <section aria-labelledby="setup-title" className={cardCls}>
       <h2 id="setup-title" className="font-display text-xl font-normal text-slate-900 dark:text-slate-100">Setup</h2>
-      <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">Where this seller is on getting ready to sell.</p>
-      <dl className="mt-3 divide-y divide-slate-100 dark:divide-slate-700">
-        {rows.map((r) => (
-          <div key={r.label} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-            <dt className="text-sm font-semibold text-slate-700 dark:text-slate-200">{r.label}</dt>
-            <dd>{r.chip}</dd>
-          </div>
+      <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">
+        {current ? `${steps.filter((s) => s.done).length} of ${steps.length} steps done. The seller sees this same list.` : "Every step is done."}
+      </p>
+      <ol className="mt-3 divide-y divide-slate-100 dark:divide-slate-700" aria-label="Setup steps">
+        {steps.map((s) => (
+          <li key={s.key} aria-current={s.key === current?.key ? "step" : undefined} className="py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{STEP_TITLES[s.key]}</span>
+              <StatusChip tone={s.done ? "ok" : isWaiting(s.code) ? "neutral" : "watch"}>{stepChip(s)}</StatusChip>
+            </div>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{stepText(s, "admin")}</p>
+          </li>
         ))}
-      </dl>
+      </ol>
+    </section>
+  );
+}
+
+function TestPanel({ seller, locked, onChanged }: { seller: Seller; locked: boolean; onChanged: (message: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function change() {
+    setBusy(true);
+    setError(null);
+    const res = await apiRequest("/api/admin/market/sellers/" + encodeURIComponent(seller.id), { method: "PATCH", body: { isTest: !seller.isTest } });
+    setBusy(false);
+    if (res.ok) onChanged(seller.isTest ? "This is a real seller now." : "This is a test seller now.");
+    else setError(res.error);
+  }
+
+  return (
+    <section aria-labelledby="test-title" className={cardCls}>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 id="test-title" className="font-display text-xl font-normal text-slate-900 dark:text-slate-100">{seller.isTest ? "Test seller" : "Real seller"}</h2>
+          {seller.isTest && <TestBadge />}
+        </div>
+        <button type="button" onClick={change} disabled={busy || locked} aria-describedby="test-note" className={quietBtn}>
+          {busy ? "Saving..." : seller.isTest ? "Change to a real seller" : "Mark as a test seller"}
+        </button>
+      </div>
+      <p id="test-note" className="mt-1 text-sm text-slate-500 dark:text-slate-300">
+        {locked ? "This seller already has money in the ledger, so this can't change." : "Test sellers get the same steps as everyone else, but money reports will leave them out. You can change this until their first ledger entry."}
+      </p>
+      {error && <p role="alert" className="mt-3 text-sm font-semibold text-red-700 dark:text-red-300">{error}</p>}
     </section>
   );
 }

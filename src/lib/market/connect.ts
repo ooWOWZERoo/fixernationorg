@@ -63,7 +63,7 @@ async function ensureAccount(gateway: StripeGateway, seller: Seller, by: Connect
   }
   await marketAudit("market.connect.account_created", {
     ...by, resource: "Seller", resourceId: seller.id,
-    metadata: { accountId: info.id, simulated, replacedSimulated: seller.stripeAccountId !== null },
+    metadata: { accountId: info.id, simulated, replacedSimulated: seller.stripeAccountId !== null, isTest: seller.isTest },
   });
   return info.id;
 }
@@ -77,7 +77,7 @@ export async function startConnect(seller: Seller, by: ConnectActor): Promise<{ 
   // Links work once, so every click needs its own key.
   const link = await gateway.createAccountLink({ accountId, ...urls, idempotencyKey: idempotencyKeyFor("acctlink", seller.id, Date.now()) });
   await marketAudit(simulated ? "market.simulated.onboarding" : "market.connect.link_created", {
-    ...by, resource: "Seller", resourceId: seller.id, metadata: { accountId, simulated },
+    ...by, resource: "Seller", resourceId: seller.id, metadata: { accountId, simulated, isTest: seller.isTest },
   });
   return { url: link.url, simulated };
 }
@@ -103,7 +103,7 @@ export async function refreshConnect(seller: Seller, by: ConnectActor): Promise<
   if (changed) {
     await marketAudit("market.connect.status_changed", {
       ...by, resource: "Seller", resourceId: seller.id,
-      metadata: { detailsSubmitted: info.detailsSubmitted, transfersActive: info.transfersActive, requirementsDue: info.requirementsDue.length, simulated: seller.stripeSimulated },
+      metadata: { detailsSubmitted: info.detailsSubmitted, transfersActive: info.transfersActive, requirementsDue: info.requirementsDue.length, simulated: seller.stripeSimulated, isTest: seller.isTest },
     });
   }
   return db.seller.findUniqueOrThrow({ where: { id: seller.id } });

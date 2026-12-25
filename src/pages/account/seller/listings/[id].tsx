@@ -26,6 +26,7 @@ type Listing = Parameters<typeof draftFromListing>[0] & {
 
 interface Props {
   sellerId: string;
+  isTest: boolean;
   canEdit: boolean;
   listing: Listing;
   problems: string[];
@@ -43,7 +44,7 @@ const STATUS: Record<ListingStatusName, { tone: Tone; text: string; line: string
   UNPUBLISHED: { tone: "neutral", text: "Unpublished", line: "This listing is off the shop. Changing the title, price, description, pictures, type or category makes it a draft again." },
 };
 
-const ListingPage: NextPageWithLayout<Props> = ({ sellerId, canEdit, listing, problems: initialProblems, categories, shipping, preview, justCreated }) => {
+const ListingPage: NextPageWithLayout<Props> = ({ isTest, sellerId, canEdit, listing, problems: initialProblems, categories, shipping, preview, justCreated }) => {
   const router = useRouter();
   // After a failed submit the API's own list wins until the page loads fresh data.
   const [latest, setLatest] = useState<string[] | null>(null);
@@ -80,7 +81,7 @@ const ListingPage: NextPageWithLayout<Props> = ({ sellerId, canEdit, listing, pr
   const isService = listing.type === "SERVICE";
 
   return (
-    <SellerShell title={listing.title} tab={listing.title}>
+    <SellerShell title={listing.title} tab={listing.title} isTest={isTest}>
       <div className="mx-auto mt-6 max-w-3xl space-y-6">
         <Link href={sellerUrl("/account/seller/listings", sellerId)} className="text-sm font-semibold text-navy underline">Back to your listings</Link>
         <RingHeroCard eyebrow="Listing" title={listing.title} line={s.line} ring={null}>
@@ -189,7 +190,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
   const current = categories.some((c) => c.id === row.categoryId) ? categories : [...categories, { id: row.categoryId, name: row.category.name + " (closed)" }];
   return {
     props: {
-      sellerId: r.seller.id,
+      isTest: r.seller.isTest, sellerId: r.seller.id,
       canEdit: r.canEdit,
       listing: JSON.parse(JSON.stringify(listingView(row))),
       problems,

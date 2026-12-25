@@ -173,6 +173,15 @@ export function SimulatedBadge() {
   );
 }
 
+/** Marks a seller made to try the flow. Its numbers stay out of money reports. */
+export function TestBadge() {
+  return (
+    <span data-testid="test-badge" className="inline-flex items-center rounded-full bg-sky-100 px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-sky-900 dark:bg-sky-900 dark:text-sky-100">
+      Test
+    </span>
+  );
+}
+
 export function DraftBadge() {
   return (
     <span

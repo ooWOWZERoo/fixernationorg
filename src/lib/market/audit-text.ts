@@ -15,19 +15,21 @@ const FIELD_NAMES: Record<string, string> = {
   logoUrl: "logo",
   timezone: "time zone",
   status: "status",
+  isTest: "test setting",
 };
 
 export function describeAudit(action: string, metadata: Meta): { title: string; detail: string | null } {
   const m = (metadata ?? {}) as Record<string, unknown>;
   switch (action) {
     case "market.seller.created":
-      return { title: "Seller created", detail: null };
+      return { title: m.via === "invite" ? "Seller created from an invitation" : "Seller created", detail: m.isTest === true ? "Test seller" : null };
     case "market.seller.updated": {
       const fields = Array.isArray(m.fields) ? m.fields.filter((f): f is string => typeof f === "string") : [];
       const names = fields.map((f) => FIELD_NAMES[f] ?? f);
       const status = fields.includes("status") && str(m.to) ? "Status is now " + lower(m.to) : null;
       const tier = str(m.tierFrom) && str(m.tierTo) ? "Tier went from " + lower(m.tierFrom) + " to " + lower(m.tierTo) : null;
-      const detail = [status, tier, !status && !tier && names.length > 0 ? "Changed: " + names.join(", ") : null].filter(Boolean).join(". ");
+      const test = fields.includes("isTest") ? (m.isTest === true ? "Marked as a test seller" : "No longer a test seller") : null;
+      const detail = [status, tier, test, !status && !tier && !test && names.length > 0 ? "Changed: " + names.join(", ") : null].filter(Boolean).join(". ");
       return { title: "Seller updated", detail: detail || null };
     }
     case "market.seller.suspended":

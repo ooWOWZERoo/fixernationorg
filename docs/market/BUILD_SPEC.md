@@ -259,6 +259,18 @@ The M1 exit criterion "ledger reconciles to Stripe test balance transactions" ca
 
 **Routing:** Opus / Opus.
 
+### SP-M1e: Seller invitations, test sellers and onboarding checklist
+
+Added at the owner's request on 2026-12-24, so anyone can be onboarded as a seller without a developer. Migration `20261227_market_m1e_invites`.
+
+1. An admin invites by email from `/admin/market/sellers`. Someone with an account becomes a DRAFT seller at once. Anyone else gets a link that lasts 14 days. Only the token's hash is stored, and the admin sees the link once.
+2. Accepting creates the account, the DRAFT seller and the OWNER row in one transaction. The new account has no password; the person sets it on the existing `/reset-password` page.
+3. The link only works for the invited email. If that email has an account, its owner signs in first.
+4. **The accept page ignores the marketplace switch.** A tester with a valid link is never locked out while the marketplace is off. `/account/seller` still follows the switch, so with it off they land on `/dashboard`, and the accept page says the marketplace isn't open yet.
+5. `Seller.isTest` marks test sellers. Money reports must leave them out with `isRealSeller` (`seller-rules.ts`). It can't change once the seller has a ledger entry.
+6. The checklist (`checklist.ts`) is shared by `/account/seller` and the admin seller page.
+7. Audit events: `market.seller.invited|invite_resent|invite_revoked|invite_accepted`.
+
 ### SP-M2a: Catalog schema and libs
 
 **Verdict: APPROVED.** About 14 files. Migration `20261226_market_m2a_catalog`.
