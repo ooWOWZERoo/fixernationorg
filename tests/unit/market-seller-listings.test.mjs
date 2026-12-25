@@ -33,10 +33,16 @@ test("the go-live gate lists everything missing, and passes when nothing is", ()
 });
 
 test("a service also needs a deposit from 0 to 100% and at least one place", () => {
-  const svc = { sellerStatus: "ACTIVE", agreement: "signed", connect: "ready", accountUnusable: false, categoryActive: true, type: "SERVICE", depositBps: 2500, territoryCount: 1, imageCount: 0, hasShippingProfile: false };
+  const svc = { sellerStatus: "ACTIVE", agreement: "signed", connect: "ready", accountUnusable: false, categoryActive: true, type: "SERVICE", priceCents: 4000, depositBps: 2500, territoryCount: 1, imageCount: 0, hasShippingProfile: false };
   assert.deepEqual(goLiveProblems(svc), []);
   assert.deepEqual(goLiveProblems({ ...svc, depositBps: 0 }), []);
   assert.deepEqual(goLiveProblems({ ...svc, depositBps: 10000 }), []);
+  const [small, ...more] = goLiveProblems({ ...svc, depositBps: 9900 });
+  assert.match(small, /leaves \$0\.40 to pay later/);
+  assert.deepEqual(more, []);
+  assert.doesNotMatch(small, /escrow|—/i);
+  assert.equal(goLiveProblems({ ...svc, priceCents: 4900, depositBps: 9900 }).length, 1);
+  assert.deepEqual(goLiveProblems({ ...svc, priceCents: 5000, depositBps: 9900 }), []);
   assert.equal(goLiveProblems({ ...svc, territoryCount: 0 }).length, 1);
   for (const depositBps of [null, -1, 10001, 12.5]) assert.equal(goLiveProblems({ ...svc, depositBps }).length, 1, String(depositBps));
   assert.equal(goLiveProblems({ ...svc, depositBps: null, territoryCount: 0 }).length, 2);

@@ -16,6 +16,12 @@ export function depositCentsFor(priceCents: number, depositBps: number): number 
   return Math.floor((priceCents * depositBps + 5_000) / 10_000);
 }
 
+/** What's left after the deposit, when it's more than nothing but less than a card can be charged. It could never be paid. Null when it's fine. */
+export function unpayableBalanceCents(priceCents: number, depositBps: number): number | null {
+  const balanceCents = priceCents - depositCentsFor(priceCents, depositBps);
+  return balanceCents > 0 && balanceCents < STRIPE_MIN_CHARGE_CENTS ? balanceCents : null;
+}
+
 /**
  * How much of a fee or commission on the full price is earned once `collectedCents` of that price has been paid.
  * With the whole price paid it's the whole amount, so what the balance adds is this again minus what the deposit earned.
@@ -106,7 +112,7 @@ export interface BookingCandidate {
 }
 
 export interface BookingProblem {
-  code: "not_bookable" | "seller_not_ready" | "own_listing" | "no_deposit" | "deposit_too_small" | "credential_missing";
+  code: "not_bookable" | "seller_not_ready" | "own_listing" | "no_deposit" | "deposit_too_small" | "balance_too_small" | "credential_missing";
   message: string;
 }
 
@@ -127,6 +133,7 @@ export function bookingProblem(c: BookingCandidate, v: CheckoutViewer, now: Date
   if (v.buyerId !== null && isOwnListing(v.buyerId, v.buyerPayoutAccounts, seller)) return no("own_listing", "This is your own shop's service, so you can't book it.");
   if (!c.depositBps) return no("no_deposit", NOT_NOW);
   if (depositCentsFor(listing.priceCents, c.depositBps) < STRIPE_MIN_CHARGE_CENTS) return no("deposit_too_small", "Card payments start at $0.50, and this deposit is less than that, so it can't be booked online.");
+  if (unpayableBalanceCents(listing.priceCents, c.depositBps) !== null) return no("balance_too_small", "Card payments start at $0.50, and less than that would be left to pay after the deposit, so it can't be booked online.");
   // A listing whose places are all gone has no state for a license to match. Insurance has no state rule, and a category
   // that asks for nothing doesn't care, so only a category that needs a license turns the booking away.
   const states = opts.state ? [opts.state] : c.states.length > 0 ? c.states : [null];

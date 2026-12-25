@@ -182,7 +182,7 @@ test("a record counts as replaced only by a current one of the same kind and sta
 });
 
 test("the go-live gate adds the missing credential, and stays quiet when nothing is missing", () => {
-  const base = { sellerStatus: "ACTIVE", agreement: "signed", connect: "ready", accountUnusable: false, categoryActive: true, type: "SERVICE", depositBps: 2000, territoryCount: 1, imageCount: 0, hasShippingProfile: false };
+  const base = { sellerStatus: "ACTIVE", agreement: "signed", connect: "ready", accountUnusable: false, categoryActive: true, type: "SERVICE", priceCents: 10_000, depositBps: 2000, territoryCount: 1, imageCount: 0, hasShippingProfile: false };
   assert.deepEqual(gate.goLiveProblems(base), []);
   assert.deepEqual(gate.goLiveProblems({ ...base, missingCredentials: [] }), []);
   const problems = gate.goLiveProblems({ ...base, missingCredentials: ["LICENSE"] });

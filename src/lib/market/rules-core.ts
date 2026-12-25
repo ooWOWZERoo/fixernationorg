@@ -1,6 +1,6 @@
 // The approved marketplace rules, stored as Settings (docs/market/APPROVED_RULES.md).
-// Pure: imports only the typed errors. There are no fallback values here on
-// purpose: a missing or broken rule stops the job that needs it.
+// Pure: imports only the typed errors. A missing or broken rule stops the job that
+// needs it, so none that touches money has a fallback value here (see RULE_DEFAULTS).
 import { MarketRuleError } from "./errors";
 
 export const RULE_NAMES = [
@@ -13,6 +13,7 @@ export const RULE_NAMES = [
   "balanceDueDays",
   "serviceReleaseDays",
   "cancelFreeHours",
+  "bookingOverdueDays",
 ] as const;
 export type RuleName = (typeof RULE_NAMES)[number];
 
@@ -21,6 +22,12 @@ export type Weekday = (typeof WEEKDAYS)[number];
 
 export type RuleValue<K extends RuleName> = K extends "payoutCadence" ? { every: "week"; day: Weekday } : number;
 export type RuleValues<K extends RuleName = RuleName> = { [P in K]: RuleValue<P> };
+
+/**
+ * What counts until a Super Admin saves another value. Only for a rule that moves no money and changes no booking.
+ * The owner still has to confirm this one (B16 in APPROVED_RULES.md).
+ */
+export const RULE_DEFAULTS: Partial<Record<RuleName, string>> = { bookingOverdueDays: "3" };
 
 export const ruleKey = (name: RuleName): string => "market.rules." + name;
 
@@ -35,6 +42,7 @@ export const RULE_LABELS: Record<RuleName, string> = {
   balanceDueDays: "Time to pay a service balance",
   serviceReleaseDays: "Service payout wait",
   cancelFreeHours: "Free cancellation cutoff",
+  bookingOverdueDays: "Booking with no outcome",
 };
 
 /**
@@ -50,6 +58,7 @@ export const RULE_LIMITS: Record<Exclude<RuleName, "payoutCadence">, { min: numb
   balanceDueDays: { min: 1, max: 365 },
   serviceReleaseDays: { min: 0, max: 365 },
   cancelFreeHours: { min: 0, max: 8760 },
+  bookingOverdueDays: { min: 1, max: 365 },
 };
 
 export type ParsedRule<K extends RuleName = RuleName> = { ok: true; value: RuleValue<K> } | { ok: false; problem: string };
@@ -77,7 +86,7 @@ export interface RuleState {
 export function ruleStates(rows: { key: string; value: string }[]): RuleState[] {
   const stored = new Map(rows.map((r) => [r.key, r.value]));
   return RULE_NAMES.map((name) => {
-    const value = stored.get(ruleKey(name)) ?? null;
+    const value = stored.get(ruleKey(name)) ?? RULE_DEFAULTS[name] ?? null;
     const parsed = parseRule(name, value);
     return { name, value, problem: parsed.ok ? null : parsed.problem };
   });
@@ -89,7 +98,7 @@ export function requireRules<K extends RuleName>(rows: { key: string; value: str
   const values: Partial<Record<RuleName, unknown>> = {};
   const broken: string[] = [];
   for (const name of names) {
-    const parsed = parseRule(name, stored.get(ruleKey(name)));
+    const parsed = parseRule(name, stored.get(ruleKey(name)) ?? RULE_DEFAULTS[name]);
     if (parsed.ok) values[name] = parsed.value;
     else broken.push(RULE_LABELS[name]);
   }

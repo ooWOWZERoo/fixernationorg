@@ -58,12 +58,12 @@ export async function notifyPaidOrder(tx: Tx, orderId: string, paymentId: string
   });
 }
 
-export async function notifyLatePayment(tx: Tx, order: { id: string; buyerId: string; what: "order" | "booking" | "balance" }): Promise<void> {
-  const ended = { order: "The order had already ended, so it won't ship.", booking: "The time had already been given up, so you don't have a booking.", balance: "This booking was already closed when you paid the balance." }[order.what];
+export async function notifyLatePayment(tx: Tx, order: { id: string; buyerId: string; what: "order" | "booking" | "balance" | "refunded_balance" }): Promise<void> {
+  const ended = { order: "The order had already ended, so it won't ship.", booking: "The time had already been given up, so you don't have a booking.", balance: "This booking was already closed when you paid the balance.", refunded_balance: "This booking was already refunded when you paid the balance." }[order.what];
   await tx.notification.create({
     data: { userId: order.buyerId, type: "MARKET_ORDER_LATE", title: "Your payment came in too late", body: ended + " We've told our team, and they'll " + (order.what === "balance" ? "sort it out with you." : "look at your refund."), link: buyerOrderPath(order.id) },
   });
-  await alertAdmins(tx, order.id, "Marketplace payment came in late", order.what === "balance" ? "A buyer paid the balance of a booking that was already closed. Decide whether the seller gets it, or refund it." : "A buyer paid after their checkout ended. The " + order.what + " needs a refund.");
+  await alertAdmins(tx, order.id, "Marketplace payment came in late", order.what === "balance" ? "A buyer paid the balance of a booking that was already closed. Decide whether the seller gets it, or refund it." : order.what === "refunded_balance" ? "A buyer paid the balance of a booking that was already refunded. The seller can't be paid for it, so refund the balance." : "A buyer paid after their checkout ended. The " + order.what + " needs a refund.");
 }
 
 export type FulfilmentNotice = "ACCEPTED" | "SHIPPED" | "TRACKING_CHANGED" | "DELIVERED";

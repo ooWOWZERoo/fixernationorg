@@ -264,7 +264,7 @@ async function credentialGap(
  */
 export async function listingReadiness(
   sellerId: string,
-  listing: Pick<ListingRow, "type" | "categoryId" | "serviceDetail" | "territories" | "media" | "shippingProfileId">,
+  listing: Pick<ListingRow, "type" | "priceCents" | "categoryId" | "serviceDetail" | "territories" | "media" | "shippingProfileId">,
   client: Pick<Prisma.TransactionClient, "seller" | "marketCategory" | "marketSellerCredential"> = db,
 ): Promise<string[]> {
   const seller = await client.seller.findUnique({ where: { id: sellerId } });
@@ -283,6 +283,7 @@ export async function listingReadiness(
     accountUnusable: seller.stripeSimulated && !simulatedGateway,
     categoryActive: category !== null && category.active && (category.parent === null || category.parent.active),
     type: listing.type,
+    priceCents: listing.priceCents,
     depositBps: listing.serviceDetail?.depositBps ?? null,
     territoryCount: listing.territories.length,
     imageCount: listing.media.filter((m) => m.kind === "IMAGE").length,

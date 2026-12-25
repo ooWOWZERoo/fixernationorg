@@ -106,6 +106,17 @@ async function finished(opts) {
 const sent = async (c) => (await transfers(c.sub)).filter((t) => t.status === "SENT").map((t) => t.amountCents).sort((a, b) => a - b);
 const actions = async (c) => (await audits(c.bookingId)).map((a) => a.action);
 const told = async (c) => (await db.marketNotification.findMany({ where: { ref: c.bookingId, kind: { startsWith: "BOOKING_" } } })).map((n) => n.kind.replace("BOOKING_", "")).sort();
+/** An admin orders page the way a Super Admin sees it, with what its API answers. */
+async function adminPage(file, { id, query = {} } = {}) {
+  const data = (await api("admin/market/orders/" + (id ? "[id]/index" : "index"), { as: superAdmin, id, method: "GET", ...(id ? {} : { query }) })).body;
+  const ui = loadServer("src/components/admin/market/ui.tsx", base);
+  const mod = loadServer("src/pages/admin/market/orders/" + file + ".tsx", {
+    ...base, "@/lib/market/admin-page": {}, "@/components/layout/AdminLayout": { AdminLayout: ({ children }) => children },
+    "@/components/admin/market/ui": { ...ui, useApi: () => ({ state: { status: "ready", data }, reload() {} }) },
+    "next/router": { useRouter: () => ({ query: { ...query, ...(id ? { id } : {}) }, isReady: true }) },
+  });
+  return renderToStaticMarkup(React.createElement(mod.default, { isSuper: true, market: { on: true, locked: false, environment: "Preview" } }));
+}
 /** Nobody is owed anything, and every journal adds up. */
 async function settled(c, { seller: owedCents = 0, revenue, commission = 0, expense = 0 }) {
   await checkLedger(assert, c.orderId);
@@ -443,6 +454,84 @@ test("refunding a booking that waits for its balance closes the payment page, en
   await settled(c, { seller: -103, revenue: 0 });
 });
 
+test("no refund while the balance page can still be paid: Stripe didn't close it, so nothing is sent back", { skip }, async () => {
+  const c = await booked();
+  await complete(c);
+  await payPage(c, plus(c.startAt, 2 * HOUR));
+  const good = c.g.gw, down = async () => { throw new Error("no answer"); };
+  c.g.gw = { ...good, expireCheckoutSession: down, retrieveCheckoutSession: down };
+  await assert.rejects(giveBack(c.g, { orderId: c.orderId }, { lines: [{ lineId: c.line, cents: 2500 }] }), (e) => e.code === "balance_open");
+  assert.deepEqual([(await refunds(c.orderId)).length, c.g.made("createRefund").length, (await booking(c)).status], [0, 0, "AWAITING_BALANCE"]);
+  c.g.gw = good;
+  assert.equal((await giveBack(c.g, { orderId: c.orderId }, { lines: [{ lineId: c.line, cents: 2500 }] })).state, "done");
+});
+
+test("while a refund isn't finished, the booking can't be done, missed or canceled", { skip }, async () => {
+  const c = await booked();
+  c.g.fault = ({ name, when }) => { if (name === "createRefund" && when === "after") throw Object.assign(new Error("hang up"), { type: "StripeConnectionError" }); };
+  const r = await giveBack(c.g, { orderId: c.orderId }, { lines: [{ lineId: c.line, cents: 500 }] });
+  assert.equal(r.state, "waiting");
+  await assert.rejects(complete(c), refused("refund_running"));
+  await assert.rejects(noShow(c), refused("refund_running"));
+  await assert.rejects(buyerCancels(c, new Date(), "refund"), refused("refund_running"));
+  await assert.rejects(sellerCancels(c, new Date()), refused("refund_running"));
+  assert.equal((await booking(c)).status, "CONFIRMED");
+  c.g.fault = null;
+  await sweep(c.g);
+  assert.deepEqual(await complete(c), { status: "AWAITING_BALANCE" });
+});
+
+test("a late balance on a refunded booking can only go back to the buyer, and that closes the review", { skip }, async () => {
+  const c = await booked();
+  await complete(c);
+  await payPage(c, plus(c.startAt, 2 * HOUR));
+  await giveBack(c.g, { orderId: c.orderId }, { lines: [{ lineId: c.line, cents: 2500 }] });
+  assert.equal((await part(c)).status, "REFUNDED");
+  await payAtStripe(c, { evenIfEnded: true });
+  assert.equal(await record(c, plus(c.startAt, 3 * HOUR)), "late");
+  const hold = await db.marketPayoutHold.findFirstOrThrow({ where: { subOrderId: c.sub, releasedAt: null } });
+  assert.match((await order(c.orderId)).reviewReason, /can't be paid for it, so refund the balance/);
+  assert.match((await db.notification.findFirstOrThrow({ where: { userId: c.who.id, type: "MARKET_ORDER_LATE" } })).body, /already refunded.*look at your refund/);
+
+  const html = await adminPage("[id]", { id: c.orderId });
+  assert.match(html, /data-testid="refund-only"/);
+  assert.doesNotMatch(html, />(Finish review|Release)<\/button>/, "only the refund is offered");
+  // Letting the seller have it would leave the money with nobody.
+  for (const body of [{ action: "finish_review", orderId: c.orderId }, { action: "release", holdId: hold.id }]) {
+    const r = await api("admin/market/holds", { as: superAdmin, body: { ...body, note: "The seller did the work", confirmed: true } });
+    assert.deepEqual([r.code, r.body.code], [409, "refund_owed"], body.action);
+    assert.match(r.body.error, /Refund the balance from this page/);
+  }
+  // Part of it doesn't settle it.
+  await giveBack(c.g, { orderId: c.orderId }, { lines: [{ lineId: c.line, cents: 1000 }] });
+  assert.equal((await db.marketPayoutHold.findUniqueOrThrow({ where: { id: hold.id } })).releasedAt, null);
+  assert.equal((await giveBack(c.g, { orderId: c.orderId })).state, "done");
+  const o = await order(c.orderId);
+  assert.ok((await db.marketPayoutHold.findUniqueOrThrow({ where: { id: hold.id } })).releasedAt);
+  assert.deepEqual([o.reviewReason, o.status, (await balances(c))[0].refundedCents], [null, "REFUNDED", 7500]);
+  const fees = (await db.marketPayment.aggregate({ where: { orderId: c.orderId }, _sum: { processingFeeCents: true } }))._sum.processingFeeCents;
+  await settled(c, { seller: -fees, revenue: 0 });
+  await sweep(c.g, { now: plus(c.startAt, 60 * DAY) });
+  assert.deepEqual(await sent(c), []);
+});
+
+test("a late balance on a closed booking that wasn't refunded: the admin lets the seller have it, and both parts are paid out", { skip }, async () => {
+  const c = await booked();
+  await complete(c);
+  const { balanceDueAt: due } = await booking(c);
+  await payPage(c, plus(due, -HOUR));
+  await expire(c, due);
+  await payAtStripe(c, { evenIfEnded: true });
+  assert.equal(await record(c, plus(due, HOUR)), "late");
+  assert.match((await order(c.orderId)).reviewReason, /Decide whether the seller gets it/);
+  assert.match(await adminPage("[id]", { id: c.orderId }), />Finish review<\/button>/);
+  const r = await api("admin/market/holds", { as: superAdmin, body: { action: "finish_review", orderId: c.orderId, note: "The seller did the work", confirmed: true } });
+  assert.equal(r.code, 200, JSON.stringify(r.body));
+  await sweep(c.g, { now: plus(due, 30 * DAY) });
+  assert.equal((await sent(c)).reduce((n, x) => n + x, 0), 8149);
+  await settled(c, { revenue: 1500 });
+});
+
 // ---- the daily run ------------------------------------------------------------------------
 
 test("payouts paused halfway: bookings still move, no money goes out, and it all goes once they're on again", { skip }, async () => {
@@ -503,6 +592,84 @@ test("Run now and the daily job both close overdue balances, and a problem there
   assert.equal((await booking(d)).status, "UNPAID_BALANCE");
 });
 
+/** So a run with a small limit only finds the bookings of its own test. */
+const parkOthers = () => db.booking.updateMany({ where: { status: "AWAITING_BALANCE" }, data: { balanceDueAt: new Date(Date.now() + 9e9) } });
+
+test("a booking that can't be closed yet goes to the back, so with room for one the next one still gets its turn", { skip }, async () => {
+  await parkOthers();
+  const stuck = await booked(), next = await booked();
+  for (const c of [stuck, next]) await complete(c);
+  await db.marketOrder.update({ where: { id: stuck.orderId }, data: { reviewReason: "Stripe took a payment for this order, but it doesn't match, so the order isn't marked as paid. Wrong amount." } });
+  // The stuck one is due first and was changed first.
+  await db.booking.update({ where: { id: stuck.bookingId }, data: { balanceDueAt: new Date(Date.now() - DAY), updatedAt: new Date(Date.now() - DAY) } });
+  await db.booking.update({ where: { id: next.bookingId }, data: { balanceDueAt: new Date(Date.now() - MIN), updatedAt: new Date(Date.now() - HOUR) } });
+  const once = () => expire(next, new Date(), { limit: 1 });
+  const first = await once();
+  assert.deepEqual([first.checked, first.left, first.more], [1, 1, true]);
+  assert.equal((await booking(stuck)).status, "AWAITING_BALANCE", "an admin has to look at its payment first");
+  assert.equal((await once()).unpaid, 1);
+  assert.equal((await booking(next)).status, "UNPAID_BALANCE");
+});
+
+test("a run that's out of time starts nothing and says so, and the next one does the work", { skip }, async () => {
+  await parkOthers();
+  const c = await finished(), d = await booked();
+  await complete(d);
+  const { balanceDueAt: due } = await booking(d), now = plus(due, 30 * DAY);
+  assert.deepEqual(await expire(d, due, { budgetMs: -1 }), { checked: 0, unpaid: 0, paid: 0, left: 0, more: true });
+  assert.equal((await booking(d)).status, "AWAITING_BALANCE");
+  await db.setting.deleteMany({ where: { key: "market.payout.lastSweepAt" } });
+  const r = await sweep(c.g, { now, budgetMs: -1 });
+  assert.deepEqual([r.payoutsRan, r.paid, r.more, await sent(c)], [true, 0, true, []]);
+  assert.equal(await db.setting.count({ where: { key: "market.payout.lastSweepAt" } }), 0, "tomorrow's run carries on");
+  await sweep(c.g, { now });
+  assert.deepEqual(await sent(c), [2500, 5649]);
+});
+
+const OVERDUE = "market.rules.bookingOverdueDays";
+test("a booking nobody closed: admins hear about it once after three days, and it stays on their list until it has an outcome", { skip }, async () => {
+  await db.setting.deleteMany({ where: { key: OVERDUE } });
+  const overdue = loadServer("src/lib/market/booking-overdue.ts", base), views = loadServer("src/lib/market/order-views.ts", base);
+  const c = await booked(), d = await booked();
+  await noShow(d);
+  const at = (ms) => plus(c.startAt, ms), before = [await booking(c), await part(c), await owed(c.sub)];
+  const notices = (x) => db.notification.findMany({ where: { type: "MARKET_BOOKING_OVERDUE", link: "/admin/market/orders/" + x.orderId } });
+  const run = (now, over = {}) => quiet(() => overdue.alertOverdueBookings({ now, limit: 500, ...over }));
+  const listed = async (now) => (await views.loadAdminOrders({ view: "overdue", page: 1, now })).orders.some((o) => o.id === c.orderId);
+  await run(at(3 * DAY - 1));
+  assert.deepEqual([(await notices(c)).length, await listed(at(3 * DAY - 1))], [0, false]);
+  assert.deepEqual(await run(at(3 * DAY), { budgetMs: -1 }), { alerted: 0, more: true });
+  assert.equal((await notices(c)).length, 0, "out of time");
+
+  mails.length = 0;
+  await Promise.all([run(at(3 * DAY)), run(at(3 * DAY))]);
+  await run(at(9 * DAY));
+  const admins = await db.user.count({ where: { adminRole: { in: ["ADMIN", "SUPER_ADMIN"] } } }), told = await notices(c);
+  assert.equal(told.length, admins, "each admin once");
+  assert.doesNotMatch(JSON.stringify(told), /Hidden Lane|escrow|—/i);
+  assert.equal((await notices(d)).length, 0, "that one has an outcome");
+  await quiet(() => notify.sendPendingMarketNotifications({ orderId: c.orderId }));
+  assert.equal(mails.length, 0, "it's only on the site");
+  assert.deepEqual([await booking(c), await part(c), await owed(c.sub)], before, "nothing about the booking or its money changed");
+
+  assert.equal(await listed(at(9 * DAY)), true, "still there after the notice");
+  await db.setting.create({ data: { key: OVERDUE, value: "10" } });
+  try { assert.equal(await listed(at(9 * DAY)), false, "the setting counts"); } finally { await db.setting.deleteMany({ where: { key: OVERDUE } }); }
+  await complete(c, at(9 * DAY));
+  assert.equal(await listed(at(9 * DAY)), false);
+
+  // The real day has passed, so the daily job and the page find it by themselves.
+  const e = await booked(), long = new Date(Date.now() - 4 * DAY);
+  await db.booking.update({ where: { id: e.bookingId }, data: { startAt: long, endAt: plus(long, HOUR) } });
+  assert.equal((await api("admin/market/payouts/run", { as: superAdmin })).code, 200);
+  assert.equal((await notices(e)).length, admins);
+  const seen = await api("admin/market/orders/index", { as: plainAdmin, method: "GET" });
+  assert.ok(seen.body.overdueCount >= 1, JSON.stringify(seen.body).slice(0, 300));
+  const html = await adminPage("index", { query: { view: "overdue" } });
+  assert.match(html, new RegExp("Bookings with no outcome \\(\\d+\\).*" + e.orderId, "s"));
+  assert.match(html, /Booked for /);
+});
+
 // ---- who may do what ----------------------------------------------------------------------
 
 test("the routes: strangers and other sellers get a 404, staff can only mark it done", { skip }, async () => {
@@ -523,6 +690,34 @@ test("the routes: strangers and other sellers get a 404, staff can only mark it 
   await db.seller.update({ where: { id: c.s.seller.id }, data: { status: "SUSPENDED" } });
   const r = await theirs("cancel", manager, CANCEL);
   assert.equal(r.code, 200, "a suspended seller can still let a buyer go: " + JSON.stringify(r.body));
+});
+
+test("the route's own check: another buyer's booking, and one that isn't paid for, don't exist", { skip }, async () => {
+  const { buyerBookingRequest } = loadServer("src/lib/market/booking-api.ts", base);
+  const c = await booked(), other = await booked(), g = stripe(), s = await service(), who = await user();
+  const unpaid = await start(s, who, g, c.startAt);
+  const ask = async (as, id) => {
+    site.session = as;
+    const res = { code: 200, setHeader() {}, status(n) { this.code = n; return this; }, json() { return this; } };
+    return [await buyerBookingRequest({ method: "POST", query: { id }, headers: {}, socket: {} }, res), res.code];
+  };
+  assert.deepEqual(await ask(other.who, c.bookingId), [null, 404]);
+  assert.deepEqual(await ask(who, unpaid.bookingId), [null, 404]);
+  const [mine, status] = await ask(c.who, c.bookingId);
+  assert.deepEqual([mine.bookingId, mine.buyer.id, status], [c.bookingId, c.who.id, 200]);
+});
+
+test("there's no thread until the deposit is paid, for either side", { skip }, async () => {
+  const g = stripe(), s = await service(), who = await user();
+  const startAt = new Date(Math.floor(Date.now() / DAY) * DAY + 7 * DAY + 10 * HOUR);
+  const { bookingId, orderId } = await start(s, who, g, startAt);
+  const call = (as, method) => api("market/bookings/[id]/messages", { as, id: bookingId, method, body: { body: "hello" } });
+  for (const as of [who, s.owner]) for (const m of ["GET", "POST"]) assert.equal((await call(as, m)).code, 404, m);
+  assert.equal((await db.booking.findUniqueOrThrow({ where: { id: bookingId } })).conversationId, null);
+  const o = await order(orderId), sessionId = o.payments[0].stripeCheckoutSessionId;
+  await sim.paySimulatedSession(g.store, { sessionId, transferGroup: o.transferGroup });
+  await quiet(() => finalize(g.gw, sessionId));
+  for (const as of [who, s.owner]) assert.equal((await call(as, "GET")).code, 200);
 });
 
 test("messages: only the two sides, the shop's name for all of them, and no text or address in a notice", { skip }, async () => {

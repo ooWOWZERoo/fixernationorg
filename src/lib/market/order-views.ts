@@ -3,6 +3,8 @@
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { collectedCents, collectedPart } from "./booking-core";
+import { overdueBookings } from "./booking-overdue";
+import { bookingDay } from "./booking-text";
 import { lineNetCents } from "./finalize-core";
 import { GOODS_PART } from "./order-changes";
 import { UNRECORDED_PAYMENT } from "./order-text";
@@ -85,11 +87,13 @@ export type BuyerOrders = NonNullable<Awaited<ReturnType<typeof loadBuyerOrders>
 
 const NEEDS_REVIEW: Prisma.MarketOrderWhereInput = { OR: [{ reviewReason: { not: null } }, { subOrders: { some: { holds: { some: { releasedAt: null } } } } }] };
 
-export async function loadAdminOrders(a: { view: "all" | "review"; page: number }) {
-  const where = a.view === "review" ? NEEDS_REVIEW : {};
-  const [total, reviewCount, rows] = await Promise.all([
+export async function loadAdminOrders(a: { view: "all" | "review" | "overdue"; page: number; now?: Date }) {
+  const overdue: Prisma.MarketOrderWhereInput = { subOrders: { some: { lines: { some: { booking: await overdueBookings(a.now ?? new Date()) } } } } };
+  const where = { all: {}, review: NEEDS_REVIEW, overdue }[a.view];
+  const [total, reviewCount, overdueCount, rows] = await Promise.all([
     db.marketOrder.count({ where }),
     db.marketOrder.count({ where: NEEDS_REVIEW }),
+    db.marketOrder.count({ where: overdue }),
     db.marketOrder.findMany({
       where,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -99,18 +103,19 @@ export async function loadAdminOrders(a: { view: "all" | "review"; page: number 
         id: true, status: true, totalCents: true, simulated: true, createdAt: true, reviewReason: true,
         buyer: { select: { name: true, email: true } },
         payments: { orderBy: { attempt: "desc" }, take: 1, select: { status: true, processingFeeCents: true } },
-        subOrders: { orderBy: { id: "asc" }, select: { seller: { select: { displayName: true } }, _count: { select: { holds: { where: { releasedAt: null } } } } } },
+        subOrders: { orderBy: { id: "asc" }, select: { seller: { select: { displayName: true } }, lines: { where: { booking: { isNot: null } }, select: { booking: { select: { startAt: true, timezone: true } } } }, _count: { select: { holds: { where: { releasedAt: null } } } } } },
       },
     }),
   ]);
   return {
-    total, reviewCount, page: a.page, pageSize: ORDERS_PER_PAGE,
+    total, reviewCount, overdueCount, page: a.page, pageSize: ORDERS_PER_PAGE,
     orders: rows.map(({ subOrders, payments, ...o }) => ({
       ...o,
       createdAt: o.createdAt.toISOString(),
       late: isLate({ status: o.status, payments: payments.filter((p) => p.status === "PAID") }),
       payment: payments[0] ?? null,
       sellers: subOrders.map((s) => s.seller.displayName),
+      bookedFor: subOrders.flatMap((s) => s.lines.flatMap((l) => (l.booking ? [bookingDay(l.booking.startAt, l.booking.timezone)] : [])))[0] ?? null,
       holds: subOrders.reduce((n, s) => n + s._count.holds, 0),
     })),
   };

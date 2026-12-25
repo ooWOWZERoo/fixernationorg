@@ -33,6 +33,11 @@ export const UNRECORDED_PAYMENT = "Stripe took a payment for this order, but it 
 /** The review note on a booking whose balance never came. Has no payout hold, so holds.ts keeps it by name. */
 export const UNPAID_BALANCE_NOTE = "The buyer didn't pay the balance of this booking in time. The seller keeps the deposit, less our share of the fee, and is paid after the usual wait.";
 
+/** The hold on a booking whose balance came in after it was closed. */
+export const LATE_BALANCE_REF = "balance-late";
+/** A refunded part is never paid out, so a late balance on it can only go back to the buyer. */
+export const isRefundOnly = (partStatus: SubOrderStatus, refId: string): boolean => partStatus === "REFUNDED" && refId === LATE_BALANCE_REF;
+
 /** `late` is an order that was paid after it had ended. `checking` is one we were paid for but couldn't match. */
 export const orderStatusText = (status: MarketOrderStatus, late: boolean, checking = false): StatusText =>
   late ? { tone: "action", text: "Paid too late" } : checking ? { tone: "watch", text: "Checking your payment" } : ORDER[status];

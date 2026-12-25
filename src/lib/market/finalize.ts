@@ -18,6 +18,7 @@ import { consumeVariantStock } from "./listing-stock";
 import { holdWholeOrder } from "./holds";
 import { flagForReview, lockOrder } from "./order-changes";
 import { alertAdmins, notifyLatePayment, notifyPaidOrder, sendPendingMarketNotifications } from "./order-notify";
+import { LATE_BALANCE_REF, isRefundOnly } from "./order-text";
 import { needsReview, reviewNotCharged, reviewUnrecordedPayment } from "./payment-review";
 import { settleProcessingFee } from "./processing-fee";
 
@@ -26,6 +27,8 @@ export const LATE_PAYMENT_REASON = "The buyer paid after this checkout had ended
 export const LATE_BOOKING_REASON = "The buyer paid the deposit after this checkout had ended. The time was already given back, so nothing is booked. It needs a refund.";
 
 export const LATE_BALANCE_REASON = "The buyer paid the balance of this booking after it had been closed. Decide whether the seller gets it, or refund it.";
+
+export const LATE_BALANCE_REFUND_REASON = "The buyer paid the balance of this booking after it had been refunded. The seller can't be paid for it, so refund the balance.";
 
 const DISCOUNT_GAP_REASON = "Stripe took off a different discount from the one we showed the buyer. Check the promo code's coupon.";
 
@@ -213,11 +216,12 @@ async function record(tx: Tx, paymentId: string, orderId: string, session: PaidS
     await alertAdmins(tx, orderId, "A marketplace discount doesn't match", "Stripe took off a different discount from the one the buyer saw. Payouts for this order are on hold until someone checks it.");
   }
   if (late) {
-    const reason = isBalance ? LATE_BALANCE_REASON : isDeposit ? LATE_BOOKING_REASON : LATE_PAYMENT_REASON;
+    const refundOnly = isBalance && isRefundOnly(order.subOrders[0].status, LATE_BALANCE_REF);
+    const reason = refundOnly ? LATE_BALANCE_REFUND_REASON : isBalance ? LATE_BALANCE_REASON : isDeposit ? LATE_BOOKING_REASON : LATE_PAYMENT_REASON;
     await flagForReview(tx, orderId, reason);
-    await holdWholeOrder(tx, { orderId, reason: "SELLER_REVIEW", refId: isBalance ? "balance-late" : "paid-late", note: reason, by: "system", now });
+    await holdWholeOrder(tx, { orderId, reason: "SELLER_REVIEW", refId: isBalance ? LATE_BALANCE_REF : "paid-late", note: reason, by: "system", now });
     for (const b of bookings) await marketAuditTx(tx, "market.booking.paid_late", { actor: "system", resource: "Booking", resourceId: b.id, metadata: { orderId, paymentId, kind: payment.kind, amountCents: payment.amountCents } });
-    await notifyLatePayment(tx, { ...order, what: isBalance ? "balance" : isDeposit ? "booking" : "order" });
+    await notifyLatePayment(tx, { ...order, what: refundOnly ? "refunded_balance" : isBalance ? "balance" : isDeposit ? "booking" : "order" });
   } else if (isBalance) {
     await notifyBooking(tx, booked.id, "BALANCE_PAID");
   } else {

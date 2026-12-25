@@ -1,7 +1,9 @@
-// What a seller still has to do before a listing can go to review. Pure: no imports.
+// What a seller still has to do before a listing can go to review. Pure: no database.
 // The submit API runs this on every submit, and moderation runs it again before an
 // approval or a reinstatement, so the page and both servers give the same answer.
+import { unpayableBalanceCents } from "./booking-core";
 import { missingCredentialMessage, type CredentialKind, type MissingDetail } from "./credential-rules";
+import { formatCents } from "./terms-form";
 
 export interface GoLiveInput {
   sellerStatus: string;
@@ -11,6 +13,7 @@ export interface GoLiveInput {
   accountUnusable: boolean;
   categoryActive: boolean;
   type: "GOODS_PHYSICAL" | "GOODS_DIGITAL" | "SERVICE";
+  priceCents: number;
   /** Null when the listing has no booking details yet. */
   depositBps: number | null;
   territoryCount: number;
@@ -40,6 +43,10 @@ export function goLiveProblems(i: GoLiveInput): string[] {
   }
   if (i.type === "SERVICE") {
     if (i.depositBps === null || !Number.isInteger(i.depositBps) || i.depositBps < 0 || i.depositBps > 10_000) out.push("Set the deposit, from 0% to 100%.");
+    else {
+      const left = unpayableBalanceCents(i.priceCents, i.depositBps);
+      if (left !== null) out.push("The deposit leaves " + formatCents(left) + " to pay later, and card payments start at $0.50. Ask for the full price up front, or change the price or deposit so at least $0.50 is left.");
+    }
     if (i.territoryCount < 1) out.push("Add at least one place where you offer the service.");
   }
   return out;

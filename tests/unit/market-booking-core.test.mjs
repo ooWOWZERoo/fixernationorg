@@ -54,6 +54,11 @@ test("who can book what", () => {
   for (const depositBps of [0, null]) assert.equal(code({ depositBps }), "no_deposit");
   assert.equal(code({ listing: { priceCents: 199 } }), null, "50 cents");
   assert.equal(code({ listing: { priceCents: 197 } }), "deposit_too_small", "49 cents");
+  assert.equal(code({ listing: { priceCents: 4000 }, depositBps: 9900 }), "balance_too_small", "40 cents would be left");
+  assert.equal(code({ listing: { priceCents: 4900 }, depositBps: 9900 }), "balance_too_small", "49 cents");
+  assert.equal(code({ listing: { priceCents: 5000 }, depositBps: 9900 }), null, "50 cents");
+  assert.equal(code({ listing: { priceCents: 4000 }, depositBps: 10_000 }), null, "nothing left");
+  assert.doesNotMatch(problem({ listing: { priceCents: 4000 }, depositBps: 9900 }).message, /escrow|—/i);
 });
 
 test("a license counts for a state the service is offered in, then for the state of the address", () => {

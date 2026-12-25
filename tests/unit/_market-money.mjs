@@ -187,11 +187,11 @@ export async function checkLedger(assert, ...orderIds) {
 }
 
 /** Calls an API route the way Next does. */
-export async function api(route, { as = null, id, method = "POST", body = {} } = {}) {
+export async function api(route, { as = null, id, method = "POST", body = {}, query = {} } = {}) {
   site.session = as;
   const handler = loadServer("src/pages/api/" + route + ".ts", base).default;
   const res = { code: 200, setHeader() {}, status(c) { this.code = c; return this; }, json(b) { this.body = JSON.parse(JSON.stringify(b)); return this; } };
-  await quiet(() => handler({ method, query: id ? { id } : {}, body, headers: {}, socket: {} }, res));
+  await quiet(() => handler({ method, query: id ? { ...query, id } : query, body, headers: {}, socket: {} }, res));
   return res;
 }
 export { db, order, quiet, rnd, shop, skip, user };

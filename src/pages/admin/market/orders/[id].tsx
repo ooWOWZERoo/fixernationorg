@@ -13,7 +13,7 @@ import { AdminLayout } from "@/components/layout/AdminLayout";
 import { loadMarketAdminBase, type MarketAdminBase } from "@/lib/market/admin-page";
 import { bookingDay, bookingStatusText, bookingTime, dueText } from "@/lib/market/booking-text";
 import type { OrderCheck } from "@/lib/market/order-check";
-import { DELIVERED_BY_TEXT, HOLD_TEXT, TRANSFER_TEXT, emailText, holdRefText, journalText, noCommissionText, orderStatusText, partStatusText, paymentText } from "@/lib/market/order-text";
+import { DELIVERED_BY_TEXT, HOLD_TEXT, TRANSFER_TEXT, emailText, holdRefText, isRefundOnly, journalText, noCommissionText, orderStatusText, partStatusText, paymentText } from "@/lib/market/order-text";
 import type { AdminOrder } from "@/lib/market/order-views";
 import type { NextPageWithLayout } from "@/types/next";
 
@@ -64,6 +64,9 @@ function Summary({ order: o, url, isSuper, reload }: { order: AdminOrder; url: s
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const status = orderStatusText(o.status, o.late);
   const isBooking = o.subOrders.some((s) => s.booking);
+  const reviews = o.subOrders.flatMap((s) => s.holds.filter((h) => h.reason === "SELLER_REVIEW" && !h.releasedAt).map((h) => needsRefund(s, h)));
+  // With nothing else to review, a refund is the only way to finish it.
+  const refundOnly = reviews.length > 0 && reviews.every(Boolean);
   const latest = o.payments[o.payments.length - 1];
   const label = !latest ? null : latest.status === "PAID" ? (latest.processingFeeCents === null ? "Settle fee" : null) : "Check with Stripe";
 
@@ -101,7 +104,7 @@ function Summary({ order: o, url, isSuper, reload }: { order: AdminOrder; url: s
         <div role="note" data-testid="review-reason" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
           <p className="font-bold">This order needs a look</p>
           {o.reviewReason.split("\n").map((line) => <p key={line} className="mt-1">{line}</p>)}
-          {isSuper && <div className="mt-3"><FinishReview orderId={o.id} onDone={reload} /></div>}
+          {isSuper && !refundOnly && <div className="mt-3"><FinishReview orderId={o.id} onDone={reload} /></div>}
         </div>
       )}
       {label && <button type="button" className={`${quietBtn} mt-4`} onClick={check} disabled={busy}>{busy ? "Asking Stripe..." : label}</button>}
@@ -136,6 +139,10 @@ function UnsentEmails({ order: o, url, reload }: { order: AdminOrder; url: strin
     </section>
   );
 }
+
+type AdminPart = AdminOrder["subOrders"][number];
+/** A late balance on a part that's already refunded. The server refuses to release this hold while the buyer's money is still here. */
+const needsRefund = (s: AdminPart, h: AdminPart["holds"][number]) => isRefundOnly(s.status, h.refId) && s.lines.some((l) => l.leftCents > 0);
 
 function Part({ part: s, url, isSuper, paid, reload }: { part: AdminOrder["subOrders"][number]; url: string; isSuper: boolean; paid: boolean; reload: () => void }) {
   const status = partStatusText(s.status);
@@ -205,7 +212,7 @@ function Part({ part: s, url, isSuper, paid, reload }: { part: AdminOrder["subOr
               <li key={h.id} className="flex flex-wrap items-center gap-2">
                 <StatusChip tone={h.releasedAt ? "neutral" : "action"}>{h.releasedAt ? "Released" : HOLD_TEXT[h.reason]}</StatusChip>
                 <span className="text-slate-600 dark:text-slate-300">{h.note} Since {fmtDateTime(h.placedAt)}{holdRefText(h.refId) && ", " + holdRefText(h.refId)}.</span>
-                {isSuper && !h.releasedAt && <ReleaseHold hold={h} onDone={reload} />}
+                {isSuper && !h.releasedAt && (needsRefund(s, h) ? <span className={mutedCls} data-testid="refund-only">Refund the balance below to close this.</span> : <ReleaseHold hold={h} onDone={reload} />)}
               </li>
             ))}
           </ul>

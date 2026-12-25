@@ -250,10 +250,16 @@ export async function runBookingSweep(opts: BookingSweepOptions = {}): Promise<B
   const { loadGateway = getGateway, by = "system", now = new Date(), limit = 50, budgetMs = 10_000 } = opts;
   const stopAt = Date.now() + budgetMs;
   const due = await db.booking.findMany({
-    where: { status: "AWAITING_BALANCE", balanceDueAt: { lte: now } }, orderBy: [{ balanceDueAt: "asc" }, { id: "asc" }], take: limit + 1,
+    where: { status: "AWAITING_BALANCE", balanceDueAt: { lte: now } },
+    // Ones that couldn't be closed are touched below and go to the back, so they never keep the rest waiting.
+    orderBy: [{ updatedAt: "asc" }, { id: "asc" }], take: limit + 1,
     select: { id: true, orderLine: { select: { subOrder: { select: { orderId: true } } } } },
   });
   const report: BookingSweepReport = { checked: 0, unpaid: 0, paid: 0, left: 0, more: due.length > limit };
+  const leave = async (id: string) => {
+    report.left += 1;
+    await db.booking.updateMany({ where: { id, status: "AWAITING_BALANCE" }, data: { updatedAt: new Date() } }).catch(() => {});
+  };
   for (const b of due.slice(0, limit)) {
     if (Date.now() > stopAt) return { ...report, more: true };
     report.checked += 1;
@@ -265,9 +271,9 @@ export async function runBookingSweep(opts: BookingSweepOptions = {}): Promise<B
       if (page.left.length === 0 && (await expireBalance(b.id, now, by))) {
         report.unpaid += 1;
         await sendBookingEmails(orderId);
-      } else report.left += 1;
+      } else await leave(b.id);
     } catch (err) {
-      report.left += 1;
+      await leave(b.id);
       console.error("[market] overdue balance not closed:", b.id, errorKind(err));
     }
   }
