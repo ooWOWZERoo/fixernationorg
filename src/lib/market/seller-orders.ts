@@ -8,6 +8,7 @@ import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { SELLER_VISIBLE, TO_SHIP, addressLines, canCorrectTracking, canMove, carrierChoice, handlingState, type HandlingState, type SubStatus } from "./fulfilment-core";
 import { lineTerms } from "./finalize-core";
+import { loadSellerPartMoney } from "./seller-money";
 import { hasSellerRole } from "./seller-rules";
 
 export const SELLER_ORDERS_PER_PAGE = 20;
@@ -72,7 +73,7 @@ export async function loadSellerOrder(subOrderId: string, userId: string, now: D
     where: { id: subOrderId, ...paid, seller: { members: { some: { userId } } } },
     select: {
       id: true, status: true, itemsCents: true, shippingCents: true, handlingDays: true, acceptedAt: true, shippedAt: true, carrier: true, trackingNumber: true,
-      deliveredAt: true, deliveredBy: true, payoutEligibleAt: true, canceledAt: true, shippingRefundedCents: true,
+      deliveredAt: true, deliveredBy: true, canceledAt: true, shippingRefundedCents: true,
       seller: { select: { id: true, displayName: true, status: true, isTest: true, members: { where: { userId }, select: { role: true } } } },
       order: { select: { id: true, paidAt: true, simulated: true, shippingAddress: true } },
       lines: { orderBy: { id: "asc" }, select: { id: true, titleSnapshot: true, skuSnapshot: true, quantity: true, grossCents: true, refundedCents: true, termsSnapshot: true } },
@@ -100,7 +101,7 @@ export async function loadSellerOrder(subOrderId: string, userId: string, now: D
     shippedAt: o.shippedAt?.toISOString() ?? null,
     deliveredAt: o.deliveredAt?.toISOString() ?? null,
     deliveredBy: o.deliveredBy,
-    payoutEligibleAt: o.payoutEligibleAt?.toISOString() ?? null,
+    money: await loadSellerPartMoney(o.id, now),
     carrier: o.carrier,
     trackingNumber: o.trackingNumber,
     saved: carrierChoice(o.carrier),

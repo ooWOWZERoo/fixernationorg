@@ -186,6 +186,7 @@ function Effects({ p }: { p: RefundPreview }) {
       {p.parts.map((s) => (
         <Group key={s.subOrderId} title={s.shop}>
           <Row label="Comes off their earnings" value={fmtCents(s.sellerCents)} strong />
+          {s.reserveCents > 0 && <Row label="Paid from their reserve" value={fmtCents(s.reserveCents)} />}
           {s.takeBackCents > 0 && <Row label="Taken back from what we sent them" value={fmtCents(s.takeBackCents)} />}
           {s.willOweCents > 0 && <Row label="They'll owe us for this order" value={fmtCents(s.willOweCents)} />}
         </Group>

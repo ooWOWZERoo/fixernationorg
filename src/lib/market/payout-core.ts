@@ -10,7 +10,7 @@ export function owedCents(entries: { account: string; amountCents: number }[]): 
   return 0 - entries.reduce((sum, e) => sum + (e.account === "SELLER_PAYABLE" ? e.amountCents : 0), 0);
 }
 
-/** What can be sent now. `inFlightCents` is saved but not confirmed by Stripe. `heldBackCents` is for reserves, which come later. */
+/** What can be sent now. `inFlightCents` is saved but not confirmed by Stripe. `heldBackCents` is what this payout puts in the seller's reserve. */
 export function payableNow(a: { owedCents: number; inFlightCents: number; heldBackCents: number }): number {
   if (a.inFlightCents < 0 || a.heldBackCents < 0) throw new RangeError("in-flight and held-back amounts can't be negative");
   return Math.max(0, a.owedCents - a.inFlightCents - a.heldBackCents);

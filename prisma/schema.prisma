@@ -3280,6 +3280,7 @@ model Seller {
   invitation       SellerInvitation?
   subOrders        MarketSubOrder[]
   payoutHolds      MarketPayoutHold[]
+  reserves         MarketSellerReserve[]
   transfers        MarketTransfer[]
 
   availabilityRules      AvailabilityRule[]
@@ -3394,8 +3395,9 @@ model CommercialTerms {
   memberDiscountFundedBy FeePayer?
   returnWindowDays       Int?
   payoutDelayDays        Int?
-  reserveBps             Int? // stored only, not applied yet
-  holdDaysNewSeller      Int? // stored only, not applied yet
+  reserveBps             Int? // only counts while the matching market.policy.* value is set, like the two below
+  reserveReleaseDays     Int?
+  holdDaysNewSeller      Int?
   effectiveFrom          DateTime
   effectiveTo            DateTime?
   agreementVersion       Int?
@@ -3418,6 +3420,10 @@ enum LedgerAccount {
   REFUND_CLEARING
   PAYOUT_CLEARING
   EXTERNAL_PAYMENTS
+  SELLER_RESERVE
+  DISPUTE_CLEARING
+  DISPUTE_EXPENSE
+  PROTECTION_EXPENSE
 }
 
 enum LedgerEntryType {
@@ -3430,6 +3436,12 @@ enum LedgerEntryType {
   REFUND
   ADJUSTMENT
   COMMISSION_PAYOUT
+  RESERVE_HOLD
+  RESERVE_RELEASE
+  DISPUTE_WITHDRAWAL
+  DISPUTE_REINSTATEMENT
+  DISPUTE_FEE
+  PROTECTION
 }
 
 enum StripeEventStatus {
@@ -3692,6 +3704,14 @@ enum PayoutHoldReason {
   MANUAL
   CHARGEBACK
   SELLER_REVIEW
+  CASE
+  FRAUD_WARNING
+}
+
+enum ReserveStatus {
+  HELD
+  RELEASED
+  CONSUMED
 }
 
 // One checkout, which can cover several sellers. Order rows are kept for good.
@@ -3769,6 +3789,7 @@ model MarketSubOrder {
   seller Seller              @relation(fields: [sellerId], references: [id], onDelete: Restrict)
   lines  MarketOrderLine[]
   holds  MarketPayoutHold[]
+  reserve MarketSellerReserve?
   ledger MarketLedgerEntry[]
   notifications MarketNotification[]
   transfers MarketTransfer[]
@@ -3869,6 +3890,27 @@ model MarketPayoutHold {
 
   @@index([subOrderId])
   @@index([sellerId])
+}
+
+/// Part of a new seller's earnings on one order, kept back for refunds and disputes. The rest of it goes out after releaseAt.
+model MarketSellerReserve {
+  id            String        @id @default(cuid())
+  subOrderId    String        @unique
+  sellerId      String
+  heldCents     Int
+  consumedCents Int           @default(0)
+  releasedCents Int           @default(0)
+  releaseAt     DateTime
+  status        ReserveStatus @default(HELD)
+  simulated     Boolean       @default(false)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  subOrder MarketSubOrder @relation(fields: [subOrderId], references: [id], onDelete: Restrict)
+  seller   Seller         @relation(fields: [sellerId], references: [id], onDelete: Restrict)
+
+  @@index([sellerId])
+  @@index([status, releaseAt])
 }
 
 // An email about an order. Saved in the transaction that records the payment, and sent after it.

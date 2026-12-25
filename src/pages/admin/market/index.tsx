@@ -139,6 +139,10 @@ const AdminMarketPage: NextPageWithLayout<Props> = ({ overview: initial, canEdit
           <span className="text-xs text-ink-soft dark:text-slate-300">Environment: {environment.name}</span>
         </div>
         {!canEdit && <p className="mt-2 text-sm text-ink-soft dark:text-slate-300">Only a Super Admin can change these settings.</p>}
+        <p className="mt-2 text-sm text-ink-soft dark:text-slate-300">
+          {flags.payoutsPaused ? "Payouts to sellers are paused. " : "These don't stop payouts to sellers. "}
+          <Link href="/admin/market/payouts" className="font-bold text-navy underline underline-offset-2 dark:text-sky-200">{flags.payoutsPaused ? "See why" : "Pause them on the Payouts page"}</Link>
+        </p>
 
         <fieldset className="mt-5 space-y-4" disabled={!canEdit || saving !== null}>
           <legend className="sr-only">Marketplace switches</legend>

@@ -36,7 +36,8 @@ async function expectNoSeriousViolations(page: Page) {
 test("money pages and APIs are closed to everyone who isn't an admin", async ({ page }) => {
   const closed = async () => {
     expect((await page.request.get("/api/admin/market/payouts")).ok()).toBe(false);
-    for (const route of ["/api/admin/market/payouts/run", "/api/admin/market/holds", "/api/admin/market/orders/not-an-order/refund", "/api/market/seller/orders/not-an-order/cancel"]) {
+    expect((await page.request.get("/api/admin/market/payouts/holds")).ok()).toBe(false);
+    for (const route of ["/api/admin/market/payouts/run", "/api/admin/market/payouts/pause", "/api/admin/market/holds", "/api/admin/market/orders/not-an-order/refund", "/api/market/seller/orders/not-an-order/cancel"]) {
       expect((await page.request.post(route, { data: {} })).ok(), route).toBe(false);
     }
   };

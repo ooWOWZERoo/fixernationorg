@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { loadServer } from "./_market-load.mjs";
 
 const AT = new Date("2027-01-15T00:00:00Z");
-const FIELDS = ["takeRateBps", "fixedFeeCents", "minFeeCents", "maxFeeCents", "processingPaidBy", "commissionCapBps", "commissionFundedBy", "memberDiscountFundedBy", "returnWindowDays", "payoutDelayDays", "reserveBps", "holdDaysNewSeller"];
+const FIELDS = ["takeRateBps", "fixedFeeCents", "minFeeCents", "maxFeeCents", "processingPaidBy", "commissionCapBps", "commissionFundedBy", "memberDiscountFundedBy", "returnWindowDays", "payoutDelayDays", "reserveBps", "reserveReleaseDays", "holdDaysNewSeller"];
 const row = (scope, scopeRef, fields = {}) => ({ ...Object.fromEntries(FIELDS.map((f) => [f, null])), id: scope + "-" + (scopeRef ?? "all"), scope, scopeRef, version: 1, effectiveFrom: new Date("2027-01-01"), effectiveTo: null, note: "private note", ...fields });
 const GLOBAL = row("GLOBAL", null, { takeRateBps: 1500, processingPaidBy: "SELLER", commissionFundedBy: "PLATFORM", memberDiscountFundedBy: "PLATFORM" });
 const SCOPED = [row("CATEGORY", "c1", { takeRateBps: 1400, fixedFeeCents: 30 }), row("TIER", "TRUSTED", { takeRateBps: 1300 }), row("SELLER", "s1", { takeRateBps: 1200 }), row("PRODUCT", "l1", { takeRateBps: 1100 })];

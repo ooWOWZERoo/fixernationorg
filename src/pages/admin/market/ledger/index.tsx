@@ -52,6 +52,10 @@ const ACCOUNTS: Record<string, string> = {
   REFUND_CLEARING: "Refunds in progress",
   PAYOUT_CLEARING: "Payouts in progress",
   EXTERNAL_PAYMENTS: "Paid outside Stripe",
+  SELLER_RESERVE: "Seller reserves",
+  DISPUTE_CLEARING: "Disputes in progress",
+  DISPUTE_EXPENSE: "Dispute costs",
+  PROTECTION_EXPENSE: "Buyer protection costs",
 };
 const words = (v: string) => v.charAt(0) + v.slice(1).toLowerCase().replace(/_/g, " ");
 const accountName = (a: string) => ACCOUNTS[a] ?? words(a);

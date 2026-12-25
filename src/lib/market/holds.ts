@@ -34,7 +34,7 @@ export async function placePayoutHold(tx: Tx, a: PlaceHold): Promise<boolean> {
     data: { subOrderId: a.subOrderId, sellerId, reason: a.reason, refId, note: a.note, placedBy: byId(a.by), placedAt: a.now },
     select: { id: true },
   });
-  await marketAuditTx(tx, "market.payout_hold.placed", {
+  await marketAuditTx(tx, "market.payout.hold_placed", {
     ...audited(a.by), resource: "MarketPayoutHold", resourceId: hold.id,
     metadata: { orderId, subOrderId: a.subOrderId, sellerId, reason: a.reason, refId, note: maskText(a.note) },
   });
@@ -73,7 +73,7 @@ export async function releasePayoutHold(tx: Tx, a: { holdId: string; note: strin
   if (count === 0) return false;
   const hold = await tx.marketPayoutHold.findUniqueOrThrow({ where: { id: a.holdId }, include: { subOrder: { select: { orderId: true } } } });
   const { orderId } = hold.subOrder;
-  await marketAuditTx(tx, "market.payout_hold.released", {
+  await marketAuditTx(tx, "market.payout.hold_released", {
     ...audited(a.by), resource: "MarketPayoutHold", resourceId: hold.id,
     metadata: { orderId, subOrderId: hold.subOrderId, sellerId: hold.sellerId, reason: hold.reason, refId: hold.refId, note: maskText(a.note) },
   });

@@ -1,8 +1,13 @@
 // Marketplace flag rules. Pure: no imports. flags.ts adds the database read.
 
-export const FLAG_KEYS = ["market.enabled", "market.stripeMode", "market.automaticTax", "market.checkoutEnabled", "market.bookingEnabled"] as const;
+export const FLAG_KEYS = ["market.enabled", "market.stripeMode", "market.automaticTax", "market.checkoutEnabled", "market.bookingEnabled", "market.payoutsPaused"] as const;
 export type MarketFlagKey = (typeof FLAG_KEYS)[number];
 export type StripeMode = "simulated" | "test" | "live";
+/** Stops payouts and reserve releases. Changed on the Payouts page only, because it needs a reason. */
+export const PAYOUTS_PAUSED_KEY = "market.payoutsPaused" satisfies MarketFlagKey;
+/** Anything but a clear "off" is paused: when in doubt, no money leaves. */
+export const isPausedValue = (value: string | null | undefined): boolean => value !== null && value !== undefined && value !== "0";
+
 const STRIPE_MODES: readonly string[] = ["simulated", "test", "live"] satisfies StripeMode[];
 
 /** Every marketplace row in Setting, including simulated Stripe data. The general settings API refuses to write these. */
@@ -22,6 +27,8 @@ export interface MarketFlags {
   automaticTax: boolean;
   checkoutEnabled: boolean;
   bookingEnabled: boolean;
+  /** For display. Anything that moves money asks arePayoutsPaused(), which isn't cached. */
+  payoutsPaused: boolean;
 }
 
 export const FLAG_CACHE_TTL_MS = 30_000;
@@ -42,6 +49,7 @@ export function parseFlagRows(rows: { key: string; value: string }[], env: Marke
     automaticTax: on("market.automaticTax"),
     checkoutEnabled: on("market.checkoutEnabled"),
     bookingEnabled: on("market.bookingEnabled"),
+    payoutsPaused: isPausedValue(map.get(PAYOUTS_PAUSED_KEY)),
   };
 }
 
@@ -77,6 +85,7 @@ export function refuseFlagChange(key: MarketFlagKey, value: string, current: Mar
     if (value === "simulated" && isProduction(env)) return "Simulated mode is not allowed in production.";
     return null;
   }
+  if (key === PAYOUTS_PAUSED_KEY) return "Pause or restart payouts on the Payouts page, where you can say why.";
   if (value !== "0" && value !== "1") return "That setting must be on or off.";
   if (key === "market.checkoutEnabled" && value === "1" && isProduction(env) && !current.automaticTax) {
     return "Checkout cannot be turned on in production until automatic tax is on.";

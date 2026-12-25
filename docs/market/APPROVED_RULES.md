@@ -102,7 +102,25 @@ Three things in this table lean on the owner's earlier words and are worth a sec
 
 - The provisional rule says "each seller states their own return terms on the listing". OD5's 30-day window is kept as the platform default for when the seller's terms say nothing. If the owner wants no platform default, leave `returns.windowDays` unset.
 - The provisional rule says Fixer Nation carries fraud losses "it chooses to cover". OD10's default makes that automatic. If the owner wants it decided case by case, say so before M5d is built.
-- OD1 to OD3 are also fields on the commercial terms rows (`reserveBps`, `reserveReleaseDays`, `holdDaysNewSeller`). The policy values record the owner's confirmation. The M5a build sprint decides which one the payout code reads, and it must read only one.
+- OD1 to OD3 are also fields on the commercial terms rows (`reserveBps`, `reserveReleaseDays`, `holdDaysNewSeller`). Settled in SP-M5a-2, see "Reserves and the new-seller wait" below.
+
+### Reserves and the new-seller wait: which value counts (SP-M5a-2)
+
+Three values exist twice: on the commercial terms and in the policy store. This is how the code uses them (`reserve-core.ts`, `inForce`). **Owner to confirm.**
+
+1. **The terms decide whether.** Each order line's saved terms must name the value (`reserveBps` and `reserveReleaseDays` for a reserve, `holdDaysNewSeller` for the extra wait). Missing or null means no reserve and no extra wait. A zero in the terms also means none, whatever the policy says.
+2. **The policy decides how much.** The matching `market.policy.*` value must be set too. While it isn't, the feature is off. The recommended value is never used in its place. When both are set and differ, the policy's number is used. That includes orders sold before the policy was changed and not yet paid out.
+3. The amounts are fixed once: the reserve and its release date at the first payout, the wait when delivery is recorded. Later changes don't move them.
+
+Smaller choices made while building it, also for the owner to confirm:
+
+- **Only sellers on the New tier when the first payout runs** have a reserve kept back (OD1). Someone promoted before that has none.
+- **The extra wait counts towards R7's 14 days.** The wait is the longer of "ordinary wait plus the extra days" and R7's 14. With the recommended 7 days that is 14, not 21. Like R7, it ends after 90 days or on promotion.
+- **Shipping isn't in the reserve.** The rate applies to each line's net after our fee, the card fee and refunds, rounded down per line, as the spec says.
+- **The reserve is kept back before older debts are netted (R9)**, so a debt comes out of what's left.
+- **A reserve only covers its own order.** It isn't used for debts on the seller's other orders.
+- **A due reserve waits** while the order has any payout hold or an unfinished refund. Reserves are released by the daily run, and the money goes out with the next weekly payout.
+- **While payouts are paused**, debts aren't netted either, because that is part of a payout. The missed payout day is caught up by the first daily run after the pause.
 
 ### How the owner confirms M5 policies
 

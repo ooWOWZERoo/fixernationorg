@@ -19,6 +19,7 @@ import { lockOrder } from "./order-changes";
 import { alertAdmins, notifyCanceled, notifyRefunded, sendPendingMarketNotifications } from "./order-notify";
 import { settleProcessingFee } from "./processing-fee";
 import { cardFeeShare, everythingLeft, planRefund, planReversals, refundEntries, refundsAll, shippingLeft, lineLeft, waiverEntries, type PartShare, type RefundPlan, type RefundRequest } from "./refund-core";
+import { reserveCovers } from "./reserve-core";
 import { resumeReversals, takeBack } from "./reversals";
 import { maskText } from "./scrub";
 import { STALE_MS, TX_OPTIONS, actorOf, assertSameMode, audited, findInPages, newId, owedOn, type PayoutBy } from "./transfers";
@@ -54,6 +55,8 @@ export interface PartPreview {
   sellerCents: number;
   /** The card fee on this share. Null while Stripe hasn't told us. */
   cardFeeCents: number | null;
+  /** Paid from the seller's reserve on this order, before anything is taken back. */
+  reserveCents: number;
   /** Taken back from what we already sent the seller. */
   takeBackCents: number;
   /** What the seller will owe us on this order afterwards, if everything goes through. */
@@ -90,8 +93,10 @@ export async function previewRefund(a: { orderId: string; request: RefundRequest
       const waived = a.waive ? cardFeeCents ?? 0 : 0;
       const owes = s.sellerCents - waived - (await owedOn(tx, s.subOrderId));
       const sent = await tx.marketTransfer.findMany({ where: { subOrderId: s.subOrderId, status: { not: "FAILED" } }, select: { id: true, amountCents: true, reversedCents: true } });
-      const takeBackCents = planReversals({ refundCents: s.sellerCents - waived, debtCents: owes, transfers: sent.map((t) => ({ id: t.id, leftCents: t.amountCents - t.reversedCents })) }).reduce((n, r) => n + r.cents, 0);
-      rows.push({ subOrderId: s.subOrderId, shop: part.seller.displayName, sellerCents: s.sellerCents, cardFeeCents, takeBackCents, willOweCents: Math.max(0, owes - takeBackCents) });
+      const reserve = await tx.marketSellerReserve.findUnique({ where: { subOrderId: s.subOrderId } });
+      const reserveCents = reserveCovers(Math.min(s.sellerCents - waived, owes), reserve);
+      const takeBackCents = planReversals({ refundCents: s.sellerCents - waived - reserveCents, debtCents: owes - reserveCents, transfers: sent.map((t) => ({ id: t.id, leftCents: t.amountCents - t.reversedCents })) }).reduce((n, r) => n + r.cents, 0);
+      rows.push({ subOrderId: s.subOrderId, shop: part.seller.displayName, sellerCents: s.sellerCents, cardFeeCents, reserveCents, takeBackCents, willOweCents: Math.max(0, owes - reserveCents - takeBackCents) });
     }
     const cardFee = nullableSum(rows.map((r) => r.cardFeeCents));
     return {

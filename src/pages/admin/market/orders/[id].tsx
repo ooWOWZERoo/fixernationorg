@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { GetServerSideProps } from "next";
 import { FormMessage, StatusChip } from "@/components/dashboard/parts";
 import {
-  ErrorState, MarketFlagBanner, MarketHeader, SimulatedBadge, apiRequest, cardCls, fmtCents, fmtDateTime, primaryBtn, quietBtn, tdCls, thCls, useApi,
+  ErrorState, MarketFlagBanner, MarketHeader, SimulatedBadge, apiRequest, cardCls, fmtCents, fmtDate, fmtDateTime, primaryBtn, quietBtn, tdCls, thCls, useApi,
 } from "@/components/admin/market/ui";
 import { FinishReview, PlaceHold, ReleaseHold } from "@/components/admin/market/HoldControls";
 import { RefundPanel } from "@/components/admin/market/RefundPanel";
@@ -221,6 +221,12 @@ function SellerMoney({ part: s }: { part: AdminOrder["subOrders"][number] }) {
       <p className={`${mutedCls} mt-1`} data-testid="still-owed">
         {s.owedCents > 0 ? "We still owe this seller " + fmtCents(s.owedCents) + " for this order." : s.owedCents < 0 ? "This seller owes us " + fmtCents(-s.owedCents) + " for this order. We take it out of their next payout." : "Nothing is owed either way."}
       </p>
+      {s.reserve && (
+        <p className={`${mutedCls} mt-1`} data-testid="part-reserve">
+          {fmtCents(s.reserve.heldCents)} was put in the seller&apos;s reserve.{s.reserve.consumedCents > 0 && " " + fmtCents(s.reserve.consumedCents) + " of it went to refunds."}
+          {s.reserve.status === "HELD" ? " The remaining " + fmtCents(s.reserve.heldCents - s.reserve.consumedCents - s.reserve.releasedCents) + " is due for release on " + fmtDate(s.reserve.releaseAt) + "." : s.reserve.releasedCents > 0 ? " " + fmtCents(s.reserve.releasedCents) + " was released to the seller." : ""}
+        </p>
+      )}
       {s.transfers.length > 0 && (
         <ul className="mt-2 space-y-2 text-sm" data-testid="transfers">
           {s.transfers.map((t) => {

@@ -18,9 +18,10 @@ export interface TermsFields {
   memberDiscountFundedBy: FeePayerName | null;
   returnWindowDays: number | null;
   payoutDelayDays: number | null;
-  /** Stored only. Reserves are not applied yet. */
+  /** These three only count while the matching value on the Policy page is set too. See reserve-core.ts. */
   reserveBps: number | null;
-  /** Stored only. New-seller holds are not applied yet. */
+  /** Missing in terms saved before it existed, which means no reserve. */
+  reserveReleaseDays: number | null;
   holdDaysNewSeller: number | null;
 }
 
@@ -36,6 +37,7 @@ export const TERMS_FIELDS = [
   "returnWindowDays",
   "payoutDelayDays",
   "reserveBps",
+  "reserveReleaseDays",
   "holdDaysNewSeller",
 ] as const satisfies readonly (keyof TermsFields)[];
 

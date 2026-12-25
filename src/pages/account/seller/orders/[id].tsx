@@ -5,7 +5,7 @@ import { StatusChip } from "@/components/dashboard/parts";
 import { SiteLayout } from "@/components/layout/SiteLayout";
 import { AcceptButton, CancelOrder, TrackingForm } from "@/components/market/SellerOrderActions";
 import { SellerShell, sellerCard, withSeller } from "@/components/market/seller-ui";
-import { DELIVERED_BY_TEXT, HANDLING_TEXT, sellerPartStatusText } from "@/lib/market/order-text";
+import { DELIVERED_BY_TEXT, HANDLING_TEXT, SELLER_HOLD_TEXT, SELLER_RESERVE_TEXT, SELLER_WAIT_TEXT, sellerPartStatusText } from "@/lib/market/order-text";
 import { loadSellerOrderPage, type SellerOrder } from "@/lib/market/seller-orders";
 import type { NextPageWithLayout } from "@/types/next";
 
@@ -92,11 +92,13 @@ const SellerOrderPage: NextPageWithLayout<Props> = ({ order: o }) => {
               <div className="mt-2 text-ink" data-testid="delivered-details">
                 <p>Delivered <When value={o.deliveredAt} />. {o.deliveredBy && DELIVERED_BY_TEXT[o.deliveredBy]}</p>
                 {o.carrier && <p className="mt-1 text-sm text-ink-soft">Shipped with {o.carrier}, tracking number <span className="break-all">{o.trackingNumber}</span>.</p>}
-                {o.payoutEligibleAt && <p className="mt-1 text-sm text-ink-soft">Your payout wait ends <When value={o.payoutEligibleAt} />.</p>}
               </div>
             )}
           </section>
         </div>
+
+        <div className="space-y-6">
+        <Money money={o.money} />
 
         <section className={sellerCard} aria-labelledby="address-title" data-testid="delivery-address">
           <h2 id="address-title" className="font-bold text-navy">Deliver to</h2>
@@ -107,10 +109,52 @@ const SellerOrderPage: NextPageWithLayout<Props> = ({ order: o }) => {
           )}
           <p className="mt-3 text-xs text-ink-soft">Only use this address to send this order.</p>
         </section>
+        </div>
       </div>
     </SellerShell>
   );
 };
+
+function Money({ money: m }: { money: SellerOrder["money"] }) {
+  const quiet = "mt-1 text-sm text-ink-soft";
+  return (
+    <section className={sellerCard} aria-labelledby="money-title" data-testid="seller-part-money">
+      <h2 id="money-title" className="font-bold text-navy">Your payout</h2>
+      <dl className="mt-3 space-y-4">
+        {m.sentCents > 0 && <div><dt className="text-sm text-ink-soft">Sent to you</dt><dd className="font-bold tabular-nums text-ink">{fmtCents(m.sentCents)}</dd></div>}
+        {m.owedCents > 0 && (
+          <div data-testid="money-to-come">
+            <dt className="text-sm text-ink-soft">{m.wait === "on_hold" ? "On hold" : "Still to come"}</dt>
+            <dd>
+              <p className="font-bold tabular-nums text-ink">{fmtCents(m.owedCents)}</p>
+              {m.feePending && <p className={quiet}>Stripe&apos;s card fee still comes off this.</p>}
+              {m.wait === "on_hold" && m.holds.map((h) => <p key={h} className={quiet}>{SELLER_HOLD_TEXT[h]}</p>)}
+              {m.wait === "waiting" && m.payoutEligibleAt && <p className={quiet}>Your payout wait ends <When value={m.payoutEligibleAt} />.</p>}
+              <p className={quiet}>{SELLER_WAIT_TEXT[m.wait]}</p>
+            </dd>
+          </div>
+        )}
+        {m.reserve && (
+          <div data-testid="money-reserve">
+            <dt className="text-sm text-ink-soft">In your reserve until <When value={m.reserve.releaseAt} /></dt>
+            <dd>
+              <p className="font-bold tabular-nums text-ink">{fmtCents(m.reserve.cents)}</p>
+              <p className={quiet}>{SELLER_RESERVE_TEXT}</p>
+              {m.wait === "on_hold" && m.owedCents <= 0 && m.holds.map((h) => <p key={h} className={quiet}>{SELLER_HOLD_TEXT[h]} The reserve stays where it is until that&apos;s settled.</p>)}
+            </dd>
+          </div>
+        )}
+        {m.owedCents < 0 && (
+          <div>
+            <dt className="text-sm text-ink-soft">You owe us</dt>
+            <dd><p className="font-bold tabular-nums text-ink">{fmtCents(-m.owedCents)}</p><p className={quiet}>This comes from a refund on this order. We take it out of your next payout.</p></dd>
+          </div>
+        )}
+      </dl>
+      {m.sentCents <= 0 && m.owedCents === 0 && !m.reserve && <p className={quiet}>There&apos;s nothing to pay on this order.</p>}
+    </section>
+  );
+}
 
 SellerOrderPage.getLayout = (p) => <SiteLayout>{p}</SiteLayout>;
 

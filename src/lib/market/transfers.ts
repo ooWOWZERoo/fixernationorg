@@ -13,7 +13,9 @@ import type { StripeGateway, TransferInfo } from "./gateway/types";
 import { postJournal } from "./ledger";
 import { lockOrder } from "./order-changes";
 import { alertAdmins } from "./order-notify";
+import { PAUSED_FAILURE, arePayoutsPaused } from "./payout-pause";
 import { netDebts, offsetEntries, payableNow, splitTransfer, type Debt } from "./payout-core";
+import { holdReserve } from "./reserve";
 
 type Tx = Prisma.TransactionClient;
 export type PayoutBy = AuditBy | "system";
@@ -49,10 +51,11 @@ export async function owedOn(client: Pick<Tx, "marketLedgerEntry">, subOrderId: 
   return 0 - (_sum.amountCents ?? 0);
 }
 
-export type PayoutBlock = "wrong_status" | "not_yet" | "held" | "seller_not_active" | "seller_not_ready" | "fee_pending" | "refund_in_progress";
+export type PayoutBlock = "payouts_paused" | "wrong_status" | "not_yet" | "held" | "seller_not_active" | "seller_not_ready" | "fee_pending" | "refund_in_progress";
 
 /** Why this part can't be paid right now, or null. Always asked again under the order's lock. */
 async function payoutBlock(tx: Tx, subOrderId: string, now: Date): Promise<PayoutBlock | null> {
+  if (await arePayoutsPaused(tx)) return "payouts_paused";
   const s = await tx.marketSubOrder.findUniqueOrThrow({
     where: { id: subOrderId },
     select: {
@@ -97,8 +100,8 @@ export interface PayoutPlan {
 }
 
 /**
- * Decides what to pay for one part and saves it: debts on other orders first, then
- * the transfers. Money that's already on its way counts as paid, so two sweeps at
+ * Decides what to pay for one part and saves it: a new seller's reserve first, then debts
+ * on other orders, then the transfers. Money that's already on its way counts as paid, so two sweeps at
  * once can't both send it.
  */
 export async function planPayout(a: { subOrderId: string; now: Date; by: PayoutBy }): Promise<PayoutPlan> {
@@ -113,7 +116,10 @@ export async function planPayout(a: { subOrderId: string; now: Date; by: PayoutB
     const block = await payoutBlock(tx, a.subOrderId, a.now);
     if (block) return { block, transferIds: [], offsetCents: 0 };
     const inFlight = await tx.marketTransfer.aggregate({ where: { subOrderId: a.subOrderId, status: "PENDING" }, _sum: { amountCents: true } });
-    const payable = payableNow({ owedCents: await owedOn(tx, a.subOrderId), inFlightCents: inFlight._sum.amountCents ?? 0, heldBackCents: 0 });
+    const money = { owedCents: await owedOn(tx, a.subOrderId), inFlightCents: inFlight._sum.amountCents ?? 0 };
+    const beforeReserve = payableNow({ ...money, heldBackCents: 0 });
+    const heldBackCents = beforeReserve > 0 ? await holdReserve(tx, { subOrderId: a.subOrderId, payableCents: beforeReserve, by: a.by }) : 0;
+    const payable = payableNow({ ...money, heldBackCents });
     if (payable === 0) return { block: null, transferIds: [], offsetCents: 0 };
 
     // One that turned up since the locks were taken waits for the next payout.
@@ -189,6 +195,11 @@ export async function sendTransfer(gateway: StripeGateway, transferId: string, a
     console.error("[market] couldn't look up a transfer:", t.id, errorKind(err));
     return "waiting";
   }
+  if (!info && !a.resumed && (await arePayoutsPaused())) {
+    // Somebody pressed pause after this one was planned. Nobody has asked Stripe for it yet.
+    await markFailed(t, PAUSED_FAILURE, a.by, { alert: false });
+    return "failed";
+  }
   if (!info) {
     try {
       info = await gateway.createTransfer({
@@ -213,16 +224,19 @@ export async function sendTransfer(gateway: StripeGateway, transferId: string, a
 
 /** An unfinished transfer Stripe never got. Things may have changed since it was saved. */
 async function stillDue(t: SavedTransfer, a: { now: Date; by: PayoutBy }): Promise<"send" | "waiting" | "failed"> {
+  let paused = false;
   const ok = await db.$transaction(async (tx) => {
     await lockOrder(tx, t.subOrder.orderId);
-    if (await payoutBlock(tx, t.subOrderId, a.now)) return false;
+    const block = await payoutBlock(tx, t.subOrderId, a.now);
+    paused = block === "payouts_paused";
+    if (block) return false;
     const others = await tx.marketTransfer.aggregate({ where: { subOrderId: t.subOrderId, status: "PENDING", id: { not: t.id } }, _sum: { amountCents: true } });
     return payableNow({ owedCents: await owedOn(tx, t.subOrderId), inFlightCents: others._sum.amountCents ?? 0, heldBackCents: 0 }) >= t.amountCents;
   }, TX_OPTIONS);
   if (ok) return "send";
   // Another run may be asking Stripe for it at this very moment.
   if (Date.now() - t.createdAt.getTime() < STALE_MS) return "waiting";
-  await markFailed(t, "It wasn't sent, because the order changed before it went out.", a.by);
+  await markFailed(t, paused ? PAUSED_FAILURE : "It wasn't sent, because the order changed before it went out.", a.by, { alert: !paused });
   return "failed";
 }
 
@@ -244,7 +258,7 @@ async function markSent(t: SavedTransfer, stripeTransferId: string, by: PayoutBy
   }, TX_OPTIONS);
 }
 
-async function markFailed(t: SavedTransfer, failure: string, by: PayoutBy): Promise<void> {
+async function markFailed(t: SavedTransfer, failure: string, by: PayoutBy, opts = { alert: true }): Promise<void> {
   const { orderId } = t.subOrder;
   await db.$transaction(async (tx) => {
     await lockOrder(tx, orderId);
@@ -254,6 +268,7 @@ async function markFailed(t: SavedTransfer, failure: string, by: PayoutBy): Prom
       ...audited(by), resource: "MarketTransfer", resourceId: t.id,
       metadata: { orderId, subOrderId: t.subOrderId, sellerId: t.sellerId, amountCents: t.amountCents, failure, simulated: t.simulated },
     });
+    if (!opts.alert) return;
     // Once per order part. The Payouts page keeps showing it for as long as it's a problem.
     const earlier = await tx.marketTransfer.count({ where: { subOrderId: t.subOrderId, status: "FAILED", id: { not: t.id } } });
     if (earlier === 0) await alertAdmins(tx, orderId, "A seller payout didn't go through", failure + " It will be tried again with the next payouts, or you can retry it on the Payouts page.");

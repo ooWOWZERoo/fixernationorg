@@ -1,8 +1,11 @@
 // What the Payouts page shows. Read-only, and it never asks Stripe.
+import type { PayoutHoldReason } from "@prisma/client";
 import { db } from "@/lib/db";
 import { MarketRuleError } from "./errors";
 import { dueParts, lastSweepAt, type DuePart } from "./payout";
 import { latestPayoutDay, nextPayoutDay, payoutsDue } from "./payout-core";
+import { loadPause } from "./payout-pause";
+import { reserveLeft } from "./reserve-core";
 import { getMarketRules } from "./rules";
 
 const MAX_ROWS = 100;
@@ -66,21 +69,20 @@ const debts = () => db.$queryRaw<DebtRow[]>`
   ORDER BY "cents" DESC, s."id" LIMIT ${MAX_ROWS}`;
 
 export async function loadPayoutConsole(now: Date = new Date()) {
-  const [when, due, failed, owing, holds, unfinished] = await Promise.all([
+  const [when, pause, due, failed, owing, unfinished] = await Promise.all([
     schedule(now),
+    loadPause(),
     dueParts({ now, limit: MAX_ROWS + 1, ready: false }),
     failedTransfers(),
     debts(),
-    db.marketPayoutHold.findMany({
-      where: { releasedAt: null }, orderBy: [{ placedAt: "desc" }, { id: "desc" }], take: MAX_ROWS,
-      select: { id: true, reason: true, note: true, placedAt: true, seller: { select: { displayName: true } }, subOrder: { select: { orderId: true, order: { select: { simulated: true } } } } },
-    }),
     db.marketTransfer.count({ where: { status: "PENDING" } }),
   ]);
   const rows = due.slice(0, MAX_ROWS).map((p) => ({ id: p.id, orderId: p.orderId, shop: p.shop, simulated: p.simulated, eligibleAt: p.eligibleAt.toISOString(), owedCents: p.owedCents, wait: waitReason(p) }));
   const ready = rows.filter((r) => r.wait === null);
   return {
     schedule: when,
+    /** Null when payouts are running as usual. */
+    pause,
     due: rows,
     moreDue: due.length > MAX_ROWS,
     /** Whatever else they wait for. With `moreDue` it's at least this many. */
@@ -90,7 +92,27 @@ export async function loadPayoutConsole(now: Date = new Date()) {
     unfinished,
     failed: failed.map((f) => ({ ...f, updatedAt: f.updatedAt.toISOString() })),
     debts: owing,
-    holds: holds.map((h) => ({ id: h.id, reason: h.reason, note: h.note, placedAt: h.placedAt.toISOString(), shop: h.seller.displayName, orderId: h.subOrder.orderId, simulated: h.subOrder.order.simulated })),
   };
 }
 export type PayoutConsole = Awaited<ReturnType<typeof loadPayoutConsole>>;
+
+/** Open holds with a count for each reason, and the reserves that still have money in them. `reason` narrows the list, not the counts. */
+export async function loadHeldMoney(a: { reason?: PayoutHoldReason } = {}) {
+  const [counts, holds, sums, reserves] = await Promise.all([
+    db.marketPayoutHold.groupBy({ by: ["reason"], where: { releasedAt: null }, _count: { _all: true }, orderBy: { reason: "asc" } }),
+    db.marketPayoutHold.findMany({
+      where: { releasedAt: null, ...(a.reason ? { reason: a.reason } : {}) }, orderBy: [{ placedAt: "desc" }, { id: "desc" }], take: MAX_ROWS,
+      select: { id: true, reason: true, note: true, placedAt: true, seller: { select: { displayName: true } }, subOrder: { select: { orderId: true, order: { select: { simulated: true } } } } },
+    }),
+    db.marketSellerReserve.aggregate({ where: { status: "HELD" }, _count: { _all: true }, _sum: { heldCents: true, consumedCents: true, releasedCents: true } }),
+    db.marketSellerReserve.findMany({ where: { status: "HELD" }, orderBy: [{ releaseAt: "asc" }, { id: "asc" }], take: MAX_ROWS, include: { seller: { select: { displayName: true } }, subOrder: { select: { orderId: true } } } }),
+  ]);
+  return {
+    byReason: counts.map((c) => ({ reason: c.reason, count: c._count._all })),
+    holds: holds.map((h) => ({ id: h.id, reason: h.reason, note: h.note, placedAt: h.placedAt.toISOString(), shop: h.seller.displayName, orderId: h.subOrder.orderId, simulated: h.subOrder.order.simulated })),
+    reserveCount: sums._count._all,
+    reserveCents: reserveLeft({ heldCents: sums._sum.heldCents ?? 0, consumedCents: sums._sum.consumedCents ?? 0, releasedCents: sums._sum.releasedCents ?? 0 }),
+    reserves: reserves.map((r) => ({ id: r.id, orderId: r.subOrder.orderId, shop: r.seller.displayName, heldCents: r.heldCents, usedCents: r.consumedCents, leftCents: reserveLeft(r), releaseAt: r.releaseAt.toISOString(), simulated: r.simulated })),
+  };
+}
+export type HeldMoney = Awaited<ReturnType<typeof loadHeldMoney>>;

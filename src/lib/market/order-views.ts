@@ -129,7 +129,7 @@ export async function loadAdminOrder(orderId: string) {
       subOrders: {
         orderBy: { id: "asc" },
         include: {
-          seller: { select: { displayName: true } }, lines: { orderBy: { id: "asc" } }, holds: { orderBy: [{ placedAt: "asc" }, { id: "asc" }] },
+          seller: { select: { displayName: true } }, lines: { orderBy: { id: "asc" } }, holds: { orderBy: [{ placedAt: "asc" }, { id: "asc" }] }, reserve: true,
           transfers: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, status: true, amountCents: true, reversedCents: true, usesSourceCharge: true, stripeTransferId: true, failure: true, createdAt: true, sentAt: true } },
         },
       },
