@@ -14,7 +14,7 @@ import { holdForReview, holdWholeOrder } from "./holds";
 import { lockOrder } from "./order-changes";
 import { alertAdmins } from "./order-notify";
 import { settleProcessingFee } from "./processing-fee";
-import { flaggedOutsideCents, ourRefund, outsideRefId, outsideRefundCents, recoverRefunds, refundBounced, runRefund } from "./refund";
+import { flaggedOutsideCents, ourRefund, outsideRefId, outsideRefunds, recoverRefunds, refundBounced, runRefund } from "./refund";
 
 export interface MarketEventReply {
   status: 200 | 409 | 500;
@@ -156,17 +156,18 @@ async function handle(event: EventLike, target: Target, gateway: StripeGateway):
       const payment = await mustBeRecorded(gateway, target.paymentId);
       // One of ours that we had given up on. It belongs in the ledger before anything is compared.
       await recoverRefunds(gateway, payment);
-      const outsideCents = await outsideRefundCents(gateway, payment, charge.amount_refunded);
+      const { cents: outsideCents, madeCents } = await outsideRefunds(gateway, payment, charge.amount_refunded);
       // Every cent of it is a refund we started ourselves.
       if (outsideCents <= 0) return;
       const reason = "A refund was made in the Stripe Dashboard, " + dollars(outsideCents) + " in all so far. It isn't in our ledger, and nobody has decided which seller it belongs to.";
       await db.$transaction(async (tx) => {
         await lockOrder(tx, payment.orderId);
         // An admin has seen this much, or is about to. Only more than that is news.
-        if (outsideCents <= (await flaggedOutsideCents(tx, payment))) return;
-        const isNew = await holdForReview(tx, { orderId: payment.orderId, refId: outsideRefId(payment, outsideCents), note: reason, by: "system", now: new Date() });
+        if (madeCents <= (await flaggedOutsideCents(tx, payment))) return;
+        // The note can be word for word the last one, when a refund replaces a failed one. It's still news.
+        await holdForReview(tx, { orderId: payment.orderId, refId: outsideRefId(payment, madeCents), note: reason, by: "system", now: new Date() });
         await marketAuditTx(tx, "market.refund.external", { actor: "system", resource: "MarketPayment", resourceId: payment.id, metadata: { orderId: payment.orderId, eventId: event.id, refundedCents: outsideCents, simulated: payment.simulated } });
-        if (isNew) await alertAdmins(tx, payment.orderId, "A marketplace refund needs sorting out", reason);
+        await alertAdmins(tx, payment.orderId, "A marketplace refund needs sorting out", reason);
       });
       return;
     }

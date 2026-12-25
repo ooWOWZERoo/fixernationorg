@@ -71,7 +71,7 @@ async function payoutBlock(tx: Tx, subOrderId: string, now: Date): Promise<Payou
   return s.order.refunds.length > 0 ? "refund_in_progress" : null;
 }
 
-/** What this seller owes on other orders, oldest first, without what's being taken back right now. */
+/** What this seller owes on other orders, oldest first, without what's being taken back right now. A part under review waits: nobody has decided yet whether the seller owes it. */
 export function sellerDebts(client: Pick<Tx, "$queryRaw">, a: { sellerId: string; simulated: boolean }): Promise<Debt[]> {
   return client.$queryRaw<Debt[]>`
     SELECT d.* FROM (
@@ -85,6 +85,7 @@ export function sellerDebts(client: Pick<Tx, "$queryRaw">, a: { sellerId: string
       JOIN "MarketOrder" o ON o."id" = s."orderId"
       WHERE e."account" = 'SELLER_PAYABLE' AND e."sellerId" = ${a.sellerId} AND o."simulated" = ${a.simulated}
         AND NOT EXISTS (SELECT 1 FROM "MarketRefund" f WHERE f."orderId" = s."orderId" AND f."settledAt" IS NULL)
+        AND NOT EXISTS (SELECT 1 FROM "MarketPayoutHold" h WHERE h."subOrderId" = s."id" AND h."reason" = 'SELLER_REVIEW' AND h."releasedAt" IS NULL)
       GROUP BY s."id"
     ) d WHERE d."cents" > 0 ORDER BY d."createdAt", d."subOrderId"`;
 }
