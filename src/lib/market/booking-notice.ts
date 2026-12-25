@@ -2,7 +2,7 @@
 // The address of the visit isn't one of the facts, so it can't end up in either.
 import { formatCents } from "./terms-form";
 
-export const BOOKING_EVENTS = ["BALANCE_DUE", "DONE", "BALANCE_PAID", "BALANCE_UNPAID", "CANCELED_IN_TIME", "CANCELED_LATE", "CANCELED_BY_SELLER", "NO_SHOW", "BUYER_CONFIRMED"] as const;
+export const BOOKING_EVENTS = ["BALANCE_DUE", "DONE", "BALANCE_PAID", "BALANCE_UNPAID", "CANCELED_IN_TIME", "CANCELED_LATE", "CANCELED_BY_SELLER", "NO_SHOW", "BUYER_CONFIRMED", "UPCOMING", "OUTCOME_NEEDED"] as const;
 export type BookingEvent = (typeof BOOKING_EVENTS)[number];
 export type BookingSide = "BUYER" | "SELLER";
 
@@ -70,13 +70,21 @@ export function bookingNotice(event: BookingEvent, side: BookingSide, f: NoticeF
       BUYER: null,
       SELLER: { title: "The buyer confirmed the work is done", lines: ["It doesn't change your payout date.", what] },
     },
+    UPCOMING: {
+      BUYER: { title: "Your booking is coming up", lines: ["This is a reminder of your booking with " + f.shop + ".", what, "If something has changed, message the seller from your booking page."] },
+      SELLER: { title: "You have a booking coming up", lines: ["This is a reminder of a booking for " + f.shop + ".", what, "You'll find the address on your bookings page."] },
+    },
+    OUTCOME_NEEDED: {
+      BUYER: null,
+      SELLER: { title: "Did this happen? Mark it done or missed", lines: [what, "Open the booking and say how it went. Until you do, we can't " + (f.balanceCents > 0 ? "ask the buyer for the balance or pay you." : "pay you.")] },
+    },
   };
   return texts[event][side];
 }
 
 const EVENT_TEXT: Record<BookingEvent, string> = {
   BALANCE_DUE: "Balance due", DONE: "Booking done", BALANCE_PAID: "Balance paid", BALANCE_UNPAID: "Balance not paid", CANCELED_IN_TIME: "Booking canceled in time",
-  CANCELED_LATE: "Booking canceled late", CANCELED_BY_SELLER: "Booking canceled by the seller", NO_SHOW: "Booking missed", BUYER_CONFIRMED: "Buyer confirmed the work",
+  CANCELED_LATE: "Booking canceled late", CANCELED_BY_SELLER: "Booking canceled by the seller", NO_SHOW: "Booking missed", BUYER_CONFIRMED: "Buyer confirmed the work", UPCOMING: "Booking reminder", OUTCOME_NEEDED: "How did it go",
 };
 
 /** The saved name of an email, such as BOOKING_BUYER_BALANCE_DUE. */

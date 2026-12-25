@@ -1,7 +1,8 @@
 // What a seller still has to do before a listing can go to review. Pure: no database.
 // The submit API runs this on every submit, and moderation runs it again before an
 // approval or a reinstatement, so the page and both servers give the same answer.
-import { unpayableBalanceCents } from "./booking-core";
+import { depositProblem, unpayableBalanceCents } from "./booking-core";
+import { STRIPE_MIN_CHARGE_CENTS } from "./checkout-core";
 import { missingCredentialMessage, type CredentialKind, type MissingDetail } from "./credential-rules";
 import { formatCents } from "./terms-form";
 
@@ -26,6 +27,16 @@ export interface GoLiveInput {
   missingDetail?: MissingDetail;
 }
 
+/** Why a service with this price and deposit can't be booked, in words for the seller. Null when it can. The same rule as at booking. */
+export function depositMessage(priceCents: number, depositBps: number | null): string | null {
+  if (depositBps === null || !Number.isInteger(depositBps) || depositBps < 0 || depositBps > 10_000) return "Set the deposit. It has to be more than 0%, and 100% at most.";
+  const problem = depositProblem(priceCents, depositBps);
+  if (problem === null) return null;
+  if (priceCents < STRIPE_MIN_CHARGE_CENTS) return "Card payments start at $0.50, so set a price of at least that much.";
+  if (problem !== "balance_too_small") return "Set a deposit of at least 50 cents, or ask for the full price up front.";
+  return "The deposit leaves " + formatCents(unpayableBalanceCents(priceCents, depositBps) ?? 0) + " to pay later, and card payments start at $0.50. Ask for the full price up front, or change the price or deposit so at least $0.50 is left.";
+}
+
 /** Plain-language reasons the listing can't be submitted yet. Empty means it can. */
 export function goLiveProblems(i: GoLiveInput): string[] {
   const out: string[] = [];
@@ -42,11 +53,8 @@ export function goLiveProblems(i: GoLiveInput): string[] {
     if (!i.hasShippingProfile) out.push("Choose a shipping profile so buyers know what shipping costs.");
   }
   if (i.type === "SERVICE") {
-    if (i.depositBps === null || !Number.isInteger(i.depositBps) || i.depositBps < 0 || i.depositBps > 10_000) out.push("Set the deposit, from 0% to 100%.");
-    else {
-      const left = unpayableBalanceCents(i.priceCents, i.depositBps);
-      if (left !== null) out.push("The deposit leaves " + formatCents(left) + " to pay later, and card payments start at $0.50. Ask for the full price up front, or change the price or deposit so at least $0.50 is left.");
-    }
+    const deposit = depositMessage(i.priceCents, i.depositBps);
+    if (deposit) out.push(deposit);
     if (i.territoryCount < 1) out.push("Add at least one place where you offer the service.");
   }
   return out;

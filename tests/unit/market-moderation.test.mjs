@@ -58,7 +58,7 @@ test("go-live gate: a physical item needs a picture and a shipping profile", () 
   assert.equal(goLiveProblems({ ...ready, imageCount: 0, hasShippingProfile: false }).length, 2);
   // Digital goods and services need neither.
   assert.deepEqual(goLiveProblems({ ...ready, type: "GOODS_DIGITAL", imageCount: 0, hasShippingProfile: false }), []);
-  assert.deepEqual(goLiveProblems({ ...ready, type: "SERVICE", priceCents: 10_000, depositBps: 0, territoryCount: 1, imageCount: 0, hasShippingProfile: false }), []);
+  assert.deepEqual(goLiveProblems({ ...ready, type: "SERVICE", priceCents: 10_000, depositBps: 2500, territoryCount: 1, imageCount: 0, hasShippingProfile: false }), []);
 });
 
 test("rejection reasons: required, trimmed, 1000 characters at most", () => {

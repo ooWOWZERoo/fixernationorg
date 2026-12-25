@@ -14,6 +14,7 @@ export const RULE_NAMES = [
   "serviceReleaseDays",
   "cancelFreeHours",
   "bookingOverdueDays",
+  "bookingReminderHours",
 ] as const;
 export type RuleName = (typeof RULE_NAMES)[number];
 
@@ -25,9 +26,9 @@ export type RuleValues<K extends RuleName = RuleName> = { [P in K]: RuleValue<P>
 
 /**
  * What counts until a Super Admin saves another value. Only for a rule that moves no money and changes no booking.
- * The owner still has to confirm this one (B16 in APPROVED_RULES.md).
+ * The owner still has to confirm these numbers (B16 and B17 in APPROVED_RULES.md).
  */
-export const RULE_DEFAULTS: Partial<Record<RuleName, string>> = { bookingOverdueDays: "3" };
+export const RULE_DEFAULTS: Partial<Record<RuleName, string>> = { bookingOverdueDays: "3", bookingReminderHours: "24" };
 
 export const ruleKey = (name: RuleName): string => "market.rules." + name;
 
@@ -43,6 +44,7 @@ export const RULE_LABELS: Record<RuleName, string> = {
   serviceReleaseDays: "Service payout wait",
   cancelFreeHours: "Free cancellation cutoff",
   bookingOverdueDays: "Booking with no outcome",
+  bookingReminderHours: "Booking reminder",
 };
 
 /**
@@ -59,6 +61,7 @@ export const RULE_LIMITS: Record<Exclude<RuleName, "payoutCadence">, { min: numb
   serviceReleaseDays: { min: 0, max: 365 },
   cancelFreeHours: { min: 0, max: 8760 },
   bookingOverdueDays: { min: 1, max: 365 },
+  bookingReminderHours: { min: 1, max: 168 },
 };
 
 export type ParsedRule<K extends RuleName = RuleName> = { ok: true; value: RuleValue<K> } | { ok: false; problem: string };

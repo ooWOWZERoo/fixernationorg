@@ -11,6 +11,7 @@ import { siteOrigin } from "@/lib/site-origin";
 import { marketAuditTx, type AuditBy } from "./audit-row";
 import { errorKind } from "./connect-errors";
 import { MarketRuleError } from "./errors";
+import { depositMessage } from "./listing-gate";
 import { CLEARED_UNPUBLISH, nextListingStatus, unpublishRecord } from "./listing-rules";
 import { LISTING_INCLUDE, listingLock, listingReadiness, type ListingRow } from "./seller-listings";
 import { keywordHits, reasonProblem, type ModerationStatus } from "./moderation-rules";
@@ -47,6 +48,31 @@ const QUEUE_SELECT = {
   seller: { select: { id: true, displayName: true, status: true, isTest: true } },
   _count: { select: { media: true } },
 } satisfies Prisma.MarketListingSelect;
+
+export interface DepositAttention {
+  listingId: string;
+  title: string;
+  sellerName: string;
+  priceCents: number;
+  problem: string;
+}
+
+/** Live services nobody can book, because the deposit or what's left after it can't be charged. Listed only: nothing is hidden or canceled. */
+export async function listDepositAttention(batch = 500): Promise<DepositAttention[]> {
+  const out: DepositAttention[] = [];
+  for (let after: string | null = null; ; ) {
+    const rows: { id: string; title: string; priceCents: number; serviceDetail: { depositBps: number } | null; seller: { displayName: string } }[] = await db.marketListing.findMany({
+      where: { type: "SERVICE", status: "APPROVED", ...(after === null ? {} : { id: { gt: after } }) }, orderBy: { id: "asc" }, take: batch,
+      select: { id: true, title: true, priceCents: true, serviceDetail: { select: { depositBps: true } }, seller: { select: { displayName: true } } },
+    });
+    for (const l of rows) {
+      const problem = depositMessage(l.priceCents, l.serviceDetail?.depositBps ?? null);
+      if (problem) out.push({ listingId: l.id, title: l.title, sellerName: l.seller.displayName, priceCents: l.priceCents, problem });
+    }
+    if (rows.length < batch) return out;
+    after = rows[rows.length - 1].id;
+  }
+}
 
 /** Oldest first for the review queue, so nobody waits behind newer listings. Newest first for the rest. */
 export async function listForModeration(query: QueueQuery) {

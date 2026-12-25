@@ -122,6 +122,13 @@ function dayClock(tz: string, dayMs: number): (minute: number) => WallTime {
   };
 }
 
+/** The instant a clock on this calendar day shows this many minutes past midnight. A time the clock skips means the moment it jumped. */
+export function clockTime(tz: string, day: string, minute: number): Date {
+  const ms = parseDay(day);
+  if (ms === null) throw new RangeError("Not a date: " + day);
+  return new Date(dayClock(tz, ms)(minute).at);
+}
+
 /** "Pacific Time" for America/Los_Angeles. Falls back to the IANA name. */
 export function zoneLabel(tz: string): string {
   const part = new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "longGeneric" }).formatToParts(new Date()).find((p) => p.type === "timeZoneName");

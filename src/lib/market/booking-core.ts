@@ -22,6 +22,16 @@ export function unpayableBalanceCents(priceCents: number, depositBps: number): n
   return balanceCents > 0 && balanceCents < STRIPE_MIN_CHARGE_CENTS ? balanceCents : null;
 }
 
+export type DepositProblem = "no_deposit" | "deposit_too_small" | "balance_too_small";
+
+/** Why this deposit can't be charged, or null when it can. Going live and booking both ask this, so a live service can always be booked. */
+export function depositProblem(priceCents: number, depositBps: number | null): DepositProblem | null {
+  // Approved rules, Q2.
+  if (!depositBps) return "no_deposit";
+  if (depositCentsFor(priceCents, depositBps) < STRIPE_MIN_CHARGE_CENTS) return "deposit_too_small";
+  return unpayableBalanceCents(priceCents, depositBps) === null ? null : "balance_too_small";
+}
+
 /**
  * How much of a fee or commission on the full price is earned once `collectedCents` of that price has been paid.
  * With the whole price paid it's the whole amount, so what the balance adds is this again minus what the deposit earned.
@@ -112,11 +122,16 @@ export interface BookingCandidate {
 }
 
 export interface BookingProblem {
-  code: "not_bookable" | "seller_not_ready" | "own_listing" | "no_deposit" | "deposit_too_small" | "balance_too_small" | "credential_missing";
+  code: "not_bookable" | "seller_not_ready" | "own_listing" | DepositProblem | "credential_missing";
   message: string;
 }
 
 const NOT_NOW = "This service can't be booked right now.";
+const DEPOSIT_TEXT: Record<DepositProblem, string> = {
+  no_deposit: NOT_NOW,
+  deposit_too_small: "Card payments start at $0.50, and this deposit is less than that, so it can't be booked online.",
+  balance_too_small: "Card payments start at $0.50, and less than that would be left to pay after the deposit, so it can't be booked online.",
+};
 
 /**
  * Null when it can be booked. The first problem found is the one shown. Before there's an address, a license has to cover
@@ -131,9 +146,8 @@ export function bookingProblem(c: BookingCandidate, v: CheckoutViewer, now: Date
     return no("seller_not_ready", "This seller can't take bookings right now.");
   }
   if (v.buyerId !== null && isOwnListing(v.buyerId, v.buyerPayoutAccounts, seller)) return no("own_listing", "This is your own shop's service, so you can't book it.");
-  if (!c.depositBps) return no("no_deposit", NOT_NOW);
-  if (depositCentsFor(listing.priceCents, c.depositBps) < STRIPE_MIN_CHARGE_CENTS) return no("deposit_too_small", "Card payments start at $0.50, and this deposit is less than that, so it can't be booked online.");
-  if (unpayableBalanceCents(listing.priceCents, c.depositBps) !== null) return no("balance_too_small", "Card payments start at $0.50, and less than that would be left to pay after the deposit, so it can't be booked online.");
+  const deposit = depositProblem(listing.priceCents, c.depositBps);
+  if (deposit) return no(deposit, DEPOSIT_TEXT[deposit]);
   // A listing whose places are all gone has no state for a license to match. Insurance has no state rule, and a category
   // that asks for nothing doesn't care, so only a category that needs a license turns the booking away.
   const states = opts.state ? [opts.state] : c.states.length > 0 ? c.states : [null];

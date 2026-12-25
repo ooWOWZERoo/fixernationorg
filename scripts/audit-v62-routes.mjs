@@ -46,6 +46,7 @@ const marketRoutes = ["/market", "/admin/market", "/api/admin/market/flags", "/a
   "/api/admin/market/reports", "/api/admin/market/reports/[id]", "/api/admin/market/credentials", "/api/admin/market/credentials/[id]/verify", "/api/admin/market/credentials/sweep",
   "/market/protection", "/account/market-cases", "/account/market-cases/new", "/account/market-cases/[id]", "/account/seller/cases", "/account/seller/cases/[id]",
   "/api/market/cases", "/api/market/cases/[id]", "/api/market/cases/[id]/messages", "/api/market/cases/[id]/actions", "/api/market/seller/cases", "/api/market/seller/cases/[id]/respond", "/api/admin/market/cases/sweep",
+  "/api/admin/market/bookings/remind",
   // SP-M5c
   "/admin/market/cases","/admin/market/cases/[id]","/api/admin/market/cases","/api/admin/market/cases/[id]","/api/admin/market/cases/[id]/recommend","/api/admin/market/cases/[id]/approve","/api/admin/market/cases/[id]/notes",
   // SP-M4b, SP-M4c
