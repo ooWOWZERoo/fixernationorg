@@ -56,6 +56,7 @@ const ListingsPage: NextPageWithLayout<Props> = ({ isTest, sellerId, canEdit, ro
         <p className="text-sm text-ink-soft">Everything you sell on Fixer Market starts here.</p>
         <span className="flex flex-wrap gap-2">
           <Link href={sellerUrl("/account/seller/shipping", sellerId)} className={sellerQuietBtn}>Shipping profiles</Link>
+          <Link href={sellerUrl("/account/seller/availability", sellerId)} className={sellerQuietBtn}>Availability</Link>
           {canEdit && <Link href={sellerUrl("/account/seller/listings/new", sellerId)} className={sellerPrimaryBtn}>New listing</Link>}
         </span>
       </div>
