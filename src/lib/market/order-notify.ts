@@ -8,7 +8,7 @@ import { buildBookingPaidEmail, buildNewBookingEmail } from "@/lib/emails/market
 import { buildNewOrderEmail, buildOrderCanceledEmail, buildOrderPaidEmail, buildOrderShippedEmail, buildRefundEmail } from "@/lib/emails/market-order";
 import { buildCaseEmail } from "@/lib/emails/market-case";
 import { siteOrigin } from "@/lib/site-origin";
-import { bookingNoticeEmail } from "./booking-notify";
+import { NOT_NEEDED, bookingNoticeEmail } from "./booking-notify";
 import { SELLER_BOOKINGS_PATH, bookingPath, bookingWhen } from "./booking-text";
 import { buyerCasePath, noticeText, sellerCasePath, type CaseNoticeStep } from "./case-text";
 import { errorKind } from "./connect-errors";
@@ -187,24 +187,29 @@ export interface SendReport {
  * row is picked up by one run. If a run dies between sending and saving that it
  * did, that one email goes out again. `retry` is for an admin: it doesn't wait for
  * the next try and has no limit on tries, but leaves alone what's being sent now.
+ * One that's no longer true, such as a reminder of a canceled booking, is closed without being sent.
  */
-export async function sendPendingMarketNotifications(opts: { limit?: number; orderId?: string; retry?: boolean } = {}): Promise<SendReport> {
-  const { limit = 50, orderId, retry = false } = opts;
+export async function sendPendingMarketNotifications(opts: { limit?: number; orderId?: string; retry?: boolean; kinds?: string[]; stopAt?: number } = {}): Promise<SendReport> {
+  const { limit = 50, orderId, retry = false, kinds, stopAt = Infinity } = opts;
   const now = new Date();
   const due: Prisma.MarketNotificationWhereInput = {
     sentAt: null,
     ...(retry ? { OR: [{ nextAttemptAt: { lte: now } }, { lastError: { not: null } }] } : { nextAttemptAt: { lte: now }, attempts: { lt: MAX_ATTEMPTS } }),
   };
-  const rows = await db.marketNotification.findMany({ where: { ...due, ...(orderId ? { orderId } : {}) }, orderBy: [{ nextAttemptAt: "asc" }, { id: "asc" }], take: limit });
+  const rows = await db.marketNotification.findMany({ where: { ...due, ...(orderId ? { orderId } : {}), ...(kinds ? { kind: { in: kinds } } : {}) }, orderBy: [{ nextAttemptAt: "asc" }, { id: "asc" }], take: limit });
   const report: SendReport = { sent: 0, failed: 0 };
   for (const row of rows) {
+    if (Date.now() > stopAt) break;
     const { count } = await db.marketNotification.updateMany({
       where: { ...due, id: row.id, attempts: row.attempts },
       data: { attempts: { increment: 1 }, nextAttemptAt: new Date(Date.now() + CLAIM_MS), lastError: null },
     });
     if (count === 0) continue;
+    let needed = true;
     try {
-      await sendTransactionalEmail(await buildEmail(row));
+      const email = await buildEmail(row);
+      if (email === NOT_NEEDED) needed = false;
+      else await sendTransactionalEmail(email);
     } catch (err) {
       report.failed += 1;
       console.error("[market] order email failed:", row.orderId, row.kind, errorKind(err));
@@ -212,8 +217,8 @@ export async function sendPendingMarketNotifications(opts: { limit?: number; ord
       await db.marketNotification.update({ where: { id: row.id }, data: { lastError: errorKind(err), nextAttemptAt: new Date(Date.now() + (row.attempts + 1) * CLAIM_MS) } });
       continue;
     }
-    await db.marketNotification.update({ where: { id: row.id }, data: { sentAt: new Date() } });
-    report.sent += 1;
+    await db.marketNotification.update({ where: { id: row.id }, data: { sentAt: new Date(), lastError: needed ? null : NOT_NEEDED } });
+    if (needed) report.sent += 1;
   }
   return report;
 }
