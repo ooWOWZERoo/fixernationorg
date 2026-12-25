@@ -4280,6 +4280,7 @@ model MarketCase {
   protectionDocument MarketDocument?     @relation(fields: [protectionDocumentId], references: [id], onDelete: Restrict)
   marketRefund       MarketRefund?       @relation(fields: [marketRefundId], references: [id], onDelete: Restrict)
   messages           MarketCaseMessage[]
+  decisions          MarketCaseDecision[]
 
   @@index([status, sellerDueAt])
   @@index([sellerId, status])
@@ -4302,4 +4303,34 @@ model MarketCaseMessage {
   case MarketCase @relation(fields: [caseId], references: [id], onDelete: Restrict)
 
   @@index([caseId, createdAt])
+}
+
+// One recommendation, and what became of it. The newest one on a case is the only one that can be approved.
+// A trigger lets each group of empty fields be filled once, and blocks every other change.
+model MarketCaseDecision {
+  id                   String            @id @default(cuid())
+  caseId               String
+  seq                  Int
+  outcome              MarketCaseOutcome
+  amountCents          Int // before tax, zero unless it's a refund
+  reason               String            @db.Text // the buyer and the seller both read this
+  returnOverrideReason String?           @db.Text // why a refund doesn't wait for the item. Admins only
+  recommendedBy        String
+  createdAt            DateTime          @default(now())
+  refundNonce          String            @unique // MarketRefund.nonce, so one decision can never refund twice
+
+  // Filled together when a Super Admin approves.
+  approvedBy            String?
+  approvedAt            DateTime?
+  approvedRefundCents   Int? // with tax
+  approvedPlatformCents Int? // the most Fixer Nation covers
+  shortfallPayer        String? // the policy value then. Null for a return, where the seller keeps the debt
+  waiverReason          String?   @db.Text // why we carry the card fee, if we do
+
+  executedAt DateTime?
+  failure    String?   @db.Text
+
+  case MarketCase @relation(fields: [caseId], references: [id], onDelete: Restrict)
+
+  @@unique([caseId, seq])
 }

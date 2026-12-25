@@ -14,7 +14,7 @@ import type { AccrualBlockReason } from "@/lib/market/commission";
 import type { CommissionGroup, CommissionPayable } from "@/lib/market/commission-views";
 import type { LedgerReconciliation, ReconcileSection } from "@/lib/market/reconcile";
 import type { ReconcileStatus } from "@/lib/market/reconcile-core";
-import { adminOrderPath } from "@/lib/market/order-text";
+import { ACCOUNT_TEXT, adminOrderPath } from "@/lib/market/order-text";
 import type { NextPageWithLayout } from "@/types/next";
 
 interface Entry {
@@ -43,24 +43,8 @@ interface ListResponse {
   pageSize: number;
 }
 
-const ACCOUNTS: Record<string, string> = {
-  PLATFORM_CASH: "Platform cash",
-  SELLER_PAYABLE: "Owed to sellers",
-  PLATFORM_REVENUE: "Platform revenue",
-  COMMISSION_PAYABLE: "Owed in commission",
-  TAX_PAYABLE: "Sales tax owed",
-  PROCESSING_EXPENSE: "Processing costs",
-  DISCOUNT_EXPENSE: "Discounts we funded",
-  REFUND_CLEARING: "Refunds in progress",
-  PAYOUT_CLEARING: "Payouts in progress",
-  EXTERNAL_PAYMENTS: "Paid outside Stripe",
-  SELLER_RESERVE: "Seller reserves",
-  DISPUTE_CLEARING: "Disputes in progress",
-  DISPUTE_EXPENSE: "Dispute costs",
-  PROTECTION_EXPENSE: "Buyer protection costs",
-};
 const words = (v: string) => v.charAt(0) + v.slice(1).toLowerCase().replace(/_/g, " ");
-const accountName = (a: string) => ACCOUNTS[a] ?? words(a);
+const accountName = (a: string) => ACCOUNT_TEXT[a] ?? words(a);
 
 const TABS = [
   { key: "entries", label: "Entries" },
@@ -131,7 +115,7 @@ function Entries({ ready, account, journal, page, go }: { ready: boolean; accoun
           <label htmlFor="ledger-account" className={labelCls}>Account</label>
           <select id="ledger-account" value={account} onChange={(e) => go({ account: e.target.value })} className={inputCls}>
             <option value="">All accounts</option>
-            {Object.entries(ACCOUNTS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+            {Object.entries(ACCOUNT_TEXT).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
           </select>
         </div>
         {data && data.total > 0 && (

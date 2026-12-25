@@ -118,6 +118,28 @@ export function paymentText(p: { status: string; processingFeeCents: number | nu
   return { tone: "neutral", text: p.status === "EXPIRED" ? "Ended" : "Canceled" };
 }
 
+/** How long the reason for a hold, release or refund is. requireNote() in holds.ts checks it. */
+export const MIN_NOTE = 5;
+export const MAX_NOTE = 500;
+
+/** The ledger accounts, in words. */
+export const ACCOUNT_TEXT: Record<string, string> = {
+  PLATFORM_CASH: "Platform cash",
+  SELLER_PAYABLE: "Owed to sellers",
+  PLATFORM_REVENUE: "Platform revenue",
+  COMMISSION_PAYABLE: "Owed in commission",
+  TAX_PAYABLE: "Sales tax owed",
+  PROCESSING_EXPENSE: "Processing costs",
+  DISCOUNT_EXPENSE: "Discounts we funded",
+  REFUND_CLEARING: "Refunds in progress",
+  PAYOUT_CLEARING: "Payouts in progress",
+  EXTERNAL_PAYMENTS: "Paid outside Stripe",
+  SELLER_RESERVE: "Seller reserves",
+  DISPUTE_CLEARING: "Disputes in progress",
+  DISPUTE_EXPENSE: "Dispute costs",
+  PROTECTION_EXPENSE: "Buyer protection costs",
+};
+
 /** order:<id>:pay:<paymentId> and friends, in words. */
 export function journalText(journalId: string): string {
   if (journalId.startsWith("transfer:")) return "Payout to a seller";
@@ -125,6 +147,7 @@ export function journalText(journalId: string): string {
   if (journalId.startsWith("reversal:")) return "Taken back from a seller";
   if (journalId.startsWith("reserve:")) return journalId.endsWith(":held") ? "Put in the seller's reserve" : journalId.endsWith(":released") ? "Reserve released" : "Paid from the seller's reserve";
   if (journalId.startsWith("refund:")) return journalId.endsWith(":waiver") ? "Card fee waived" : "Refund";
+  if (journalId.startsWith("case:")) return "Covered by us, from a buyer case";
   if (journalId.includes(":processing:")) return "Processing fee";
   if (journalId.includes(":commission:refund:")) return "Commission taken back";
   if (journalId.includes(":commission")) return "Commission";

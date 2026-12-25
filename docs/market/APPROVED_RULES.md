@@ -139,6 +139,23 @@ All of these are **owner to confirm**.
 - **Amounts are before tax.** A claim can ask for no more than is left of what the buyer paid for that item. If `protection.claimCap` is `order_amount_paid`, a protection claim can ask for up to what's left of the whole order. A return never can.
 - **Only the shop's owner gets the notices**, and at most one email an hour per case about messages, to keep mail volume down.
 
+### Deciding buyer cases: choices made while building (SP-M5c)
+
+All of these are **owner to confirm**. Admins can decide cases with the marketplace switched off.
+
+- **Any admin recommends, and a Super Admin approves everything**, including "no refund" and "replace it". OD9 only asks for a Super Admin when there's an amount, but every decision lifts a payout hold, and R13 keeps those for Super Admins. The same Super Admin may recommend and approve. An admin who owns the shop, works for it, or is the buyer can do neither.
+- **Only the newest recommendation can be approved.** One that failed at Stripe can't be tried again. The case stays open with the error on it, and a new recommendation is needed. An earlier refund that Stripe made after all is found first, so the buyer is never paid twice.
+- **"The seller's next payouts"** (OD7) means money we already hold for the seller on other orders, with no hold on it, that isn't being sent and isn't needed for their older debts. That part stays a debt and comes out of their next payout. Fixer Nation covers what's left right away, instead of waiting for sales that may never come.
+- **The three settings of `protection.shortfallPayer`:** `seller_then_platform` works as above. With `seller_only`, everything stays a debt of the seller. With `platform`, Fixer Nation covers all that the seller's reserve, unsent money and sent money on this order can't. Until it's set, protection cases can't be refunded from the console.
+- **The card fee is part of what the seller owes** (R8), so it can be part of a shortfall. A Super Admin can still choose to carry it, with a reason, and it's then a processing cost.
+- **Fixer Nation never covers more than the Super Admin saw** when approving. If Stripe takes back less than expected, the rest stays a debt of the seller and admins are told.
+- **A return** never uses Fixer Nation's money. What the seller can't cover stays their debt (R9). A restocking fee is only suggested in the form, and the admin decides.
+- **A case reaches only the seller it's about.** With `order_amount_paid`, a claim can cover that seller's items and shipping, and nothing from another seller on the same order.
+- **While a bank dispute is open**, no refund can be approved. Inquiries count as disputes until SP-M5d can tell them apart (`chargeback-check.ts`).
+- **"Replace it" lifts the payout hold right away.** Nothing checks yet that the replacement was sent.
+- **A refund that bounces at the bank after the case is settled** puts the order under review, as any refund does. It doesn't reopen the case.
+- **The buyer and the seller see the outcome and the reason**, but not who decided. Emails say there's a decision and link to the case. They never quote the reason.
+
 ### How the owner confirms M5 policies
 
 Open **Marketplace, then Policy** (`/admin/market/policy`) as a Super Admin. Every value shows as "Not set", with the recommendation beside it, the approved rule it follows (if there is one), and the feature that stays off until it is set. To confirm a row, press "Use the recommended value" (or type your own) and then Save. "Fill the empty fields with the recommended values" fills the form in one go, but nothing is saved until you press Save. Each change is written to the audit log with the old and new value, and clearing a value switches its feature off again. Ordinary Admins can read the page but not change it. Until a value is saved, the code that needs it refuses to run and says which one is missing. It never uses the number in this table.

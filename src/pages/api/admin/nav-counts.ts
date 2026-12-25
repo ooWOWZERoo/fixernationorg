@@ -2,6 +2,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { needsAdmin } from "@/lib/market/case-admin-views";
 import { withTerritoryRequests } from "@/lib/territory-requests";
 
 const ADMIN_ROLES = ["ADMIN", "SUPER_ADMIN"];
@@ -28,12 +29,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   const db_ = withTerritoryRequests(db);
-  const [applications, territoryRequests, contact, questions, groups] = await Promise.all([
+  const [applications, territoryRequests, contact, questions, groups, marketCases] = await Promise.all([
     safe(() => db.userApplication.count({ where: { status: { in: ["PENDING", "SUBMITTED", "RESUBMITTED"] } } })),
     safe(() => db_.territoryRequest.count({ where: { status: "PENDING" } })),
     safe(() => db.contactMessage.count({ where: { status: "NEW" } })),
     safe(() => db.fixerQuestion.count({ where: { status: "NEW" } })),
     safe(() => db.groupRequest.count({ where: { status: "PENDING" } })),
+    safe(() => db.marketCase.count({ where: needsAdmin(new Date()) })),
   ]);
 
   const counts: Record<string, number> = {};
@@ -45,6 +47,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   set("/admin/contact", contact);
   set("/admin/questions", questions);
   set("/admin/groups", groups);
+  set("/admin/market/cases", marketCases);
 
   return res.status(200).json({ counts });
 }

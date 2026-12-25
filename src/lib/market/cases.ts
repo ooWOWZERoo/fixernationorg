@@ -1,6 +1,6 @@
 // Buyer cases: opening one, moving it along, writing on it, and sending overdue ones to an admin.
 // Every change takes the order's lock and moves the row only if it is still in the status it was read in.
-// Nothing here refunds anybody or lifts a payout hold. SP-M5c does both when an admin decides.
+// Nothing here refunds anybody or lifts a payout hold. case-decisions.ts does both when an admin decides.
 import { Prisma, type MarketCaseAuthor } from "@prisma/client";
 import { db } from "@/lib/db";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -31,7 +31,7 @@ const refuse = (code: string, message: string, status = 409) => new MarketRuleEr
 const notFound = () => refuse("not_found", "Not found", 404);
 
 /** Emails are saved with the change. They go out after it, and a failure here only delays them. */
-const sendEmails = (orderId: string) =>
+export const sendEmails = (orderId: string) =>
   sendPendingMarketNotifications({ orderId }).catch((err) => console.error("[market] case email not sent yet:", orderId, errorKind(err)));
 
 // ---- The policy in force ----
@@ -73,7 +73,7 @@ export const loadCaseLines = (tx: Tx, where: { buyerId: string; lineId?: string;
 const NO_VISIT = ["PENDING_PAYMENT", "EXPIRED", "CANCELED_BY_BUYER", "CANCELED_BY_SELLER"];
 
 /** What's left of the buyer's payments. A booking may only have had its deposit paid, so this can be less than the price. */
-const paymentsLeft = (l: CaseLine) => l.subOrder.order.payments.reduce((n, p) => n + p.totalCents - p.refundedCents, 0);
+export const paymentsLeft = (l: CaseLine) => l.subOrder.order.payments.reduce((n, p) => n + p.totalCents - p.refundedCents, 0);
 
 export function lineFacts(l: CaseLine, chargebackOpen: boolean): LineFacts {
   const { booking: b, subOrder: s } = l;
@@ -122,7 +122,7 @@ async function readyToOpen(tx: Tx, buyerId: string, input: OpenCaseInput, now: D
   return { line, snapshot, requestedCents };
 }
 
-function checkedText(text: string, min: number, max: number, what: string): string {
+export function checkedText(text: string, min: number, max: number, what: string): string {
   const t = text.trim();
   if (t.length < min || t.length > max) throw refuse("text_length", what + " needs " + min + " to " + max + " characters.", 400);
   return t;
@@ -171,7 +171,7 @@ export async function openCase(a: { buyerId: string; input: OpenCaseInput; by: A
   return { id };
 }
 
-const addMessage = (tx: Tx, caseId: string, authorRole: MarketCaseAuthor, authorUserId: string | null, body: string, createdAt: Date) =>
+export const addMessage = (tx: Tx, caseId: string, authorRole: MarketCaseAuthor, authorUserId: string | null, body: string, createdAt: Date) =>
   tx.marketCaseMessage.create({ data: { caseId, authorRole, authorUserId, body, createdAt }, select: { id: true } });
 
 // ---- Moving it along ----
@@ -203,6 +203,10 @@ interface Step {
 async function step(tx: Tx, a: Step): Promise<{ id: string; orderId: string }> {
   const { action, who, now } = a;
   const c = await lockCase(tx, a.caseId, who);
+  // Its refund may be on its way at this moment. A decision that failed doesn't stop anybody.
+  if (await tx.marketCaseDecision.findFirst({ where: { caseId: c.id, approvedAt: { not: null }, executedAt: null, failure: null }, select: { id: true } })) {
+    throw refuse("being_decided", "Our team has decided this case and is finishing it now, so it can't be changed.");
+  }
   const move = checkMove(c, action, who.side, now);
   if (!move.ok) throw refuse(move.code, move.message);
   if (action === "OFFER_PARTIAL" && !(Number.isSafeInteger(a.cents) && a.cents! > 0 && a.cents! < c.requestedCents)) {

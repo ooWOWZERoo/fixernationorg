@@ -81,6 +81,7 @@ export function MarketFlagBanner({ market }: { market: MarketAdminBase["market"]
 
 const SUBNAV = [
   { href: "/admin/market/orders", label: "Orders" },
+  { href: "/admin/market/cases", label: "Cases" },
   { href: "/admin/market/payouts", label: "Payouts" },
   { href: "/admin/market/sellers", label: "Sellers" },
   { href: "/admin/market/moderation", label: "Listing review" },

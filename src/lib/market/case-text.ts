@@ -3,6 +3,7 @@ import type { CaseAction, CaseKind, CaseOutcome, CaseStatus } from "./case-core"
 import type { StatusText } from "./order-text";
 import { formatCents } from "./terms-form";
 
+export const adminCasePath = (id: string) => "/admin/market/cases/" + encodeURIComponent(id);
 export const buyerCasePath = (id: string) => "/account/market-cases/" + encodeURIComponent(id);
 export const sellerCasePath = (id: string) => "/account/seller/cases/" + encodeURIComponent(id);
 
@@ -23,6 +24,16 @@ const BUYER: Record<CaseStatus, StatusText> = {
   RESOLVED: { tone: "ok", text: "Settled" },
   WITHDRAWN: { tone: "neutral", text: "Withdrawn" },
 };
+const ADMIN: Record<CaseStatus, StatusText> = {
+  OPEN: { tone: "watch", text: "Waiting for the seller" },
+  SELLER_RESPONDED: { tone: "watch", text: "Seller answered" },
+  AWAITING_RETURN: { tone: "watch", text: "Waiting for the return" },
+  RETURN_IN_TRANSIT: { tone: "watch", text: "Return on its way" },
+  RETURN_RECEIVED: { tone: "action", text: "Return received" },
+  ESCALATED: { tone: "action", text: "With our team" },
+  RESOLVED: { tone: "ok", text: "Settled" },
+  WITHDRAWN: { tone: "neutral", text: "Withdrawn" },
+};
 const SELLER: Record<CaseStatus, StatusText> = {
   ...BUYER,
   OPEN: { tone: "action", text: "Needs your answer" },
@@ -30,7 +41,7 @@ const SELLER: Record<CaseStatus, StatusText> = {
   AWAITING_RETURN: { tone: "watch", text: "Waiting for the return" },
   RETURN_IN_TRANSIT: { tone: "action", text: "Return on its way to you" },
 };
-export const caseStatusText = (side: "BUYER" | "SELLER", status: CaseStatus): StatusText => (side === "BUYER" ? BUYER : SELLER)[status];
+export const caseStatusText = (side: "BUYER" | "SELLER" | "ADMIN", status: CaseStatus): StatusText => ({ BUYER, SELLER, ADMIN })[side][status];
 
 /** What the seller offered. It stays an offer until our team acts on it. */
 export function proposalText(outcome: CaseOutcome, cents: number | null): string {
@@ -60,7 +71,19 @@ export function stepText(action: CaseAction | "OPENED", cents: number | null): s
   }
 }
 
-export type CaseNoticeStep = CaseAction | "OPENED" | "MESSAGE";
+/** What our team decided. The reason is shown next to it on the case. */
+export function decidedText(outcome: CaseOutcome, cents: number | null): string {
+  switch (outcome) {
+    case "REFUND_FULL": return "Our team decided on a full refund: " + formatCents(cents ?? 0) + ", before tax.";
+    case "REFUND_PARTIAL": return "Our team decided on a partial refund: " + formatCents(cents ?? 0) + ", before tax.";
+    case "REPLACEMENT": return "Our team decided the seller should replace the item or do the work again.";
+    case "NO_REFUND": return "Our team decided against a refund.";
+  }
+}
+export const DECIDED_STEP: Record<CaseOutcome, CaseNoticeStep> = { REFUND_FULL: "DECIDED_REFUND", REFUND_PARTIAL: "DECIDED_REFUND", REPLACEMENT: "DECIDED_REPLACEMENT", NO_REFUND: "DECIDED_NO_REFUND" };
+export const OUTCOME_TEXT: Record<CaseOutcome, string> = { REFUND_FULL: "Full refund", REFUND_PARTIAL: "Partial refund", REPLACEMENT: "Replace it or redo the work", NO_REFUND: "No refund" };
+
+export type CaseNoticeStep = CaseAction | "OPENED" | "MESSAGE" | "DECIDED_REFUND" | "DECIDED_REPLACEMENT" | "DECIDED_NO_REFUND";
 export interface NoticeText { title: string; body: string }
 
 /** What each side is told, on the site and by email. No statement text, no message text and no address, ever. Null when that side isn't told. */
@@ -73,6 +96,9 @@ export function noticeText(step: CaseNoticeStep, to: "BUYER" | "SELLER", shop: s
       case "ESCALATE": return { title: "A case went to our team", body: "The buyer asked us to step in on a case with " + shop + ". You can still add messages." };
       case "TIME_OUT": return { title: "A case went to our team", body: "The time to answer a buyer of " + shop + " ran out, so we're looking at it now. You can still add messages." };
       case "WITHDRAW": return { title: "A buyer withdrew their case", body: "You don't need to answer the case with " + shop + " any more." };
+      case "DECIDED_REFUND": return { title: "We decided a case", body: "We refunded a buyer of " + shop + ". The case shows how much and why." };
+      case "DECIDED_REPLACEMENT": return { title: "We decided a case", body: "We decided that " + shop + " should replace an item or do the work again. The case says why. Please get in touch with the buyer." };
+      case "DECIDED_NO_REFUND": return { title: "We decided a case", body: "A buyer of " + shop + " won't be getting a refund. The case says why." };
       default: return null;
     }
   }
@@ -84,6 +110,9 @@ export function noticeText(step: CaseNoticeStep, to: "BUYER" | "SELLER", shop: s
     case "DECLINE": return { title: "The seller declined your case", body: shop + " said no. You can read why, and ask our team to step in if you don't agree." };
     case "RETURN_RECEIVED": return { title: "The seller has your return", body: shop + " says your item is back with them. " + NOT_PAID_YET };
     case "TIME_OUT": return { title: "Our team is looking at your case", body: shop + " didn't answer in time, so your case came to us. You don't need to do anything." };
+    case "DECIDED_REFUND": return { title: "Your case is settled", body: "We decided you should get a refund for your order from " + shop + ", and it's on its way. The case shows how much and why." };
+    case "DECIDED_REPLACEMENT": return { title: "Your case is settled", body: "We decided that " + shop + " should replace the item or do the work again. The case says why." };
+    case "DECIDED_NO_REFUND": return { title: "Your case is settled", body: "We looked at your case with " + shop + " and decided against a refund. The case says why." };
     case "MESSAGE": return { title: "New message on your case", body: shop + " wrote to you about your case." };
     default: return null;
   }

@@ -5,7 +5,7 @@ import { ConfirmDialog, SimulatedBadge, When, apiRequest, fmtCents } from "@/com
 import { FormMessage, StatusChip } from "@/components/dashboard/parts";
 import { sellerCard, sellerHelp, sellerInput, sellerLabel, sellerPrimaryBtn, sellerQuietBtn } from "@/components/market/seller-ui";
 import type { SellerAction } from "@/lib/market/case-core";
-import { KIND_TEXT, NOT_PAID_YET, RETURN_SHIPPING_TEXT, caseStatusText, proposalText } from "@/lib/market/case-text";
+import { KIND_TEXT, NOT_PAID_YET, RETURN_SHIPPING_TEXT, caseStatusText, decidedText, proposalText } from "@/lib/market/case-text";
 import type { CaseView } from "@/lib/market/case-views";
 import { CARRIERS, checkShipment } from "@/lib/market/fulfilment-core";
 import { formatBps, parseDollarsToCents } from "@/lib/market/terms-form";
@@ -50,10 +50,17 @@ export function CaseSummary({ c, side }: { c: CaseView; side: Side }) {
       </dl>
       <h3 className="mt-5 text-sm font-bold text-navy">{side === "BUYER" ? "What you told us" : "What the buyer says"}</h3>
       <p className="mt-1 whitespace-pre-wrap break-words text-ink">{c.buyerStatement}</p>
+      {c.resolution && (
+        <div className="mt-5 rounded-xl border border-navy/10 bg-cream-panel px-4 py-3 text-ink" data-testid="case-resolution">
+          <p className="font-semibold">{decidedText(c.resolution.outcome, c.resolution.cents)}</p>
+          <p className="mt-1 whitespace-pre-wrap break-words">{c.resolution.reason}</p>
+          {c.resolution.at && <p className="mt-1 text-sm text-ink-soft">Decided <When value={c.resolution.at} time />.</p>}
+        </div>
+      )}
       {c.proposedOutcome && (
         <div className="mt-5 rounded-xl border border-navy/10 bg-cream-panel px-4 py-3 text-ink" data-testid="case-proposal">
           <p className="font-semibold">{proposalText(c.proposedOutcome, c.proposedCents)}</p>
-          {(c.proposedOutcome === "REFUND_FULL" || c.proposedOutcome === "REFUND_PARTIAL") && <p className="mt-1 text-sm text-ink-soft">{NOT_PAID_YET}</p>}
+          {(c.proposedOutcome === "REFUND_FULL" || c.proposedOutcome === "REFUND_PARTIAL") && !c.resolution && <p className="mt-1 text-sm text-ink-soft">{NOT_PAID_YET}</p>}
         </div>
       )}
       {c.returns && (

@@ -19,7 +19,7 @@ const SellerCasePage: NextPageWithLayout<{ c: CaseView }> = ({ c }) => (
       <Link href={sellerOrderPath(c.subOrderId)} className={link}>See the order</Link>
     </p>
     <CaseSummary c={c} side="SELLER" />
-    <p className="mt-4 text-sm text-ink-soft">Your payout for this order is on hold until our team lifts it.</p>
+    <p className="mt-4 text-sm text-ink-soft">{c.resolution ? "This case no longer holds up your payout. The order page shows what you're owed." : "Your payout for this order is on hold until our team lifts it."}</p>
     <div className="mt-6 grid items-start gap-6 lg:grid-cols-[1fr_24rem]">
       <div className="lg:order-2"><SellerCaseActions c={c} /></div>
       <CaseMessages c={c} side="SELLER" />

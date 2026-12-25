@@ -174,7 +174,8 @@ function RefundForm({ order: o, url, onDone }: { order: AdminOrder; url: string;
   );
 }
 
-function Effects({ p }: { p: RefundPreview }) {
+/** What a refund does to everybody it touches. */
+export function Effects({ p }: { p: RefundPreview }) {
   const fee = (cents: number | null) => (cents === null ? "Not known yet" : fmtCents(cents));
   return (
     <div className="space-y-4" data-testid="refund-preview">
@@ -204,7 +205,7 @@ function Effects({ p }: { p: RefundPreview }) {
   );
 }
 
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
+export function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
       <h4 className="font-bold text-slate-800 dark:text-slate-100">{title}</h4>
@@ -213,7 +214,7 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-function Row({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
+export function Row({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
   return (
     <div className={"flex justify-between gap-4 py-0.5" + (strong ? " font-bold text-slate-900 dark:text-white" : "")}>
       <dt>{label}</dt>

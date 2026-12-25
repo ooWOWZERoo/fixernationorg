@@ -41,15 +41,17 @@ export async function loadCase(id: string, who: { side: "BUYER" | "SELLER"; user
     where: { id, ...(who.side === "BUYER" ? { buyerId: who.userId } : { buyerId: { not: who.userId }, seller: { members: { some: { userId: who.userId } } } }) },
     select: {
       id: true, orderId: true, subOrderId: true, sellerId: true, kind: true, status: true, quantity: true, buyerStatement: true, requestedCents: true, policySnapshot: true, sellerDueAt: true,
-      proposedOutcome: true, proposedCents: true, escalatedAt: true, returnCarrier: true, returnTracking: true, returnReceivedAt: true, simulated: true, createdAt: true, protectionDocumentId: true,
+      proposedOutcome: true, proposedCents: true, escalatedAt: true, returnCarrier: true, returnTracking: true, returnReceivedAt: true, outcome: true, resolvedCents: true, resolvedAt: true, simulated: true, createdAt: true, protectionDocumentId: true,
       line: { select: { titleSnapshot: true, quantity: true } },
       buyer: { select: { name: true } },
       seller: { select: { displayName: true, isTest: true, status: true, members: { where: { userId: who.userId }, select: { role: true } } } },
       messages: { where: { adminOnly: false }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, authorRole: true, body: true, createdAt: true } },
+      // The outcome and its reason, and nothing about who decided it.
+      decisions: { where: { executedAt: { not: null } }, select: { reason: true } },
     },
   });
   if (!c) return null;
-  const { line, buyer, seller, messages, policySnapshot, protectionDocumentId, ...rest } = c;
+  const { outcome, resolvedCents, resolvedAt, decisions, line, buyer, seller, messages, policySnapshot, protectionDocumentId, ...rest } = c;
   const snapshot = policySnapshot as unknown as CaseSnapshot;
   const buyerName = buyer.name ?? THEIR_NAME;
   const active = who.side === "BUYER" || seller.status === "ACTIVE" || seller.status === "SUSPENDED";
@@ -62,6 +64,7 @@ export async function loadCase(id: string, who: { side: "BUYER" | "SELLER"; user
     escalatedAt: c.escalatedAt?.toISOString() ?? null,
     returnReceivedAt: c.returnReceivedAt?.toISOString() ?? null,
     createdAt: c.createdAt.toISOString(),
+    resolution: outcome && { outcome, cents: resolvedCents, at: resolvedAt?.toISOString() ?? null, reason: decisions[0]?.reason ?? "" },
     title: line.titleSnapshot, lineQuantity: line.quantity, shop: seller.displayName, isTest: seller.isTest, buyerName,
     returns: snapshot.returns,
     /** Whether the page may mention buyer protection. */

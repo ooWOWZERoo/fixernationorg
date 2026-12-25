@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { marketAuditTx, type AuditBy } from "./audit-row";
 import { MarketRuleError } from "./errors";
 import { flagForReview, lockOrder } from "./order-changes";
-import { REVIEW_RELEASE_WARNING } from "./order-text";
+import { MAX_NOTE, MIN_NOTE, REVIEW_RELEASE_WARNING } from "./order-text";
 import { lineLeft, shippingLeft } from "./refund-core";
 import { maskText } from "./scrub";
 
@@ -115,9 +115,6 @@ export async function releaseResentCancels(tx: Tx, a: { orderId: string; now: Da
 }
 
 // ---- What a Super Admin can do ----
-
-export const MIN_NOTE = 5;
-export const MAX_NOTE = 500;
 
 /** Trimmed, or a refusal. Every hold, release and refund says why. */
 export function requireNote(note: string): string {
