@@ -5,7 +5,7 @@ import { getStripe } from "@/lib/stripe";
 import { FeesPendingError, MarketError } from "../errors";
 import { MAX_CHECKOUT_LINES, assertCheckoutInput } from "./checkout";
 import { assertIdempotencyKey, assertLiveIds, toConnectError } from "./guards";
-import type { BalanceTransactionInfo, CheckoutSessionInfo, ConnectAccountInfo, CreatedRange, StripeGateway, TransferInfo } from "./types";
+import type { BalanceTransactionInfo, CheckoutSessionInfo, ConnectAccountInfo, CreatedRange, DisputeInfo, StripeGateway, TransferInfo } from "./types";
 
 function accountInfo(a: Stripe.Account): ConnectAccountInfo {
   return {
@@ -70,6 +70,13 @@ function balanceInfo(b: Stripe.BalanceTransaction): BalanceTransactionInfo {
     paymentIntentId: idOf(src.payment_intent),
     transferId: src.object === "transfer_reversal" ? idOf(src.transfer) : null,
     chargeId: src.object === "refund" || src.object === "dispute" ? idOf(src.charge) : null,
+  };
+}
+
+function disputeInfo(d: Stripe.Dispute): DisputeInfo {
+  return {
+    id: d.id, chargeId: idOf(d.charge), paymentIntentId: idOf(d.payment_intent), amountCents: d.amount, reason: d.reason, status: d.status,
+    isChargeRefundable: d.is_charge_refundable, evidenceDueAt: d.evidence_details?.due_by ?? null, submissionCount: d.evidence_details?.submission_count ?? 0,
   };
 }
 
@@ -270,6 +277,43 @@ export function createLiveGateway(stripe: Stripe = getStripe()): StripeGateway {
       assertLiveIds([transferId]);
       const list = await stripe.transfers.listReversals(transferId, { limit: limit ?? 25, ...(startingAfter ? { starting_after: startingAfter } : {}) });
       return { data: list.data.map((r) => ({ id: r.id, transferId, amountCents: r.amount, metadata: r.metadata ?? {} })), hasMore: list.has_more };
+    },
+
+    async retrieveDispute(disputeId) {
+      assertLiveIds([disputeId]);
+      return disputeInfo(await stripe.disputes.retrieve(disputeId));
+    },
+
+    async listDisputes({ limit, startingAfter, ...range } = {}) {
+      const list = await stripe.disputes.list({ limit: limit ?? 25, ...(startingAfter ? { starting_after: startingAfter } : {}), ...createdFilter(range) });
+      return { data: list.data.map(disputeInfo), hasMore: list.has_more };
+    },
+
+    async saveDisputeEvidence({ disputeId, evidence, idempotencyKey }) {
+      assertLiveIds([disputeId]);
+      assertIdempotencyKey(idempotencyKey);
+      // Stripe submits unless it's told not to, and a dispute can only be answered once.
+      return disputeInfo(await stripe.disputes.update(disputeId, { evidence, submit: false }, { idempotencyKey }));
+    },
+
+    async submitDisputeEvidence({ disputeId, evidence, idempotencyKey }) {
+      assertLiveIds([disputeId]);
+      assertIdempotencyKey(idempotencyKey);
+      return disputeInfo(await stripe.disputes.update(disputeId, { evidence, submit: true }, { idempotencyKey }));
+    },
+
+    async closeDispute({ disputeId, idempotencyKey }) {
+      assertLiveIds([disputeId]);
+      assertIdempotencyKey(idempotencyKey);
+      return disputeInfo(await stripe.disputes.close(disputeId, {}, { idempotencyKey }));
+    },
+
+    async retrieveBalanceTransactionsForDispute(disputeId) {
+      assertLiveIds([disputeId]);
+      const list = await stripe.balanceTransactions.list({ source: disputeId, limit: 100, expand: ["data.source"] });
+      // One dispute moves money a handful of times. Never keep books from part of it.
+      if (list.has_more) throw new MarketError("dispute_transactions_incomplete", "This dispute has more balance transactions than expected.");
+      return list.data.map(balanceInfo);
     },
 
     async listRefunds({ paymentIntentId, limit, startingAfter }) {

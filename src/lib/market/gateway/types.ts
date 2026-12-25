@@ -128,6 +128,30 @@ export interface BalanceTransactionInfo {
   chargeId: string | null;
 }
 
+export interface DisputeInfo {
+  id: string;
+  chargeId: string | null;
+  paymentIntentId: string | null;
+  amountCents: number;
+  reason: string;
+  /** Text, because Stripe adds new ones. warning_* is an inquiry: no money has been taken yet. */
+  status: string;
+  /** Stripe's own answer to whether the payment can still be refunded. */
+  isChargeRefundable: boolean;
+  /** Unix seconds. Null when Stripe wants no answer. */
+  evidenceDueAt: number | null;
+  /** How often evidence was sent to the bank. A saved draft doesn't count. */
+  submissionCount: number;
+}
+
+/** The text fields of Stripe's dispute evidence that we fill in. Files are added in the Stripe Dashboard. */
+export const EVIDENCE_FIELDS = [
+  "customer_name", "customer_email_address", "customer_purchase_ip", "product_description", "shipping_address", "shipping_carrier", "shipping_date", "shipping_tracking_number",
+  "service_date", "refund_policy_disclosure", "uncategorized_text",
+] as const;
+export type EvidenceField = (typeof EVIDENCE_FIELDS)[number];
+export type DisputeEvidence = Partial<Record<EvidenceField, string>>;
+
 export interface CreatedRange {
   createdFrom?: number;
   createdTo?: number;
@@ -161,5 +185,16 @@ export interface StripeGateway {
   listBalanceTransactions(input?: { sourceId?: string; limit?: number; startingAfter?: string } & CreatedRange): Promise<{ data: BalanceTransactionInfo[]; hasMore: boolean }>;
   listTransfers(input?: { transferGroup?: string; limit?: number; startingAfter?: string } & CreatedRange): Promise<{ data: TransferInfo[]; hasMore: boolean }>;
   listTransferReversals(input: { transferId: string; limit?: number; startingAfter?: string }): Promise<{ data: TransferReversalInfo[]; hasMore: boolean }>;
+  retrieveDispute(disputeId: string): Promise<DisputeInfo>;
+  /** Every dispute on the whole Stripe account, books and memberships included. */
+  listDisputes(input?: { limit?: number; startingAfter?: string } & CreatedRange): Promise<{ data: DisputeInfo[]; hasMore: boolean }>;
+  /** Saves a draft at Stripe. The bank doesn't see it: this always sends submit: false. */
+  saveDisputeEvidence(input: { disputeId: string; evidence: DisputeEvidence; idempotencyKey: string }): Promise<DisputeInfo>;
+  /** Sends the evidence to the bank with submit: true. It can only be done once and can't be undone. */
+  submitDisputeEvidence(input: { disputeId: string; evidence: DisputeEvidence; idempotencyKey: string }): Promise<DisputeInfo>;
+  /** Accepts the loss. It can't be undone. */
+  closeDispute(input: { disputeId: string; idempotencyKey: string }): Promise<DisputeInfo>;
+  /** Everything the dispute took from our balance or put back, fees included. */
+  retrieveBalanceTransactionsForDispute(disputeId: string): Promise<BalanceTransactionInfo[]>;
   listRefunds(input: { paymentIntentId: string; limit?: number; startingAfter?: string }): Promise<{ data: RefundInfo[]; hasMore: boolean }>;
 }

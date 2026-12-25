@@ -3751,6 +3751,8 @@ model MarketOrder {
   notifications MarketNotification[]
   refunds     MarketRefund[]
   cases       MarketCase[]
+  chargebacks MarketChargeback[]
+  fraudWarnings MarketFraudWarning[]
 
   @@index([buyerId, createdAt])
   @@index([status, expiresAt])
@@ -3800,6 +3802,7 @@ model MarketSubOrder {
   transfers MarketTransfer[]
   refunds   MarketRefund[]
   cases     MarketCase[]
+  chargebackAllocations MarketChargebackAllocation[]
 
   @@unique([orderId, sellerId])
   @@index([sellerId, status])
@@ -3990,6 +3993,7 @@ model MarketTransferReversal {
   id               String               @id
   transferId       String
   refundId         String?
+  chargebackId     String?
   amountCents      Int
   status           MarketTransferStatus @default(PENDING)
   stripeReversalId String?              @unique
@@ -3999,9 +4003,11 @@ model MarketTransferReversal {
 
   transfer MarketTransfer @relation(fields: [transferId], references: [id], onDelete: Restrict)
   refund   MarketRefund?  @relation(fields: [refundId], references: [id], onDelete: Restrict)
+  chargeback MarketChargeback? @relation(fields: [chargebackId], references: [id], onDelete: Restrict)
 
   @@index([transferId])
   @@index([refundId])
+  @@index([chargebackId])
 }
 
 model MarketRefund {
@@ -4119,6 +4125,7 @@ model Booking {
   seller    Seller          @relation(fields: [sellerId], references: [id], onDelete: Restrict)
   buyer     User            @relation(fields: [buyerId], references: [id], onDelete: Restrict)
   cases     MarketCase[]
+  chargebacks MarketChargeback[]
 
   @@index([sellerId, startAt])
   @@index([buyerId])
@@ -4333,4 +4340,93 @@ model MarketCaseDecision {
   case MarketCase @relation(fields: [caseId], references: [id], onDelete: Restrict)
 
   @@unique([caseId, seq])
+}
+
+// ---------------------------------------------------------------------------
+// Fixer Market M5d: chargebacks. Stripe has the last word: syncChargeback() in
+// src/lib/market/chargebacks.ts reads each dispute again and works from that.
+// ---------------------------------------------------------------------------
+
+enum MarketChargebackDecision {
+  CHALLENGE
+  ACCEPT
+}
+
+model MarketChargeback {
+  id                  String                    @id
+  stripeDisputeId     String                    @unique
+  stripeChargeId      String
+  orderId             String
+  bookingId           String?
+  amountCents         Int // what the bank disputes. It can differ from the payment
+  reason              String
+  stripeStatus        String // text, because Stripe can add new ones
+  isInquiry           Boolean
+  refundable          Boolean
+  evidenceDueAt       DateTime?
+  sellerDueAt         DateTime?
+  evidenceDraft       Json? // see evidence.ts. Has personal details, so it never goes in an audit entry or an email
+  evidenceSubmittedAt DateTime?
+  submittedBy         String?
+  decision            MarketChargebackDecision?
+  decidedAt           DateTime? // set before Stripe is asked, so only one request can send it
+  decidedBy           String?
+  withdrawnCents      Int                       @default(0)
+  reinstatedCents     Int                       @default(0)
+  feeCents            Int                       @default(0)
+  attention           String? // why somebody has to look at it, see chargeback-core.ts
+  lostAt              DateTime? // when the loss went into the ledger
+  recoveredAt         DateTime?
+  lateWinAt           DateTime?
+  closedAt            DateTime?
+  bufferAlertedAt     DateTime?
+  dueAlertedAt        DateTime?
+  policySnapshot      Json
+  syncedAt            DateTime // when Stripe was asked for what's saved here
+  simulated           Boolean                   @default(false)
+  createdAt           DateTime                  @default(now())
+  updatedAt           DateTime                  @updatedAt
+
+  order       MarketOrder                  @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  booking     Booking?                     @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  allocations MarketChargebackAllocation[]
+  reversals   MarketTransferReversal[]
+
+  @@index([stripeStatus, evidenceDueAt])
+  @@index([orderId])
+}
+
+model MarketChargebackAllocation {
+  id               String   @id @default(cuid())
+  chargebackId     String
+  subOrderId       String
+  amountCents      Int // this seller's part of the disputed amount
+  sellerShareCents Int // how much of that the seller pays. Final once the loss is recorded
+  setBy            String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  chargeback MarketChargeback @relation(fields: [chargebackId], references: [id], onDelete: Restrict)
+  subOrder   MarketSubOrder   @relation(fields: [subOrderId], references: [id], onDelete: Restrict)
+
+  @@unique([chargebackId, subOrderId])
+  @@index([subOrderId])
+}
+
+model MarketFraudWarning {
+  id             String    @id // Stripe's
+  stripeChargeId String
+  orderId        String?
+  fraudType      String
+  actionable     Boolean
+  handledAt      DateTime?
+  handledBy      String?
+  simulated      Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  order MarketOrder? @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@index([handledAt])
 }

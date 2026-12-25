@@ -14,6 +14,8 @@ import type {
   CheckoutLineItemInfo,
   CheckoutSessionInfo,
   ConnectAccountInfo,
+  DisputeEvidence,
+  DisputeInfo,
   PaymentIntentFees,
   RefundInfo,
   StripeGateway,
@@ -46,6 +48,43 @@ export interface StoredSession extends CheckoutSessionInfo {
   lineItems: CheckoutLineItemInfo[];
   /** The key that closed it, so a retry gets the same answer. */
   expiredByKey?: string;
+}
+
+/** `takenCents` is what the bank has right now, and `evidence` the draft. */
+export interface StoredDispute extends DisputeInfo {
+  takenCents: number;
+  evidence: DisputeEvidence;
+}
+
+/** Only the simulator uses this number. The real fee always comes from Stripe. */
+const SIMULATED_DISPUTE_FEE_CENTS = 1_500;
+
+type DisputeMove = "withdraw" | "win" | "lose" | "close_inquiry" | "escalate" | "review";
+
+/** What Stripe does to a dispute, for the simulator. Money moves at the same moment as the status. */
+export function simulatedDispute(store: SimStore) {
+  const save = (id: string, value: unknown) => store.set(SIM_KEY_PREFIX + id, JSON.stringify(value));
+  async function moveMoney(d: StoredDispute, amountCents: number, feeCents: number): Promise<void> {
+    const n = (await store.list(SIM_KEY_PREFIX + "txn_sim_")).filter((r) => (JSON.parse(r) as BalanceTransactionInfo).sourceId === d.id).length;
+    const id = simId("txn", "dispute:" + d.id + ":" + n);
+    await save(id, { id, type: "adjustment", amountCents, feeCents, netCents: amountCents - feeCents, sourceId: d.id, transferGroup: null, paymentIntentId: d.paymentIntentId, transferId: null, chargeId: d.chargeId } satisfies BalanceTransactionInfo);
+  }
+  async function move(d: StoredDispute, what: DisputeMove): Promise<StoredDispute> {
+    const next = { ...d };
+    const due = d.evidenceDueAt ?? Math.floor(Date.now() / 1000) + 14 * 86_400;
+    if (what === "withdraw" || what === "escalate") {
+      Object.assign(next, { status: "needs_response", isChargeRefundable: false, takenCents: d.amountCents, evidenceDueAt: due });
+      await moveMoney(d, -d.amountCents, SIMULATED_DISPUTE_FEE_CENTS);
+    } else if (what === "win") {
+      if (d.takenCents > 0) await moveMoney(d, d.takenCents, 0);
+      Object.assign(next, { status: "won", takenCents: 0, evidenceDueAt: null, isChargeRefundable: true });
+    } else if (what === "lose") Object.assign(next, { status: "lost", evidenceDueAt: null });
+    else if (what === "close_inquiry") Object.assign(next, { status: "warning_closed", evidenceDueAt: null });
+    else Object.assign(next, { status: d.status.startsWith("warning_") ? "warning_under_review" : "under_review" });
+    await save(d.id, next);
+    return next;
+  }
+  return { move, save: (d: StoredDispute) => save(d.id, d) };
 }
 
 /** A null fee is one Stripe hasn't reported yet. */
@@ -90,6 +129,16 @@ export function createSimulatedGateway(store: SimStore, audit: SimAudit, now: ()
     const rest = a.startingAfter ? rows.filter((r) => r.id > a.startingAfter!) : rows;
     const max = a.limit ?? 25;
     return { data: rest.slice(0, max), hasMore: rest.length > max };
+  }
+
+  const disputeInfo = ({ takenCents: _taken, evidence: _evidence, ...info }: StoredDispute): DisputeInfo => info;
+  const disputes = simulatedDispute(store);
+
+  async function answerable(disputeId: string): Promise<StoredDispute> {
+    const d = await need<StoredDispute>(disputeId);
+    if (!d.status.endsWith("needs_response") || d.submissionCount > 0) throw new MarketError("simulated_dispute_closed", "This dispute can't be answered any more.");
+    if (d.evidenceDueAt !== null && now() / 1000 > d.evidenceDueAt) throw new MarketError("simulated_dispute_overdue", "The time to answer this dispute is over.");
+    return d;
   }
 
   return {
@@ -187,6 +236,10 @@ export function createSimulatedGateway(store: SimStore, audit: SimAudit, now: ()
         const { data } = await page<RefundInfo>("re_sim_", (r) => r.paymentIntentId === paymentIntentId, { limit: 1_000 });
         if (data.reduce((sum, r) => sum + r.amountCents, 0) + amount > fees.amountCents) throw new MarketError("simulated_refund_exceeds_charge", "Refunds cannot add up to more than the payment.");
       }
+      const { data: disputed } = await page<StoredDispute>("dp_sim_", (d) => d.paymentIntentId === paymentIntentId, { limit: 1_000 });
+      // Like Stripe: a disputed payment can't be refunded, and refunding all of one the bank only asked about ends the question.
+      if (disputed.some((d) => !d.isChargeRefundable)) throw new MarketError("charge_disputed", "The bank has a dispute open on this payment.");
+      for (const d of disputed) if (d.status.startsWith("warning_") && d.status !== "warning_closed" && amount === fees?.amountCents) await disputes.move(d, "close_inquiry");
       const refund: RefundInfo = { id, paymentIntentId, amountCents: amount, status: "succeeded", metadata: metadata ?? {} };
       await save(id, refund);
       await balanceEntry("refund:" + id, "refund", -amount, id, { paymentIntentId });
@@ -286,6 +339,52 @@ export function createSimulatedGateway(store: SimStore, audit: SimAudit, now: ()
     async listTransferReversals({ transferId, limit, startingAfter }) {
       assertSimIds([transferId]);
       return page<TransferReversalInfo>("trr_sim_", (r) => r.transferId === transferId, { limit, startingAfter });
+    },
+
+    async retrieveDispute(disputeId) {
+      assertSimIds([disputeId]);
+      return disputeInfo(await need<StoredDispute>(disputeId));
+    },
+
+    async listDisputes({ limit, startingAfter } = {}) {
+      const { data, hasMore } = await page<StoredDispute>("dp_sim_", () => true, { limit, startingAfter });
+      return { data: data.map(disputeInfo), hasMore };
+    },
+
+    async saveDisputeEvidence({ disputeId, evidence, idempotencyKey }) {
+      assertSimIds([disputeId]);
+      assertIdempotencyKey(idempotencyKey);
+      const d = { ...(await answerable(disputeId)), evidence };
+      await disputes.save(d);
+      await audit("market.simulated.dispute.evidence_saved", { disputeId, submit: false });
+      return disputeInfo(d);
+    },
+
+    async submitDisputeEvidence({ disputeId, evidence, idempotencyKey }) {
+      assertSimIds([disputeId]);
+      assertIdempotencyKey(idempotencyKey);
+      const d = { ...(await answerable(disputeId)), evidence, submissionCount: 1 };
+      await disputes.save(d);
+      await audit("market.simulated.dispute.submitted", { disputeId, submit: true });
+      // The words Stripe's own test mode looks for. Without one of them the bank is still thinking about it.
+      const text = evidence.uncategorized_text ?? "";
+      const what = text.includes("winning_evidence") ? (d.status.startsWith("warning_") ? "close_inquiry" : "win") : text.includes("losing_evidence") ? "lose" : text.includes("escalate_inquiry_evidence") ? "escalate" : "review";
+      return disputeInfo(await disputes.move(what === "escalate" ? { ...d, submissionCount: 0 } : d, what));
+    },
+
+    async closeDispute({ disputeId, idempotencyKey }) {
+      assertSimIds([disputeId]);
+      assertIdempotencyKey(idempotencyKey);
+      const d = await need<StoredDispute>(disputeId);
+      if (d.status === "lost") return disputeInfo(d);
+      await answerable(disputeId);
+      await audit("market.simulated.dispute.closed", { disputeId });
+      return disputeInfo(await disputes.move(d, "lose"));
+    },
+
+    async retrieveBalanceTransactionsForDispute(disputeId) {
+      assertSimIds([disputeId]);
+      return (await page<BalanceTransactionInfo>("txn_sim_", (r) => r.sourceId === disputeId, { limit: 1_000 })).data;
     },
 
     async listRefunds({ paymentIntentId, limit, startingAfter }) {
