@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { loadTs } from "./_market-load.mjs";
 
 const { isDraftLabelled } = await loadTs("src/lib/market/draft-label.ts");
@@ -9,13 +10,23 @@ const { resolveTerms, TERMS_FIELDS, TERMS_SCOPES } = await loadTs("src/lib/marke
 const form = await loadTs("src/lib/market/terms-form.ts");
 const { adminPageTitle } = await import("../../src/lib/admin-titles.ts");
 
-test("the draft label is read from the start of the text", () => {
+test("the draft label is found in the first ten lines that have text", () => {
   assert.equal(isDraftLabelled("**DRAFT, not counsel reviewed.**\n\nBody"), true);
   assert.equal(isDraftLabelled("# DRAFT, not counsel reviewed"), true);
   assert.equal(isDraftLabelled("  draft: Not Counsel Reviewed"), true);
-  assert.equal(isDraftLabelled("Terms of sale\n\nDRAFT, not counsel reviewed."), false);
+  assert.equal(isDraftLabelled("Terms of sale\n\nDRAFT, not counsel reviewed."), true);
+  const after = (n) => Array.from({ length: n }, (_, i) => "Line " + i).join("\r\n\r\n") + "\r\n\r\nDRAFT, not counsel reviewed.";
+  assert.equal(isDraftLabelled(after(9)), true);
+  assert.equal(isDraftLabelled(after(10)), false);
+  assert.equal(isDraftLabelled("The label reads: DRAFT, not counsel reviewed"), false);
   assert.equal(isDraftLabelled("This is not a draft."), false);
   assert.equal(isDraftLabelled(""), false);
+});
+
+test("the two real draft documents are recognised as drafts", () => {
+  for (const name of ["SELLER_AGREEMENT_DRAFT.md", "BUYER_TERMS_DRAFT.md"]) {
+    assert.equal(isDraftLabelled(fs.readFileSync(new URL("../../docs/market/" + name, import.meta.url), "utf8")), true, name);
+  }
 });
 
 test("line diff marks added and removed lines and keeps the rest", () => {
@@ -99,6 +110,26 @@ test("version status and current row", () => {
   assert.equal(form.currentRow([], now), null);
 });
 
+test("a standing version is shown as paused under a temporary one, then applies again", () => {
+  const v1 = { version: 1, effectiveFrom: new Date("2027-01-01"), effectiveTo: null };
+  const v2 = { version: 2, effectiveFrom: new Date("2027-01-15"), effectiveTo: new Date("2027-01-31") };
+  const during = new Date("2027-01-20");
+  assert.equal(form.versionStatus(v1, during, [v1, v2]), "paused");
+  assert.equal(form.versionStatus(v2, during, [v1, v2]), "in_effect");
+  assert.equal(form.currentRow([v1, v2], during).version, 2);
+  assert.equal(form.versionStatus(v1, v2.effectiveTo, [v1, v2]), "in_effect");
+  assert.equal(form.versionStatus(v2, v2.effectiveTo, [v1, v2]), "ended");
+  assert.equal(form.versionAfter([v1], v2.effectiveTo).version, 1);
+  assert.equal(form.versionAfter([], v2.effectiveTo), null);
+});
+
+test("who pays commission is fixed on the platform in a new version", () => {
+  assert.equal(form.newVersionForm(null, "GLOBAL").commissionFundedBy, "PLATFORM");
+  assert.equal(form.newVersionForm({ ...GLOBAL, commissionFundedBy: "SELLER" }, "SELLER").commissionFundedBy, "PLATFORM");
+  assert.equal(form.newVersionForm(null, "SELLER").commissionFundedBy, "");
+  assert.equal(form.newVersionForm(GLOBAL, "GLOBAL").takeRateBps, "15");
+});
+
 test("each resolved value is attributed to the row the resolver took it from", () => {
   const tier = { ...GLOBAL, id: "t1", scope: "TIER", scopeRef: "TRUSTED", ...Object.fromEntries(TERMS_FIELDS.map((f) => [f, null])), takeRateBps: 1000 };
   const seller = { ...tier, id: "s1", scope: "SELLER", scopeRef: "sel", takeRateBps: null, payoutDelayDays: 2 };
@@ -128,6 +159,9 @@ test("every scope has a choice and a label", () => {
 
 test("audit entries read as sentences and unknown actions still show", () => {
   assert.equal(describeAudit("market.seller.suspended", { from: "ACTIVE", to: "SUSPENDED" }).title, "Seller suspended");
+  assert.equal(describeAudit("market.seller.suspended", { reason: "Late orders" }).detail, "Reason: Late orders");
+  assert.equal(describeAudit("market.seller.reinstated", { reason: "Late orders" }).detail, "Had been suspended for: Late orders");
+  assert.equal(describeAudit("market.seller.reinstated", {}).detail, null);
   assert.equal(describeAudit("market.seller.member_added", { role: "MANAGER", userId: "x" }).detail, "Role: manager");
   assert.equal(describeAudit("market.seller.updated", { fields: ["tier"], tierFrom: "NEW", tierTo: "TOP" }).detail, "Tier went from new to top");
   assert.equal(describeAudit("market.seller.updated", { fields: ["displayName", "slug"] }).detail, "Changed: name, web address");

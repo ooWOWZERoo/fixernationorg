@@ -3,7 +3,9 @@ import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/analytics/admin-auth";
-import { auditAs, badInput, requireMarketAdmin, uniqueConflict } from "@/lib/market/admin-api";
+import { auditBy, badInput, requireMarketAdmin, uniqueConflict } from "@/lib/market/admin-api";
+import { marketAuditTx } from "@/lib/market/audit-row";
+import { maskText } from "@/lib/market/scrub";
 import { sellerProfileShape } from "@/lib/market/seller-input";
 import { canChangeStatus } from "@/lib/market/seller-rules";
 
@@ -11,7 +13,8 @@ const patchSchema = z
   .object({
     ...sellerProfileShape,
     status: z.enum(["ACTIVE", "SUSPENDED", "CLOSED"]),
-    suspendedReason: z.string().trim().min(1, "Give a reason.").max(1000),
+    // The audit log keeps up to 500 characters of any text, and the whole reason has to fit.
+    suspendedReason: z.string().trim().min(1, "Give a reason.").max(500),
   })
   .partial()
   .strict()
@@ -54,29 +57,37 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       if (status === "SUSPENDED") Object.assign(data, { suspendedAt: new Date(), suspendedReason });
       if (status === "ACTIVE") Object.assign(data, { suspendedAt: null, suspendedReason: null });
     }
+    const changed = (Object.keys(profile) as (keyof typeof profile)[]).filter((k) => profile[k] !== before[k]);
+    // Reinstating clears the reason from the seller, so the audit log is where it lives on.
+    const reasonText = status === "SUSPENDED" ? suspendedReason : before.suspendedReason;
+    const reason = reasonText ? maskText(reasonText) : null;
+    const by = auditBy(req, actor);
     try {
-      // Matching on the status we read stops two admins from overwriting each other's status change.
-      const { count } = await db.seller.updateMany({ where: { id, status: before.status }, data });
-      if (count === 0) return res.status(409).json({ error: "Someone else just changed this seller. Reload and try again." });
+      const saved = await db.$transaction(async (tx) => {
+        const audit = (action: string, metadata: Record<string, unknown>) => marketAuditTx(tx, action, { ...by, resource: "Seller", resourceId: id, metadata });
+        // Matching on the status we read stops two admins from overwriting each other's status change.
+        const { count } = await tx.seller.updateMany({ where: { id, status: before.status }, data });
+        if (count === 0) return false;
+        if (status === "SUSPENDED") {
+          await audit("market.seller.suspended", { from: before.status, to: status, reason });
+        } else if (status === "ACTIVE" && before.status === "SUSPENDED") {
+          await audit("market.seller.reinstated", { from: before.status, to: status, reason });
+        } else if (status) {
+          await audit("market.seller.updated", { fields: ["status"], from: before.status, to: status });
+        }
+        if (changed.length > 0) {
+          await audit("market.seller.updated", {
+            fields: changed,
+            ...(changed.includes("tier") ? { tierFrom: before.tier, tierTo: profile.tier } : {}),
+            ...(changed.includes("slug") ? { slugFrom: before.slug, slugTo: profile.slug } : {}),
+          });
+        }
+        return true;
+      });
+      if (!saved) return res.status(409).json({ error: "Someone else just changed this seller. Reload and try again." });
     } catch (err) {
       if (uniqueConflict(err) === null) throw err;
       return res.status(409).json({ error: "Another seller already uses that web address." });
-    }
-
-    const changed = (Object.keys(profile) as (keyof typeof profile)[]).filter((k) => profile[k] !== before[k]);
-    if (status === "SUSPENDED") {
-      await auditAs(req, actor, "market.seller.suspended", "Seller", id, { from: before.status, to: status });
-    } else if (status === "ACTIVE" && before.status === "SUSPENDED") {
-      await auditAs(req, actor, "market.seller.reinstated", "Seller", id, { from: before.status, to: status });
-    } else if (status) {
-      await auditAs(req, actor, "market.seller.updated", "Seller", id, { fields: ["status"], from: before.status, to: status });
-    }
-    if (changed.length > 0) {
-      await auditAs(req, actor, "market.seller.updated", "Seller", id, {
-        fields: changed,
-        ...(changed.includes("tier") ? { tierFrom: before.tier, tierTo: profile.tier } : {}),
-        ...(changed.includes("slug") ? { slugFrom: before.slug, slugTo: profile.slug } : {}),
-      });
     }
     return res.status(200).json({ seller: await db.seller.findUnique({ where: { id }, include: detail }) });
   }

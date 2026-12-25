@@ -2,9 +2,9 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/analytics/admin-auth";
-import { auditAs, badInput, requireMarketAdmin, sendRuleError } from "@/lib/market/admin-api";
+import { auditBy, badInput, requireMarketAdmin, sendRuleError } from "@/lib/market/admin-api";
 import { MAX_AMOUNT_CENTS, MAX_BPS } from "@/lib/market/money";
-import { TERMS_FIELDS, TERMS_SCOPES, type TermsScopeName } from "@/lib/market/terms";
+import { TERMS_SCOPES, type TermsScopeName } from "@/lib/market/terms";
 import { createTermsVersion } from "@/lib/market/terms-store";
 
 const PAGE_SIZE = 100;
@@ -83,25 +83,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const parsed = createSchema.safeParse(req.body);
     if (!parsed.success) return badInput(res, parsed.error);
     try {
-      const { created, superseded } = await createTermsVersion(parsed.data, actor.id);
-      await auditAs(req, actor, "market.terms.created", "CommercialTerms", created.id, {
-        scope: created.scope,
-        scopeRef: created.scopeRef,
-        version: created.version,
-        effectiveFrom: created.effectiveFrom,
-        effectiveTo: created.effectiveTo,
-        agreementVersion: created.agreementVersion,
-        terms: Object.fromEntries(TERMS_FIELDS.map((f) => [f, created[f]])),
-      });
-      for (const row of superseded) {
-        await auditAs(req, actor, "market.terms.superseded", "CommercialTerms", row.id, {
-          scope: created.scope,
-          scopeRef: created.scopeRef,
-          version: row.version,
-          supersededByVersion: created.version,
-          effectiveTo: row.effectiveTo,
-        });
-      }
+      const { created, superseded } = await createTermsVersion(parsed.data, actor.id, auditBy(req, actor));
       return res.status(201).json({ terms: created, superseded });
     } catch (err) {
       return sendRuleError(res, err);

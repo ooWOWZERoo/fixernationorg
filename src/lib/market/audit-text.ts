@@ -31,9 +31,9 @@ export function describeAudit(action: string, metadata: Meta): { title: string; 
       return { title: "Seller updated", detail: detail || null };
     }
     case "market.seller.suspended":
-      return { title: "Seller suspended", detail: null };
+      return { title: "Seller suspended", detail: str(m.reason) ? "Reason: " + m.reason : null };
     case "market.seller.reinstated":
-      return { title: "Seller reinstated", detail: null };
+      return { title: "Seller reinstated", detail: str(m.reason) ? "Had been suspended for: " + m.reason : null };
     case "market.seller.member_added":
       return { title: "Team member added", detail: str(m.role) ? "Role: " + lower(m.role) : null };
     case "market.seller.member_removed":

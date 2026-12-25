@@ -61,6 +61,7 @@ test("ready to list needs all three", () => {
 });
 
 test("Stripe problems become plain messages and raw errors never leak", () => {
+  assert.deepEqual([connectProblem(new errors.StripeKeyModeError("details")).status, connectProblem(new errors.StripeKeyModeError("details")).message.includes("details")], [503, false]);
   const off = connectProblem(new errors.ConnectNotEnabledError());
   assert.equal(off.code, "connect_not_enabled");
   assert.match(off.message, /^Stripe Connect is not turned on for this account yet/);

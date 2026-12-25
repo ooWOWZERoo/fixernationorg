@@ -4,7 +4,7 @@ import fs from "node:fs";
 import ts from "typescript";
 const code = ts.transpileModule(fs.readFileSync(new URL("../../src/lib/market/flags-core.ts", import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 } }).outputText;
 const m = await import("data:text/javascript;base64," + Buffer.from(code).toString("base64"));
-const { parseFlagRows, isMarketEnabledFor, isCheckoutEnabledFor, isBookingEnabledFor, refuseFlagChange, createCachedLoader } = m;
+const { parseFlagRows, isMarketEnabledFor, isCheckoutEnabledFor, isBookingEnabledFor, refuseFlagChange, createCachedLoader, isLiveModeAllowed, isMarketSettingKey } = m;
 
 const row = (key, value) => ({ key, value });
 const ALL_ON = [row("market.enabled", "1"), row("market.automaticTax", "1"), row("market.checkoutEnabled", "1"), row("market.bookingEnabled", "1")];
@@ -79,6 +79,23 @@ test("flag changes are validated and production refusals apply", () => {
   assert.ok(refuseFlagChange("market.stripeMode", "live", noTax, prod));
   assert.ok(refuseFlagChange("market.enabled", "yes", noTax, prod));
   assert.equal(refuseFlagChange("market.enabled", "1", noTax, prod), null);
+});
+
+test("live mode needs production and the unlock", () => {
+  const flags = parseFlagRows([], {});
+  for (const env of [{}, { vercelEnv: "preview" }, { vercelEnv: "preview", prodUnlock: "1" }, { prodUnlock: "1" }, { vercelEnv: "production" }, { vercelEnv: "production", prodUnlock: "true" }]) {
+    assert.equal(isLiveModeAllowed(env), false);
+    assert.match(refuseFlagChange("market.stripeMode", "live", flags, env), /unlocked/, JSON.stringify(env));
+  }
+  const unlocked = { vercelEnv: "production", prodUnlock: "1" };
+  assert.equal(refuseFlagChange("market.stripeMode", "live", flags, unlocked), null);
+  assert.equal(parseFlagRows([row("market.stripeMode", "live")], unlocked).stripeMode, "live");
+  assert.ok(refuseFlagChange("market.stripeMode", "LIVE", flags, unlocked));
+});
+
+test("every market key is recognised, whatever its case or padding", () => {
+  for (const key of ["market.enabled", "market.sim.acct_sim_1", " market.enabled", "Market.Enabled"]) assert.equal(isMarketSettingKey(key), true, key);
+  for (const key of ["marketing.enabled", "site.market.enabled", "market"]) assert.equal(isMarketSettingKey(key), false, key);
 });
 
 test("the flag cache lasts 30 seconds and can be cleared", async () => {

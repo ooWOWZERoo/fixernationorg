@@ -5,7 +5,7 @@ import { loadTs } from "./_market-load.mjs";
 const guards = await loadTs("src/lib/market/gateway/guards.ts");
 const errors = await loadTs("src/lib/market/errors.ts");
 const { createSimulatedGateway, SIM_KEY_PREFIX } = await loadTs("src/lib/market/gateway/simulated-core.ts");
-const { scrubMetadata, REDACTED } = await loadTs("src/lib/market/scrub.ts");
+const { scrubMetadata, maskText, REDACTED } = await loadTs("src/lib/market/scrub.ts");
 const { selectGatewayKind } = guards;
 
 const PREVIEW = { vercelEnv: "preview", gitBranch: "development", stripeKey: "sk_test_abcdefghijkl", stripeMode: "simulated" };
@@ -30,10 +30,28 @@ test("simulated is impossible in production, on other branches, or with a live o
   forbidden({ stripeKey: "something-else" });
 });
 
-test("any mode other than simulated selects the live gateway", () => {
-  assert.equal(selectGatewayKind({ ...PREVIEW, stripeMode: "test" }), "live");
-  assert.equal(selectGatewayKind({ vercelEnv: "production", gitBranch: "main", stripeKey: "sk_live_abcdefghijkl", stripeMode: "test" }), "live");
-  assert.equal(selectGatewayKind({ vercelEnv: "production", stripeMode: undefined }), "live");
+const TEST_KEY = "sk_test_abcdefghijkl";
+const LIVE_KEY = "sk_live_abcdefghijkl";
+const refusedKey = (env, pattern) =>
+  assert.throws(() => selectGatewayKind(env), (e) => e instanceof errors.StripeKeyModeError && pattern.test(e.message) && !e.message.includes("abcdefghijkl"));
+
+test("test mode uses real Stripe only with a test key", () => {
+  for (const env of [PREVIEW, { vercelEnv: "production", gitBranch: "main", stripeKey: TEST_KEY }]) {
+    for (const stripeMode of ["test", undefined]) {
+      assert.equal(selectGatewayKind({ ...env, stripeMode }), "live");
+      refusedKey({ ...env, stripeMode, stripeKey: LIVE_KEY }, /live key/);
+      refusedKey({ ...env, stripeMode, stripeKey: "rk_live_abcdefghijkl" }, /live key/);
+      refusedKey({ ...env, stripeMode, stripeKey: "abcdefghijkl" }, /no Stripe test key/);
+      refusedKey({ ...env, stripeMode, stripeKey: undefined }, /no Stripe test key/);
+    }
+  }
+});
+
+test("live mode needs the unlocked production site and a live key", () => {
+  const live = { vercelEnv: "production", gitBranch: "main", stripeKey: LIVE_KEY, stripeMode: "live", prodUnlock: "1" };
+  assert.equal(selectGatewayKind(live), "live");
+  for (const stripeKey of [TEST_KEY, "abcdefghijkl", undefined]) refusedKey({ ...live, stripeKey }, /isn't a live key/);
+  for (const over of [{ prodUnlock: undefined }, { prodUnlock: "0" }, { vercelEnv: "preview" }, { vercelEnv: undefined }]) refusedKey({ ...live, ...over }, /unlocked production/);
 });
 
 test("stripe key mode never exposes the key", () => {
@@ -153,4 +171,17 @@ test("audit metadata is scrubbed of personal details and secrets", () => {
   assert.equal(out.note, REDACTED);
   assert.equal(out.nested.webhook, REDACTED);
   assert.equal(out.nested.ok, true);
+});
+
+test("names, postcodes, phones and addresses are scrubbed however the key is written", () => {
+  for (const k of ["name", "Name", "firstname", "firstName", "first_name", "FIRST-NAME", "lastname", "last name", "displayName", "zip", "ZIP", "zipcode", "zipCode", "zip_code", "phone", "phoneNumber", "phonenumber", "phone.number", "address", "Address", "home_address"]) {
+    assert.equal(scrubMetadata({ [k]: "x" })[k], REDACTED, k);
+  }
+  const kept = { filename: "a.txt", renamed: true, zipped: 1, fields: ["displayName"], scope: "SELLER" };
+  assert.deepEqual(scrubMetadata(kept), kept);
+});
+
+test("maskText blanks only the email or secret", () => {
+  assert.equal(maskText("Told a@b.com and c@d.org, key sk_live_abcdefghijkl1 leaked"), "Told [redacted] and [redacted] key [redacted] leaked");
+  assert.equal(maskText("Late orders"), "Late orders");
 });

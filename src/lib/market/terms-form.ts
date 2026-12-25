@@ -25,6 +25,8 @@ export interface FieldDef {
   max: number;
   /** Stored but not applied to sales yet. */
   storedOnly?: boolean;
+  /** The only value allowed for now, so the form shows it instead of asking. */
+  fixed?: FeePayerName;
 }
 export interface FieldGroup {
   title: string;
@@ -48,7 +50,7 @@ export const FIELD_GROUPS: FieldGroup[] = [
     title: "Commission and discounts",
     fields: [
       def({ key: "commissionCapBps", label: "Commission cap", help: "The highest affiliate commission rate allowed on a sale.", kind: "percent", max: MAX_BPS }),
-      def({ key: "commissionFundedBy", label: "Commission paid by", help: "Who funds affiliate commission.", kind: "payer", max: 0 }),
+      def({ key: "commissionFundedBy", label: "Commission paid by", help: "Affiliate commission always comes out of our fee. Seller-funded commission isn't available yet.", kind: "payer", max: 0, fixed: "PLATFORM" }),
       def({ key: "memberDiscountFundedBy", label: "Member discounts paid by", help: "Who funds discounts given to members.", kind: "payer", max: 0 }),
     ],
   },
@@ -137,6 +139,16 @@ export function formFromRow(row: TermsFields | null): TermsForm {
   return form;
 }
 
+/**
+ * The starting point for a new version: the current row, with fixed fields set.
+ * Global terms must state a fixed value. Narrower ones can keep inheriting it.
+ */
+export function newVersionForm(row: TermsFields | null, scope: TermsScopeName): TermsForm {
+  const form = formFromRow(row);
+  for (const d of ALL_FIELDS) if (d.fixed && (scope === "GLOBAL" || form[d.key] !== "")) form[d.key] = d.fixed;
+  return form;
+}
+
 export type ParsedForm = { ok: true; fields: TermsFields } | { ok: false; errors: Partial<Record<FieldKey, string>> };
 
 export function parseForm(form: TermsForm): ParsedForm {
@@ -185,18 +197,21 @@ export function changedFields(before: TermsFields | null, after: TermsFields): F
   return out;
 }
 
-export type VersionStatus = "scheduled" | "in_effect" | "ended" | "cancelled";
+export type VersionStatus = "scheduled" | "in_effect" | "paused" | "ended" | "cancelled";
 
-export function versionStatus(row: Pick<TermsRow, "effectiveFrom" | "effectiveTo">, now: Date): VersionStatus {
+/** Pass every version of the same scope as `versions`, so one sitting under a temporary version isn't shown as the one that applies. */
+export function versionStatus<T extends Pick<TermsRow, "version" | "effectiveFrom" | "effectiveTo">>(row: T, now: Date, versions: T[] = []): VersionStatus {
   if (row.effectiveTo !== null && row.effectiveTo.getTime() <= row.effectiveFrom.getTime()) return "cancelled";
   if (row.effectiveFrom.getTime() > now.getTime()) return "scheduled";
-  return isInEffect(row, now) ? "in_effect" : "ended";
+  if (!isInEffect(row, now)) return "ended";
+  return versions.some((v) => v.version > row.version && isInEffect(v, now)) ? "paused" : "in_effect";
 }
 
 export const VERSION_STATUS_TEXT: Record<VersionStatus, string> = {
   scheduled: "Scheduled",
   in_effect: "In effect",
-  ended: "Replaced",
+  paused: "Paused under a temporary version",
+  ended: "Ended",
   cancelled: "Cancelled before it started",
 };
 
@@ -205,6 +220,11 @@ export function currentRow<T extends Pick<TermsRow, "version" | "effectiveFrom" 
   const live = rows.filter((r) => isInEffect(r, now) && versionStatus(r, now) === "in_effect");
   const pool = live.length > 0 ? live : rows;
   return pool.reduce<T | null>((best, r) => (best === null || r.version > best.version ? r : best), null);
+}
+
+/** The version that applies once a temporary one ends, or null when nothing in this scope does. */
+export function versionAfter<T extends Pick<TermsRow, "version" | "effectiveFrom" | "effectiveTo">>(rows: T[], end: Date): T | null {
+  return rows.filter((r) => isInEffect(r, end)).reduce<T | null>((best, r) => (best === null || r.version > best.version ? r : best), null);
 }
 
 /**

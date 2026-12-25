@@ -89,7 +89,7 @@ The source is `docs/FNO_MARKETPLACE_SCOPE.md`. It isn't in the CRM spec docx, so
 
 1. `src/lib/market/flags.ts` reads `Setting` rows:
    - `market.enabled` ("1" means on; a missing row means off).
-   - `market.stripeMode` ("simulated" | "test"; default "simulated" in Preview).
+   - `market.stripeMode` ("simulated" | "test" | "live"; default "simulated" in Preview; "live" needs production, the unlock and a live key).
    - `market.automaticTax`, `market.checkoutEnabled`, `market.bookingEnabled` (all default off).
    - Cache TTL is 30 seconds, with `clearMarketFlagCache()`.
 2. `isMarketEnabled()` = `market.enabled==="1"` AND (`VERCEL_ENV!=="production"` OR `process.env.FNO_MARKET_PROD_UNLOCK==="1"`).
@@ -553,7 +553,7 @@ The M1 exit criterion "ledger reconciles to Stripe test balance transactions" ca
 
 **Money-math rules (referenced by M0a/M3/M4)**
 - **Representation.** Cents as `Int`, basis points as `Int`, no floats. Cap any single amount at 100,000,000 cents.
-- **Take fee.** `fee = floor((gross × bps + 5000) / 10000)`, half-up, per line. Then apply min and max per line, then add the fixed fee per sub-order.
+- **Take fee.** `fee = floor((gross × bps + 5000) / 10000)`, half-up, per line. Then apply min and max per line, cap the result at the line amount, then add the fixed fee per sub-order.
 - **Commission.** `floor(listCents × rateBps / 10000)`, capped at the line's fee and at `commissionCapBps`. Floor means commission never exceeds what the take funds.
 - **Seller net.** Always the remainder: `gross + shipping share − fee − processing share`. Never computed independently, so every cent is accounted for.
 - **Allocation (processing, shipping tax, refund tax).** Largest remainder over weights, ties broken by line id. The sum always equals the total.

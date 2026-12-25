@@ -14,7 +14,7 @@ import { MarketRuleError } from "@/lib/market/errors";
 import { assertTermsInput, planSupersede, type TermsFields, type TermsRow, type TermsScopeName, TERMS_SCOPES } from "@/lib/market/terms";
 import {
   ALL_FIELDS, FIELD_BY_KEY, FIELD_GROUPS, SCOPE_OPTION_TEXT, SELLER_TIER_NAMES, VERSION_STATUS_TEXT, changedFields, currentRow,
-  formFromRow, formatField, parseForm, scopeLabel, versionStatus, type FieldDef, type TermsForm, type VersionStatus,
+  PAYER_LABEL, formatField, newVersionForm, parseForm, scopeLabel, versionAfter, versionStatus, type FieldDef, type TermsForm, type VersionStatus,
 } from "@/lib/market/terms-form";
 import type { NextPageWithLayout } from "@/types/next";
 
@@ -35,7 +35,7 @@ type Row = Omit<RowJson, "effectiveFrom" | "effectiveTo"> & TermsRow;
 const toRow = (r: RowJson): Row => ({ ...r, effectiveFrom: new Date(r.effectiveFrom), effectiveTo: r.effectiveTo ? new Date(r.effectiveTo) : null });
 
 const SCOPE_TEXT: Record<string, string> = { GLOBAL: "Global", CATEGORY: "Category", TIER: "Tier", SELLER: "One seller", PRODUCT: "One listing" };
-const STATUS_TONE: Record<VersionStatus, Tone> = { scheduled: "watch", in_effect: "ok", ended: "neutral", cancelled: "neutral" };
+const STATUS_TONE: Record<VersionStatus, Tone> = { scheduled: "watch", in_effect: "ok", paused: "watch", ended: "neutral", cancelled: "neutral" };
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 const groupKey = (scope: string, ref: string | null) => scope + "|" + (ref ?? "");
@@ -216,7 +216,7 @@ function Group({ rows, now, targetName, isSuper, onNew }: { rows: Row[]; now: Da
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
             {rows.map((r, idx) => {
-              const status = versionStatus(r, now);
+              const status = versionStatus(r, now, rows);
               const isOpen = open === r.id;
               const previous = rows[idx + 1] ?? null;
               return (
@@ -309,7 +309,7 @@ function NewVersion({
 }) {
   const sameScope = useMemo(() => rows.filter((r) => r.scope === scope && r.scopeRef === scopeRef), [rows, scope, scopeRef]);
   const base = useMemo(() => currentRow(sameScope, now), [sameScope, now]);
-  const [form, setForm] = useState<TermsForm>(() => formFromRow(base));
+  const [form, setForm] = useState<TermsForm>(() => newVersionForm(base, scope));
   const [startMode, setStartMode] = useState<"now" | "later">("now");
   const [startAt, setStartAt] = useState("");
   const [endAt, setEndAt] = useState("");
@@ -372,10 +372,11 @@ function NewVersion({
   }
 
   const setField = (key: string, value: string) => setForm((f) => ({ ...f, [key]: value }));
-  const baseForm = formFromRow(base);
+  const baseForm = newVersionForm(base, scope);
 
   // What saving would close, using the same planner the server uses.
-  const closing = review ? planSupersede(sameScope, review.effectiveFrom) : [];
+  const closing = review ? planSupersede(sameScope, review.effectiveFrom, review.effectiveTo) : [];
+  const after = review?.effectiveTo ? versionAfter(sameScope, review.effectiveTo) : null;
   const cancelled = closing.filter((c) => sameScope.find((r) => r.id === c.id && r.effectiveFrom.getTime() > now.getTime()));
   const clearing = review ? ALL_FIELDS.filter((d) => base && base[d.key] !== null && review.fields[d.key] === null) : [];
 
@@ -451,7 +452,8 @@ function NewVersion({
               </div>
             )}
             <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-              Terms can't start in the past. The new version takes over from its start time, and it closes the version in effect then. Any version scheduled to start later is cancelled.
+              Terms can't start in the past. With no end date, the new version closes the one in effect when it starts and cancels any scheduled for later.
+              {scope !== "GLOBAL" && " With an end date it's temporary: it applies until then, and the version underneath picks up again."}
             </p>
             {scope !== "GLOBAL" && (
               <div className="mt-3 max-w-xs">
@@ -515,6 +517,11 @@ function NewVersion({
                 ))}
               </ul>
             )}
+            {review.effectiveTo && (
+              <p data-testid="after-temporary">
+                It ends {fmtDateTime(review.effectiveTo)}. {after ? `Version ${after.version} applies after that.` : "After that, these sales go back to the wider terms."}
+              </p>
+            )}
             <p>A saved version can't be edited. Fixing a mistake means adding another version.</p>
           </>
         )}
@@ -542,7 +549,9 @@ function TermsField({
     <div>
       <label htmlFor={id} className={labelCls}>{d.label}</label>
       <div className="flex items-center gap-2">
-        {d.kind === "payer" ? (
+        {d.fixed ? (
+          <input id={id} readOnly value={value === "" ? "Inherit" : PAYER_LABEL[d.fixed]} aria-describedby={id + "-h"} className={`${inputCls} bg-slate-50 dark:bg-slate-900`} />
+        ) : d.kind === "payer" ? (
           <select id={id} value={value} onChange={(e) => onChange(e.target.value)} aria-describedby={id + "-h"} aria-invalid={Boolean(error)} className={inputCls}>
             <option value="">Inherit</option>
             <option value="SELLER">Seller</option>

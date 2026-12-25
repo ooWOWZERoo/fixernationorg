@@ -3,11 +3,11 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { auditAs, badInput, requireMarketAdmin } from "@/lib/market/admin-api";
 import { loadCommissionContext } from "@/lib/market/commission";
-import { evaluateCommission } from "@/lib/market/commission-guard";
+import { codeCheckReason, evaluateCommission } from "@/lib/market/commission-guard";
 import { TermsNotConfiguredError } from "@/lib/market/errors";
 import { feeCents } from "@/lib/market/money";
 import { resolveSellerTerms } from "@/lib/market/terms-store";
-import { normalizePromoCode } from "@/lib/promo-codes";
+import { normalizePromoCode, validatePromoCode } from "@/lib/promo-codes";
 
 const bodySchema = z.object({ code: z.string().trim().min(1, "Enter a promo code.").max(60), sellerId: z.string().min(1, "Choose a seller.").max(64) }).strict();
 
@@ -28,7 +28,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const code = normalizePromoCode(parsed.data.code);
   const [promo, seller] = await Promise.all([
-    code ? db.promoCode.findUnique({ where: { code }, select: { code: true, status: true, affiliateId: true, affiliate: { select: { user: { select: { name: true } } } } } }) : null,
+    code ? db.promoCode.findUnique({ where: { code }, select: { code: true, affiliateId: true, affiliate: { select: { user: { select: { name: true } } } } } }) : null,
     db.seller.findUnique({ where: { id: parsed.data.sellerId }, select: { id: true, displayName: true, tier: true } }),
   ]);
   if (!promo) return res.status(404).json({ error: "No promo code matches that." });
@@ -53,8 +53,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     feeCents: sample?.feeCents ?? 0,
     terms: { commissionCapBps: sample?.commissionCapBps ?? null },
   });
-  const allowed = decision?.allowed ?? false;
-  const reason = decision ? decision.blockedReason : "AFFILIATE_NOT_ACTIVE";
+  // The same test checkout uses: switched on, not expired and not used up.
+  const codeUsable = (await validatePromoCode(promo.code)) !== null;
+  const reason = codeCheckReason(decision ? decision.blockedReason : "AFFILIATE_NOT_ACTIVE", codeUsable);
+  const allowed = reason === null;
 
   await auditAs(req, actor, "market.commission.self_check", "PromoCode", promo.code, {
     result: allowed ? "allowed" : "blocked",
@@ -64,12 +66,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   });
   return res.status(200).json({
     code: promo.code,
-    codeActive: promo.status === "ACTIVE",
+    codeUsable,
     affiliateId: promo.affiliateId,
     affiliateName: promo.affiliate.user.name,
     sellerName: seller.displayName,
     allowed,
     reason,
-    sample: sample && { listCents: sample.listCents, feeCents: sample.feeCents, commissionCents: decision?.commissionCents ?? 0 },
+    sample: sample && { listCents: sample.listCents, feeCents: sample.feeCents, commissionCents: allowed ? decision?.commissionCents ?? 0 : 0 },
   });
 }

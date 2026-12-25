@@ -7,6 +7,12 @@ export interface MarketActor {
   email?: string | null;
 }
 
+/** Who made a change and from where, for functions that write their own audit row. */
+export interface AuditBy {
+  actor: MarketActor;
+  ip: string | null;
+}
+
 export interface MarketAuditOptions {
   /** The signed-in user, or "system" for work no user started. */
   actor: MarketActor | "system";

@@ -33,6 +33,9 @@ test("per-line min and max apply after rounding, fixed fee is added per sub-orde
   assert.equal(feeCents(100, 100, { minCents: 30 }), 30);
   assert.equal(feeCents(100000, 1500, { maxCents: 500 }), 500);
   assert.equal(feeCents(100, 100, { minCents: 0, maxCents: 99 }), 1);
+  assert.equal(feeCents(20, 1500, { minCents: 50 }), 20); // never more than the item sold for
+  assert.equal(feeCents(0, 1500, { minCents: 50 }), 0);
+  assert.equal(feeCents(1000, 1500, { minCents: 50, maxCents: 40 }), 40); // the maximum wins a conflict
   assert.equal(subOrderFeeCents([750, 30], 30), 810);
   assert.equal(subOrderFeeCents([], 0), 0);
 });

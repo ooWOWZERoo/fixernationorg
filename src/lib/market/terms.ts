@@ -67,7 +67,8 @@ export function isInEffect(row: Pick<TermsRow, "effectiveFrom" | "effectiveTo">,
  * Field-level cascade: GLOBAL, CATEGORY, TIER, SELLER, PRODUCT. A null field
  * inherits from the wider scope; zero is a real value and overrides.
  * scopeChain holds the candidate rows for one sale, in any order, with at most
- * one scopeRef per scope. Throws when no GLOBAL row is in effect.
+ * one scopeRef per scope. Rows of one scope may overlap: the highest version
+ * wins, which is how a temporary rate sits on top of a standing one. Throws when no GLOBAL row is in effect.
  */
 export function resolveTerms({ scopeChain, at }: { scopeChain: TermsRow[]; at: Date }): ResolvedTerms {
   if (Number.isNaN(at.getTime())) throw new RangeError("at must be a valid date");
@@ -101,17 +102,42 @@ export function resolveTerms({ scopeChain, at }: { scopeChain: TermsRow[]; at: D
  * Which existing rows of the same scope must be closed when a new version
  * starts. The newest version wins from its start date on, so a row that was
  * scheduled to start later is closed at its own start and never takes effect.
+ *
+ * A version with an end date (a promotional rate) closes nothing. It wins while
+ * it runs because resolveTerms picks the highest version in effect, and when it
+ * ends the row underneath applies again. Closing that row here would lose the
+ * seller's standing rate for good, because rows can't be reopened.
  */
 export function planSupersede(
   rows: Pick<TermsRow, "id" | "version" | "effectiveFrom" | "effectiveTo">[],
   effectiveFrom: Date,
+  effectiveTo: Date | null,
 ): { id: string; version: number; effectiveTo: Date }[] {
+  if (effectiveTo !== null) return [];
   const from = effectiveFrom.getTime();
   return rows
     .filter((r) => r.effectiveTo === null || r.effectiveTo.getTime() > from)
     .map((r) => ({ id: r.id, version: r.version, previous: r.effectiveTo, effectiveTo: new Date(Math.max(from, r.effectiveFrom.getTime())) }))
     .filter((r) => r.previous === null || r.previous.getTime() !== r.effectiveTo.getTime())
     .map(({ id, version, effectiveTo }) => ({ id, version, effectiveTo }));
+}
+
+export function isFeeRangeReversed(terms: Pick<TermsFields, "minFeeCents" | "maxFeeCents">): boolean {
+  return terms.minFeeCents !== null && terms.maxFeeCents !== null && terms.minFeeCents > terms.maxFeeCents;
+}
+
+/**
+ * A row that sets only one end of the fee range inherits the other, so the pair
+ * is checked against the wider rows in effect when it starts. This can't cover
+ * a wider row that changes later: then the maximum wins (see feeCents).
+ */
+export function assertInheritedFeeRange(row: TermsRow, widerRows: TermsRow[]): void {
+  if ((row.minFeeCents === null) === (row.maxFeeCents === null)) return;
+  const at = row.effectiveFrom;
+  if (!widerRows.some((r) => r.scope === "GLOBAL" && isInEffect(r, at))) return; // nothing to inherit yet
+  if (isFeeRangeReversed(resolveTerms({ scopeChain: [...widerRows, row], at }).terms)) {
+    throw new MarketRuleError("terms_invalid", "With the fees inherited from wider terms, the minimum fee would be higher than the maximum fee. Set both here.", 400);
+  }
 }
 
 /** Throws MarketRuleError (400) when a proposed row cannot be stored. */
@@ -131,9 +157,8 @@ export function assertTermsInput(
   } else if (!input.scopeRef) {
     refuse("Choose what these terms apply to.");
   }
-  if (input.minFeeCents !== null && input.maxFeeCents !== null && input.minFeeCents > input.maxFeeCents) {
-    refuse("The minimum fee is higher than the maximum fee.");
-  }
+  if (input.commissionFundedBy === "SELLER") refuse("Seller-funded commission isn't available yet.");
+  if (isFeeRangeReversed(input)) refuse("The minimum fee is higher than the maximum fee.");
   if (input.effectiveFrom.getTime() < now.getTime()) refuse("Terms can't start in the past.");
   if (input.effectiveTo !== null && input.effectiveTo.getTime() <= input.effectiveFrom.getTime()) refuse("The end date must be after the start date.");
 }

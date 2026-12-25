@@ -20,6 +20,10 @@ const serverSchema = z.object({
   STRIPE_SECRET_KEY: z.string().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
 
+  // Second lock on the marketplace in production. Only "1" unlocks it. Any other
+  // value counts as unset, so a typo keeps it locked instead of stopping the site.
+  FNO_MARKET_PROD_UNLOCK: z.literal("1").optional().catch(undefined),
+
 });
 
 const clientSchema = z.object({

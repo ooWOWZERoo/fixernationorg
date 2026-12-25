@@ -77,6 +77,11 @@ export function evaluateCommission(input: CommissionInput): CommissionDecision {
   return { allowed: true, commissionCents, blockedReason: null };
 }
 
+/** For the admin check tool: a code buyers can't use earns nothing, whatever the guard says. The guard's own reason comes first. */
+export function codeCheckReason<R extends string>(guardReason: R | null, codeUsable: boolean): R | "CODE_NOT_USABLE" | null {
+  return guardReason ?? (codeUsable ? null : "CODE_NOT_USABLE");
+}
+
 /**
  * CommissionRule stores a percentage as a fraction ("0.05" is 5%). Converts it
  * to basis points from the decimal text, so no float is involved. The column

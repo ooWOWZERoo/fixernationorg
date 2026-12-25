@@ -1,5 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { auditAs, requireMarketAdmin, sendRuleError } from "@/lib/market/admin-api";
+import { auditBy, requireMarketAdmin, sendRuleError } from "@/lib/market/admin-api";
 import { publishDocument } from "@/lib/market/documents";
 
 // POST: publish a draft (Super Admin only). The text can't be changed afterwards.
@@ -12,13 +12,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const actor = await requireMarketAdmin(req, res, { superAdminOnly: true });
   if (!actor) return;
   try {
-    const { document, retiredVersions } = await publishDocument(String(req.query.id));
-    await auditAs(req, actor, "market.document.published", "MarketDocument", document.id, {
-      kind: document.kind,
-      version: document.version,
-      bodyHash: document.bodyHash,
-      retiredVersions,
-    });
+    const { document } = await publishDocument(String(req.query.id), auditBy(req, actor));
     return res.status(200).json({ document });
   } catch (err) {
     return sendRuleError(res, err);

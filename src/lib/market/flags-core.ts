@@ -2,7 +2,13 @@
 
 export const FLAG_KEYS = ["market.enabled", "market.stripeMode", "market.automaticTax", "market.checkoutEnabled", "market.bookingEnabled"] as const;
 export type MarketFlagKey = (typeof FLAG_KEYS)[number];
-export type StripeMode = "simulated" | "test";
+export type StripeMode = "simulated" | "test" | "live";
+const STRIPE_MODES: readonly string[] = ["simulated", "test", "live"] satisfies StripeMode[];
+
+/** Every marketplace row in Setting, including simulated Stripe data. The general settings API refuses to write these. */
+export function isMarketSettingKey(key: string): boolean {
+  return key.trim().toLowerCase().startsWith("market.");
+}
 
 export interface MarketEnv {
   vercelEnv?: string | null;
@@ -29,7 +35,7 @@ export function parseFlagRows(rows: { key: string; value: string }[], env: Marke
   const map = new Map(rows.map((r) => [r.key, r.value]));
   const on = (key: MarketFlagKey) => map.get(key) === "1";
   const mode = map.get("market.stripeMode");
-  const stripeMode: StripeMode = mode === "simulated" || mode === "test" ? mode : env.vercelEnv === "preview" ? "simulated" : "test";
+  const stripeMode: StripeMode = STRIPE_MODES.includes(mode ?? "") ? (mode as StripeMode) : env.vercelEnv === "preview" ? "simulated" : "test";
   return {
     enabled: on("market.enabled"),
     stripeMode,
@@ -42,6 +48,11 @@ export function parseFlagRows(rows: { key: string; value: string }[], env: Marke
 /** The second lock: a Setting row alone can never expose the market on production. */
 export function isProductionUnlocked(env: MarketEnv): boolean {
   return !isProduction(env) || env.prodUnlock === "1";
+}
+
+/** Live mode needs production and the unlock. Unlike the market itself, no other environment is ever let through. */
+export function isLiveModeAllowed(env: MarketEnv): boolean {
+  return isProduction(env) && env.prodUnlock === "1";
 }
 
 export function isMarketEnabledFor(flags: MarketFlags, env: MarketEnv): boolean {
@@ -61,7 +72,8 @@ export function isBookingEnabledFor(flags: MarketFlags, env: MarketEnv): boolean
 /** Returns an error message if the change must be refused, otherwise null. */
 export function refuseFlagChange(key: MarketFlagKey, value: string, current: MarketFlags, env: MarketEnv): string | null {
   if (key === "market.stripeMode") {
-    if (value !== "simulated" && value !== "test") return "Stripe mode must be simulated or test.";
+    if (!STRIPE_MODES.includes(value)) return "Stripe mode must be simulated, test or live.";
+    if (value === "live" && !isLiveModeAllowed(env)) return "Live mode only works on the production site, and only once the marketplace has been unlocked there.";
     if (value === "simulated" && isProduction(env)) return "Simulated mode is not allowed in production.";
     return null;
   }

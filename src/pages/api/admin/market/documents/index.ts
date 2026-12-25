@@ -17,7 +17,7 @@ const draftSchema = z
   })
   .strict();
 
-// GET: every version without its text, or one version with it (?id=). Each carries draftLabelled, read from the start of the text. POST: save a new draft version. Any admin.
+// GET: every version without its text, or one version with it (?id=). Each carries draftLabelled, read from the first few lines of the text. POST: save a new draft version. Any admin.
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader("Cache-Control", "no-store");
 

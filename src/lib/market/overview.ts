@@ -1,11 +1,11 @@
 import { clearMarketFlagCache, getMarketFlags, marketEnv, type MarketFlags } from "./flags";
-import { isBookingEnabledFor, isCheckoutEnabledFor, isMarketEnabledFor, isProduction, isProductionUnlocked } from "./flags-core";
+import { isBookingEnabledFor, isCheckoutEnabledFor, isLiveModeAllowed, isMarketEnabledFor, isProduction, isProductionUnlocked } from "./flags-core";
 import { staticReadiness, type StaticReadiness } from "./readiness";
 
 export interface MarketOverview {
   flags: MarketFlags;
   effective: { enabled: boolean; checkout: boolean; booking: boolean };
-  environment: { name: string; production: boolean; productionUnlocked: boolean };
+  environment: { name: string; production: boolean; productionUnlocked: boolean; liveModeAllowed: boolean };
   readiness: StaticReadiness;
 }
 
@@ -20,7 +20,7 @@ export async function loadMarketOverview(opts: { fresh?: boolean } = {}): Promis
       checkout: isCheckoutEnabledFor(flags, env),
       booking: isBookingEnabledFor(flags, env),
     },
-    environment: { name: env.vercelEnv ?? "local", production: isProduction(env), productionUnlocked: isProductionUnlocked(env) },
+    environment: { name: env.vercelEnv ?? "local", production: isProduction(env), productionUnlocked: isProductionUnlocked(env), liveModeAllowed: isLiveModeAllowed(env) },
     readiness: staticReadiness(),
   };
 }

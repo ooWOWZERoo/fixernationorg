@@ -6,6 +6,7 @@ import { getClientIp } from "@/lib/audit";
 import { requireStaff, type AdminActor } from "@/lib/analytics/admin-auth";
 import { db } from "@/lib/db";
 import { marketAudit } from "./audit";
+import type { AuditBy } from "./audit-row";
 import { MarketRuleError } from "./errors";
 
 export type MarketAdmin = AdminActor & { id: string };
@@ -21,8 +22,13 @@ export async function requireMarketAdmin(req: NextApiRequest, res: NextApiRespon
   return { ...actor, id: actor.id };
 }
 
+export function auditBy(req: NextApiRequest, actor: AdminActor): AuditBy {
+  return { actor: { id: actor.id, email: actor.email }, ip: getClientIp(req) };
+}
+
+/** Writes after the change. For money, consent and access changes use marketAuditTx inside the transaction instead. */
 export function auditAs(req: NextApiRequest, actor: MarketAdmin, action: string, resource: string, resourceId: string, metadata: Record<string, unknown>): Promise<void> {
-  return marketAudit(action, { actor: { id: actor.id, email: actor.email }, resource, resourceId, metadata, ip: getClientIp(req) });
+  return marketAudit(action, { ...auditBy(req, actor), resource, resourceId, metadata });
 }
 
 /** Sends the first validation message. */

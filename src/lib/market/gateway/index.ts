@@ -1,4 +1,4 @@
-import { getMarketFlags } from "../flags";
+import { getMarketFlags, marketEnv } from "../flags";
 import { createLiveGateway } from "./live";
 import { createDbSimulatedGateway } from "./simulated";
 import { selectGatewayKind } from "./guards";
@@ -14,7 +14,7 @@ export type { StripeGateway } from "./types";
 export async function getGateway(): Promise<StripeGateway> {
   const flags = await getMarketFlags();
   const kind = selectGatewayKind({
-    vercelEnv: process.env.VERCEL_ENV,
+    ...marketEnv(),
     gitBranch: process.env.VERCEL_GIT_COMMIT_REF,
     stripeKey: process.env.STRIPE_SECRET_KEY,
     stripeMode: flags.stripeMode,

@@ -54,6 +54,16 @@ const AdminDocumentsPage: NextPageWithLayout<MarketAdminBase> = ({ market, isSup
     router.replace({ pathname: router.pathname, query }, undefined, { shallow: true });
   }
 
+  // Left and right arrows move between the tabs, Home and End jump to the first and last.
+  function onTabKey(e: React.KeyboardEvent, index: number) {
+    const last = KINDS.length - 1;
+    const next = { ArrowRight: index === last ? 0 : index + 1, ArrowLeft: index === 0 ? last : index - 1, Home: 0, End: last }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    document.getElementById("doc-tab-" + KINDS[next].value)?.focus();
+    if (next !== index) go({ kind: KINDS[next].value });
+  }
+
   const docs = list.state.status === "ready" ? list.state.data.documents : [];
   const published = docs.find((d) => d.status === "PUBLISHED") ?? null;
   const selected = docs.find((d) => d.id === selectedId) ?? null;
@@ -75,12 +85,16 @@ const AdminDocumentsPage: NextPageWithLayout<MarketAdminBase> = ({ market, isSup
       />
 
       <div role="tablist" aria-label="Document type" className="mb-5 flex gap-1 border-b border-slate-200 dark:border-slate-700">
-        {KINDS.map((k) => (
+        {KINDS.map((k, i) => (
           <button
             key={k.value}
+            id={"doc-tab-" + k.value}
             role="tab"
             type="button"
             aria-selected={kind === k.value}
+            aria-controls="doc-panel"
+            tabIndex={kind === k.value ? 0 : -1}
+            onKeyDown={(e) => onTabKey(e, i)}
             onClick={() => go({ kind: k.value })}
             className={`-mb-px border-b-2 px-4 py-2 text-sm font-bold ${kind === k.value ? "border-navy text-navy dark:border-sky-400 dark:text-sky-200" : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-300 dark:hover:text-white"}`}
           >
@@ -89,6 +103,7 @@ const AdminDocumentsPage: NextPageWithLayout<MarketAdminBase> = ({ market, isSup
         ))}
       </div>
 
+      <div role="tabpanel" id="doc-panel" aria-labelledby={"doc-tab-" + kind} tabIndex={0}>
       <div aria-live="polite">{notice && <p className="mb-4 rounded-lg bg-green-50 px-4 py-2 text-sm font-semibold text-green-900 dark:bg-green-950 dark:text-green-100">{notice}</p>}</div>
 
       {composing && (
@@ -188,6 +203,7 @@ const AdminDocumentsPage: NextPageWithLayout<MarketAdminBase> = ({ market, isSup
       )}
 
       {selected && <Reader doc={selected} previous={previous} />}
+      </div>
 
       <ConfirmDialog
         open={publishing !== null}

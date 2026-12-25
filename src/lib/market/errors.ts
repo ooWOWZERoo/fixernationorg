@@ -23,6 +23,13 @@ export class SimulatedGatewayForbiddenError extends MarketError {
   }
 }
 
+/** The configured Stripe key does not fit market.stripeMode. The message never includes the key. */
+export class StripeKeyModeError extends MarketError {
+  constructor(message: string) {
+    super("stripe_key_mode", message);
+  }
+}
+
 /** A simulated id reached the live gateway, or a real id reached the simulated one. */
 export class GatewayIdMismatchError extends MarketError {
   constructor(message: string) {

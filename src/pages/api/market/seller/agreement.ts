@@ -3,7 +3,6 @@ import { z } from "zod";
 import { getClientIp } from "@/lib/audit";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { badInput, sendRuleError } from "@/lib/market/admin-api";
-import { marketAudit } from "@/lib/market/audit";
 import { acceptSellerAgreement, latestSellerAgreement } from "@/lib/market/documents";
 import { isDraftLabelled } from "@/lib/market/draft-label";
 import { requireMarketApi } from "@/lib/market/gate";
@@ -51,13 +50,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         sellerId: ctx.seller.id,
         ip,
         userAgent: req.headers["user-agent"]?.slice(0, 500) ?? null,
-      });
-      if (created) {
-        await marketAudit("market.agreement.accepted", {
-          actor: { id: ctx.userId, email: ctx.email }, resource: "Seller", resourceId: ctx.seller.id, ip,
-          metadata: { documentId: document.id, version: document.version, bodyHash: document.bodyHash, draftText: isDraftLabelled(document.body) },
-        });
-      }
+      }, { actor: { id: ctx.userId, email: ctx.email }, ip });
       return res.status(created ? 201 : 200).json({ version: document.version, acceptedAt: acceptance.acceptedAt });
     } catch (err) {
       return sendRuleError(res, err);

@@ -1,9 +1,9 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { getClientIp } from "@/lib/audit";
 import { requireStaff } from "@/lib/analytics/admin-auth";
-import { marketAudit } from "@/lib/market/audit";
+import { auditBy } from "@/lib/market/admin-api";
+import { marketAuditTx } from "@/lib/market/audit-row";
 import { FLAG_KEYS, clearMarketFlagCache, marketEnv } from "@/lib/market/flags";
 import { refuseFlagChange } from "@/lib/market/flags-core";
 import { loadMarketOverview } from "@/lib/market/overview";
@@ -35,18 +35,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const refusal = refuseFlagChange(key, value, before.flags, marketEnv());
     if (refusal) return res.status(400).json({ error: refusal });
 
-    const previous = (await db.setting.findUnique({ where: { key } }))?.value ?? null;
-    if (previous === value) return res.status(200).json({ ...before, canEdit: true, changed: false });
-
-    await db.setting.upsert({ where: { key }, create: { key, value }, update: { value } });
-    clearMarketFlagCache();
-    await marketAudit("market.flag.changed", {
-      actor: { id: actor.id, email: actor.email },
-      resource: "MarketFlag",
-      resourceId: key,
-      metadata: { key, from: previous, to: value },
-      ip: getClientIp(req),
+    // The audit row commits with the change, or neither does.
+    const changed = await db.$transaction(async (tx) => {
+      const previous = (await tx.setting.findUnique({ where: { key } }))?.value ?? null;
+      if (previous === value) return false;
+      await tx.setting.upsert({ where: { key }, create: { key, value }, update: { value } });
+      await marketAuditTx(tx, "market.flag.changed", { ...auditBy(req, actor), resource: "MarketFlag", resourceId: key, metadata: { key, from: previous, to: value } });
+      return true;
     });
+    if (!changed) return res.status(200).json({ ...before, canEdit: true, changed: false });
+    clearMarketFlagCache();
     return res.status(200).json({ ...(await loadMarketOverview({ fresh: true })), canEdit: true, changed: true });
   }
 

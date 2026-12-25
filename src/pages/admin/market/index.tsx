@@ -4,6 +4,7 @@ import type { GetServerSideProps } from "next";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { ConfirmDialog } from "@/components/admin/market/ui";
 import { StatusChip, type Tone } from "@/components/dashboard/parts";
 import { loadMarketOverview, type MarketOverview } from "@/lib/market/overview";
 import type { ProbeState } from "@/lib/market/readiness";
@@ -40,6 +41,7 @@ const KEY_MODE_TEXT: Record<MarketOverview["readiness"]["keyMode"], string> = {
 const AdminMarketPage: NextPageWithLayout<Props> = ({ overview: initial, canEdit }) => {
   const [overview, setOverview] = useState(initial);
   const [saving, setSaving] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<{ key: string; value: string } | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [probes, setProbes] = useState<{ connect: ProbeState; tax: ProbeState }>({ connect: "unchecked", tax: "unchecked" });
   const [checking, setChecking] = useState(false);
@@ -64,6 +66,12 @@ const AdminMarketPage: NextPageWithLayout<Props> = ({ overview: initial, canEdit
     } finally {
       setSaving(null);
     }
+  }
+
+  /** The master switch and live mode ask first. Everything else saves straight away. */
+  function request(key: string, value: string) {
+    if (key === "market.enabled" || (key === "market.stripeMode" && value === "live")) setConfirming({ key, value });
+    else change(key, value);
   }
 
   async function runChecks() {
@@ -92,6 +100,17 @@ const AdminMarketPage: NextPageWithLayout<Props> = ({ overview: initial, canEdit
       ? "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
       : "border-navy/10 bg-cream-panel text-navy dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100";
 
+  const goingLive = confirming?.key === "market.stripeMode";
+  const turningOn = confirming?.value === "1";
+  const confirmTitle = goingLive ? "Switch Stripe to live mode?" : turningOn ? "Turn the marketplace on?" : "Turn the marketplace off?";
+  const confirmText = goingLive
+    ? "Marketplace payments, refunds and payouts will move real money through the live Stripe account."
+    : !turningOn
+      ? "Visitors won't be able to open /market, and sellers won't be able to open their seller pages. Nothing is deleted."
+      : environment.productionUnlocked
+        ? "Visitors will be able to open /market, and sellers will be able to open their seller pages. It can take up to 30 seconds."
+        : "This is the production site and it's still locked, so visitors won't see anything yet. The switch will count as soon as the site is unlocked.";
+
   const rowCls = "flex flex-wrap items-center justify-between gap-2 py-2";
   const labelCls = "text-sm font-semibold text-navy dark:text-white";
 
@@ -119,7 +138,7 @@ const AdminMarketPage: NextPageWithLayout<Props> = ({ overview: initial, canEdit
               <input
                 type="checkbox"
                 checked={flags[t.field]}
-                onChange={(e) => change(t.key, e.target.checked ? "1" : "0")}
+                onChange={(e) => request(t.key, e.target.checked ? "1" : "0")}
                 className="mt-1 h-4 w-4 rounded border-navy/30"
               />
               <span>
@@ -132,14 +151,15 @@ const AdminMarketPage: NextPageWithLayout<Props> = ({ overview: initial, canEdit
             <span className={labelCls}>Stripe mode</span>
             <select
               value={flags.stripeMode}
-              onChange={(e) => change("market.stripeMode", e.target.value)}
+              onChange={(e) => request("market.stripeMode", e.target.value)}
               className="mt-1 block w-48 rounded-lg border-navy/15 text-sm"
             >
               <option value="simulated">Simulated</option>
               <option value="test">Test</option>
+              {(environment.liveModeAllowed || flags.stripeMode === "live") && <option value="live">Live</option>}
             </select>
             <span className="mt-1 block text-xs text-ink-soft dark:text-slate-300">
-              Simulated uses pretend Stripe accounts and payouts, and only works on the Preview site. Test uses the real Stripe API.
+              Simulated uses pretend Stripe accounts and payouts, and only works on the Preview site. Test uses the real Stripe API and needs a test key. Live moves real money. It needs a live key, and you only see it on the production site once the marketplace is unlocked.
             </span>
           </label>
         </fieldset>
@@ -147,6 +167,21 @@ const AdminMarketPage: NextPageWithLayout<Props> = ({ overview: initial, canEdit
           <p role="status" className={`mt-4 text-sm ${message.ok ? "text-forest dark:text-green-300" : "text-red-700 dark:text-red-300"}`}>{message.text}</p>
         )}
       </section>
+
+      <ConfirmDialog
+        open={confirming !== null}
+        title={confirmTitle}
+        confirmLabel={goingLive ? "Switch to live" : turningOn ? "Turn it on" : "Turn it off"}
+        tone={goingLive || !turningOn ? "danger" : "primary"}
+        onCancel={() => setConfirming(null)}
+        onConfirm={() => {
+          if (!confirming) return;
+          setConfirming(null);
+          change(confirming.key, confirming.value);
+        }}
+      >
+        <p>{confirmText}</p>
+      </ConfirmDialog>
 
       <section aria-labelledby="ready-title" className="mt-6 rounded-xl border border-navy/10 bg-white p-5 dark:border-slate-700 dark:bg-slate-800 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">

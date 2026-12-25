@@ -366,18 +366,20 @@ function Reconcile({ isSuper, onJournal }: { isSuper: boolean; onJournal: (id: s
   );
 }
 
+type CheckReason = AccrualBlockReason | "CODE_NOT_USABLE";
+
 interface CheckResult {
   code: string;
-  codeActive: boolean;
+  codeUsable: boolean;
   affiliateId: string;
   affiliateName: string | null;
   sellerName: string;
   allowed: boolean;
-  reason: AccrualBlockReason | null;
+  reason: CheckReason | null;
   sample: { listCents: number; feeCents: number; commissionCents: number } | null;
 }
 
-const REASON_TEXT: Record<AccrualBlockReason, string> = {
+const REASON_TEXT: Record<CheckReason, string> = {
   SELLER_OWNER: "This code belongs to the seller's owner. Sellers don't earn commission on their own items.",
   SELLER_MEMBER: "This code belongs to someone on the seller's team. Team members don't earn commission on the seller's items.",
   SHARED_PAYOUT_ACCOUNT: "The code's owner and the seller are paid through the same Stripe account.",
@@ -385,6 +387,7 @@ const REASON_TEXT: Record<AccrualBlockReason, string> = {
   NO_RULE: "The code's owner has no Marketplace commission rule. Other rules, including catch-all ones, don't count here.",
   RULE_NOT_PERCENTAGE: "The Marketplace rule is a flat amount. It has to be a percentage.",
   AFFILIATE_NOT_ACTIVE: "The code's owner isn't an active affiliate.",
+  CODE_NOT_USABLE: "Buyers can't use this code right now. It's switched off, expired, used up or missing its Stripe coupon.",
 };
 
 function CommissionCheck() {
@@ -430,12 +433,12 @@ function CommissionCheck() {
             </h3>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
               {result.reason
-                ? REASON_TEXT[result.reason] + " A buyer using the code still gets the discount."
+                ? REASON_TEXT[result.reason] + (result.codeUsable ? " A buyer using the code still gets the discount." : "")
                 : result.sample
                   ? `On a ${fmtCents(result.sample.listCents)} item our fee is ${fmtCents(result.sample.feeCents)}, and ${fmtCents(result.sample.commissionCents)} of that goes to the code's owner.`
                   : "There are no global terms in effect yet, so we can't show an amount."}
             </p>
-            {!result.codeActive && <p className="mt-2 text-sm font-semibold text-amber-800 dark:text-amber-200">This code isn&apos;t active right now, so buyers can&apos;t use it.</p>}
+            {!result.codeUsable && result.reason !== "CODE_NOT_USABLE" && <p className="mt-2 text-sm font-semibold text-amber-800 dark:text-amber-200">{REASON_TEXT.CODE_NOT_USABLE}</p>}
             <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
               There&apos;s no buyer in this check. In a real sale, buying with your own code also blocks the commission.
             </p>

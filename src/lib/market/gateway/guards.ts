@@ -1,13 +1,15 @@
 // Gateway selection and id guards. Pure: no imports so the production lock can
 // be unit tested with a mocked environment. The simulated gateway is only ever
 // allowed on the development Preview, in simulated mode, without a live key.
-import { ConnectNotEnabledError, GatewayIdMismatchError, IdempotencyKeyError, SimulatedGatewayForbiddenError } from "../errors";
+import { ConnectNotEnabledError, GatewayIdMismatchError, IdempotencyKeyError, SimulatedGatewayForbiddenError, StripeKeyModeError } from "../errors";
 
 export interface GatewayEnv {
   vercelEnv?: string | null;
   gitBranch?: string | null;
   stripeKey?: string | null;
   stripeMode?: string | null;
+  /** FNO_MARKET_PROD_UNLOCK. Live mode needs it. */
+  prodUnlock?: string | null;
 }
 
 export type GatewayKind = "live" | "simulated";
@@ -21,9 +23,24 @@ export function stripeKeyMode(key: string | null | undefined): StripeKeyMode {
   return "unrecognized";
 }
 
-/** Throws SimulatedGatewayForbiddenError when simulated mode is asked for in the wrong place. */
+/**
+ * The key has to fit the mode, so a live key can never be used by accident.
+ * "live" is the gateway kind for the real Stripe API, in test or live mode.
+ * Throws StripeKeyModeError on a mismatch and SimulatedGatewayForbiddenError
+ * when simulated mode is asked for in the wrong place.
+ */
 export function selectGatewayKind(env: GatewayEnv): GatewayKind {
-  if (env.stripeMode !== "simulated") return "live";
+  if (env.stripeMode !== "simulated") {
+    const key = stripeKeyMode(env.stripeKey);
+    if (env.stripeMode === "live") {
+      if (env.vercelEnv !== "production" || env.prodUnlock !== "1") throw new StripeKeyModeError("The marketplace is in live mode, which only works on the unlocked production site.");
+      if (key !== "live") throw new StripeKeyModeError("The marketplace is in live mode, but the Stripe key isn't a live key.");
+      return "live";
+    }
+    if (key === "live") throw new StripeKeyModeError("The marketplace is in test mode, but the Stripe key is a live key.");
+    if (key !== "test") throw new StripeKeyModeError("The marketplace is in test mode, but there's no Stripe test key.");
+    return "live";
+  }
   if (env.vercelEnv !== "preview") throw new SimulatedGatewayForbiddenError("it only runs on a Vercel Preview");
   if (env.gitBranch !== "development") throw new SimulatedGatewayForbiddenError("it only runs on the development branch");
   const mode = stripeKeyMode(env.stripeKey);

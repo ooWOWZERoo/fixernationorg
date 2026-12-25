@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { loadTs } from "./_market-load.mjs";
 
-const { resolveTerms, planSupersede, assertTermsInput, TERMS_FIELDS } = await loadTs("src/lib/market/terms.ts");
+const { resolveTerms, planSupersede, assertTermsInput, assertInheritedFeeRange, TERMS_FIELDS } = await loadTs("src/lib/market/terms.ts");
 
 const d = (s) => new Date(s + "T00:00:00.000Z");
 const NOW = d("2027-01-15");
@@ -76,7 +76,7 @@ test("a new version closes the open row and cancels later scheduled ones", () =>
     global({ version: 3, effectiveFrom: d("2027-03-01") }),
     global({ version: 4, effectiveFrom: d("2027-04-01"), effectiveTo: d("2027-04-01") }),
   ];
-  const plan = planSupersede(rows, NOW);
+  const plan = planSupersede(rows, NOW, null);
   assert.deepEqual(plan, [
     { id: "global-2", version: 2, effectiveTo: NOW },
     { id: "global-3", version: 3, effectiveTo: d("2027-03-01") },
@@ -87,6 +87,67 @@ test("a new version closes the open row and cancels later scheduled ones", () =>
   assert.equal(versionAt(new Date(NOW.getTime() - 1)), 2);
   assert.equal(versionAt(NOW), 5);
   assert.equal(versionAt(d("2027-05-01")), 5);
+});
+
+// Applies the plan the way createTermsVersion does: close what it says, then add the row.
+function save(rows, next) {
+  const plan = planSupersede(rows, next.effectiveFrom, next.effectiveTo);
+  return [...rows.map((r) => ({ ...r, ...plan.find((p) => p.id === r.id) })), next];
+}
+const seller = (version, bps, from, to = null) => row("SELLER", { version, takeRateBps: bps, effectiveFrom: d(from), effectiveTo: to && d(to) });
+const rateOn = (rows, day) => resolveTerms({ scopeChain: [global(), ...rows], at: typeof day === "string" ? d(day) : day }).terms.takeRateBps;
+
+test("a promotional rate ends and the seller's standing rate comes back, not the global one", () => {
+  const rows = save([seller(1, 1200, "2027-01-02")], seller(2, 1000, "2027-01-15", "2027-01-31"));
+  assert.equal(rows[0].effectiveTo, null);
+  assert.equal(rateOn(rows, "2027-01-14"), 1200);
+  assert.equal(rateOn(rows, "2027-01-15"), 1000);
+  assert.equal(rateOn(rows, new Date(d("2027-01-31").getTime() - 1)), 1000);
+  assert.equal(rateOn(rows, "2027-01-31"), 1200);
+  assert.equal(rateOn(rows, "2028-01-01"), 1200);
+});
+
+test("a promotion with nothing underneath goes back to the wider terms", () => {
+  const rows = save([], seller(1, 1000, "2027-01-15", "2027-01-31"));
+  assert.equal(rateOn(rows, "2027-01-20"), 1000);
+  assert.equal(rateOn(rows, "2027-01-31"), 1500);
+});
+
+test("a promotion leaves a scheduled standing rate alone, even when they overlap", () => {
+  let rows = save([seller(1, 1200, "2027-01-02")], seller(2, 1100, "2027-03-01"));
+  rows = save(rows, seller(3, 1000, "2027-02-15", "2027-03-15"));
+  assert.deepEqual(["2027-02-14", "2027-02-20", "2027-03-05", "2027-03-15"].map((day) => rateOn(rows, day)), [1200, 1000, 1000, 1100]);
+});
+
+test("a new standing rate ends a running promotion and cancels a scheduled one", () => {
+  let rows = save([seller(1, 1200, "2027-01-02")], seller(2, 1000, "2027-01-15", "2027-01-31"));
+  rows = save(rows, seller(3, 900, "2027-02-10", "2027-02-20"));
+  rows = save(rows, seller(4, 1300, "2027-01-20"));
+  assert.deepEqual(["2027-01-19", "2027-01-20", "2027-02-15", "2027-03-01"].map((day) => rateOn(rows, day)), [1000, 1300, 1300, 1300]);
+});
+
+test("a temporary rate that a promotion covers still ends on its own date", () => {
+  let rows = save([], seller(1, 1200, "2027-01-02", "2027-02-10"));
+  rows = save(rows, seller(2, 1000, "2027-01-15", "2027-01-31"));
+  assert.deepEqual(["2027-01-20", "2027-02-01", "2027-02-10"].map((day) => rateOn(rows, day)), [1000, 1200, 1500]);
+});
+
+test("a fee range is checked together with the end it inherits", () => {
+  const wider = [global({ maxFeeCents: 300 }), row("TIER", { minFeeCents: 100 })];
+  const check = (fields, rows = wider) => () => assertInheritedFeeRange(row("SELLER", { effectiveFrom: NOW, ...fields }), rows);
+  assert.throws(check({ minFeeCents: 500 }), code("terms_invalid"));
+  assert.throws(check({ maxFeeCents: 50 }), code("terms_invalid"));
+  assert.doesNotThrow(check({ minFeeCents: 300 }));
+  assert.doesNotThrow(check({ minFeeCents: 500, maxFeeCents: 900 }));
+  assert.doesNotThrow(check({}));
+  assert.doesNotThrow(check({ minFeeCents: 500 }, []));
+  assert.doesNotThrow(check({ minFeeCents: 500 }, [global({ maxFeeCents: 300 }), row("TIER", { maxFeeCents: 1000 })]));
+});
+
+test("seller-funded commission is refused in every scope", () => {
+  for (const base of [global({ effectiveFrom: NOW }), row("SELLER", { effectiveFrom: NOW })]) {
+    assert.throws(() => assertTermsInput({ ...base, commissionFundedBy: "SELLER" }, NOW), (e) => e.status === 400 && e.message === "Seller-funded commission isn't available yet.");
+  }
 });
 
 test("input rules", () => {

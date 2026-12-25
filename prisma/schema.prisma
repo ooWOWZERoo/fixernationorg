@@ -3285,6 +3285,7 @@ model SellerMember {
 }
 
 // Text is frozen once PUBLISHED (database trigger). A change means a new version.
+// At most one PUBLISHED row per kind (partial unique index, kept in SQL only).
 model MarketDocument {
   id          String          @id @default(cuid())
   kind        MarketDocKind
@@ -3303,6 +3304,7 @@ model MarketDocument {
   @@unique([kind, version])
 }
 
+// Never updated or deleted after insert (database trigger).
 model MarketDocumentAcceptance {
   id         String   @id @default(cuid())
   documentId String
@@ -3324,7 +3326,9 @@ model MarketDocumentAcceptance {
   @@unique([documentId, userId, sellerId])
 }
 
-// Append-only except effectiveTo (database trigger). A null term inherits from the wider scope.
+// Append-only except effectiveTo, which can only be set once or moved earlier (database trigger).
+// One row per scope, scopeRef and version (unique index, kept in SQL only because GLOBAL has a null scopeRef).
+// A null term inherits from the wider scope.
 model CommercialTerms {
   id                     String     @id @default(cuid())
   scope                  TermsScope

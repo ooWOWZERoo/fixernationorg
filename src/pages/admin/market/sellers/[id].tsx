@@ -165,7 +165,7 @@ function StatusPanel({ seller, onChanged }: { seller: Seller; onChanged: (messag
         <p>An active seller can be suspended later if something goes wrong.</p>
       </ConfirmDialog>
       <ConfirmDialog open={dialog === "reinstate"} title={`Reinstate ${seller.displayName}?`} confirmLabel="Reinstate" busy={busy} error={error} onCancel={cancel} onConfirm={() => run({ status: "ACTIVE" }, "The seller is active again.")}>
-        <p>The suspension reason is cleared and the seller is active again.</p>
+        <p>The seller is active again. The suspension reason comes off this page but stays in the history.</p>
       </ConfirmDialog>
       <ConfirmDialog
         open={dialog === "suspend"}
@@ -178,10 +178,10 @@ function StatusPanel({ seller, onChanged }: { seller: Seller; onChanged: (messag
         onCancel={cancel}
         onConfirm={() => run({ status: "SUSPENDED", suspendedReason: reason.trim() }, "The seller is suspended.")}
       >
-        <p>Write down why. The reason is saved on the seller.</p>
+        <p>Write down why. The reason shows on the seller and stays in their history.</p>
         <div>
           <label htmlFor="suspend-reason" className={labelCls}>Reason</label>
-          <textarea id="suspend-reason" rows={3} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} className={inputCls} />
+          <textarea id="suspend-reason" rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} className={inputCls} />
         </div>
       </ConfirmDialog>
       <ConfirmDialog open={dialog === "close"} title={`Close ${seller.displayName} for good?`} confirmLabel="Close account" tone="danger" busy={busy} error={error} onCancel={cancel} onConfirm={() => run({ status: "CLOSED" }, "The seller account is closed.")}>

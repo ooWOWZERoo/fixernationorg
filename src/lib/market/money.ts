@@ -35,7 +35,9 @@ export function clampInt(value: number, min: number, max: number): number {
 
 /**
  * Take fee for one line: floor((gross * bps + 5000) / 10000), which is half-up
- * rounding. Optional per-line minimum and maximum are applied after rounding.
+ * rounding. Optional per-line minimum and maximum are applied after rounding. If
+ * they conflict, the maximum wins. The fee is then capped at the line amount, so
+ * a minimum fee on a very cheap item never takes more than the item sold for.
  * The fixed fee is per sub-order, so it is added separately (subOrderFeeCents).
  */
 export function feeCents(grossCents: number, bps: number, opts: { minCents?: number; maxCents?: number } = {}): number {
@@ -45,7 +47,7 @@ export function feeCents(grossCents: number, bps: number, opts: { minCents?: num
   let fee = Math.floor((grossCents * bps + 5000) / 10000);
   if (opts.minCents !== undefined) fee = Math.max(fee, assertCents(opts.minCents, "minimum fee"));
   if (opts.maxCents !== undefined) fee = Math.min(fee, assertCents(opts.maxCents, "maximum fee"));
-  return fee;
+  return Math.min(fee, grossCents);
 }
 
 /** Sum of the per-line fees plus the fixed fee for the sub-order. */

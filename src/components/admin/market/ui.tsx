@@ -256,14 +256,17 @@ export function SellerPicker({ value, knownName, onPick }: { value: string | nul
 
   return (
     <div>
-      <label htmlFor="t-seller" className={labelCls}>Seller</label>
       {value ? (
-        <p className="flex items-center gap-2 text-sm">
-          <span className="font-semibold" data-testid="picked-seller">{name ?? "Loading..."}</span>
-          <button type="button" className={quietBtn} onClick={() => onPick("")}>Change</button>
-        </p>
+        <>
+          <p className={labelCls}>Seller</p>
+          <p className="flex items-center gap-2 text-sm">
+            <span className="font-semibold" data-testid="picked-seller">{name ?? "Loading..."}</span>
+            <button type="button" className={quietBtn} onClick={() => onPick("")}>Change<span className="sr-only"> seller</span></button>
+          </p>
+        </>
       ) : (
         <>
+          <label htmlFor="t-seller" className={labelCls}>Seller</label>
           <input id="t-seller" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or web address" className={inputCls} aria-describedby="t-seller-results" />
           <div id="t-seller-results" aria-live="polite">
             {found.state.status === "ready" && found.state.data.sellers.length === 0 && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">No seller matches that.</p>}

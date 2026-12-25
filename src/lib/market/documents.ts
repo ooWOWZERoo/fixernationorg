@@ -1,6 +1,8 @@
 import { createHash } from "crypto";
 import type { MarketDocKind, MarketDocument, MarketDocumentAcceptance } from "@prisma/client";
 import { db } from "@/lib/db";
+import { marketAuditTx, type AuditBy } from "./audit-row";
+import { isDraftLabelled } from "./draft-label";
 import { MarketRuleError } from "./errors";
 
 export function hashDocumentBody(body: string): string {
@@ -19,8 +21,8 @@ export async function createDocumentDraft(input: { kind: MarketDocKind; title: s
   });
 }
 
-/** Publishes a draft and retires the version it replaces, so one version per kind is ever current. */
-export async function publishDocument(id: string): Promise<{ document: MarketDocument; retiredVersions: number[] }> {
+/** Publishes a draft and retires the version it replaces, so one version per kind is ever current. Audited in the same transaction. */
+export async function publishDocument(id: string, by: AuditBy): Promise<{ document: MarketDocument; retiredVersions: number[] }> {
   const target = await db.marketDocument.findUnique({ where: { id }, select: { kind: true } });
   if (!target) throw new MarketRuleError("document_not_found", "That document doesn't exist.", 404);
   return db.$transaction(async (tx) => {
@@ -36,7 +38,12 @@ export async function publishDocument(id: string): Promise<{ document: MarketDoc
       where: { id },
       data: { status: "PUBLISHED", publishedAt: new Date(), bodyHash: hashDocumentBody(draft.body) },
     });
-    return { document, retiredVersions: current.map((d) => d.version) };
+    const retiredVersions = current.map((d) => d.version);
+    await marketAuditTx(tx, "market.document.published", {
+      ...by, resource: "MarketDocument", resourceId: document.id,
+      metadata: { kind: document.kind, version: document.version, bodyHash: document.bodyHash, retiredVersions },
+    });
+    return { document, retiredVersions };
   });
 }
 
@@ -58,9 +65,9 @@ export interface AgreementSignature {
 /**
  * Records a signature on the current seller agreement. Shares the publishing
  * lock, so nobody can sign a version while it is being replaced. Signing twice
- * keeps the first signature.
+ * keeps the first signature. The audit entry commits with the signature.
  */
-export async function acceptSellerAgreement(sig: AgreementSignature): Promise<{ document: MarketDocument; acceptance: MarketDocumentAcceptance; created: boolean }> {
+export async function acceptSellerAgreement(sig: AgreementSignature, by: AuditBy): Promise<{ document: MarketDocument; acceptance: MarketDocumentAcceptance; created: boolean }> {
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${lockKey("SELLER_AGREEMENT")}))`;
     const document = await tx.marketDocument.findFirst({ where: { kind: "SELLER_AGREEMENT", status: "PUBLISHED" }, orderBy: { version: "desc" } });
@@ -77,6 +84,12 @@ export async function acceptSellerAgreement(sig: AgreementSignature): Promise<{ 
       data: { agreementAcceptedVersion: document.version },
     });
     if (count === 0) throw new MarketRuleError("seller_not_open", "This seller account can't sign an agreement right now.", 403);
+    if (!existing) {
+      await marketAuditTx(tx, "market.agreement.accepted", {
+        ...by, resource: "Seller", resourceId: sig.sellerId,
+        metadata: { documentId: document.id, version: document.version, bodyHash: document.bodyHash, draftText: isDraftLabelled(document.body) },
+      });
+    }
     return { document, acceptance, created: !existing };
   });
 }
