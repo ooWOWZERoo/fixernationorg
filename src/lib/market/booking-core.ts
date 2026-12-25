@@ -1,7 +1,7 @@
 // Booking rules and money: who can book what, what the deposit is, and how our fee is earned as the
 // buyer pays. No database, so it can be unit tested. booking-checkout.ts and finalize.ts use it.
 import { isOwnListing, STRIPE_MIN_CHARGE_CENTS, type CheckoutSeller, type CheckoutViewer } from "./checkout-core";
-import { hasValidCredential, type CredentialLike } from "./credential-rules";
+import { effectiveRequirement, hasValidCredential, readState, type CredentialLike } from "./credential-rules";
 import { MarketError } from "./errors";
 import type { PaidLine, PaidSubOrder } from "./finalize-core";
 import { proportionKept } from "./money";
@@ -81,7 +81,12 @@ export function bookingProblem(c: BookingCandidate, v: CheckoutViewer, now: Date
   if (v.buyerId !== null && isOwnListing(v.buyerId, v.buyerPayoutAccounts, seller)) return no("own_listing", "This is your own shop's service, so you can't book it.");
   if (!c.depositBps) return no("no_deposit", NOT_NOW);
   if (depositCentsFor(listing.priceCents, c.depositBps) < STRIPE_MIN_CHARGE_CENTS) return no("deposit_too_small", "Card payments start at $0.50, and this deposit is less than that, so it can't be booked online.");
+  // A listing whose places are all gone has no state for a license to match. Insurance has no state rule, and a category
+  // that asks for nothing doesn't care, so only a category that needs a license turns the booking away.
   const states = opts.state ? [opts.state] : c.states.length > 0 ? c.states : [null];
-  if (!states.some((state) => hasValidCredential(seller, category, now, { state }))) return no("credential_missing", "This seller can't take bookings right now. We're waiting for a current license or insurance.");
+  if (!states.some((state) => hasValidCredential(seller, category, now, { state }))) {
+    const nowhere = !opts.state && !states.some((s) => readState(s) !== null) && effectiveRequirement(category).includes("LICENSE");
+    return no("credential_missing", nowhere ? "This service needs a state license, and the seller hasn't listed a state they work in. It can't be booked until they do." : "This seller can't take bookings right now. We're waiting for a current license or insurance.");
+  }
   return null;
 }

@@ -174,7 +174,7 @@ test("what can't be booked is refused, and nothing is saved or held", { skip }, 
 test("a category that needs a license: refused without one, and it only counts in its own state", { skip }, async () => {
   const s = await service({ category: { requiresCredential: { kinds: ["LICENSE"] } } }), who = await user();
   await assert.rejects(start(s, who, gateway()), refused("credential_missing"));
-  const row = (over) => db.marketSellerCredential.create({ data: { sellerId: s.seller.id, kind: "LICENSE", status: "VERIFIED", issuer: "Board", jurisdiction: "PA", expiresAt: new Date(Date.now() + 90 * DAY), verifiedAt: new Date(), checkedSource: "site", checkedNote: "ok", submittedBy: "test", ...over } });
+  const row = (over) => db.marketSellerCredential.create({ data: { sellerId: s.seller.id, kind: "LICENSE", status: "VERIFIED", issuer: "Board", jurisdiction: "PA", expiresAt: new Date(Date.now() + 90 * DAY), verifiedAt: new Date(), verifiedBy: "test", checkedSource: "site", checkedNote: "ok", submittedBy: "test", ...over } });
   await row({ jurisdiction: "OH" });
   await row({ expiresAt: new Date(Date.now() - 3 * DAY) });
   await assert.rejects(start(s, who, gateway()), refused("credential_missing"), "another state, and one that ran out");

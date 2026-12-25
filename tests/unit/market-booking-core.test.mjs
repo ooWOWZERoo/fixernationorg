@@ -38,8 +38,9 @@ const NOW = new Date("2027-01-10T12:00:00Z");
 const license = (jurisdiction, over = {}) => ({ kind: "LICENSE", status: "VERIFIED", jurisdiction, expiresAt: new Date("2027-06-01"), verifiedAt: new Date("2026-06-01"), ...over });
 const viewer = { buyerId: "buyer", buyerPayoutAccounts: [], production: false, simulated: true };
 const ready = { id: "s", ownerUserId: "owner", memberUserIds: ["owner"], displayName: "Shop", status: "ACTIVE", tier: "STANDARD", isTest: false, timezone: "UTC", agreementAcceptedVersion: 1, stripeAccountId: "acct_1", stripeDetailsSubmitted: true, stripeTransfersActive: true, stripeRequirementsDue: [], stripeSyncedAt: NOW, stripeSimulated: true, credentials: [] };
-const code = ({ listing, seller, category, depositBps = 2500, states = ["PA"] } = {}, v = {}, opts) =>
-  bookingProblem({ listing: { status: "APPROVED", type: "SERVICE", currency: "usd", priceCents: 10_000, ...listing }, states, depositBps, category: { active: true, requiresCredential: null, parent: null, ...category }, seller: { ...ready, ...seller } }, { ...viewer, ...v }, NOW, opts)?.code ?? null;
+const problem = ({ listing, seller, category, depositBps = 2500, states = ["PA"] } = {}, v = {}, opts) =>
+  bookingProblem({ listing: { status: "APPROVED", type: "SERVICE", currency: "usd", priceCents: 10_000, ...listing }, states, depositBps, category: { active: true, requiresCredential: null, parent: null, ...category }, seller: { ...ready, ...seller } }, { ...viewer, ...v }, NOW, opts);
+const code = (...args) => problem(...args)?.code ?? null;
 
 test("who can book what", () => {
   assert.equal(code(), null);
@@ -66,6 +67,21 @@ test("a license counts for a state the service is offered in, then for the state
   assert.equal(code(withLicense(license("PA"), { states: ["OH", "PA"] }), {}, { state: "PA" }), null);
   assert.equal(code(withLicense(license("PA", { expiresAt: new Date("2027-01-09") }))), "credential_missing");
   assert.equal(code(withLicense(license("PA", { status: "REVOKED" }))), "credential_missing");
+});
+
+test("a listing with no readable place: only a category that needs a license turns the booking away", () => {
+  const insured = { credentials: [license(null, { kind: "INSURANCE" })] };
+  for (const states of [[], [null]]) {
+    assert.equal(code({ states }), null, "nothing needed");
+    assert.equal(code({ states, category: { requiresCredential: { kinds: ["INSURANCE"] } }, seller: insured }), null, "insurance has no state rule");
+    assert.equal(code({ states, category: { requiresCredential: { kinds: ["INSURANCE"] } } }), "credential_missing");
+    for (const category of [{ requiresCredential: { kinds: ["LICENSE"] } }, { parent: { active: true, requiresCredential: { kinds: ["LICENSE"] } } }]) {
+      const c = { states, category, seller: { credentials: [license("PA")] } };
+      assert.equal(code(c), "credential_missing", "a license can't match a place we can't name");
+      assert.match(problem(c).message, /needs a state license.*hasn't listed a state/);
+      assert.equal(code(c, {}, { state: "PA" }), null, "an address settles it");
+    }
+  }
 });
 
 test("booking times read on the seller's clock, and no text says escrow or uses an em dash", () => {
