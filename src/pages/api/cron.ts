@@ -13,6 +13,7 @@ import { ensureContactForUser, setConsent } from "@/lib/contacts";
 import { clearConfigCache, loadConfig as loadAnalyticsConfig, purgeExpired } from "@/lib/analytics/store";
 import { runWeeklySummary } from "@/lib/analytics/weekly-summary";
 import { siteOrigin } from "@/lib/site-origin";
+import { runCredentialSweep } from "@/lib/market/credentials";
 import { runPayoutSweep } from "@/lib/market/payout";
 import { reconcileYesterday } from "@/lib/market/reconcile-daily";
 import { runRollup } from "@/lib/analytics/rollup";
@@ -848,6 +849,13 @@ async function runMarketSweep(): Promise<{ message: string }> {
   return { message: `Marketplace: ${r.delivery.delivered} delivered; payouts: ${payouts}; ledger check: ${check.state.replace(/_/g, " ")}${check.problems > 0 ? ` (${check.problems})` : ""}` };
 }
 
+// Daily. Marks seller licenses and insurance past their day as expired, and sends the 30 and 7 day reminders. Badges are
+// judged again whenever a page is read, so a missed run never leaves a stale one. It hides nothing and cancels nothing.
+async function runMarketCredentials(): Promise<{ message: string }> {
+  const r = await runCredentialSweep();
+  return { message: `Credentials: ${r.expired} expired, ${r.warned30} warned at 30 days, ${r.warned7} warned at 7 days, ${r.needAttention} listings need a credential${r.more ? ", more to do" : ""}` };
+}
+
 const JOBS: Record<string, JobHandler> = {
   "health-check": async () => ({ message: "Health check OK" }),
   "campaign-scheduler": runCampaignScheduler,
@@ -866,6 +874,7 @@ const JOBS: Record<string, JobHandler> = {
   "analytics-rollup": runAnalyticsRollup,
   "analytics-weekly-summary": runAnalyticsWeeklySummary,
   "market-sweep": runMarketSweep,
+  "market-credentials": runMarketCredentials,
 };
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
