@@ -2,7 +2,7 @@
 // does anything move. The refund itself is always refund.ts's, under the decision's own nonce, so
 // approving twice or trying again can never refund twice. Works with the marketplace switched off.
 import { randomUUID } from "crypto";
-import type { Prisma } from "@prisma/client";
+import type { MarketRefund, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { marketAuditTx, type AuditBy } from "./audit-row";
 import { FINISHED, type CaseOutcome, type CaseSnapshot } from "./case-core";
@@ -23,8 +23,9 @@ import { lockOrder } from "./order-changes";
 import { alertAdmins } from "./order-notify";
 import { getPolicySnapshot } from "./policy";
 import { settleProcessingFee } from "./processing-fee";
-import { PAID_ANOTHER_WAY, previewRefund, previewRefundAgain, recoverRefunds, runRefund, startRefund, startRefundAgain, type RefundPreview, type RefundResult } from "./refund";
-import { againNonce, buyerMayHaveIt, coveredBy, firstIdOf, isBooked, settledBefore, triesOf } from "./refund-again";
+import { PAID_ANOTHER_WAY, previewRefund, previewRefundAgain, recoverRefunds, runRefund, sendRest, startRefund, startRefundAgain, type RefundPreview, type RefundResult } from "./refund";
+import { againNonce, buyerMayHaveIt, coveredBy, firstIdOf, settledBefore, triesOf } from "./refund-again";
+import { caseRefunds, ofDecision, progressOf, type OrderRefunds, type Progress } from "./refund-pieces";
 import { lineLeft, shippingLeft, type PartShare, type RefundRequest } from "./refund-core";
 import { resumeReversals } from "./reversals";
 import { maskText } from "./scrub";
@@ -52,17 +53,38 @@ export interface CameBack {
   refundCents: number;
 }
 
-/** A refund from this case that was booked and then sent back by the bank, while no other try is alive. */
-async function findUnpaid(tx: Tx, decisions: { id: string; refundNonce: string; outcome: CaseOutcome; amountCents: number }[]): Promise<CameBack | null> {
-  const refunds = await tx.marketRefund.findMany({ where: { nonce: { in: decisions.map((d) => d.refundNonce) } } });
-  if (refunds.length === 0 || refunds.some((r) => r.status !== "FAILED")) return null;
+type DecisionHead = { id: string; refundNonce: string; outcome: CaseOutcome; amountCents: number; approvedAt: Date | null; approvedRefundCents: number | null; executedAt: Date | null };
+
+/** The only refund of a decision on this case, when it was booked and then sent back by the bank, while no other try is alive. */
+function findUnpaid(all: OrderRefunds, decisions: DecisionHead[]): CameBack | null {
   let found: CameBack | null = null;
   for (const d of decisions) {
-    const r = refunds.find((x) => x.nonce === d.refundNonce);
+    const { state, sentCents, pieces: [r] } = progressOf(all, d);
+    if (sentCents > 0) return null;
     // One that Stripe refused was never booked, and the buyer isn't waiting for it.
-    if (r && (await isBooked(tx, r.id))) found = { firstId: firstIdOf(r.nonce) ?? r.id, refundId: r.id, decisionId: d.id, outcome: d.outcome, cents: d.amountCents, refundCents: r.amountCents };
+    if (state === "failed" && all.booked.has(r.id)) found = { firstId: firstIdOf(r.nonce) ?? r.id, refundId: r.id, decisionId: d.id, outcome: d.outcome, cents: d.amountCents, refundCents: r.amountCents };
   }
   return found;
+}
+
+/** An approved refund that took two, and of which some didn't get to the buyer. */
+export interface PartSent {
+  decisionId: string;
+  sentCents: number;
+  leftCents: number;
+  /** The refunds the bank sent back, when that's all that is missing. Then it's all in the ledger, and the case can be closed by hand. Null when Stripe refused one. */
+  cameBack: string[] | null;
+}
+
+function findPart(all: OrderRefunds, decisions: DecisionHead[]): PartSent | null {
+  for (const d of decisions) {
+    if (!d.approvedAt || d.executedAt) continue;
+    const { state, unsent, sentCents } = progressOf(all, d);
+    if (state !== "part") continue;
+    const firstIds = unsent.flatMap((u) => (u.bookedId ? [u.bookedId] : []));
+    return { decisionId: d.id, sentCents, leftCents: (d.approvedRefundCents ?? 0) - sentCents, cameBack: unsent.length > 0 && firstIds.length === unsent.length ? firstIds : null };
+  }
+  return null;
 }
 
 async function load(tx: Tx, caseId: string) {
@@ -78,9 +100,11 @@ async function load(tx: Tx, caseId: string) {
   const { claimCap } = c.policySnapshot as unknown as CaseSnapshot;
   // Never more than this seller sold them. Somebody else's part of the order isn't what the case is about.
   const most = isProtected(c.kind) && claimCap === "order_amount_paid" ? Math.min(leftOn(part), beforeTaxLeft(line)) : caseAmounts(line, c.kind, c.quantity, null).usual;
-  const unpaid = FINISHED.includes(c.status) ? null : await findUnpaid(tx, c.decisions);
+  const refunds = await caseRefunds(tx, c.orderId);
+  const finished = FINISHED.includes(c.status);
+  const unpaid = finished ? null : findUnpaid(refunds, c.decisions);
   return {
-    c, line, part, unpaid,
+    c, line, part, unpaid, refunds, partSent: finished ? null : findPart(refunds, c.decisions),
     // The totals still count a refund that came back.
     orderLeftCents: all.reduce((n, s) => n + leftOn(s), 0) + (unpaid?.cents ?? 0), fullCents: unpaid?.cents ?? Math.max(0, Math.min(c.requestedCents, most)),
   };
@@ -103,16 +127,17 @@ const requestFor = (l: Loaded, cents: number): RefundRequest => {
   return request;
 };
 
-/** Refunds these decisions started that Stripe has, or may have. */
-const liveRefunds = (tx: Tx, nonces: string[]) => tx.marketRefund.findMany({ where: { nonce: { in: nonces }, status: { not: "FAILED" } }, select: { id: true, nonce: true } });
+/** Whether Stripe has, or may have, any refund these decisions started. */
+const isLive = (all: OrderRefunds, decisions: { refundNonce: string }[]): boolean => decisions.some((d) => ofDecision(all, d.refundNonce).some((r) => r.status !== "FAILED"));
 
 /** Everything that has to be true before anybody decides, asked again under the lock before anything moves. */
 async function checkCase(tx: Tx, l: Loaded, a: { userId: string; outcome: CaseOutcome; cents: number; overrideReason: string | null; now: Date; decisionId?: string }): Promise<void> {
   refuseOwn(l.c, a.userId);
   must(checkDecidable(l.c, a.now));
+  if (l.partSent) throw refuse("rest_not_sent", "Part of this case's refund didn't get to the buyer. A Super Admin has to send the rest before anything else can be decided.");
   const others = l.c.decisions.filter((d) => d.id !== a.decisionId);
   if (others.some((d) => d.approvedAt && !d.executedAt && d.failure === null)) throw refuse("already_running", RUNNING);
-  if ((await liveRefunds(tx, others.map((d) => d.refundNonce))).length > 0) throw refuse("refunded_already", "An earlier refund on this case went through after all, so nothing more can be sent. Reload the page.");
+  if (isLive(l.refunds, others)) throw refuse("refunded_already", "An earlier refund on this case went through after all, so nothing more can be sent. Reload the page.");
   // The first try already waited for the item, or somebody said why it shouldn't.
   if (!l.unpaid) must(checkReturn(l.c, a.outcome, a.overrideReason));
   if (isRefund(a.outcome)) must(chargebackRefusal(await findOpenChargeback(tx, l.c.orderId), a.cents === l.orderLeftCents));
@@ -228,11 +253,10 @@ const asPayer = (v: unknown): ShortfallPayer => {
 };
 
 /** Before a refund that came back is sent again, Stripe has to agree that the buyer doesn't have the money. */
-async function readyToSendAgain(gateway: StripeGateway, l: Loaded, unpaid: CameBack): Promise<void> {
+async function readyToSendAgain(gateway: StripeGateway, unpaid: CameBack): Promise<void> {
   await finishTakingBack(gateway, unpaid.firstId);
-  const [payment] = l.line.subOrder.order.payments;
-  const { stripePaymentIntentId } = await db.marketPayment.findUniqueOrThrow({ where: { id: payment.id }, select: { stripePaymentIntentId: true } });
-  if (stripePaymentIntentId && (await buyerMayHaveIt(db, gateway, { firstId: unpaid.firstId, exceptId: null, paymentId: payment.id, paymentIntentId: stripePaymentIntentId }))) throw refuse("paid_another_way", PAID_ANOTHER_WAY);
+  const { paymentId, payment: { stripePaymentIntentId } } = await db.marketRefund.findUniqueOrThrow({ where: { id: unpaid.firstId }, select: { paymentId: true, payment: { select: { stripePaymentIntentId: true } } } });
+  if (stripePaymentIntentId && (await buyerMayHaveIt(db, gateway, { firstId: unpaid.firstId, exceptId: null, paymentId, paymentIntentId: stripePaymentIntentId }))) throw refuse("paid_another_way", PAID_ANOTHER_WAY);
 }
 
 /** What Stripe took back from the seller for the earlier tries has to be known, or they could be charged twice. */
@@ -250,7 +274,7 @@ async function quote(gateway: StripeGateway, l: Loaded, d: { outcome: CaseOutcom
   if (d.amountCents > l.fullCents) throw refuse("amount_changed", "Less is left to refund than when this was recommended. Make a new recommendation.");
   // Who pays can't be worked out without the card fee.
   for (const p of line.subOrder.order.payments) if ((await settleProcessingFee(gateway, p.id)) === "pending") throw refuse("fee_pending", "Stripe hasn't worked out its fee for this payment yet, so we can't say who pays what. That can take an hour. Try again later.");
-  if (l.unpaid) await readyToSendAgain(gateway, l, l.unpaid);
+  if (l.unpaid) await readyToSendAgain(gateway, l.unpaid);
   const refund = l.unpaid ? await previewRefundAgain({ orderId: c.orderId, firstId: l.unpaid.firstId, waive }) : await previewRefund({ orderId: c.orderId, request: requestFor(l, d.amountCents), waive });
   // The payment's total already counts one that came back.
   if (!l.unpaid && refund.amountCents > paymentsLeft(line)) throw refuse("refund_too_much", "With tax, that's more than is left of this payment. Recommend a smaller refund.");
@@ -298,7 +322,11 @@ export const previewApproval = async (a: ApprovalRequest, loadGateway: LoadGatew
 
 // ---- A Super Admin approves ----
 
-export type DecisionResult = Pick<RefundResult, "state" | "failure">;
+/** "part": the refund took two, and at least one of them has to be sent again. */
+export interface DecisionResult {
+  state: RefundResult["state"] | "part";
+  failure: string | null;
+}
 const DONE: DecisionResult = { state: "done", failure: null };
 
 /**
@@ -339,12 +367,13 @@ export async function approve(a: Omit<ApprovalRequest, "waive"> & { waiverReason
 
 /** Before a new refund, one that failed earlier is looked up again: Stripe may have made it after all. */
 async function recoverEarlier(gateway: StripeGateway, caseId: string, by: PayoutBy): Promise<void> {
-  const failed = await db.marketCaseDecision.findMany({ where: { caseId, failure: { not: null }, executedAt: null }, select: { id: true, refundNonce: true } });
+  const { orderId, decisions } = await db.marketCase.findUniqueOrThrow({ where: { id: caseId }, select: { orderId: true, decisions: { where: { approvedAt: { not: null }, executedAt: null }, orderBy: { seq: "asc" }, select: { id: true, refundNonce: true } } } });
+  const before = await caseRefunds(db, orderId);
+  const failed = decisions.filter((d) => ofDecision(before, d.refundNonce).some((r) => r.status === "FAILED"));
   if (failed.length === 0) return;
-  const payments = await db.marketPayment.findMany({ where: { status: "PAID", order: { cases: { some: { id: caseId } } } }, select: { id: true, stripePaymentIntentId: true } });
-  for (const p of payments) await recoverRefunds(gateway, p);
-  const live = new Set((await liveRefunds(db, failed.map((d) => d.refundNonce))).map((r) => r.nonce));
-  for (const d of failed) if (live.has(d.refundNonce)) await complete(d.id, by);
+  for (const p of await db.marketPayment.findMany({ where: { status: "PAID", orderId }, select: { id: true, stripePaymentIntentId: true } })) await recoverRefunds(gateway, p);
+  const after = await caseRefunds(db, orderId);
+  for (const d of failed) if (isLive(after, [d])) await complete(d.id, by);
 }
 
 const loadDecision = (tx: Tx, id: string) => tx.marketCaseDecision.findUniqueOrThrow({ where: { id }, include: { case: true } });
@@ -353,35 +382,62 @@ const loadDecision = (tx: Tx, id: string) => tx.marketCaseDecision.findUniqueOrT
 async function execute(gateway: StripeGateway, decisionId: string, by: AuditBy): Promise<DecisionResult> {
   const d = await loadDecision(db, decisionId);
   const l = await load(db, d.caseId);
-  let r: RefundResult;
+  const { orderId } = d.case;
   try {
-    const before = await db.marketRefund.findUnique({ where: { nonce: d.refundNonce }, select: { id: true } });
-    const start = { orderId: d.case.orderId, reason: "Decided on case " + d.caseId, waiverReason: d.waiverReason, nonce: d.refundNonce, expectedCents: d.approvedRefundCents!, by };
+    const { pieces, unsent } = progressOf(l.refunds, d);
+    const start = { orderId, reason: "Decided on case " + d.caseId, waiverReason: d.waiverReason, nonce: d.refundNonce, expectedCents: d.approvedRefundCents!, by };
     const firstId = firstIdOf(d.refundNonce);
-    if (before) r = await runRefund(gateway, before.id, { resumed: true, by });
-    else if (firstId) r = await startRefundAgain({ ...start, firstId }, async () => gateway);
-    else r = await startRefund({ ...start, request: requestFor(l, d.amountCents) }, async () => gateway);
+    if (l.partSent?.decisionId === d.id) {
+      for (const u of unsent) if (u.bookedId) await finishTakingBack(gateway, u.bookedId);
+      await sendRest(gateway, { orderId, decisionNonce: d.refundNonce, approvedCents: d.approvedRefundCents, by, check: (tx) => checkRest(tx, d.caseId, d.id) });
+    } else if (pieces.length > 0) for (const r of pieces) await runRefund(gateway, r.id, { resumed: true, by });
+    else if (firstId) await startRefundAgain({ ...start, firstId }, async () => gateway);
+    else await startRefund({ ...start, request: requestFor(l, d.amountCents) }, async () => gateway);
   } catch (err) {
     // A refusal before the refund was saved. Anything else may have got further, so it's left to be finished.
     if (!(err instanceof MarketRuleError) || !(await fail(d.id, err.message, by))) throw err;
     return { state: "failed", failure: err.message };
   }
-  return settle(d.id, r, by);
+  return settle(d.id, by);
 }
 
-async function settle(decisionId: string, r: RefundResult, by: PayoutBy): Promise<DecisionResult> {
-  if (r.state === "failed") await fail(decisionId, r.failure ?? "The refund didn't go through.", by);
-  if (r.state === "done") await complete(decisionId, by);
-  return { state: r.state, failure: r.failure };
+/** Asked under the lock before the rest of a refund is sent: nothing else may have settled or paid this case. */
+async function checkRest(tx: Tx, caseId: string, decisionId: string): Promise<void> {
+  const { c, refunds } = await load(tx, caseId);
+  if (FINISHED.includes(c.status)) throw refuse("case_closed", "This case is already closed.");
+  const others = c.decisions.filter((d) => d.id !== decisionId);
+  if (others.some((d) => d.approvedAt && !d.executedAt && d.failure === null)) throw refuse("already_running", RUNNING);
+  if (isLive(refunds, others)) throw refuse("refunded_already", "Another refund on this case went through, so the rest of this one can't be sent. Reload the page.");
+  must(chargebackRefusal(await findOpenChargeback(tx, c.orderId), false));
 }
 
-/** The case stays as it was, hold included, and says what went wrong. False when its refund is alive, so it hasn't failed. */
-async function fail(decisionId: string, failure: string, by: PayoutBy): Promise<boolean> {
+const failureOf = (p: Progress<MarketRefund>) => p.unsent.map((u) => u.refund.failure).find((f) => f !== null) ?? "The refund didn't go through.";
+
+/** Goes by what's saved about all of the decision's refunds, not by how the last request ended: somebody else may have carried on with it. */
+async function settle(decisionId: string, by: PayoutBy): Promise<DecisionResult> {
+  const { case: c, ...d } = await loadDecision(db, decisionId);
+  if (d.executedAt) return DONE;
+  const p = progressOf(await caseRefunds(db, c.orderId), d);
+  if (p.state === "done") {
+    await complete(decisionId, by);
+    return DONE;
+  }
+  if (p.state === "open") return { state: p.pieces.some((r) => r.status === "PENDING") ? "waiting" : "finishing", failure: null };
+  const failure = failureOf(p);
+  if (p.state === "part") return { state: "part", failure };
+  await fail(decisionId, failure, by);
+  return { state: "failed", failure };
+}
+
+/** The case stays as it was, hold included, and says what went wrong. False when any of its refund is alive or was charged to the seller, so it hasn't failed. */
+async function fail(decisionId: string, failure: string, by: PayoutBy, byHand = false): Promise<boolean> {
   return db.$transaction(async (tx) => {
     const { case: c } = await loadDecision(tx, decisionId);
     await lockOrder(tx, c.orderId);
     const d = await loadDecision(tx, decisionId);
-    if ((await liveRefunds(tx, [d.refundNonce])).length > 0) return false;
+    const refunds = await caseRefunds(tx, c.orderId);
+    const { state } = progressOf(refunds, d);
+    if (state !== "none" && state !== "failed" && !(byHand && findPart(refunds, [d])?.cameBack)) return false;
     if (d.failure !== null || d.executedAt) return true;
     await tx.marketCaseDecision.update({ where: { id: d.id }, data: { failure } });
     await marketAuditTx(tx, "market.case.refund_failed", { ...audited(by), resource: "MarketCase", resourceId: c.id, metadata: { orderId: c.orderId, subOrderId: c.subOrderId, sellerId: c.sellerId, decisionId: d.id, amountCents: d.amountCents, refundCents: d.approvedRefundCents, failure } });
@@ -389,11 +445,15 @@ async function fail(decisionId: string, failure: string, by: PayoutBy): Promise<
   }, TX_OPTIONS);
 }
 
-/** What the refund took from the seller that nothing covered yet: not their reserve, not what was taken back, not what we still owed them. */
-async function uncoveredCents(tx: Tx, r: { id: string; nonce: string; allocation: unknown; waivedCents: number | null }, subOrderId: string, debtCents: number): Promise<number> {
-  const share = (r.allocation as PartShare[]).find((p) => p.subOrderId === subOrderId);
-  const { coveredCents } = await settledBefore(tx, r, subOrderId);
-  return Math.max(0, Math.min((share?.sellerCents ?? 0) - (r.waivedCents ?? 0) - coveredCents - (await coveredBy(tx, r.id, subOrderId)), debtCents));
+/** What the refunds took from the seller that nothing covered yet: not their reserve, not what was taken back, not what we still owed them. */
+async function uncoveredCents(tx: Tx, refunds: Pick<MarketRefund, "id" | "nonce" | "allocation" | "waivedCents">[], subOrderId: string, debtCents: number): Promise<number> {
+  let cents = 0;
+  for (const r of refunds) {
+    const share = (r.allocation as unknown as PartShare[]).find((p) => p.subOrderId === subOrderId);
+    const { coveredCents } = await settledBefore(tx, r, subOrderId);
+    cents += (share?.sellerCents ?? 0) - (r.waivedCents ?? 0) - coveredCents - (await coveredBy(tx, r.id, subOrderId));
+  }
+  return Math.max(0, Math.min(cents, debtCents));
 }
 
 /** The buyer got their money some other way than the refund that came back. */
@@ -402,7 +462,7 @@ interface ByHand {
   reason: string;
 }
 
-/** After the refund: covers what the seller can't, and settles the case. Safe to run twice. Does nothing until the refund is finished. */
+/** After the refund: covers what the seller can't, and settles the case. Safe to run twice. Does nothing until all of the refund is finished. */
 async function complete(decisionId: string, by: PayoutBy, byHand: ByHand | null = null): Promise<boolean> {
   const now = new Date();
   const orderId = await db.$transaction(async (tx) => {
@@ -411,14 +471,14 @@ async function complete(decisionId: string, by: PayoutBy, byHand: ByHand | null 
     await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${"market-seller:" + head.sellerId}))`;
     await lockOrder(tx, head.orderId);
     const { case: c, ...d } = await loadDecision(tx, decisionId);
-    const refund = await tx.marketRefund.findUnique({ where: { nonce: d.refundNonce } });
-    if (d.executedAt || FINISHED.includes(c.status) || !refund || !refund.settledAt) return null;
+    if (d.executedAt || FINISHED.includes(c.status)) return null;
+    const { state, pieces, sentCents } = progressOf(await caseRefunds(tx, c.orderId), d);
     if (byHand) await checkByHand(tx, c.id, decisionId, byHand);
-    else if (refund.status === "FAILED") return null;
+    else if (state !== "done") return null;
     let platformCents = 0;
     if (d.shortfallPayer !== null) {
       const debtCents = 0 - (await owedOn(tx, c.subOrderId));
-      const uncovered = await uncoveredCents(tx, refund, c.subOrderId, debtCents);
+      const uncovered = await uncoveredCents(tx, pieces, c.subOrderId, debtCents);
       const payer = asPayer(d.shortfallPayer);
       const needed = uncovered > 0 ? whoPays({ costCents: uncovered, reserveCents: 0, takeBackCents: 0, debtCents: uncovered, nextPayoutCents: await nextPayoutCents(tx, c, debtCents - uncovered), payer }).platformCents : 0;
       // Never more than the Super Admin saw. The rest stays owed by the seller until somebody looks at it.
@@ -429,7 +489,7 @@ async function complete(decisionId: string, by: PayoutBy, byHand: ByHand | null 
       }
       if (needed > platformCents) await alertAdmins(tx, c.orderId, "A case cost more than was approved", "We couldn't take back as much from the seller as expected. We covered only what was approved, and the seller owes us the rest.");
     }
-    await resolve(tx, { c, d, refund: { id: refund.id, cents: refund.amountCents }, platformCents, by, now, byHand });
+    await resolve(tx, { c, d, refund: { ids: pieces.map((r) => r.id), cents: byHand ? pieces.reduce((n, r) => n + r.amountCents, 0) : sentCents }, platformCents, by, now, byHand });
     return c.orderId;
   }, TX_OPTIONS);
   if (orderId) await sendEmails(orderId);
@@ -439,11 +499,11 @@ async function complete(decisionId: string, by: PayoutBy, byHand: ByHand | null 
 type CaseRow = Pick<Loaded["c"], "id" | "orderId" | "subOrderId" | "sellerId">;
 
 /** Closes the case and lifts the one hold it placed. Any other hold on the order stays. */
-async function resolve(tx: Tx, a: { c: CaseRow; d: { id: string; outcome: CaseOutcome; amountCents: number; approvedBy: string | null }; refund: { id: string; cents: number } | null; platformCents: number; by: PayoutBy; now: Date; byHand?: ByHand | null }): Promise<void> {
+async function resolve(tx: Tx, a: { c: CaseRow; d: { id: string; outcome: CaseOutcome; amountCents: number; approvedBy: string | null }; refund: { ids: string[]; cents: number } | null; platformCents: number; by: PayoutBy; now: Date; byHand?: ByHand | null }): Promise<void> {
   const { c, d, now, byHand = null } = a;
   const { count } = await tx.marketCase.updateMany({
     where: { id: c.id, status: { notIn: [...FINISHED] } },
-    data: { status: "RESOLVED", outcome: d.outcome, resolvedCents: d.amountCents, resolvedBy: byHand ? byHand.by.actor.id ?? "unknown" : d.approvedBy, resolvedAt: now, marketRefundId: a.refund?.id ?? null },
+    data: { status: "RESOLVED", outcome: d.outcome, resolvedCents: d.amountCents, resolvedBy: byHand ? byHand.by.actor.id ?? "unknown" : d.approvedBy, resolvedAt: now, marketRefundId: a.refund?.ids[0] ?? null },
   });
   if (count !== 1) throw refuse("case_closed", "This case is already closed.");
   await tx.marketCaseDecision.update({ where: { id: d.id }, data: { executedAt: now } });
@@ -454,7 +514,7 @@ async function resolve(tx: Tx, a: { c: CaseRow; d: { id: string; outcome: CaseOu
   await addMessage(tx, c.id, "SYSTEM", null, decidedText(d.outcome, d.amountCents), now);
   await marketAuditTx(tx, isRefund(d.outcome) ? "market.case.refunded" : "market.case.declined", {
     ...audited(a.by), resource: "MarketCase", resourceId: c.id,
-    metadata: { orderId: c.orderId, subOrderId: c.subOrderId, sellerId: c.sellerId, decisionId: d.id, outcome: d.outcome, amountCents: d.amountCents, refundId: a.refund?.id ?? null, refundCents: a.refund?.cents ?? 0, platformCents: a.platformCents, approvedBy: d.approvedBy, ...(byHand ? { closedByHand: true, note: maskText(byHand.reason) } : {}) },
+    metadata: { orderId: c.orderId, subOrderId: c.subOrderId, sellerId: c.sellerId, decisionId: d.id, outcome: d.outcome, amountCents: d.amountCents, refundId: a.refund?.ids[0] ?? null, ...(a.refund && a.refund.ids.length > 1 ? { refundIds: a.refund.ids } : {}), refundCents: a.refund?.cents ?? 0, platformCents: a.platformCents, approvedBy: d.approvedBy, ...(byHand ? { closedByHand: true, note: maskText(byHand.reason) } : {}) },
   });
   await notifyCase(tx, c, DECIDED_STEP[d.outcome], ["BUYER", "SELLER"], now);
 }
@@ -468,7 +528,7 @@ async function checkByHand(tx: Tx, caseId: string, decisionId: string, a: ByHand
   const l = await load(tx, caseId);
   refuseOwn(l.c, a.by.actor.id ?? "");
   if (l.c.decisions.some((d) => d.approvedAt && !d.executedAt && d.failure === null)) throw refuse("already_running", RUNNING);
-  if (l.unpaid?.decisionId !== decisionId) throw refuse("refunded_already", "This case changed while you were looking. Reload the page.");
+  if (l.unpaid?.decisionId !== decisionId && !(l.partSent?.decisionId === decisionId && l.partSent.cameBack)) throw refuse("refunded_already", "This case changed while you were looking. Reload the page.");
 }
 
 /**
@@ -480,28 +540,29 @@ export async function closeAsRefunded(a: { caseId: string; reason: string; by: A
   const l = await load(db, a.caseId);
   refuseOwn(l.c, a.by.actor.id ?? "");
   if (FINISHED.includes(l.c.status)) throw refuse("case_closed", "This case is already closed.");
-  if (!l.unpaid) throw refuse("nothing_came_back", "No refund on this case has come back, so there's nothing to close by hand.");
+  const back = l.unpaid ? { decisionId: l.unpaid.decisionId, firstIds: [l.unpaid.firstId] } : l.partSent?.cameBack ? { decisionId: l.partSent.decisionId, firstIds: l.partSent.cameBack } : null;
+  if (!back) throw refuse("nothing_came_back", "No refund on this case has come back, so there's nothing to close by hand.");
   const gateway = await loadGateway();
   assertSameMode(gateway, l.c.simulated);
   // Another try may have gone through after all. Then the case settles by itself.
   await recoverEarlier(gateway, a.caseId, a.by);
-  await finishTakingBack(gateway, l.unpaid.firstId);
-  await fail(l.unpaid.decisionId, "The refund came back from the buyer's bank.", a.by);
-  if (!(await complete(l.unpaid.decisionId, a.by, { by: a.by, reason }))) throw refuse("case_closed", "This case is already closed. Reload the page.");
+  for (const firstId of back.firstIds) await finishTakingBack(gateway, firstId);
+  await fail(back.decisionId, "The refund came back from the buyer's bank.", a.by, true);
+  if (!(await complete(back.decisionId, a.by, { by: a.by, reason }))) throw refuse("case_closed", "This case is already closed. Reload the page.");
   return DONE;
 }
 
 // ---- Finishing one that was cut off ----
 
-/** A Super Admin carries on with an approved decision that hasn't finished. */
+/** A Super Admin carries on with an approved decision that hasn't finished, or sends the part of its refund that failed. */
 export async function finishDecision(a: { caseId: string; decisionId: string; by: AuditBy; now?: Date }, loadGateway: LoadGateway = getGateway): Promise<DecisionResult> {
   const l = await load(db, a.caseId);
   const d = l.c.decisions.find((x) => x.id === a.decisionId);
   if (!d?.approvedAt) throw refuse("not_found", "There's no approved decision to finish.", 404);
   refuseOwn(l.c, a.by.actor.id ?? "");
   if (d.executedAt) return DONE;
-  if (d.failure !== null) throw refuse("decision_failed", "This one failed. Make a new recommendation to try again.");
-  const started = await db.marketRefund.count({ where: { nonce: d.refundNonce } });
+  if (d.failure !== null && l.partSent?.decisionId !== d.id) throw refuse("decision_failed", "This one failed. Make a new recommendation to try again.");
+  const started = ofDecision(l.refunds, d.refundNonce).length;
   if (!started && (a.now ?? new Date()).getTime() - d.approvedAt.getTime() < CLAIM_MS) throw refuse("already_running", "This was approved a moment ago and is still running. Give it two minutes.");
   const gateway = await loadGateway();
   assertSameMode(gateway, l.c.simulated);
@@ -517,18 +578,17 @@ export interface ResumeReport {
  * Hourly: settles cases whose refund has finished since, and records refunds that failed. It
  * never decides anything. It can complete a refund a Super Admin approved, when that refund was
  * already saved: it looks for it in Stripe first, and only sends it when it isn't there. An
- * approval whose refund wasn't even saved waits for a Super Admin.
+ * approval whose refund wasn't even saved waits for a Super Admin, and so does the part of one that failed.
  */
 export async function resumeDecisions(opts: { limit?: number } = {}, loadGateway: LoadGateway = getGateway): Promise<ResumeReport> {
   const report: ResumeReport = { settled: 0, failed: 0 };
-  const open = await db.marketCaseDecision.findMany({ where: { approvedAt: { not: null }, executedAt: null, case: { status: { notIn: [...FINISHED] } } }, orderBy: [{ approvedAt: "desc" }, { id: "asc" }], take: opts.limit ?? 100, select: { id: true, caseId: true, refundNonce: true, failure: true } });
+  const open = await db.marketCaseDecision.findMany({ where: { approvedAt: { not: null }, executedAt: null, case: { status: { notIn: [...FINISHED] } } }, orderBy: [{ approvedAt: "desc" }, { id: "asc" }], take: opts.limit ?? 100, select: { id: true, refundNonce: true, approvedRefundCents: true, failure: true, case: { select: { orderId: true } } } });
   for (const d of open) {
     try {
-      const r = await db.marketRefund.findUnique({ where: { nonce: d.refundNonce }, select: { id: true, status: true, settledAt: true, failure: true } });
-      if (!r || (r.status === "FAILED" && d.failure !== null)) continue;
-      const settled = r.status === "FAILED" || r.settledAt !== null;
-      const result: RefundResult = settled ? { refundId: r.id, state: r.status === "FAILED" ? "failed" : "done", failure: r.failure } : await runRefund(await loadGateway(), r.id, { resumed: true, by: "system" });
-      await settle(d.id, result, "system");
+      const { state, pieces } = progressOf(await caseRefunds(db, d.case.orderId), d);
+      if (state === "none" || state === "part" || (state === "failed" && d.failure !== null)) continue;
+      for (const r of pieces) if (r.status !== "FAILED" && r.settledAt === null) await runRefund(await loadGateway(), r.id, { resumed: true, by: "system" });
+      const result = await settle(d.id, "system");
       if (result.state === "done") report.settled += 1;
     } catch (err) {
       report.failed += 1;

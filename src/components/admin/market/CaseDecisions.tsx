@@ -31,6 +31,7 @@ function resultText(r: DecisionResult): Result {
   if (r.state === "done") return { ok: true, text: "Done. The case is settled and both sides have been told." };
   if (r.state === "finishing") return { ok: true, text: "The buyer's refund went through. We're still waiting for Stripe on a few steps, and the case settles by itself once they're done." };
   if (r.state === "waiting") return { ok: false, text: "Stripe hasn't given a clear answer yet, so the case stays open. It's checked again every hour, or you can press Finish in a few minutes." };
+  if (r.state === "part") return { ok: false, text: "Only part of the refund got to the buyer, so the case stays open. " + (r.failure ? r.failure + " " : "") + "You can send the rest below." };
   return { ok: false, text: "The refund didn't go through, so the case stays open. " + (r.failure ?? "") };
 }
 
@@ -58,7 +59,8 @@ export function CaseDecisions({ c, url, isSuper, reload }: { c: AdminCase; url: 
     reload();
   };
   const waiting = c.decisions.find((d) => d.state === "waiting");
-  const running = c.decisions.find((d) => d.state === "running");
+  const unsent = c.decisions.find((d) => d.rest);
+  const running = unsent ? undefined : c.decisions.find((d) => d.state === "running");
   const closed = c.status === "RESOLVED" || c.status === "WITHDRAWN";
   return (
     <section className={cardCls} aria-labelledby="decision-title" data-testid="case-decisions">
@@ -75,6 +77,11 @@ export function CaseDecisions({ c, url, isSuper, reload }: { c: AdminCase; url: 
             {d.returnOverrideReason && <p>Doesn&apos;t wait for the return: {d.returnOverrideReason}</p>}
             {d.waiverReason && <p>We carry the card fee: {d.waiverReason}</p>}
             <p className="text-xs">Recommended by {d.recommendedBy}, {fmtDateTime(d.createdAt)}.{d.approvedBy && " Approved by " + d.approvedBy + ", " + fmtDateTime(d.approvedAt) + "."}{d.refundCents ? " Refund with tax: " + fmtCents(d.refundCents) + "." : ""}{d.platformCents ? " Approved for us to cover: " + fmtCents(d.platformCents) + "." : ""}</p>
+            {d.rest && (
+              <p className="font-semibold text-red-700 dark:text-red-300" data-testid="decision-rest">
+                The buyer paid in two goes, so this refund was sent as two. {fmtCents(d.rest.sentCents)} went through and {fmtCents(d.rest.leftCents)} still has to be sent.{d.rest.why && " " + d.rest.why}
+              </p>
+            )}
             {d.failure && <p className="font-semibold text-red-700 dark:text-red-300" data-testid="decision-failure">{d.failure}</p>}
           </li>
         ))}
@@ -84,15 +91,16 @@ export function CaseDecisions({ c, url, isSuper, reload }: { c: AdminCase; url: 
         <>
           {waiting && (isSuper ? <Approve c={c} decision={waiting} url={url} onDone={done} /> : <p className={`${mutedCls} mt-3`}>A Super Admin has to approve this. You can still recommend something else below.</p>)}
           {running && isSuper && <Finish decisionId={running.id} url={url} onDone={done} />}
+          {unsent?.rest && isSuper && <Finish decisionId={unsent.id} leftCents={unsent.rest.leftCents} url={url} onDone={done} />}
           {c.decide.problem ? <p className={`${mutedCls} mt-3`} data-testid="cannot-recommend">{c.decide.problem}</p> : <Recommend key={c.decisions.length} c={c} url={url} replaces={waiting !== undefined} onDone={done} />}
-          {c.decide.sendAgain && !running && isSuper && <CloseRefunded url={url} onDone={done} />}
+          {((c.decide.sendAgain && !running) || unsent?.rest?.cameBack) && isSuper && <CloseRefunded url={url} onDone={done} />}
         </>
       )}
     </section>
   );
 }
 
-function Finish({ decisionId, url, onDone }: { decisionId: string; url: string; onDone: (r: Result) => void }) {
+function Finish({ decisionId, leftCents, url, onDone }: { decisionId: string; leftCents?: number; url: string; onDone: (r: Result) => void }) {
   const [busy, setBusy] = useState(false);
   async function finish() {
     setBusy(true);
@@ -102,8 +110,8 @@ function Finish({ decisionId, url, onDone }: { decisionId: string; url: string; 
   }
   return (
     <div className="mt-3">
-      <p className={mutedCls}>This was approved, but the refund hasn&apos;t finished. Finishing it can&apos;t refund the buyer twice.</p>
-      <button type="button" className={`${quietBtn} mt-2`} disabled={busy} onClick={finish}>{busy ? "Asking Stripe..." : "Finish"}</button>
+      <p className={mutedCls}>{leftCents !== undefined ? "This was already approved. Only the missing part is sent, and what went through stays as it is." : "This was approved, but the refund hasn't finished. Finishing it can't refund the buyer twice."}</p>
+      <button type="button" className={`${quietBtn} mt-2`} disabled={busy} onClick={finish}>{busy ? "Asking Stripe..." : leftCents !== undefined ? "Send the missing " + fmtCents(leftCents) : "Finish"}</button>
     </div>
   );
 }

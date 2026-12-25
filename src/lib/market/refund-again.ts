@@ -11,14 +11,13 @@ import { findInPages } from "./transfers";
 type Tx = Prisma.TransactionClient;
 
 const PREFIX = "again:";
-export const againNonce = (firstId: string): string => PREFIX + firstId + ":" + randomUUID();
+export const againPrefix = (firstId: string): string => PREFIX + firstId + ":";
+export const againNonce = (firstId: string): string => againPrefix(firstId) + randomUUID();
 /** The refund this one sends again, or null when it's an ordinary refund. */
 export const firstIdOf = (nonce: string): string | null => (nonce.startsWith(PREFIX) ? nonce.split(":")[1] : null);
 
 /** A refund that came back and every try after it, oldest first. */
-export const triesOf = (tx: Tx, firstId: string) => tx.marketRefund.findMany({ where: { OR: [{ id: firstId }, { nonce: { startsWith: PREFIX + firstId + ":" } }] }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
-
-export const isBooked = async (tx: Tx, refundId: string): Promise<boolean> => (await tx.marketLedgerEntry.findFirst({ where: { journalId: "refund:" + refundId }, select: { id: true } })) !== null;
+export const triesOf = (tx: Tx, firstId: string) => tx.marketRefund.findMany({ where: { OR: [{ id: firstId }, { nonce: { startsWith: againPrefix(firstId) } }] }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
 
 /** What the seller has already covered through one refund: their reserve, and what was taken back from them. */
 export async function coveredBy(tx: Tx, refundId: string, subOrderId: string): Promise<number> {

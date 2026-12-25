@@ -2,7 +2,7 @@
 // Stripe is asked, and each later step leaves its mark (the ledger, the waiver, what was
 // taken back from the seller), so one that was cut off carries on where it stopped.
 // The marketplace switches aren't looked at: a buyer who paid can always be refunded.
-import type { Prisma } from "@prisma/client";
+import type { MarketRefund, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { marketAuditTx, type AuditBy } from "./audit-row";
 import { collectedCents, collectedPart, partOfPayment } from "./booking-core";
@@ -21,6 +21,7 @@ import { alertAdmins, notifyCanceled, notifyRefunded, sendPendingMarketNotificat
 import { settleProcessingFee } from "./processing-fee";
 import { cardFeeShare, everythingLeft, planRefund, planReversals, refundEntries, refundsAll, shippingLeft, lineLeft, waiverEntries, type PartShare, type RefundPlan, type RefundRequest } from "./refund-core";
 import { againEntries, buyerMayHaveIt, firstIdOf, settledBefore, triesOf } from "./refund-again";
+import { caseRefunds, decisionNonceOf, ofDecision, refundProgress, restNonce } from "./refund-pieces";
 import { reserveCovers } from "./reserve-core";
 import { resumeReversals, takeBack } from "./reversals";
 import { maskText } from "./scrub";
@@ -228,23 +229,27 @@ async function saveRefund(tx: Tx, a: NewRefund): Promise<{ ids: string[]; amount
   if (sum(pieces, (p) => p.amountCents) <= 0) throw new MarketRuleError("nothing_to_refund", "There's nothing to refund. Enter an amount above zero.", 400);
   const ids: string[] = [];
   for (const [i, { payment, plan }] of pieces.entries()) {
-    if (plan.amountCents > payment.totalCents - payment.refundedCents) throw new MarketRuleError("refund_too_much", "That's more than is left of this payment.", 400);
-    const id = newId("mrf_");
-    await tx.marketRefund.create({
-      data: {
-        id, orderId: a.orderId, paymentId: payment.id, subOrderId: a.subOrderId ?? (plan.parts.length === 1 ? plan.parts[0].subOrderId : null),
-        amountCents: plan.amountCents, shippingCents: plan.shippingCents, taxCents: plan.taxCents, reason: a.reason, initiatedBy: a.by.actor.id ?? "unknown", nonce: nonces(a.nonce)[i],
-        processingWaived: a.waiverReason !== null, waiverReason: a.waiverReason, allocation: plan.parts as unknown as Prisma.InputJsonValue, simulated,
-      },
-    });
-    await count(tx, { paymentId: payment.id, amountCents: plan.amountCents }, plan.parts, 1);
-    await marketAuditTx(tx, "market.refund.started", {
-      ...a.by, resource: "MarketRefund", resourceId: id,
-      metadata: { orderId: a.orderId, paymentId: payment.id, amountCents: plan.amountCents, taxCents: plan.taxCents, shippingCents: plan.shippingCents, parts: plan.parts, reason: maskText(a.reason), waiverReason: a.waiverReason && maskText(a.waiverReason), simulated },
-    });
-    ids.push(id);
+    ids.push(await savePiece(tx, a, { payment, plan, nonce: nonces(a.nonce)[i], simulated }));
   }
   return { ids, amountCents: sum(pieces, (p) => p.amountCents) };
+}
+
+async function savePiece(tx: Tx, a: Omit<NewRefund, "request" | "nonce">, { payment, plan, nonce, simulated }: Pick<Piece, "payment" | "plan"> & { nonce: string; simulated: boolean }): Promise<string> {
+  if (plan.amountCents > payment.totalCents - payment.refundedCents) throw new MarketRuleError("refund_too_much", "That's more than is left of this payment.", 400);
+  const id = newId("mrf_");
+  await tx.marketRefund.create({
+    data: {
+      id, orderId: a.orderId, paymentId: payment.id, subOrderId: a.subOrderId ?? (plan.parts.length === 1 ? plan.parts[0].subOrderId : null),
+      amountCents: plan.amountCents, shippingCents: plan.shippingCents, taxCents: plan.taxCents, reason: a.reason, initiatedBy: a.by.actor.id ?? "unknown", nonce,
+      processingWaived: a.waiverReason !== null, waiverReason: a.waiverReason, allocation: plan.parts as unknown as Prisma.InputJsonValue, simulated,
+    },
+  });
+  await count(tx, { paymentId: payment.id, amountCents: plan.amountCents }, plan.parts, 1);
+  await marketAuditTx(tx, "market.refund.started", {
+    ...a.by, resource: "MarketRefund", resourceId: id,
+    metadata: { orderId: a.orderId, paymentId: payment.id, amountCents: plan.amountCents, taxCents: plan.taxCents, shippingCents: plan.shippingCents, parts: plan.parts, reason: maskText(a.reason), waiverReason: a.waiverReason && maskText(a.waiverReason), simulated },
+  });
+  return id;
 }
 
 /** Adds the refund to the running totals, or takes it off again. */
@@ -332,20 +337,70 @@ export async function startRefundAgain(a: Omit<StartRefund, "request"> & { first
     const { first } = await cameBack(tx, a);
     assertSameMode(gateway, first.simulated);
     if (!payments.some((p) => p.id === first.paymentId) || first.amountCents !== a.expectedCents) throw new MarketRuleError("refund_changed", "The amounts changed since you looked. Check them again.");
-    const id = newId("mrf_");
-    await tx.marketRefund.create({
-      data: {
-        id, orderId: a.orderId, paymentId: first.paymentId, subOrderId: first.subOrderId, amountCents: first.amountCents, shippingCents: first.shippingCents, taxCents: first.taxCents,
-        reason, initiatedBy: a.by.actor.id ?? "unknown", nonce: a.nonce, processingWaived: waiverReason !== null, waiverReason, allocation: first.allocation as Prisma.InputJsonValue, simulated: first.simulated,
-      },
-    });
-    await marketAuditTx(tx, "market.refund.started", {
-      ...a.by, resource: "MarketRefund", resourceId: id,
-      metadata: { orderId: a.orderId, paymentId: first.paymentId, amountCents: first.amountCents, againFor: first.id, reason: maskText(reason), waiverReason: waiverReason && maskText(waiverReason), simulated: first.simulated },
-    });
-    return { id, resumed: false };
+    return { id: await saveAgain(tx, first, { ...a, reason, waiverReason }), resumed: false };
   }, TX_OPTIONS);
   return runRefund(gateway, saved.id, { resumed: saved.resumed, by: a.by });
+}
+
+async function saveAgain(tx: Tx, first: MarketRefund, a: { nonce: string; reason: string; waiverReason: string | null; by: AuditBy }): Promise<string> {
+  const id = newId("mrf_");
+  await tx.marketRefund.create({
+    data: {
+      id, orderId: first.orderId, paymentId: first.paymentId, subOrderId: first.subOrderId, amountCents: first.amountCents, shippingCents: first.shippingCents, taxCents: first.taxCents,
+      reason: a.reason, initiatedBy: a.by.actor.id ?? "unknown", nonce: a.nonce, processingWaived: a.waiverReason !== null, waiverReason: a.waiverReason, allocation: first.allocation as Prisma.InputJsonValue, simulated: first.simulated,
+    },
+  });
+  await marketAuditTx(tx, "market.refund.started", {
+    ...a.by, resource: "MarketRefund", resourceId: id,
+    metadata: { orderId: first.orderId, paymentId: first.paymentId, amountCents: first.amountCents, againFor: first.id, reason: maskText(a.reason), waiverReason: a.waiverReason && maskText(a.waiverReason), simulated: first.simulated },
+  });
+  return id;
+}
+
+/**
+ * Sends what didn't get to the buyer of a case decision's refund. Only the charges whose refund failed are asked again,
+ * under the terms that were approved. Two people at once make the same refund, and one that Stripe made after all is
+ * found first. `check` is asked under the order's lock, before anything is saved.
+ */
+export async function sendRest(gateway: StripeGateway, a: { orderId: string; decisionNonce: string; approvedCents: number | null; by: AuditBy; check: (tx: Tx) => Promise<void> }): Promise<void> {
+  await closeBalancePayment(a.orderId, "refund_started", { loadGateway: async () => gateway, by: a.by });
+  const read = async (tx: Tx) => {
+    const all = await caseRefunds(tx, a.orderId);
+    const rows = ofDecision(all, a.decisionNonce);
+    return { rows, ...refundProgress(rows, all.booked, a.approvedCents) };
+  };
+  const failed = (await read(db)).unsent.map((u) => u.refund.paymentId);
+  for (const payment of await db.marketPayment.findMany({ where: { id: { in: failed } }, select: { id: true, stripePaymentIntentId: true } })) await recoverRefunds(gateway, payment);
+  // One that has Stripe's id was taken once, or didn't fit when it turned up. Stripe has to agree that it failed.
+  for (const { id } of (await read(db)).rows.filter((r) => r.status === "FAILED" && r.stripeRefundId !== null)) {
+    const info = await findRefund(gateway, await loadRefund(id));
+    if (info && bankStatus(info.status) !== "FAILED") throw new MarketRuleError("paid_another_way", PAID_ANOTHER_WAY);
+  }
+  const saved = await db.$transaction(async (tx) => {
+    await lockOrder(tx, a.orderId);
+    const now = await read(tx);
+    // Somebody else was first. Theirs is carried on with, and never sent a second time.
+    if (now.state !== "part") return now.pieces.filter((r) => r.status !== "FAILED" && r.settledAt === null).map((r) => ({ id: r.id, resumed: true }));
+    await a.check(tx);
+    const { payments, simulated, balanceOpen } = await refundablePayments(tx, a.orderId);
+    assertSameMode(gateway, simulated);
+    if (balanceOpen) throw new MarketRuleError("balance_open", BALANCE_OPEN);
+    const ids: { id: string; resumed: boolean }[] = [];
+    for (const { refund: r, bookedId } of now.unsent) {
+      const nonce = restNonce(a.decisionNonce, bookedId, now.rows.length + ids.length + 1);
+      const terms = { reason: r.reason, waiverReason: r.waiverReason, by: a.by };
+      if (bookedId) {
+        ids.push({ id: await saveAgain(tx, now.rows.find((x) => x.id === bookedId)!, { ...terms, nonce }), resumed: false });
+        continue;
+      }
+      const payment = payments.find((p) => p.id === r.paymentId);
+      const plan = planRefund(await partsOfPayment(tx, a.orderId, r.paymentId), requestOf(r));
+      if (!payment || plan.amountCents !== r.amountCents) throw new MarketRuleError("refund_changed", "What's left of this payment has changed since this was approved, so the rest can't be sent.");
+      ids.push({ id: await savePiece(tx, { ...terms, orderId: a.orderId, subOrderId: r.subOrderId }, { payment, plan, nonce, simulated }), resumed: false });
+    }
+    return ids;
+  }, TX_OPTIONS);
+  for (const { id, resumed } of saved) await runRefund(gateway, id, { resumed, by: a.by });
 }
 
 /**
@@ -429,6 +484,10 @@ export async function waiveCancelFee(a: { orderId: string; refundId: string; rea
 const loadRefund = (id: string) => db.marketRefund.findUniqueOrThrow({ where: { id }, include: { payment: { select: { stripePaymentIntentId: true } } } });
 type Refund = Awaited<ReturnType<typeof loadRefund>>;
 const partsOf = (r: Pick<Refund, "allocation">): PartShare[] => r.allocation as unknown as PartShare[];
+const requestOf = (r: Pick<Refund, "allocation">): RefundRequest => ({
+  lines: partsOf(r).flatMap((p) => p.lines.map((l) => ({ lineId: l.lineId, cents: l.cents }))),
+  shipping: partsOf(r).map((p) => ({ subOrderId: p.subOrderId, cents: p.shippingCents })),
+});
 const planOf = (r: Refund): RefundPlan => ({ amountCents: r.amountCents, taxCents: r.taxCents, shippingCents: r.shippingCents, parts: partsOf(r) });
 const partIds = (r: Pick<Refund, "allocation">) => partsOf(r).map((p) => p.subOrderId);
 const dollars = (cents: number) => "$" + (cents / 100).toFixed(2);
@@ -539,7 +598,7 @@ async function undo(r: Refund, failure: string, by: PayoutBy, stripeRefundId: st
     await marketAuditTx(tx, "market.refund.refused", { ...audited(by), resource: "MarketRefund", resourceId: r.id, metadata: { orderId: r.orderId, amountCents: r.amountCents, failure, stripeRefundId, simulated: r.simulated } });
     if (!isCancel(r)) {
       // An admin who sent it just now sees the answer. When a job or an event finds out, somebody has to be told.
-      if (by === "system") await alertAdmins(tx, r.orderId, "A marketplace refund failed", "The refund of " + dollars(r.amountCents) + " didn't go through. " + failure + (firstIdOf(r.nonce) ? " You can send it again from the buyer's case." : " You can send it again from the order page."));
+      if (by === "system") await alertAdmins(tx, r.orderId, "A marketplace refund failed", "The refund of " + dollars(r.amountCents) + " didn't go through. " + failure + (decisionNonceOf(r.nonce) ? " You can send it again from the buyer's case." : " You can send it again from the order page."));
       return;
     }
     // The seller has canceled and the buyer was told. Somebody has to get them their money.
@@ -581,13 +640,9 @@ async function book(saved: Refund, info: RefundInfo, by: PayoutBy): Promise<void
 
 /** The totals were put back when it failed, and other refunds may have followed, so its shares are worked out again. Null when it no longer fits. */
 async function countAgain(tx: Tx, r: Refund, info: RefundInfo): Promise<Refund | null> {
-  const request: RefundRequest = {
-    lines: partsOf(r).flatMap((p) => p.lines.map((l) => ({ lineId: l.lineId, cents: l.cents }))),
-    shipping: partsOf(r).map((p) => ({ subOrderId: p.subOrderId, cents: p.shippingCents })),
-  };
   let plan: RefundPlan;
   try {
-    plan = planRefund(await partsOfPayment(tx, r.orderId, r.paymentId), request);
+    plan = planRefund(await partsOfPayment(tx, r.orderId, r.paymentId), requestOf(r));
   } catch (err) {
     if (err instanceof MarketRuleError) return null;
     throw err;
@@ -602,7 +657,7 @@ async function countAgain(tx: Tx, r: Refund, info: RefundInfo): Promise<Refund |
 /** A late one is only good news when no other try reached the buyer and nobody has settled the case another way. */
 async function stillUnpaid(tx: Tx, r: Refund, info: RefundInfo): Promise<Refund | null> {
   const others = (await triesOf(tx, firstIdOf(r.nonce)!)).filter((t) => t.id !== r.id);
-  const closed = await tx.marketCaseDecision.findFirst({ where: { refundNonce: r.nonce, case: { status: "RESOLVED" } }, select: { id: true } });
+  const closed = await tx.marketCaseDecision.findFirst({ where: { refundNonce: decisionNonceOf(r.nonce) ?? r.nonce, case: { status: "RESOLVED" } }, select: { id: true } });
   return info.amountCents !== r.amountCents || closed || others.some((t) => t.status !== "FAILED") ? null : r;
 }
 

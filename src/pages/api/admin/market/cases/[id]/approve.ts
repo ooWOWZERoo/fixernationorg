@@ -18,7 +18,7 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("close_refunded"), reason: z.string().max(2000) }).strict(),
 ]);
 
-// POST: show what approving a recommendation would do, approve it, finish one that was cut off, or close a case whose
+// POST: show what approving a recommendation would do, approve it, finish one that was cut off or went out in part, or close a case whose
 // refund came back once the buyer has their money. Super Admin only (OD9), and never on their own case. Works with the marketplace off.
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader("Cache-Control", "no-store");

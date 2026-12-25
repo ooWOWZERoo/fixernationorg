@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { FINISHED, HOUR_MS, isOverdue, type CaseSnapshot, type CaseStatus } from "./case-core";
 import { checkReturn, decisionState, suggestDecision } from "./case-decision-core";
 import { loadForDecision, recommendProblem, refuseOwn } from "./case-decisions";
+import { ofDecision, progressOf } from "./refund-pieces";
 import { reserveLeft } from "./reserve-core";
 import { owedOn } from "./transfers";
 
@@ -64,7 +65,7 @@ export async function loadAdminCase(id: string, viewer: { id: string }, now: Dat
   const l = await loadForDecision(db, id);
   const { c, line, part } = l;
   refuseOwn(c, viewer.id);
-  const [people, messages, transfers, reserve, holds, entries, history, orders, refunds, owedCents, problem] = await Promise.all([
+  const [people, messages, transfers, reserve, holds, entries, history, orders, owedCents, problem] = await Promise.all([
     db.user.findMany({ where: { id: { in: [c.buyerId, ...c.decisions.flatMap((d) => [d.recommendedBy, ...(d.approvedBy ? [d.approvedBy] : [])])] } }, select: { id: true, name: true, email: true } }),
     db.marketCaseMessage.findMany({ where: { caseId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }),
     db.marketTransfer.findMany({ where: { subOrderId: c.subOrderId, status: { not: "FAILED" } }, select: { status: true, amountCents: true, reversedCents: true } }),
@@ -73,7 +74,6 @@ export async function loadAdminCase(id: string, viewer: { id: string }, now: Dat
     db.marketLedgerEntry.findMany({ where: { subOrderId: c.subOrderId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, journalId: true, account: true, amountCents: true, createdAt: true } }),
     db.marketCase.groupBy({ by: ["status", "outcome"], where: { sellerId: c.sellerId, id: { not: id } }, _count: { _all: true } }),
     db.marketSubOrder.count({ where: { sellerId: c.sellerId, order: { paidAt: { not: null } } } }),
-    db.marketRefund.findMany({ where: { nonce: { in: c.decisions.map((d) => d.refundNonce) } }, select: { id: true, nonce: true, amountCents: true, status: true } }),
     owedOn(db, c.subOrderId),
     recommendProblem(db, l, viewer.id, now),
   ]);
@@ -87,8 +87,8 @@ export async function loadAdminCase(id: string, viewer: { id: string }, now: Dat
   const past = (match: (h: (typeof history)[number]) => boolean) => history.filter(match).reduce((n, h) => n + h._count._all, 0);
   const iso = (d: Date | null) => d?.toISOString() ?? null;
   // Settled with this refund, and the bank sent it back afterwards. When somebody closed the case by hand, the decision has a failure.
-  const settledWith = refunds.find((r) => r.id === c.marketRefundId);
-  const cameBackLater = settledWith?.status === "FAILED" && c.decisions.some((d) => d.refundNonce === settledWith.nonce && d.failure === null);
+  const settledWith = c.decisions.find((d) => d.executedAt !== null && d.failure === null);
+  const cameBackLater = settledWith ? progressOf(l.refunds, settledWith).unsent.reduce((n, u) => n + u.refund.amountCents, 0) : 0;
   const returned = checkReturn(c, "REFUND_FULL", null);
   return {
     id: c.id, orderId: c.orderId, subOrderId: c.subOrderId, sellerId: c.sellerId, kind: c.kind, status: c.status, quantity: c.quantity, buyerStatement: c.buyerStatement, requestedCents: c.requestedCents, simulated: c.simulated,
@@ -111,10 +111,12 @@ export async function loadAdminCase(id: string, viewer: { id: string }, now: Dat
     decisions: [...c.decisions].reverse().map((d) => ({
       id: d.id, state: decisionState(d, latestSeq), outcome: d.outcome, amountCents: d.amountCents, reason: d.reason, returnOverrideReason: d.returnOverrideReason, recommendedBy: nameOf(d.recommendedBy), createdAt: d.createdAt.toISOString(),
       approvedBy: d.approvedBy && nameOf(d.approvedBy), approvedAt: iso(d.approvedAt), refundCents: d.approvedRefundCents, platformCents: d.approvedPlatformCents, waiverReason: d.waiverReason, failure: d.failure,
-      refundStatus: refunds.find((r) => r.nonce === d.refundNonce)?.status ?? null,
+      refundStatus: ofDecision(l.refunds, d.refundNonce).at(-1)?.status ?? null,
+      /** The refund took two and some of it didn't get to the buyer. A Super Admin can send the rest. */
+      rest: l.partSent?.decisionId === d.id ? { sentCents: l.partSent.sentCents, leftCents: l.partSent.leftCents, cameBack: l.partSent.cameBack !== null, why: progressOf(l.refunds, d).unsent.map((u) => u.refund.failure).find((f) => f !== null) ?? null } : null,
     })),
     /** The bank sent the refund back. Unpaid: the case is open and the buyer is waiting. After: the case was already settled. */
-    cameBack: l.unpaid ? { when: "unpaid" as const, refundCents: l.unpaid.refundCents } : cameBackLater ? { when: "after" as const, refundCents: settledWith!.amountCents } : null,
+    cameBack: l.unpaid ? { when: "unpaid" as const, refundCents: l.unpaid.refundCents } : cameBackLater > 0 ? { when: "after" as const, refundCents: cameBackLater } : null,
     /** What this admin can do. The server checks all of it again. */
     decide: {
       problem, fullCents: l.fullCents,
