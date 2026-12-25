@@ -67,7 +67,8 @@ test("paid while we were closing it: the refusal is checked again and the sale i
   let looks = 0;
   const g = gateway({ retrieveCheckoutSession: async () => (looks++ === 0 ? info("open") : info("complete", "paid")), expireCheckoutSession: async () => { throw new Error("not open"); } });
   assert.equal((await t.run({ loadGateway: load(g) })).left[0].reason, "paid_not_finished");
-  assert.deepEqual([looks, t.s.released, t.s.payment], [2, 0, "OPEN"]);
+  // Before, after, and once more by the code that records the sale.
+  assert.deepEqual([looks, t.s.released, t.s.payment], [3, 0, "OPEN"]);
 });
 
 test("Stripe unreachable, no gateway, the wrong mode, or an unclear answer: nothing is released", async () => {

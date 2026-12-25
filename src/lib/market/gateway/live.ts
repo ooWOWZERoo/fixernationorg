@@ -231,6 +231,12 @@ export function createLiveGateway(stripe: Stripe = getStripe()): StripeGateway {
       return { paymentIntentId, chargeId: charge.id, feeCents: bt.fee, netCents: bt.net };
     },
 
+    async retrieveCharge(chargeId) {
+      assertLiveIds([chargeId]);
+      const c = await stripe.charges.retrieve(chargeId);
+      return { id: c.id, paymentIntentId: idOf(c.payment_intent), transferGroup: c.transfer_group ?? null };
+    },
+
     async listBalanceTransactions({ sourceId, limit, startingAfter, ...range } = {}) {
       assertLiveIds([sourceId]);
       const list = await stripe.balanceTransactions.list({

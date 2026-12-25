@@ -100,6 +100,13 @@ export interface PaymentIntentFees {
   netCents: number;
 }
 
+/** Disputes and refunds name only the charge, so this is how one is traced to an order. */
+export interface ChargeInfo {
+  id: string;
+  paymentIntentId: string | null;
+  transferGroup: string | null;
+}
+
 export interface BalanceTransactionInfo {
   id: string;
   type: string;
@@ -137,6 +144,7 @@ export interface StripeGateway {
   listCheckoutLineItems(sessionId: string): Promise<CheckoutLineItemInfo[]>;
   /** Throws FeesPendingError while Stripe hasn't reported the fee. */
   retrievePaymentIntentFees(paymentIntentId: string): Promise<PaymentIntentFees>;
+  retrieveCharge(chargeId: string): Promise<ChargeInfo>;
   /** createdFrom (included) and createdTo (not included) are Unix seconds. The simulated gateway keeps no dates and ignores them. */
   listBalanceTransactions(input?: { sourceId?: string; limit?: number; startingAfter?: string } & CreatedRange): Promise<{ data: BalanceTransactionInfo[]; hasMore: boolean }>;
   listTransfers(input?: { transferGroup?: string; limit?: number; startingAfter?: string } & CreatedRange): Promise<{ data: TransferInfo[]; hasMore: boolean }>;

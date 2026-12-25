@@ -166,6 +166,8 @@ async function createOrder(input: StartCheckoutInput, deps: StartCheckoutDeps, p
         shippingCents: s.cart.shippingCents,
         discountCents: s.discounted.discountCents,
         totalCents,
+        // With automatic tax on, Stripe won't take a payment it hasn't worked the tax out for.
+        taxCalculated: deps.automaticTax,
         simulated,
         transferGroup: "mkt_" + randomBytes(16).toString("hex"),
         promoCode: promo?.code ?? null,

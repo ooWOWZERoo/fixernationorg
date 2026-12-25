@@ -10,6 +10,7 @@ import { MAX_SESSION_SECONDS, MIN_SESSION_SECONDS, assertCheckoutInput } from ".
 import { assertIdempotencyKey, assertSimIds } from "./guards";
 import type {
   BalanceTransactionInfo,
+  ChargeInfo,
   CheckoutLineItemInfo,
   CheckoutSessionInfo,
   ConnectAccountInfo,
@@ -30,7 +31,7 @@ export type SimAudit = (action: string, metadata: Record<string, unknown>) => Pr
 
 export const SIM_KEY_PREFIX = "market.sim.";
 
-function simId(prefix: string, seed: string): string {
+export function simId(prefix: string, seed: string): string {
   return prefix + "_sim_" + createHash("sha256").update(prefix + ":" + seed).digest("hex").slice(0, 24);
 }
 
@@ -252,6 +253,11 @@ export function createSimulatedGateway(store: SimStore, audit: SimAudit, now: ()
       const { chargeId, feeCents, netCents } = await need<StoredFees>(paymentIntentId);
       if (feeCents === null || netCents === null) throw new FeesPendingError(paymentIntentId);
       return { paymentIntentId, chargeId, feeCents, netCents };
+    },
+
+    async retrieveCharge(chargeId) {
+      assertSimIds([chargeId]);
+      return need<ChargeInfo>(chargeId);
     },
 
     async listBalanceTransactions({ sourceId, limit } = {}) {

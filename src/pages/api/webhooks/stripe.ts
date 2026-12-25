@@ -21,6 +21,7 @@ import {
   attributeAffiliateCommissionForBookOrder,
 } from "@/lib/commission";
 import { trackOutcome } from "@/lib/analytics/track-outcome";
+import { handleMarketEvent } from "@/lib/market/webhook";
 
 const BASE_URL = siteOrigin();
 
@@ -301,6 +302,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (process.env.VERCEL_ENV === "preview" && event.livemode) {
     return res.status(400).json({ error: "Live Stripe events are forbidden in Preview." });
   }
+  // Fixer Market events are handled apart. Null means it isn't one, and nothing was touched.
+  const market = await handleMarketEvent(event);
+  if (market) return res.status(market.status).json(market.body);
+
   switch (event.type) {
     // ── Onboarding / SP+BA payment ────────────────────────────────────────────
     case "checkout.session.completed": {
