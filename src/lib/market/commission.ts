@@ -416,6 +416,61 @@ export type CommissionPayResult =
   | { ok: true; paidCents: number; replayed: boolean }
   | { ok: false; reason: SelfDealingReason };
 
+function checkReference(text: string): string {
+  const reference = maskText(text.trim());
+  if (reference === "" || reference.length > MAX_PAYMENT_REFERENCE) {
+    throw new MarketRuleError("payment_reference_needed", "Add a payment reference, such as the check number or transfer id. It can be up to " + MAX_PAYMENT_REFERENCE + " characters.", 400);
+  }
+  return reference;
+}
+
+const mismatch = () => new MarketRuleError("commission_mismatch", "This commission's amount doesn't match the marketplace ledger, so it can't be paid until someone has looked into it.");
+
+/**
+ * Everything that has to be true before a commission is paid. The caller holds its lock. When
+ * this returns `ok: false` the only thing written is an audit entry saying why.
+ */
+async function checkPayable(tx: Prisma.TransactionClient, id: string, actor: MarketActor) {
+  const mirror = await tx.commissionLedger.findUniqueOrThrow({
+    where: { id },
+    select: { status: true, sourceRef: true, commissionAmount: true, notes: true, affiliate: { select: { userId: true, stripeConnectId: true, status: true } } },
+  });
+  const accrual = await loadAccrual(tx, mirror.sourceRef);
+  if (mirror.status !== "APPROVED") throw new MarketRuleError("not_approved", "Only an approved commission can be marked as paid. Reload the page to see where this one is.");
+  if (mirror.affiliate.status !== "ACTIVE") throw new MarketRuleError("affiliate_not_active", "This affiliate isn't active, so the commission can't be paid. Make them active first.");
+
+  const facts = { lineId: accrual.lineId, orderId: accrual.orderId, sellerId: accrual.sellerId, affiliateId: accrual.affiliateId, simulated: accrual.simulated };
+  const reason = selfDealingReason({ affiliateUserId: mirror.affiliate.userId, affiliateStripeConnectId: mirror.affiliate.stripeConnectId }, await loadGuardSeller(tx, accrual.sellerId));
+  if (reason) {
+    await marketAuditTx(tx, "market.commission.blocked", { actor, resource: "CommissionLedger", resourceId: id, metadata: { ...facts, reason, stage: "payment", reversedCents: 0 } });
+    return { ok: false as const, reason };
+  }
+
+  const { _sum } = await tx.marketLedgerEntry.aggregate({ where: { lineId: accrual.lineId, account: "COMMISSION_PAYABLE" }, _sum: { amountCents: true } });
+  const owedCents = -(_sum.amountCents ?? 0);
+  // The admin pays what the row says, so it has to be what the ledger says too.
+  if (owedCents <= 0 || centsToDecimal(owedCents) !== mirror.commissionAmount.toFixed(2)) throw mismatch();
+  return { ok: true as const, id, notes: mirror.notes, accrual, facts, owedCents };
+}
+
+type Payable = Extract<Awaited<ReturnType<typeof checkPayable>>, { ok: true }>;
+
+async function recordPaid(tx: Prisma.TransactionClient, p: Payable, payment: CommissionPayment, actor: MarketActor, now: Date): Promise<void> {
+  const { accrual, owedCents } = p;
+  const notes = [p.notes, payment.notes?.trim()].filter(Boolean).join("\n") || null;
+  await moveMirror(tx, p.id, ["APPROVED"], { status: "PAID", paidAt: now, payoutBatchId: payment.payoutBatchId ?? null, notes });
+  const shared = { type: "COMMISSION_PAYOUT" as const, sellerId: accrual.sellerId, affiliateId: accrual.affiliateId, orderId: accrual.orderId, subOrderId: accrual.subOrderId, lineId: accrual.lineId, memo: payment.reference };
+  // Not PLATFORM_CASH: that account is FNO's Stripe balance, and this money never touched it.
+  await postJournalWith(txLedgerStore(tx, actor), {
+    journalId: commissionJournalId(accrual.lineId) + ":paid", simulated: accrual.simulated,
+    entries: [{ ...shared, account: "COMMISSION_PAYABLE", amountCents: owedCents }, { ...shared, account: "EXTERNAL_PAYMENTS", amountCents: -owedCents }],
+  });
+  await marketAuditTx(tx, "market.commission.paid", {
+    actor, resource: "CommissionLedger", resourceId: p.id,
+    metadata: { ...p.facts, paidCents: owedCents, reference: payment.reference, external: true, payoutBatchId: payment.payoutBatchId ?? null },
+  });
+}
+
 /**
  * Records that an affiliate was paid by hand, outside Stripe. No money moves here. It takes
  * the same lock as a refund and an admin's reversal, so only one of them can have the
@@ -429,52 +484,99 @@ export async function payMarketCommission(
   actor: MarketActor,
   now: Date = new Date(),
 ): Promise<CommissionPayResult> {
-  const reference = maskText(payment.reference.trim());
-  if (reference === "" || reference.length > MAX_PAYMENT_REFERENCE) {
-    throw new MarketRuleError("payment_reference_needed", "Add a payment reference, such as the check number or transfer id. It can be up to " + MAX_PAYMENT_REFERENCE + " characters.", 400);
-  }
+  const reference = checkReference(payment.reference);
   await lockCommission(tx, commissionLedgerId);
-  const mirror = await tx.commissionLedger.findUnique({
-    where: { id: commissionLedgerId },
-    select: { status: true, sourceType: true, sourceRef: true, commissionAmount: true, notes: true, affiliate: { select: { userId: true, stripeConnectId: true, status: true } } },
-  });
+  const mirror = await tx.commissionLedger.findUnique({ where: { id: commissionLedgerId }, select: { status: true, sourceType: true, sourceRef: true } });
   if (!mirror || mirror.sourceType !== MARKET_COMMISSION_SOURCE) throw new MarketRuleError("not_found", "That marketplace commission doesn't exist.", 404);
-  const accrual = await loadAccrual(tx, mirror.sourceRef);
-  const journalId = commissionJournalId(accrual.lineId) + ":paid";
-
   if (mirror.status === "PAID") {
-    const paid = await tx.marketLedgerEntry.findFirst({ where: { journalId, account: "COMMISSION_PAYABLE" }, select: { amountCents: true, memo: true } });
+    const paid = await tx.marketLedgerEntry.findFirst({ where: { journalId: commissionJournalId(mirror.sourceRef ?? "") + ":paid", account: "COMMISSION_PAYABLE" }, select: { amountCents: true, memo: true } });
     if (paid && paid.memo === reference) return { ok: true, paidCents: paid.amountCents, replayed: true };
     throw new MarketRuleError("already_paid", "This commission is already marked as paid.");
   }
-  if (mirror.status !== "APPROVED") throw new MarketRuleError("not_approved", "Only an approved commission can be marked as paid. Reload the page to see where this one is.");
-  if (mirror.affiliate.status !== "ACTIVE") throw new MarketRuleError("affiliate_not_active", "This affiliate isn't active, so the commission can't be paid. Make them active first.");
+  const check = await checkPayable(tx, commissionLedgerId, actor);
+  if (!check.ok) return check;
+  await recordPaid(tx, check, { ...payment, reference }, actor, now);
+  return { ok: true, paidCents: check.owedCents, replayed: false };
+}
 
-  const facts = { lineId: accrual.lineId, orderId: accrual.orderId, sellerId: accrual.sellerId, affiliateId: accrual.affiliateId, simulated: accrual.simulated };
-  const reason = selfDealingReason({ affiliateUserId: mirror.affiliate.userId, affiliateStripeConnectId: mirror.affiliate.stripeConnectId }, await loadGuardSeller(tx, accrual.sellerId));
-  if (reason) {
-    await marketAuditTx(tx, "market.commission.blocked", { actor, resource: "CommissionLedger", resourceId: commissionLedgerId, metadata: { ...facts, reason, stage: "payment", reversedCents: 0 } });
-    return { ok: false, reason };
-  }
+/** "<lineId>:<refundId>", as reverseLineCommission() writes it. */
+const reversalJournalId = (sourceRef: string): string => {
+  const at = sourceRef.lastIndexOf(":");
+  return commissionJournalId(sourceRef.slice(0, at)) + ":refund:" + sourceRef.slice(at + 1);
+};
+const lineOf = (row: { sourceType: string; sourceRef: string | null }): string | null =>
+  row.sourceType === MARKET_COMMISSION_SOURCE ? row.sourceRef : isRefundReversal(row) ? row.sourceRef!.slice(0, row.sourceRef!.lastIndexOf(":")) : null;
+const toCents = (amount: Prisma.Decimal): number => Math.round(Number(amount.toFixed(2)) * 100);
 
-  const { _sum } = await tx.marketLedgerEntry.aggregate({ where: { lineId: accrual.lineId, account: "COMMISSION_PAYABLE" }, _sum: { amountCents: true } });
-  const owedCents = -(_sum.amountCents ?? 0);
-  // The admin pays what the row says, so it has to be what the ledger says too.
-  if (owedCents <= 0 || centsToDecimal(owedCents) !== mirror.commissionAmount.toFixed(2)) {
-    throw new MarketRuleError("commission_mismatch", "This commission's amount doesn't match the marketplace ledger, so it can't be paid until someone has looked into it.");
-  }
-
-  const notes = [mirror.notes, payment.notes?.trim()].filter(Boolean).join("\n") || null;
-  await moveMirror(tx, commissionLedgerId, ["APPROVED"], { status: "PAID", paidAt: now, payoutBatchId: payment.payoutBatchId ?? null, notes });
-  const shared = { type: "COMMISSION_PAYOUT" as const, sellerId: accrual.sellerId, affiliateId: accrual.affiliateId, orderId: accrual.orderId, subOrderId: accrual.subOrderId, lineId: accrual.lineId, memo: reference };
-  // Not PLATFORM_CASH: that account is FNO's Stripe balance, and this money never touched it.
+/** Closes a refund's negative row, because this payment was smaller by that much. */
+async function settleReversal(tx: Prisma.TransactionClient, row: { id: string; sourceRef: string; commissionAmount: Prisma.Decimal }, payment: CommissionPayment, actor: MarketActor, now: Date): Promise<void> {
+  const journalId = reversalJournalId(row.sourceRef);
+  const taken = await tx.marketLedgerEntry.findFirst({ where: { journalId, account: "COMMISSION_PAYABLE" } });
+  const cents = -toCents(row.commissionAmount);
+  if (!taken || taken.amountCents !== cents) throw mismatch();
+  await moveMirror(tx, row.id, ["APPROVED"], { status: "PAID", paidAt: now, payoutBatchId: payment.payoutBatchId ?? null });
+  const shared = { type: "COMMISSION_PAYOUT" as const, sellerId: taken.sellerId, affiliateId: taken.affiliateId, orderId: taken.orderId, subOrderId: taken.subOrderId, lineId: taken.lineId, memo: payment.reference };
   await postJournalWith(txLedgerStore(tx, actor), {
-    journalId, simulated: accrual.simulated,
-    entries: [{ ...shared, account: "COMMISSION_PAYABLE", amountCents: owedCents }, { ...shared, account: "EXTERNAL_PAYMENTS", amountCents: -owedCents }],
+    journalId: journalId + ":settled", simulated: taken.simulated,
+    entries: [{ ...shared, account: "COMMISSION_PAYABLE", amountCents: -cents }, { ...shared, account: "EXTERNAL_PAYMENTS", amountCents: cents }],
   });
-  await marketAuditTx(tx, "market.commission.paid", {
-    actor, resource: "CommissionLedger", resourceId: commissionLedgerId,
-    metadata: { ...facts, paidCents: owedCents, reference, external: true, payoutBatchId: payment.payoutBatchId ?? null },
+  await marketAuditTx(tx, "market.commission.refund_settled", {
+    actor, resource: "CommissionLedger", resourceId: row.id,
+    metadata: { lineId: taken.lineId, orderId: taken.orderId, sellerId: taken.sellerId, affiliateId: taken.affiliateId, simulated: taken.simulated, takenOffCents: cents, reference: payment.reference },
   });
-  return { ok: true, paidCents: owedCents, replayed: false };
+}
+
+export interface AffiliatePayment {
+  affiliateId: string;
+  /** What the admin saw and paid. If it's something else by now, nothing is recorded. */
+  expectedCents: number;
+  /** Only needed when some of it is marketplace commission. */
+  reference?: string | null;
+  payoutBatchId?: string | null;
+  /** Marketplace commission can only be paid by a Super Admin. Anyone else pays the rest. */
+  includeMarket: boolean;
+}
+
+export type AffiliatePayResult = { ok: true; paidCents: number; rowIds: string[] } | { ok: false; reason: SelfDealingReason; description: string | null };
+
+/**
+ * Records one payment for everything an affiliate is owed. What refunds took back comes off
+ * it, and those negative rows are closed with it so they can't come off again next time.
+ * All of it happens or none of it. Commit when this returns `ok: false`, as above.
+ */
+export async function payAffiliateCommissions(tx: Prisma.TransactionClient, a: AffiliatePayment, actor: MarketActor, now: Date = new Date()): Promise<AffiliatePayResult> {
+  await lockJournal(tx, "affiliate:" + a.affiliateId + ":pay");
+  const approved = { affiliateId: a.affiliateId, status: "APPROVED" as const };
+  const seen = await tx.commissionLedger.findMany({ where: approved, select: { id: true, sourceType: true, sourceRef: true } });
+  // Always in the same order, so two of these can't wait for each other.
+  const lines = [...new Set(seen.map(lineOf).filter((l): l is string => l !== null))].sort();
+  for (const lineId of lines) await lockJournal(tx, commissionJournalId(lineId));
+
+  const all = await tx.commissionLedger.findMany({ where: { ...approved, id: { in: seen.map((r) => r.id) } }, orderBy: [{ approvedAt: "asc" }, { id: "asc" }], select: { id: true, sourceType: true, sourceRef: true, commissionAmount: true, description: true } });
+  if (!a.includeMarket && all.some(isRefundReversal)) {
+    throw new MarketRuleError("super_admin_only", "A marketplace refund has to come off this payment, and only a Super Admin can record that.", 403);
+  }
+  const rows = a.includeMarket ? all : all.filter((r) => lineOf(r) === null);
+  const paidCents = rows.reduce((sum, r) => sum + toCents(r.commissionAmount), 0);
+  if (rows.length === 0) throw new MarketRuleError("nothing_to_pay", "There's nothing left to pay this affiliate. Reload the page to see the latest.");
+  if (paidCents <= 0) throw new MarketRuleError("nothing_to_pay", "Refunds took back at least as much as this affiliate is owed, so there's nothing to pay yet. The difference comes off their next payment.");
+  if (paidCents !== a.expectedCents) throw new MarketRuleError("amount_changed", "The amount changed while you had this page open, so nothing was recorded. Reload the page and check it.");
+  const payment = { reference: rows.some((r) => lineOf(r) !== null) ? checkReference(a.reference ?? "") : maskText((a.reference ?? "").trim()), payoutBatchId: a.payoutBatchId };
+
+  // Check them all before the first change, so one that can't be paid leaves the rest alone.
+  const payable: Payable[] = [];
+  for (const r of rows.filter((row) => row.sourceType === MARKET_COMMISSION_SOURCE)) {
+    const check = await checkPayable(tx, r.id, actor);
+    if (!check.ok) return { ok: false, reason: check.reason, description: r.description };
+    payable.push(check);
+  }
+  for (const p of payable) await recordPaid(tx, p, payment, actor, now);
+  for (const r of rows.filter(isRefundReversal)) await settleReversal(tx, { ...r, sourceRef: r.sourceRef! }, payment, actor, now);
+  for (const r of rows.filter((row) => lineOf(row) === null)) {
+    await moveMirror(tx, r.id, ["APPROVED"], { status: "PAID", paidAt: now, payoutBatchId: a.payoutBatchId ?? null });
+    await tx.auditLog.create({
+      data: { actorId: actor.id ?? null, actorEmail: actor.email ?? null, action: "commission.paid", resource: "CommissionLedger", resourceId: r.id, metadata: { affiliateId: a.affiliateId, fromStatus: "APPROVED", toStatus: "PAID" } },
+    });
+  }
+  return { ok: true, paidCents, rowIds: rows.map((r) => r.id) };
 }

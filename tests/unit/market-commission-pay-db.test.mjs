@@ -4,7 +4,7 @@ import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import { disconnect } from "./_market-db.mjs";
 import { loadServer } from "./_market-load.mjs";
-import { api, base, checkLedger, code, db, giveBack, plainAdmin, prepare, rnd, skip, site, sold, stripe, superAdmin } from "./_market-money.mjs";
+import { api, base, checkLedger, code, db, giveBack, plainAdmin, prepare, rnd, skip, site, sold, stripe, superAdmin, user } from "./_market-money.mjs";
 
 before(prepare);
 after(disconnect);
@@ -137,6 +137,90 @@ for (const [name, refundCents] of [["full", 250], ["part", 100]]) {
     assert.deepEqual([...seen].sort(), ["payment first", "refund first"], "both orders have to happen for this test to mean anything");
   });
 }
+
+/** An affiliate with 10.00 approved, and 2.50 to come off because a sale they were paid for was refunded. */
+async function owedLessRefund() {
+  const s = stripe();
+  const promoCode = await code(500, "0.05");
+  const sale = async (qty) => {
+    const o = await sold(s, { promoCode, items: [[{}, qty]], who: await user() });
+    const line = await db.marketOrderLine.findFirstOrThrow({ where: { subOrderId: o.sub } });
+    return { ...o, line, row: await db.commissionLedger.findFirstOrThrow({ where: { sourceType: "MARKET_ORDER_LINE", sourceRef: line.id } }) };
+  };
+  const old = await sale(1);
+  assert.equal((await payIt(old.row.id)).code, 200);
+  await giveBack(s, old);
+  const fresh = await sale(4);
+  const negative = await db.commissionLedger.findFirstOrThrow({ where: { sourceType: "REVERSAL", sourceRef: { startsWith: old.line.id + ":" } } });
+  assert.deepEqual([Number(fresh.row.commissionAmount), Number(negative.commissionAmount)], [10, -2.5]);
+  return { s, old, fresh, negative, affiliateId: fresh.row.affiliateId };
+}
+const payAll = (affiliateId, expectedCents, body = {}, as = superAdmin) => api("admin/commissions/pay-all", { as, body: { affiliateId, expectedCents, reference: "Check 2000", ...body } });
+
+test("pay all pays what's left after refunds, and the refund can't come off twice", { skip }, async () => {
+  const o = await owedLessRefund();
+  assert.deepEqual(await pages(o.affiliateId), { owed: 750, paid: 250 });
+  const r = await payAll(o.affiliateId, 750, { payoutBatchId: "JAN-2027" });
+  assert.deepEqual([r.code, r.body.paidCents, [...r.body.rowIds].sort()], [200, 750, [o.fresh.row.id, o.negative.id].sort()]);
+  const after = [await read(o.fresh.row.id), await read(o.negative.id)];
+  assert.deepEqual(after.map((x) => [x.status, x.payoutBatchId]), [["PAID", "JAN-2027"], ["PAID", "JAN-2027"]]);
+  assert.deepEqual(await pages(o.affiliateId), { owed: 0, paid: 1000 });
+  // Again: nothing to pay, nothing changes.
+  const again = await payAll(o.affiliateId, 750);
+  assert.deepEqual([again.code, again.body.code], [409, "nothing_to_pay"]);
+  assert.deepEqual([await read(o.fresh.row.id), await read(o.negative.id)], after);
+  assert.deepEqual(await pages(o.affiliateId), { owed: 0, paid: 1000 });
+  // The ledger says 2.50 was sent the first time and 7.50 the second.
+  const sent = await db.marketLedgerEntry.findMany({ where: { affiliateId: o.affiliateId, account: "EXTERNAL_PAYMENTS" } });
+  const sum = (memo) => 0 - sent.filter((e) => e.memo === memo).reduce((n, e) => n + e.amountCents, 0);
+  assert.deepEqual([sum(REF), sum("Check 2000")], [250, 750]);
+  assert.deepEqual([await payable(o.old.line.id), await payable(o.fresh.line.id)], [0, 0]);
+  await checkLedger(assert, o.old.orderId, o.fresh.orderId);
+  // The next sale is paid in full.
+  const book = await db.commissionLedger.create({ data: { affiliateId: o.affiliateId, sourceType: "PROMO_CODE", description: "Book", grossAmount: "40", commissionAmount: "4", status: "APPROVED" } });
+  assert.deepEqual([(await payAll(o.affiliateId, 400)).body.paidCents, (await read(book.id)).status], [400, "PAID"]);
+  assert.deepEqual(await pages(o.affiliateId), { owed: 0, paid: 1400 });
+});
+
+test("ten pay alls at once record one payment", { skip }, async () => {
+  const o = await owedLessRefund();
+  const all = await Promise.all(Array.from({ length: 10 }, () => payAll(o.affiliateId, 750)));
+  assert.deepEqual(all.map((r) => r.code).sort(), [200, ...Array(9).fill(409)]);
+  assert.deepEqual(await pages(o.affiliateId), { owed: 0, paid: 1000 });
+  assert.equal((await payouts(o.fresh.line.id)).length, 2);
+});
+
+test("pay all records everything or nothing", { skip }, async () => {
+  const o = await owedLessRefund();
+  const book = await db.commissionLedger.create({ data: { affiliateId: o.affiliateId, sourceType: "PROMO_CODE", description: "Book", grossAmount: "40", commissionAmount: "4", status: "APPROVED" } });
+  const ids = [o.fresh.row.id, o.negative.id, book.id];
+  const refused = async (want, cents, body, as) => {
+    const r = await payAll(o.affiliateId, cents, body, as);
+    assert.deepEqual([r.code, r.body.code], want);
+    for (const id of ids) assert.equal((await read(id)).status, "APPROVED");
+  };
+  await refused([409, "amount_changed"], 1400);
+  await refused([400, "payment_reference_needed"], 1150, { reference: " " });
+  await refused([403, "super_admin_only"], 400, {}, plainAdmin);
+  assert.equal((await payAll(o.affiliateId, 1150, {}, { id: "x", role: "MEMBER", adminRole: "NONE" })).code, 403);
+  const { userId } = await db.affiliateAssignment.findUniqueOrThrow({ where: { id: o.affiliateId } });
+  await db.sellerMember.create({ data: { sellerId: o.fresh.seller.id, userId, role: "STAFF" } });
+  await refused([409, "SELLER_MEMBER"], 1150);
+  assert.equal(await db.auditLog.count({ where: { resourceId: o.fresh.row.id, action: "market.commission.blocked" } }), 1);
+  assert.deepEqual([(await payouts(o.fresh.line.id)).length, await payable(o.old.line.id)], [0, -250]);
+  // Only the refund is left: nothing to pay until they earn more.
+  await db.commissionLedger.updateMany({ where: { id: { in: [o.fresh.row.id, book.id] } }, data: { status: "ON_HOLD" } });
+  const r = await payAll(o.affiliateId, -250);
+  assert.deepEqual([r.code, r.body.code, (await read(o.negative.id)).status], [409, "nothing_to_pay", "APPROVED"]);
+});
+
+test("without a refund to take off, any admin can pay all the other commissions", { skip }, async () => {
+  const o = await earned(stripe());
+  const book = await db.commissionLedger.create({ data: { affiliateId: o.affiliateId, sourceType: "PROMO_CODE", description: "Book", grossAmount: "40", commissionAmount: "4", status: "APPROVED" } });
+  const r = await payAll(o.affiliateId, 400, { reference: undefined }, plainAdmin);
+  assert.deepEqual([r.code, r.body.rowIds, (await read(o.row.id)).status], [200, [book.id], "APPROVED"]);
+  assert.equal(await db.auditLog.count({ where: { resourceId: book.id, action: "commission.paid" } }), 1);
+});
 
 test("an affiliate who has since joined the seller can't be paid, and nothing changes", { skip }, async () => {
   const o = await earned(stripe());

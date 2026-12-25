@@ -652,7 +652,7 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
                               </span>
                             </td>
                             <td className="px-4 py-3 text-right">
-                              {(l.status === "PENDING" || l.status === "ON_HOLD") && (
+                              {(l.status === "PENDING" || l.status === "ON_HOLD") && !l.automatic && (
                                 <div className="flex items-center justify-end gap-1.5">
                                   {l.status === "PENDING" && (
                                     <button
@@ -749,6 +749,9 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
                                   </button>
                                   <button type="button" onClick={() => setPayTarget(null)} className="text-xs font-semibold text-slate-600 hover:text-slate-800 dark:text-slate-300">Cancel</button>
                                   <p className="w-full text-xs text-slate-600 dark:text-slate-300">Pay the affiliate first. This records the payment but doesn&apos;t send any money.</p>
+                                  {affiliate.ledgerEntries.some((x) => x.automatic && x.status === "APPROVED") && (
+                                    <p className="w-full text-xs font-semibold text-slate-700 dark:text-slate-200">A refund still has to come off this affiliate&apos;s pay, and it won&apos;t come off this one. To take it off now, use Pay all on the <Link href="/admin/commissions" className="underline">Commissions page</Link>.</p>
+                                  )}
                                 </form>
                               </td>
                             </tr>

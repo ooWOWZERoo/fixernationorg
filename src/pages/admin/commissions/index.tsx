@@ -72,6 +72,21 @@ function fmt(n: number) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n);
 }
 
+function withStatus(groups: AffiliateGroup[], status: (e: EntryRow) => string): AffiliateGroup[] {
+  return groups
+    .map((g) => {
+      const entries = g.entries.map((e) => ({ ...e, status: status(e) }));
+      return { ...g, entries, totalApproved: entries.filter((e) => e.status === "APPROVED").reduce((sum, e) => sum + parseFloat(e.commissionAmount), 0) };
+    })
+    .filter((g) => g.entries.some((e) => e.status === "APPROVED"));
+}
+
+/** What "Pay all" pays: everything approved, less refunds. Marketplace sales are left for a Super Admin. */
+function payableNow(g: AffiliateGroup, isSuper: boolean) {
+  const entries = g.entries.filter((e) => e.status === "APPROVED" && (isSuper || !e.market));
+  return { entries, cents: entries.reduce((sum, e) => sum + Math.round(parseFloat(e.commissionAmount) * 100), 0) };
+}
+
 const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, summary, paidThisMonth, loadedAt, isSuper }) => {
   const [groups, setGroups] = useState(initialGroups);
   const [transitioning, setTransitioning] = useState<Set<string>>(new Set());
@@ -107,22 +122,7 @@ const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, sum
       });
       if (res.ok) {
         const updated = await res.json();
-        setGroups((prev) =>
-          prev
-            .map((g) => ({
-              ...g,
-              entries: g.entries.map((e) =>
-                e.id === entryId ? { ...e, status: updated.status } : e
-              ),
-            }))
-            .map((g) => ({
-              ...g,
-              totalApproved: g.entries
-                .filter((e) => e.status === "APPROVED")
-                .reduce((sum, e) => sum + parseFloat(e.commissionAmount), 0),
-            }))
-            .filter((g) => g.entries.some((e) => e.status === "APPROVED"))
-        );
+        setGroups((prev) => withStatus(prev, (e) => (e.id === entryId ? updated.status : e.status)));
       } else {
         const failed = await res.json().catch(() => ({}));
         setError(failed.error ?? "That didn't work. Reload the page and try again.");
@@ -140,16 +140,30 @@ const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, sum
     }
   };
 
-  const payAll = async (affiliateId: string) => {
-    const group = groups.find((g) => g.affiliateId === affiliateId);
-    if (!group) return;
-    const approvedEntries = group.entries.filter((e) => e.status === "APPROVED" && !e.automatic && (isSuper || !e.market));
-    if (approvedEntries.some((e) => e.market) && !reference.trim()) {
+  // One request for the whole affiliate, so refunds come off this payment and are closed with it.
+  const payAll = async (group: AffiliateGroup) => {
+    const { entries, cents } = payableNow(group, isSuper);
+    if (entries.some((e) => e.market || e.automatic) && !reference.trim()) {
       setError("Add a payment reference first. This affiliate has marketplace commission, and those payments need one.");
       return;
     }
-    // Stop at the first problem, so its message stays on screen.
-    for (const entry of approvedEntries) if (!(await transition(entry.id, "pay"))) return;
+    setError(null);
+    setTransitioning((prev) => new Set([...prev, ...entries.map((e) => e.id)]));
+    try {
+      const res = await fetch("/api/admin/commissions/pay-all", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ affiliateId: group.affiliateId, expectedCents: cents, payoutBatchId: batchId.trim() || undefined, reference: reference.trim() || undefined }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return setError(data.error ?? "That didn't work. Reload the page and try again.");
+      const paid = new Set<string>(data.rowIds);
+      setGroups((prev) => withStatus(prev, (e) => (paid.has(e.id) ? "PAID" : e.status)));
+    } catch {
+      setError("We couldn't reach the site, so we don't know if that was saved. Reload the page to check.");
+    } finally {
+      setTransitioning((prev) => new Set([...prev].filter((id) => !entries.some((e) => e.id === id))));
+    }
   };
 
   const hasMarket = allApproved.some((e) => e.market);
@@ -245,6 +259,9 @@ const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, sum
           {groups.map((g) => {
             const approvedEntries = g.entries.filter((e) => e.status === "APPROVED");
             if (approvedEntries.length === 0) return null;
+            const now = payableNow(g, isSuper);
+            const refundNeedsSuper = !isSuper && now.entries.some((e) => e.automatic);
+            const cannotPay = refundNeedsSuper ? "A marketplace refund has to come off this payment, so a Super Admin has to record it" : now.cents <= 0 ? "There's nothing to pay yet" : undefined;
             return (
               <div key={g.affiliateId} className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
                 {/* Affiliate header */}
@@ -263,11 +280,12 @@ const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, sum
                       {fmt(g.totalApproved)} ready
                     </p>
                     <button
-                      onClick={() => payAll(g.affiliateId)}
-                      disabled={approvedEntries.some((e) => transitioning.has(e.id))}
+                      onClick={() => payAll(g)}
+                      disabled={!!cannotPay || approvedEntries.some((e) => transitioning.has(e.id))}
+                      title={cannotPay}
                       className="rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white hover:bg-navy/90 disabled:opacity-40 transition-colors dark:bg-sky-700 dark:hover:bg-sky-800"
                     >
-                      Pay all
+                      Pay all{now.cents > 0 && ` (${fmt(now.cents / 100)})`}
                     </button>
                     <Link
                       href={`/admin/affiliates/${g.affiliateId}`}
@@ -307,7 +325,7 @@ const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, sum
                           {e.approvedAt ? new Date(e.approvedAt).toLocaleDateString() : "—"}
                         </td>
                         <td className="px-4 py-3 text-right">
-                          {e.automatic ? <span className="text-xs text-slate-500 dark:text-slate-400">Added automatically after a refund</span> : <div className="flex items-center justify-end gap-2">
+                          {e.automatic ? <span className="text-xs text-slate-500 dark:text-slate-400">Added automatically after a refund. It comes off when you use Pay all.</span> : <div className="flex items-center justify-end gap-2">
                             <button
                               onClick={() => transition(e.id, "pay")}
                               disabled={transitioning.has(e.id) || (e.market && (!isSuper || !reference.trim()))}
