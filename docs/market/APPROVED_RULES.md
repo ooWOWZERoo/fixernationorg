@@ -59,3 +59,23 @@ These follow Amazon and Etsy and are the starting values for the M5 spec. Revisi
 - [Amazon: Order defect rate](https://sellercentral.amazon.com/gp/help/external/G200285170)
 - [Amazon: A-to-z Guarantee claims](https://sellercentral.amazon.com/gp/help/external/G27951)
 - [Feedvisor: Amazon payments](https://feedvisor.com/university/getting-paid/) (third party, for "delivery date + 7")
+
+## Build assumptions for M3 and M4 (set by the builder, pending owner review)
+
+The M3/M4 spec review (`BUILD_SPEC_M3M4_AMENDMENTS.md`, section 5) raised eleven questions. The owner said to follow Amazon and Etsy practice and the existing system. Where that settles a question, the answer is below. The rest use the review's default. All are Settings or small code paths and can be changed.
+
+| # | Question | Build assumption | Basis |
+|---|---|---|---|
+| Q1 | How affiliates are paid marketplace commission | Marked paid by hand in the existing Commissions page, as affiliate commissions are today. The mark posts a ledger entry. No Stripe transfer to affiliates yet. | Existing process |
+| Q2 | 0% deposit on a service | Not allowed to book. A listing needs a deposit above 0%. | Review default |
+| Q3 | Early service confirmation | Recorded only. The 7-day payout delay still runs. | Review default |
+| Q4 | Rescheduling a booking | Not built. Cancel and rebook. | Never approved |
+| Q5 | Suspended seller, orders already paid | They can still ship. Payouts wait until reactivated. | Review default |
+| Q6 | Card fee on a free buyer cancellation of a booking | Follows R8 (seller carries it), with the Super Admin waiver. | R8 |
+| Q7 | Promo codes and shipping | A code also reduces shipping, as Stripe applies it. FNO pays. | Review default |
+| Q8 | Promo codes on bookings | Not allowed. | Review default |
+| Q9 | A seller buying from their own shop | **Refused**: the owner, team members and anyone sharing the payout account cannot buy their own listings. | Amazon and Etsy both ban buying from yourself, and it keeps reviews honest |
+| Q10 | When "90 days old" starts (R7) | From the day the seller became ACTIVE. | Review default |
+| Q11 | Buyer cancelling a goods order before it ships | No button. The buyer messages the seller, who can cancel and refund. | Review default |
+
+Needs the owner's explicit answer before the matching feature goes live: Q1 (confirm by-hand is acceptable), Q2, Q4.
