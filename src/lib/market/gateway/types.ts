@@ -17,19 +17,24 @@ export interface TransferInfo {
   destinationAccountId: string;
   sourceTransactionId: string | null;
   transferGroup: string | null;
+  /** Our own ids. Stripe forgets idempotency keys after a day, so this is how an old transfer is found again. */
+  metadata: Record<string, string>;
 }
 
 export interface TransferReversalInfo {
   id: string;
   transferId: string;
   amountCents: number;
+  metadata: Record<string, string>;
 }
 
 export interface RefundInfo {
   id: string;
   paymentIntentId: string;
   amountCents: number;
+  /** pending, requires_action, succeeded, failed or canceled. */
   status: string;
+  metadata: Record<string, string>;
 }
 
 export interface CheckoutSessionInfo {
@@ -148,4 +153,6 @@ export interface StripeGateway {
   /** createdFrom (included) and createdTo (not included) are Unix seconds. The simulated gateway keeps no dates and ignores them. */
   listBalanceTransactions(input?: { sourceId?: string; limit?: number; startingAfter?: string } & CreatedRange): Promise<{ data: BalanceTransactionInfo[]; hasMore: boolean }>;
   listTransfers(input?: { transferGroup?: string; limit?: number; startingAfter?: string } & CreatedRange): Promise<{ data: TransferInfo[]; hasMore: boolean }>;
+  listTransferReversals(input: { transferId: string; limit?: number; startingAfter?: string }): Promise<{ data: TransferReversalInfo[]; hasMore: boolean }>;
+  listRefunds(input: { paymentIntentId: string; limit?: number; startingAfter?: string }): Promise<{ data: RefundInfo[]; hasMore: boolean }>;
 }

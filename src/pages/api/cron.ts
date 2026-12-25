@@ -13,6 +13,7 @@ import { ensureContactForUser, setConsent } from "@/lib/contacts";
 import { clearConfigCache, loadConfig as loadAnalyticsConfig, purgeExpired } from "@/lib/analytics/store";
 import { runWeeklySummary } from "@/lib/analytics/weekly-summary";
 import { siteOrigin } from "@/lib/site-origin";
+import { runPayoutSweep } from "@/lib/market/payout";
 import { runRollup } from "@/lib/analytics/rollup";
 import { sendCampaignNow, continueCampaignSend, utcDayWindow } from "@/lib/send-campaign";
 import { continueProviderCampaignSend, findPausedProviderCampaigns } from "@/lib/send-provider-campaign";
@@ -835,6 +836,14 @@ async function runAnalyticsWeeklySummary(): Promise<{ message: string }> {
   return { message: r.message };
 }
 
+// Daily. Marks shipped marketplace orders as delivered and finishes anything left open, then pays sellers when the
+// weekly payout day has come. It doesn't look at the marketplace switches. With no orders it never calls Stripe.
+async function runMarketSweep(): Promise<{ message: string }> {
+  const r = await runPayoutSweep();
+  const payouts = r.payoutsRan ? `${r.paid} paid, ${r.failed} failed, ${r.waiting} waiting${r.more ? ", more to do" : ""}` : "not a payout day";
+  return { message: `Marketplace: ${r.delivery.delivered} delivered; payouts: ${payouts}` };
+}
+
 const JOBS: Record<string, JobHandler> = {
   "health-check": async () => ({ message: "Health check OK" }),
   "campaign-scheduler": runCampaignScheduler,
@@ -852,6 +861,7 @@ const JOBS: Record<string, JobHandler> = {
   "analytics-maintenance": runAnalyticsMaintenance,
   "analytics-rollup": runAnalyticsRollup,
   "analytics-weekly-summary": runAnalyticsWeeklySummary,
+  "market-sweep": runMarketSweep,
 };
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {

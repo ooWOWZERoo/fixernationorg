@@ -194,7 +194,7 @@ export type CompleteResult = "completed" | "wrong_status" | "not_yet" | "held";
 
 /**
  * For the payout sweep: a delivered part whose wait is over and that has no hold
- * becomes complete. Safe to call twice. Nothing calls it yet but the sweep that is built next.
+ * becomes complete. Safe to call twice.
  */
 export async function completeSubOrder(a: { subOrderId: string; now?: Date; by?: FulfilmentBy }): Promise<CompleteResult> {
   const now = a.now ?? new Date();

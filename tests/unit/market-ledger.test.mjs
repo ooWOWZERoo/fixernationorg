@@ -202,6 +202,6 @@ test("the simulated gateway lists transfers by group", async () => {
   const tr = await gw.createTransfer({ amountCents: 500, destinationAccountId: acct.id, transferGroup: "g1", idempotencyKey: "mkt-transfer-a1" });
   await gw.createTransfer({ amountCents: 700, destinationAccountId: acct.id, transferGroup: "g2", idempotencyKey: "mkt-transfer-a2" });
   await gw.createTransferReversal({ transferId: tr.id, amountCents: 100, idempotencyKey: "mkt-reversal-a1" });
-  assert.deepEqual((await gw.listTransfers({ transferGroup: "g1" })).data, [{ id: tr.id, amountCents: 500, destinationAccountId: acct.id, sourceTransactionId: null, transferGroup: "g1" }]);
+  assert.deepEqual((await gw.listTransfers({ transferGroup: "g1" })).data, [{ id: tr.id, amountCents: 500, destinationAccountId: acct.id, sourceTransactionId: null, transferGroup: "g1", metadata: {} }]);
   assert.equal((await gw.listTransfers()).data.length, 2);
 });

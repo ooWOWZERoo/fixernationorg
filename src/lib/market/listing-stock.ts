@@ -83,3 +83,9 @@ export function consumeVariantStock(client: RawClient, lines: StockLine[]): Prom
     client.$executeRaw`UPDATE "MarketListingVariant" SET "stockQty" = "stockQty" - ${quantity}, "reservedQty" = "reservedQty" - ${quantity}, "updatedAt" = NOW()
       WHERE "id" = ${variantId} AND "reservedQty" >= ${quantity} AND ("stockQty" IS NULL OR "stockQty" >= ${quantity})`);
 }
+
+/** Puts sold stock back on sale when an order is canceled before it ships. Unlimited stock stays unlimited. */
+export function restoreVariantStock(client: RawClient, lines: StockLine[]): Promise<string | null> {
+  return eachVariant(lines, ({ variantId, quantity }) =>
+    client.$executeRaw`UPDATE "MarketListingVariant" SET "stockQty" = "stockQty" + ${quantity}, "updatedAt" = NOW() WHERE "id" = ${variantId}`);
+}

@@ -6,7 +6,8 @@ import { marketAuditTx } from "./audit-row";
 import { closeOpenPayment } from "./close-payment";
 import type { MarketError } from "./errors";
 import type { CheckoutSessionInfo } from "./gateway/types";
-import { flagForReview, holdWholeOrder, lockOrder } from "./order-changes";
+import { holdWholeOrder } from "./holds";
+import { flagForReview, lockOrder } from "./order-changes";
 import { alertAdmins } from "./order-notify";
 import { UNRECORDED_PAYMENT } from "./order-text";
 

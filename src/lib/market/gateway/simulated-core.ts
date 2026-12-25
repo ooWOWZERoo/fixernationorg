@@ -84,6 +84,14 @@ export function createSimulatedGateway(store: SimStore, audit: SimAudit, now: ()
     return info;
   }
 
+  /** Everything of one kind, oldest id first, cut into pages the way Stripe does. */
+  async function page<T extends { id: string }>(prefix: string, keep: (row: T) => boolean, a: { limit?: number; startingAfter?: string }): Promise<{ data: T[]; hasMore: boolean }> {
+    const rows = (await store.list(SIM_KEY_PREFIX + prefix)).map((r) => JSON.parse(r) as T).filter(keep).sort((x, y) => (x.id < y.id ? -1 : 1));
+    const rest = a.startingAfter ? rows.filter((r) => r.id > a.startingAfter!) : rows;
+    const max = a.limit ?? 25;
+    return { data: rest.slice(0, max), hasMore: rest.length > max };
+  }
+
   return {
     kind: "simulated",
 
@@ -122,7 +130,7 @@ export function createSimulatedGateway(store: SimStore, audit: SimAudit, now: ()
       return need<ConnectAccountInfo>(accountId);
     },
 
-    async createTransfer({ amountCents, destinationAccountId, sourceTransactionId, transferGroup, idempotencyKey }) {
+    async createTransfer({ amountCents, destinationAccountId, sourceTransactionId, transferGroup, metadata, idempotencyKey }) {
       assertSimIds([destinationAccountId, sourceTransactionId]);
       assertIdempotencyKey(idempotencyKey);
       positive(amountCents, "Transfer amount");
@@ -137,6 +145,7 @@ export function createSimulatedGateway(store: SimStore, audit: SimAudit, now: ()
         destinationAccountId,
         sourceTransactionId: sourceTransactionId ?? null,
         transferGroup: transferGroup ?? null,
+        metadata: metadata ?? {},
         reversedCents: 0,
       };
       await save(id, transfer);
@@ -145,7 +154,7 @@ export function createSimulatedGateway(store: SimStore, audit: SimAudit, now: ()
       return transfer;
     },
 
-    async createTransferReversal({ transferId, amountCents, idempotencyKey }) {
+    async createTransferReversal({ transferId, amountCents, metadata, idempotencyKey }) {
       assertSimIds([transferId]);
       assertIdempotencyKey(idempotencyKey);
       positive(amountCents, "Reversal amount");
@@ -157,14 +166,14 @@ export function createSimulatedGateway(store: SimStore, audit: SimAudit, now: ()
         throw new MarketError("simulated_reversal_exceeds_transfer", "Reversals cannot add up to more than the transfer.");
       }
       await save(transferId, { ...transfer, reversedCents: transfer.reversedCents + amountCents });
-      const reversal: TransferReversalInfo = { id, transferId, amountCents };
+      const reversal: TransferReversalInfo = { id, transferId, amountCents, metadata: metadata ?? {} };
       await save(id, reversal);
-      await balanceEntry("reversal:" + id, "transfer_reversal", amountCents, id);
+      await balanceEntry("reversal:" + id, "transfer_refund", amountCents, id);
       await audit("market.simulated.reversal.created", { reversalId: id, transferId, amountCents });
       return reversal;
     },
 
-    async createRefund({ paymentIntentId, amountCents, idempotencyKey }) {
+    async createRefund({ paymentIntentId, amountCents, metadata, idempotencyKey }) {
       assertSimIds([paymentIntentId]);
       assertIdempotencyKey(idempotencyKey);
       const id = simId("re", idempotencyKey);
@@ -174,7 +183,11 @@ export function createSimulatedGateway(store: SimStore, audit: SimAudit, now: ()
       const amount = amountCents ?? fees?.amountCents;
       if (amount === undefined) throw new MarketError("simulated_bad_amount", "A simulated refund needs an amount.");
       positive(amount, "Refund amount");
-      const refund: RefundInfo = { id, paymentIntentId, amountCents: amount, status: "succeeded" };
+      if (fees?.amountCents !== undefined) {
+        const { data } = await page<RefundInfo>("re_sim_", (r) => r.paymentIntentId === paymentIntentId, { limit: 1_000 });
+        if (data.reduce((sum, r) => sum + r.amountCents, 0) + amount > fees.amountCents) throw new MarketError("simulated_refund_exceeds_charge", "Refunds cannot add up to more than the payment.");
+      }
+      const refund: RefundInfo = { id, paymentIntentId, amountCents: amount, status: "succeeded", metadata: metadata ?? {} };
       await save(id, refund);
       await balanceEntry("refund:" + id, "refund", -amount, id);
       await audit("market.simulated.refund.created", { refundId: id, paymentIntentId, amountCents: amount });
@@ -260,20 +273,24 @@ export function createSimulatedGateway(store: SimStore, audit: SimAudit, now: ()
       return need<ChargeInfo>(chargeId);
     },
 
-    async listBalanceTransactions({ sourceId, limit } = {}) {
+    async listBalanceTransactions({ sourceId, limit, startingAfter } = {}) {
       assertSimIds([sourceId]);
-      const rows = (await store.list(SIM_KEY_PREFIX + "txn_sim_")).map((r) => JSON.parse(r) as BalanceTransactionInfo);
-      const filtered = rows.filter((r) => !sourceId || r.sourceId === sourceId).sort((a, b) => (a.id < b.id ? -1 : 1));
-      const max = limit ?? 25;
-      return { data: filtered.slice(0, max), hasMore: filtered.length > max };
+      return page<BalanceTransactionInfo>("txn_sim_", (r) => !sourceId || r.sourceId === sourceId, { limit, startingAfter });
     },
 
-    async listTransfers({ transferGroup, limit } = {}) {
-      const rows = (await store.list(SIM_KEY_PREFIX + "tr_sim_")).map((r) => JSON.parse(r) as StoredTransfer);
-      const filtered = rows.filter((r) => !transferGroup || r.transferGroup === transferGroup).sort((a, b) => (a.id < b.id ? -1 : 1));
-      const max = limit ?? 25;
-      const data = filtered.slice(0, max).map(({ reversedCents: _reversed, ...transfer }) => transfer);
-      return { data, hasMore: filtered.length > max };
+    async listTransfers({ transferGroup, limit, startingAfter } = {}) {
+      const { data, hasMore } = await page<StoredTransfer>("tr_sim_", (r) => !transferGroup || r.transferGroup === transferGroup, { limit, startingAfter });
+      return { data: data.map(({ reversedCents: _reversed, ...transfer }) => transfer), hasMore };
+    },
+
+    async listTransferReversals({ transferId, limit, startingAfter }) {
+      assertSimIds([transferId]);
+      return page<TransferReversalInfo>("trr_sim_", (r) => r.transferId === transferId, { limit, startingAfter });
+    },
+
+    async listRefunds({ paymentIntentId, limit, startingAfter }) {
+      assertSimIds([paymentIntentId]);
+      return page<RefundInfo>("re_sim_", (r) => r.paymentIntentId === paymentIntentId, { limit, startingAfter });
     },
   };
 }

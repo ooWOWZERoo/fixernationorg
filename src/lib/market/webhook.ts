@@ -9,7 +9,8 @@ import { GatewayIdMismatchError, MarketError, SimulatedNotFoundError } from "./e
 import { claimEvent, completeEvent, failEvent } from "./event-log";
 import { finalizeMarketPayment, findSessionPayment } from "./finalize";
 import { getGateway, type StripeGateway } from "./gateway";
-import { flagForReview, holdWholeOrder, lockOrder } from "./order-changes";
+import { holdWholeOrder } from "./holds";
+import { flagForReview, lockOrder } from "./order-changes";
 import { alertAdmins } from "./order-notify";
 import { settleProcessingFee } from "./processing-fee";
 

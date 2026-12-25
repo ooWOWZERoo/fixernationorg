@@ -31,6 +31,7 @@ function transferInfo(t: Stripe.Transfer): TransferInfo {
     destinationAccountId: idOf(t.destination) ?? "",
     sourceTransactionId: idOf(t.source_transaction),
     transferGroup: t.transfer_group ?? null,
+    metadata: t.metadata ?? {},
   };
 }
 
@@ -126,13 +127,7 @@ export function createLiveGateway(stripe: Stripe = getStripe()): StripeGateway {
         },
         { idempotencyKey },
       );
-      return {
-        id: t.id,
-        amountCents: t.amount,
-        destinationAccountId: idOf(t.destination) ?? destinationAccountId,
-        sourceTransactionId: idOf(t.source_transaction) ?? null,
-        transferGroup: t.transfer_group ?? null,
-      };
+      return transferInfo(t);
     },
 
     async createTransferReversal({ transferId, amountCents, metadata, idempotencyKey }) {
@@ -143,7 +138,7 @@ export function createLiveGateway(stripe: Stripe = getStripe()): StripeGateway {
         { amount: amountCents, ...(metadata ? { metadata } : {}) },
         { idempotencyKey },
       );
-      return { id: r.id, transferId, amountCents: r.amount };
+      return { id: r.id, transferId, amountCents: r.amount, metadata: r.metadata ?? {} };
     },
 
     async createRefund({ paymentIntentId, amountCents, metadata, idempotencyKey }) {
@@ -153,7 +148,7 @@ export function createLiveGateway(stripe: Stripe = getStripe()): StripeGateway {
         { payment_intent: paymentIntentId, ...(amountCents !== undefined ? { amount: amountCents } : {}), ...(metadata ? { metadata } : {}) },
         { idempotencyKey },
       );
-      return { id: r.id, paymentIntentId, amountCents: r.amount, status: r.status ?? "unknown" };
+      return { id: r.id, paymentIntentId, amountCents: r.amount, status: r.status ?? "unknown", metadata: r.metadata ?? {} };
     },
 
     async retrieveCheckoutSession(sessionId) {
@@ -259,6 +254,18 @@ export function createLiveGateway(stripe: Stripe = getStripe()): StripeGateway {
         ...createdFilter(range),
       });
       return { data: list.data.map(transferInfo), hasMore: list.has_more };
+    },
+
+    async listTransferReversals({ transferId, limit, startingAfter }) {
+      assertLiveIds([transferId]);
+      const list = await stripe.transfers.listReversals(transferId, { limit: limit ?? 25, ...(startingAfter ? { starting_after: startingAfter } : {}) });
+      return { data: list.data.map((r) => ({ id: r.id, transferId, amountCents: r.amount, metadata: r.metadata ?? {} })), hasMore: list.has_more };
+    },
+
+    async listRefunds({ paymentIntentId, limit, startingAfter }) {
+      assertLiveIds([paymentIntentId]);
+      const list = await stripe.refunds.list({ payment_intent: paymentIntentId, limit: limit ?? 25, ...(startingAfter ? { starting_after: startingAfter } : {}) });
+      return { data: list.data.map((r) => ({ id: r.id, paymentIntentId, amountCents: r.amount, status: r.status ?? "unknown", metadata: r.metadata ?? {} })), hasMore: list.has_more };
     },
   };
 }

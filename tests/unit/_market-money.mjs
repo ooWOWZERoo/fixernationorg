@@ -1,0 +1,127 @@
+// Test helper (not a test). Paid, delivered marketplace orders and a Stripe that can be told to misbehave,
+// for the payout and refund tests. See _market-db.mjs for the database.
+import { connect, db, gateway, order, promo, quiet, rnd, shop, skip, start, stubs, user } from "./_market-db.mjs";
+import { loadServer, loadTs } from "./_market-load.mjs";
+
+export const DAY = 86_400_000;
+export let base, sim, finalize, fulfil, payout, holds, fees, buyer, superAdmin, plainAdmin;
+/** What getGateway() gives the code under test, and how often it was asked. */
+export const site = { session: null, gw: null, asked: 0 };
+export const RULES = { autoDeliveryDays: "14", payoutDelayDays: "7", newSellerDelayDays: "14", newSellerPeriodDays: "90", payoutCadence: "weekly:MON" };
+
+export async function prepare() {
+  await connect();
+  if (skip) return;
+  sim = await loadTs("src/lib/market/gateway/simulated-pay.ts");
+  base = {
+    ...stubs,
+    "@/lib/auth": { authOptions: {} },
+    "next-auth": { getServerSession: async () => site.session && { user: site.session } },
+    "@/lib/rate-limit": { checkRateLimit: async () => ({ allowed: true }), getClientIp: () => "1.2.3.4" },
+    // The marketplace is off in all of these tests. Money that was already earned or owed still moves.
+    "@/lib/market/flags": { getMarketFlags: async () => ({ enabled: false, stripeMode: "simulated" }), isMarketEnabled: async () => false, marketEnv: () => ({}) },
+    "@/lib/market/gateway": { getGateway: async () => { site.asked += 1; if (!site.gw) throw new Error("the gateway must not be used"); return site.gw; } },
+  };
+  finalize = loadServer("src/lib/market/finalize.ts", base).finalizeMarketPayment;
+  fees = loadServer("src/lib/market/processing-fee.ts", base);
+  fulfil = loadServer("src/lib/market/fulfilment.ts", base);
+  payout = { ...loadServer("src/lib/market/payout.ts", base), ...loadServer("src/lib/market/payout-views.ts", base) };
+  holds = loadServer("src/lib/market/holds.ts", base);
+  buyer = await user();
+  const adminUser = async (adminRole) => db.user.update({ where: { id: (await user()).id }, data: { adminRole } });
+  [superAdmin, plainAdmin] = [await adminUser("SUPER_ADMIN"), await adminUser("ADMIN")];
+  for (const [name, value] of Object.entries(RULES)) await db.setting.upsert({ where: { key: "market.rules." + name }, create: { key: "market.rules." + name, value }, update: { value } });
+  // Work an earlier run left open belongs to a gateway that's gone.
+  await db.marketTransfer.updateMany({ where: { status: "PENDING" }, data: { status: "FAILED" } });
+  await db.marketTransferReversal.updateMany({ where: { status: "PENDING" }, data: { status: "FAILED" } });
+  await db.marketRefund.updateMany({ where: { settledAt: null }, data: { settledAt: new Date(), status: "FAILED" } });
+}
+
+export const by = () => ({ actor: { id: superAdmin.id, email: superAdmin.email }, ip: "1.2.3.4" });
+
+/**
+ * One Stripe for a whole test. `fault` is asked before and after every call that moves
+ * money: throw from it to fail the call, either before Stripe acts or after.
+ */
+export function stripe() {
+  const g = gateway();
+  const calls = [];
+  const s = { ...g, calls, fault: null };
+  const wrapped = Object.fromEntries(["createTransfer", "createTransferReversal", "createRefund"].map((name) => [name, async (input) => {
+    calls.push({ name, input });
+    s.fault?.({ name, input, when: "before" });
+    const out = await g.gw[name](input);
+    s.fault?.({ name, input, when: "after" });
+    return out;
+  }]));
+  s.gw = { ...g.gw, ...wrapped };
+  s.made = (name) => calls.filter((c) => c.name === name);
+  return s;
+}
+/** What a dropped connection looks like: Stripe may or may not have done it. */
+export const timeout = () => Object.assign(new Error("socket hang up"), { type: "StripeConnectionError" });
+export const refusal = (code) => Object.assign(new Error("no"), { type: "StripeInvalidRequestError", code, statusCode: 400 });
+
+/** An affiliate's code worth `cents` off, paying `rate` (0.05 is 5%) on marketplace sales. */
+export async function code(cents, rate) {
+  const c = await promo("FLAT", String(cents / 100));
+  const { affiliateId } = await db.promoCode.findUniqueOrThrow({ where: { code: c } });
+  if (rate) await db.commissionRule.create({ data: { affiliateId, name: "Market", type: "PERCENTAGE", rate, appliesTo: "MARKET", active: true, pendingDays: 0 } });
+  return c;
+}
+
+/** A paid order. `items` is one [listing options, quantity] list per shop. */
+export async function paid(s, { shops, items = [[{}, 1]], promoCode = null, who = buyer, feePending = false } = {}) {
+  const sellers = shops ?? [await shop()];
+  const pairs = [];
+  for (const sh of sellers) for (const [opts, qty] of items) pairs.push([await sh.listing(opts), qty]);
+  const { orderId } = await start(who, pairs, s.gw, { promoCode });
+  const o = await order(orderId);
+  const sessionId = o.payments[0].stripeCheckoutSessionId;
+  await sim.paySimulatedSession(s.store, { sessionId, transferGroup: o.transferGroup, feePending });
+  await quiet(() => finalize(s.gw, sessionId));
+  const after = await order(orderId);
+  const subs = [...after.subOrders].sort((a, b) => sellers.findIndex((x) => x.seller.id === a.sellerId) - sellers.findIndex((x) => x.seller.id === b.sellerId));
+  return { orderId, subs, sub: subs[0].id, sellers, seller: sellers[0].seller, owner: sellers[0].owner, payment: after.payments[0], variants: pairs.map(([v]) => v) };
+}
+
+/** Moves a part to delivered with its payout wait over. */
+export async function deliver(subOrderId, { eligibleAt = new Date(Date.now() - DAY) } = {}) {
+  await db.marketSubOrder.update({ where: { id: subOrderId }, data: { status: "DELIVERED", acceptedAt: new Date(), shippedAt: new Date(), carrier: "UPS", trackingNumber: "1Z999", deliveredAt: new Date(), deliveredBy: "ADMIN", payoutEligibleAt: eligibleAt } });
+}
+
+export async function sold(s, opts = {}) {
+  const o = await paid(s, opts);
+  for (const x of o.subs) await deliver(x.id);
+  return o;
+}
+
+export const pay = (s, subOrderId, over = {}) => quiet(() => payout.payPart(s.gw, { subOrderId, now: new Date(), by: "system", ...over }));
+export const sweep = (s, over = {}) => quiet(() => payout.runPayoutSweep({ force: true, limit: 500, loadGateway: async () => s.gw, ...over }));
+
+export const owed = async (subOrderId) => 0 - ((await db.marketLedgerEntry.aggregate({ where: { subOrderId, account: "SELLER_PAYABLE" }, _sum: { amountCents: true } }))._sum.amountCents ?? 0);
+export const account = async (orderId, name) => (await db.marketLedgerEntry.aggregate({ where: { orderId, account: name }, _sum: { amountCents: true } }))._sum.amountCents ?? 0;
+export const transfers = (subOrderId) => db.marketTransfer.findMany({ where: { subOrderId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+export const audits = (resourceId, action) => db.auditLog.findMany({ where: { resourceId, ...(action ? { action } : {}) } });
+
+/** Every journal on these orders adds up to zero, and money that moved at Stripe says where. */
+export async function checkLedger(assert, ...orderIds) {
+  for (const orderId of orderIds) {
+    const ids = await db.marketLedgerEntry.findMany({ where: { orderId }, distinct: ["journalId"], select: { journalId: true } });
+    for (const { journalId } of ids) {
+      const rows = await db.marketLedgerEntry.findMany({ where: { journalId } });
+      assert.equal(rows.reduce((n, r) => n + r.amountCents, 0), 0, journalId);
+      for (const r of rows) if (["PLATFORM_CASH", "PAYOUT_CLEARING", "REFUND_CLEARING"].includes(r.account)) assert.ok(r.stripeRef, journalId + " " + r.account + " has no Stripe id");
+    }
+  }
+}
+
+/** Calls an API route the way Next does. */
+export async function api(route, { as = null, id, method = "POST", body = {} } = {}) {
+  site.session = as;
+  const handler = loadServer("src/pages/api/" + route + ".ts", base).default;
+  const res = { code: 200, setHeader() {}, status(c) { this.code = c; return this; }, json(b) { this.body = JSON.parse(JSON.stringify(b)); return this; } };
+  await quiet(() => handler({ method, query: id ? { id } : {}, body, headers: {}, socket: {} }, res));
+  return res;
+}
+export { db, order, quiet, rnd, shop, skip, user };

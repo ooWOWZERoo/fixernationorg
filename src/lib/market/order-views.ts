@@ -109,7 +109,7 @@ export async function loadAdminOrders(a: { view: "all" | "review"; page: number 
   };
 }
 
-/** Read-only. The delivery address isn't in it: only the seller needs that, and gets it with their part of the order. */
+/** Read-only. `owedCents` is what the seller is still owed, or owes us when it's below zero. The delivery address isn't in it: only the seller needs that, and gets it with their part of the order. */
 export async function loadAdminOrder(orderId: string) {
   const o = await db.marketOrder.findUnique({
     where: { id: orderId },
@@ -119,11 +119,15 @@ export async function loadAdminOrder(orderId: string) {
       notifications: { where: { sentAt: null }, orderBy: { id: "asc" }, select: { id: true, kind: true, attempts: true } },
       subOrders: {
         orderBy: { id: "asc" },
-        include: { seller: { select: { displayName: true } }, lines: { orderBy: { id: "asc" } }, holds: { orderBy: [{ placedAt: "asc" }, { id: "asc" }] } },
+        include: {
+          seller: { select: { displayName: true } }, lines: { orderBy: { id: "asc" } }, holds: { orderBy: [{ placedAt: "asc" }, { id: "asc" }] },
+          transfers: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, status: true, amountCents: true, reversedCents: true, usesSourceCharge: true, stripeTransferId: true, failure: true, createdAt: true, sentAt: true } },
+        },
       },
     },
   });
   if (!o) return null;
+  const owed = await db.marketLedgerEntry.groupBy({ by: ["subOrderId"], where: { orderId, account: "SELLER_PAYABLE" }, _sum: { amountCents: true } });
   const journals = await db.marketLedgerEntry.findMany({ where: { orderId }, distinct: ["journalId"], orderBy: { journalId: "asc" }, select: { journalId: true } });
   const { shippingAddress: _address, ...order } = o;
   return {
@@ -132,7 +136,7 @@ export async function loadAdminOrder(orderId: string) {
     journals: journals.map((j) => j.journalId),
     subOrders: o.subOrders.map(({ lines, shippingProfileSnapshot: _snapshot, ...s }) => {
       const rows = lines.map(({ termsSnapshot, ...l }) => ({ ...l, netCents: lineNetCents({ ...l, termsSnapshot }) }));
-      return { ...s, lines: rows, shippingNetCents: s.sellerNetCents - rows.reduce((n, l) => n + l.netCents, 0) };
+      return { ...s, lines: rows, owedCents: 0 - (owed.find((x) => x.subOrderId === s.id)?._sum.amountCents ?? 0), shippingNetCents: s.sellerNetCents - rows.reduce((n, l) => n + l.netCents, 0) };
     }),
   };
 }

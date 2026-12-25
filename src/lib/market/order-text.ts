@@ -2,6 +2,9 @@
 import type { MarketOrderStatus, PayoutHoldReason, SubOrderStatus } from "@prisma/client";
 import type { AccrualBlockReason } from "./commission";
 import type { HandlingState } from "./fulfilment-core";
+import type { PartResult, SweepReport } from "./payout";
+import type { WaitReason } from "./payout-views";
+import { formatCents } from "./terms-form";
 
 export const buyerOrderPath = (orderId: string) => "/account/market-orders/" + encodeURIComponent(orderId);
 export const sellerOrderPath = (subOrderId: string) => "/account/seller/orders/" + encodeURIComponent(subOrderId);
@@ -87,6 +90,8 @@ export function paymentText(p: { status: string; processingFeeCents: number | nu
 
 /** order:<id>:pay:<paymentId> and friends, in words. */
 export function journalText(journalId: string): string {
+  if (journalId.startsWith("transfer:")) return "Payout to a seller";
+  if (journalId.startsWith("offset:")) return "Debt taken from a payout";
   if (journalId.includes(":processing:")) return "Processing fee";
   if (journalId.includes(":commission")) return "Commission";
   if (journalId.includes(":pay:")) return "Payment";
@@ -95,3 +100,50 @@ export function journalText(journalId: string): string {
 
 const EMAIL: Record<string, string> = { BUYER_ORDER_PAID: "Order confirmation to the buyer", SELLER_NEW_ORDER: "New order email to a seller", BUYER_ORDER_SHIPPED: "Shipping email to the buyer" };
 export const emailText = (kind: string): string => EMAIL[kind] ?? kind;
+
+export const TRANSFER_TEXT: Record<"PENDING" | "SENT" | "FAILED", StatusText> = {
+  PENDING: { tone: "watch", text: "Checking with Stripe" },
+  SENT: { tone: "ok", text: "Sent" },
+  FAILED: { tone: "action", text: "Failed" },
+};
+
+export const PAYOUT_WAIT_TEXT: Record<WaitReason, StatusText> = {
+  held: { tone: "action", text: "On hold" },
+  seller_not_active: { tone: "watch", text: "Seller isn't active" },
+  seller_not_ready: { tone: "watch", text: "Seller's Stripe isn't ready" },
+  fee_pending: { tone: "watch", text: "Waiting for the Stripe fee" },
+};
+
+const count = (n: number, one: string, many: string): string => n + " " + (n === 1 ? one : many);
+
+/** What a payout run did. */
+export function sweepText(r: SweepReport): string {
+  const said: string[] = [];
+  if (r.paid > 0) said.push("Paid " + count(r.paid, "order", "orders") + ": " + formatCents(r.sentCents) + " sent" + (r.offsetCents > 0 ? ", and " + formatCents(r.offsetCents) + " kept for what sellers owed us" : "") + ".");
+  if (r.failed > 0) said.push(count(r.failed, "payout", "payouts") + " didn't go through.");
+  if (r.waiting > 0) said.push(count(r.waiting, "payout is", "payouts are") + " waiting for a clear answer from Stripe.");
+  const skipped = Object.values(r.skipped).reduce((n, v) => n + v, 0);
+  if (skipped > 0) said.push(count(skipped, "order was", "orders were") + " skipped and will be looked at again.");
+  if (r.more) said.push("There's more to do, so run it again.");
+  if (said.length === 0) said.push("Nothing was due.");
+  if (r.delivery.delivered > 0) said.push(count(r.delivery.delivered, "shipped order was", "shipped orders were") + " marked as delivered.");
+  return said.join(" ");
+}
+
+const SKIPPED: Record<NonNullable<PartResult["reason"]>, string> = {
+  wrong_status: "This order can't be paid out in its current status.",
+  not_yet: "The payout wait for this order isn't over yet.",
+  held: "This order has a payout hold. Release it first.",
+  seller_not_active: "The seller's account isn't active.",
+  seller_not_ready: "The seller's Stripe account can't take payouts yet.",
+  fee_pending: "Stripe hasn't told us its fee yet. Try again in an hour.",
+  refund_in_progress: "A refund on this order isn't finished yet. Try again once it is.",
+};
+
+/** What happened when an admin retried one payout. */
+export function partResultText(r: PartResult): { ok: boolean; text: string } {
+  if (r.state === "paid") return { ok: true, text: r.sentCents > 0 ? formatCents(r.sentCents) + " was sent to the seller." : "It all went to what the seller owed us." };
+  if (r.state === "closed") return { ok: true, text: "There's nothing left to pay on this order." };
+  if (r.state === "waiting") return { ok: false, text: "Stripe hasn't given a clear answer yet. The daily run checks again." };
+  return { ok: false, text: r.reason ? SKIPPED[r.reason] : "It didn't go through this time either." };
+}

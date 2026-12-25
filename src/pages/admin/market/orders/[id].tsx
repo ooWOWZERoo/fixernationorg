@@ -7,10 +7,11 @@ import { FormMessage, StatusChip } from "@/components/dashboard/parts";
 import {
   ErrorState, MarketFlagBanner, MarketHeader, SimulatedBadge, apiRequest, cardCls, fmtCents, fmtDateTime, primaryBtn, quietBtn, tdCls, thCls, useApi,
 } from "@/components/admin/market/ui";
+import { FinishReview, PlaceHold, ReleaseHold } from "@/components/admin/market/HoldControls";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { loadMarketAdminBase, type MarketAdminBase } from "@/lib/market/admin-page";
 import type { OrderCheck } from "@/lib/market/order-check";
-import { DELIVERED_BY_TEXT, HOLD_TEXT, emailText, journalText, noCommissionText, orderStatusText, partStatusText, paymentText } from "@/lib/market/order-text";
+import { DELIVERED_BY_TEXT, HOLD_TEXT, TRANSFER_TEXT, emailText, journalText, noCommissionText, orderStatusText, partStatusText, paymentText } from "@/lib/market/order-text";
 import type { AdminOrder } from "@/lib/market/order-views";
 import type { NextPageWithLayout } from "@/types/next";
 
@@ -19,7 +20,7 @@ const mutedCls = "text-sm text-slate-500 dark:text-slate-300";
 const tableCls = "w-full min-w-[56rem] text-sm";
 const numCls = `${tdCls} whitespace-nowrap text-right tabular-nums`;
 
-const AdminOrderPage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
+const AdminOrderPage: NextPageWithLayout<MarketAdminBase> = ({ market, isSuper }) => {
   const router = useRouter();
   const id = typeof router.query.id === "string" ? router.query.id : null;
   const url = id && "/api/admin/market/orders/" + encodeURIComponent(id);
@@ -29,15 +30,15 @@ const AdminOrderPage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
     <div>
       <Head><title>Marketplace order | Admin</title></Head>
       <MarketFlagBanner market={market} />
-      <MarketHeader current="/admin/market/orders" title="Order" intro="What was bought, what was paid and who is owed what. You can mark a shipped order as delivered here. Refunds and payouts come later." />
+      <MarketHeader current="/admin/market/orders" title="Order" intro="What was bought, what was paid and who is owed what. You can mark a shipped order as delivered here, and hold or release payouts." />
       {state.status === "loading" && <p className={mutedCls}>Loading...</p>}
       {state.status === "error" && <ErrorState message={state.error} onRetry={reload} />}
       {state.status === "ready" && url && (
         <div className="space-y-6">
-          <Summary order={state.data.order} url={url} reload={reload} />
+          <Summary order={state.data.order} url={url} isSuper={isSuper} reload={reload} />
           {state.data.order.notifications.length > 0 && <UnsentEmails order={state.data.order} url={url} reload={reload} />}
           {state.data.canSimulate && <Simulate order={state.data.order} url={url} reload={reload} />}
-          {state.data.order.subOrders.map((s) => <Part key={s.id} part={s} url={url} reload={reload} />)}
+          {state.data.order.subOrders.map((s) => <Part key={s.id} part={s} url={url} isSuper={isSuper} paid={state.data.order.payments.some((p) => p.status === "PAID")} reload={reload} />)}
           <Payments order={state.data.order} />
           <Ledger journals={state.data.order.journals} />
         </div>
@@ -55,7 +56,7 @@ function checkResult(r: OrderCheck): string {
   return "We found the payment at Stripe and recorded it.";
 }
 
-function Summary({ order: o, url, reload }: { order: AdminOrder; url: string; reload: () => void }) {
+function Summary({ order: o, url, isSuper, reload }: { order: AdminOrder; url: string; isSuper: boolean; reload: () => void }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const status = orderStatusText(o.status, o.late);
@@ -96,6 +97,7 @@ function Summary({ order: o, url, reload }: { order: AdminOrder; url: string; re
         <div role="note" data-testid="review-reason" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
           <p className="font-bold">This order needs a look</p>
           {o.reviewReason.split("\n").map((line) => <p key={line} className="mt-1">{line}</p>)}
+          {isSuper && <div className="mt-3"><FinishReview orderId={o.id} onDone={reload} /></div>}
         </div>
       )}
       {label && <button type="button" className={`${quietBtn} mt-4`} onClick={check} disabled={busy}>{busy ? "Asking Stripe..." : label}</button>}
@@ -131,7 +133,7 @@ function UnsentEmails({ order: o, url, reload }: { order: AdminOrder; url: strin
   );
 }
 
-function Part({ part: s, url, reload }: { part: AdminOrder["subOrders"][number]; url: string; reload: () => void }) {
+function Part({ part: s, url, isSuper, paid, reload }: { part: AdminOrder["subOrders"][number]; url: string; isSuper: boolean; paid: boolean; reload: () => void }) {
   const status = partStatusText(s.status);
   return (
     <section className={cardCls} aria-label={"From " + s.seller.displayName} data-testid="admin-order-part">
@@ -190,6 +192,7 @@ function Part({ part: s, url, reload }: { part: AdminOrder["subOrders"][number];
         Commission comes out of our fee, so it doesn&apos;t change what the seller gets.{s.taxCents > 0 && " Sales tax on this part is " + fmtCents(s.taxCents) + ", and it isn't the seller's money."}
       </p>
       <Fulfilment part={s} url={url} reload={reload} />
+      {paid && <SellerMoney part={s} />}
       {s.holds.length > 0 && (
         <div className="mt-4">
           <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">Payout holds</h3>
@@ -198,12 +201,41 @@ function Part({ part: s, url, reload }: { part: AdminOrder["subOrders"][number];
               <li key={h.id} className="flex flex-wrap items-center gap-2">
                 <StatusChip tone={h.releasedAt ? "neutral" : "action"}>{h.releasedAt ? "Released" : HOLD_TEXT[h.reason]}</StatusChip>
                 <span className="text-slate-600 dark:text-slate-300">{h.note} Since {fmtDateTime(h.placedAt)}{h.refId && ", " + h.refId}.</span>
+                {isSuper && !h.releasedAt && <ReleaseHold hold={h} onDone={reload} />}
               </li>
             ))}
           </ul>
         </div>
       )}
+      {isSuper && paid && !s.holds.some((h) => h.reason === "MANUAL" && !h.releasedAt) && <div className="mt-4"><PlaceHold subOrderId={s.id} shop={s.seller.displayName} onDone={reload} /></div>}
     </section>
+  );
+}
+
+function SellerMoney({ part: s }: { part: AdminOrder["subOrders"][number] }) {
+  return (
+    <div className="mt-4" data-testid="seller-money">
+      <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">Payouts</h3>
+      <p className={`${mutedCls} mt-1`} data-testid="still-owed">
+        {s.owedCents > 0 ? "We still owe this seller " + fmtCents(s.owedCents) + " for this order." : s.owedCents < 0 ? "This seller owes us " + fmtCents(-s.owedCents) + " for this order. We take it out of their next payout." : "Nothing is owed either way."}
+      </p>
+      {s.transfers.length > 0 && (
+        <ul className="mt-2 space-y-2 text-sm" data-testid="transfers">
+          {s.transfers.map((t) => {
+            const text = TRANSFER_TEXT[t.status];
+            return (
+              <li key={t.id} className="flex flex-wrap items-center gap-2">
+                <StatusChip tone={text.tone}>{text.text}</StatusChip>
+                <span className="text-slate-600 dark:text-slate-300">
+                  {fmtCents(t.amountCents)}, {fmtDateTime(t.sentAt ?? t.createdAt)}.{t.reversedCents > 0 && " " + fmtCents(t.reversedCents) + " was taken back."}{!t.usesSourceCharge && " Sent from our own Stripe balance."}{t.failure && " " + t.failure}
+                  {t.stripeTransferId && <span className="ml-1 break-all font-mono text-xs">{t.stripeTransferId}</span>}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 }
 

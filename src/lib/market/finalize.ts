@@ -11,7 +11,8 @@ import { applyStripeAmounts, lineTerms, matchPaidSession, paymentEntries, type S
 import type { CheckoutLineItemInfo, CheckoutSessionInfo, StripeGateway } from "./gateway/types";
 import { postJournal } from "./ledger";
 import { consumeVariantStock } from "./listing-stock";
-import { flagForReview, holdWholeOrder, lockOrder } from "./order-changes";
+import { holdWholeOrder } from "./holds";
+import { flagForReview, lockOrder } from "./order-changes";
 import { alertAdmins, notifyLatePayment, notifyPaidOrder, sendPendingMarketNotifications } from "./order-notify";
 import { needsReview, reviewNotCharged, reviewUnrecordedPayment } from "./payment-review";
 import { settleProcessingFee } from "./processing-fee";

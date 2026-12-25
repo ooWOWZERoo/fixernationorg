@@ -3277,6 +3277,7 @@ model Seller {
   invitation       SellerInvitation?
   subOrders        MarketSubOrder[]
   payoutHolds      MarketPayoutHold[]
+  transfers        MarketTransfer[]
 
   @@index([status])
   @@index([ownerUserId])
@@ -3711,6 +3712,7 @@ model MarketOrder {
   acceptances MarketDocumentAcceptance[]
   ledger      MarketLedgerEntry[]
   notifications MarketNotification[]
+  refunds     MarketRefund[]
 
   @@index([buyerId, createdAt])
   @@index([status, expiresAt])
@@ -3756,6 +3758,8 @@ model MarketSubOrder {
   holds  MarketPayoutHold[]
   ledger MarketLedgerEntry[]
   notifications MarketNotification[]
+  transfers MarketTransfer[]
+  refunds   MarketRefund[]
 
   @@unique([orderId, sellerId])
   @@index([sellerId, status])
@@ -3822,7 +3826,9 @@ model MarketPayment {
   createdAt               DateTime            @default(now())
   updatedAt               DateTime            @updatedAt
 
-  order MarketOrder @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  order     MarketOrder      @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  transfers MarketTransfer[]
+  refunds   MarketRefund[]
 
   @@unique([orderId, kind, attempt])
   @@index([status, expiresAt])
@@ -3871,4 +3877,101 @@ model MarketNotification {
   @@unique([kind, ref])
   @@index([orderId])
   @@index([sentAt, nextAttemptAt])
+}
+
+enum MarketTransferStatus {
+  PENDING // saved before Stripe is asked, so a crash can be picked up
+  SENT
+  FAILED // Stripe refused it. The next sweep makes a new one
+}
+
+enum MarketRefundStatus {
+  PENDING // Stripe hasn't taken it yet
+  PROCESSING // Stripe has it, and it's on its way to the buyer's card
+  SUCCEEDED
+  FAILED
+}
+
+/// Money sent from our Stripe balance to a seller for their part of an order.
+model MarketTransfer {
+  id                   String               @id
+  subOrderId           String
+  sellerId             String
+  paymentId            String
+  amountCents          Int
+  usesSourceCharge     Boolean // false for the part that doesn't fit on the buyer's charge
+  destinationAccountId String
+  status               MarketTransferStatus @default(PENDING)
+  stripeTransferId     String?              @unique
+  failure              String?
+  idempotencyKey       String               @unique
+  reversedCents        Int                  @default(0)
+  simulated            Boolean              @default(false)
+  sentAt               DateTime?
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  subOrder  MarketSubOrder           @relation(fields: [subOrderId], references: [id], onDelete: Restrict)
+  seller    Seller                   @relation(fields: [sellerId], references: [id], onDelete: Restrict)
+  payment   MarketPayment            @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  reversals MarketTransferReversal[]
+
+  @@index([subOrderId])
+  @@index([sellerId])
+  @@index([paymentId])
+  @@index([status])
+}
+
+/// Money taken back from a seller after they were paid.
+model MarketTransferReversal {
+  id               String               @id
+  transferId       String
+  refundId         String?
+  amountCents      Int
+  status           MarketTransferStatus @default(PENDING)
+  stripeReversalId String?              @unique
+  failure          String?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  transfer MarketTransfer @relation(fields: [transferId], references: [id], onDelete: Restrict)
+  refund   MarketRefund?  @relation(fields: [refundId], references: [id], onDelete: Restrict)
+
+  @@index([transferId])
+  @@index([refundId])
+}
+
+model MarketRefund {
+  id               String             @id
+  orderId          String
+  paymentId        String
+  subOrderId       String? // set when it's about one seller only
+  amountCents      Int // everything the buyer gets back, with shipping and tax
+  shippingCents    Int                @default(0) // before tax
+  taxCents         Int                @default(0)
+  status           MarketRefundStatus @default(PENDING)
+  stripeRefundId   String?            @unique
+  failure          String?
+  reason           String             @db.Text
+  initiatedBy      String
+  nonce            String             @unique // from the form, so sending it twice refunds once
+  processingWaived Boolean            @default(false)
+  waiverReason     String?            @db.Text
+  waivedCents      Int? // null until the waiver is in the ledger
+  allocation       Json // who gives back what, see refund-core.ts
+  simulated        Boolean            @default(false)
+  settledAt        DateTime? // when the ledger, waiver and reversals were all done
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  order     MarketOrder              @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  payment   MarketPayment            @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  subOrder  MarketSubOrder?          @relation(fields: [subOrderId], references: [id], onDelete: Restrict)
+  reversals MarketTransferReversal[]
+
+  @@index([orderId])
+  @@index([paymentId])
+  @@index([subOrderId])
+  @@index([status])
+  @@index([settledAt])
 }

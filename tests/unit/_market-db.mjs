@@ -75,7 +75,9 @@ export async function shop() {
 /** The simulated Stripe with a memory of its own. `sent` has every checkout it was asked for. */
 export function gateway() {
   const map = new Map();
-  const store = { get: async (k) => map.get(k) ?? null, set: async (k, v) => void map.set(k, v), list: async () => [] };
+  // The shops made by shop() finished their Stripe setup before this gateway existed.
+  const account = (k) => (k.startsWith("market.sim.acct_sim_") ? JSON.stringify({ id: k.slice("market.sim.".length), detailsSubmitted: true, chargesEnabled: true, payoutsEnabled: true, transfersActive: true, requirementsDue: [], disabledReason: null }) : null);
+  const store = { get: async (k) => map.get(k) ?? account(k), set: async (k, v) => void map.set(k, v), list: async (prefix) => [...map].filter(([k]) => k.startsWith(prefix)).map(([, v]) => v) };
   const gw = createSimulatedGateway(store, async () => {});
   const sent = [];
   return { store, sent, gw: { ...gw, createCheckoutSession: (i) => { sent.push(i); return gw.createCheckoutSession(i); } } };
