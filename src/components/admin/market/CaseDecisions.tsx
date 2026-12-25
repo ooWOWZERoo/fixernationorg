@@ -1,4 +1,5 @@
 // How a buyer case gets decided: an admin recommends, and a Super Admin sees who pays before approving.
+import Link from "next/link";
 import { useState } from "react";
 import { FormMessage, StatusChip } from "@/components/dashboard/parts";
 import { Effects, Group, Row } from "@/components/admin/market/RefundPanel";
@@ -8,7 +9,7 @@ import type { AdminCase } from "@/lib/market/case-admin-views";
 import { REASON, isRefund, type DecisionState, type WhoPays } from "@/lib/market/case-decision-core";
 import type { ApprovalPreview, DecisionResult } from "@/lib/market/case-decisions";
 import { OUTCOME_TEXT } from "@/lib/market/case-text";
-import { MAX_NOTE, MIN_NOTE, type StatusText } from "@/lib/market/order-text";
+import { MAX_NOTE, MIN_NOTE, adminOrderPath, type StatusText } from "@/lib/market/order-text";
 import { formatBps, parseDollarsToCents } from "@/lib/market/terms-form";
 
 const h2Cls = "font-display text-xl font-normal text-slate-900 dark:text-slate-100";
@@ -31,6 +32,23 @@ function resultText(r: DecisionResult): Result {
   if (r.state === "finishing") return { ok: true, text: "The buyer's refund went through. We're still waiting for Stripe on a few steps, and the case settles by itself once they're done." };
   if (r.state === "waiting") return { ok: false, text: "Stripe hasn't given a clear answer yet, so the case stays open. It's checked again every hour, or you can press Finish in a few minutes." };
   return { ok: false, text: "The refund didn't go through, so the case stays open. " + (r.failure ?? "") };
+}
+
+/** Says so when the bank sent the refund back. Admins only: the buyer hears from whoever sorts it out. */
+export function CameBack({ c }: { c: AdminCase }) {
+  if (!c.cameBack) return null;
+  const { when, refundCents } = c.cameBack;
+  return (
+    <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-900 xl:col-span-2 dark:border-red-800 dark:bg-red-950 dark:text-red-50" data-testid="refund-came-back">
+      <p className="font-bold">The refund of {fmtCents(refundCents)} didn&apos;t reach the buyer</p>
+      <p className="mt-1">
+        {when === "unpaid"
+          ? "Their bank sent it back, so the buyer still hasn't been paid and this case stays open. You can send it again below. If the buyer got their money another way, a Super Admin can close the case as refunded."
+          : "Their bank sent it back after this case was settled, so the buyer may still be waiting for the money. The order is on hold until somebody has looked at it."}
+      </p>
+      <p className="mt-2"><Link href={adminOrderPath(c.orderId)} className="font-semibold underline underline-offset-2">{when === "unpaid" ? "See the order" : "Go to the order review"}</Link></p>
+    </div>
+  );
 }
 
 export function CaseDecisions({ c, url, isSuper, reload }: { c: AdminCase; url: string; isSuper: boolean; reload: () => void }) {
@@ -62,12 +80,12 @@ export function CaseDecisions({ c, url, isSuper, reload }: { c: AdminCase; url: 
         ))}
       </ul>
       <div aria-live="polite">{result && <div className="mt-3"><FormMessage ok={result.ok}>{result.text}</FormMessage></div>}</div>
-      {!closed && c.decide.own && <p className={`${mutedCls} mt-3`}>You&apos;re on one side of this case, so another admin has to handle it.</p>}
-      {!closed && !c.decide.own && (
+      {!closed && (
         <>
           {waiting && (isSuper ? <Approve c={c} decision={waiting} url={url} onDone={done} /> : <p className={`${mutedCls} mt-3`}>A Super Admin has to approve this. You can still recommend something else below.</p>)}
           {running && isSuper && <Finish decisionId={running.id} url={url} onDone={done} />}
           {c.decide.problem ? <p className={`${mutedCls} mt-3`} data-testid="cannot-recommend">{c.decide.problem}</p> : <Recommend key={c.decisions.length} c={c} url={url} replaces={waiting !== undefined} onDone={done} />}
+          {c.decide.sendAgain && !running && isSuper && <CloseRefunded url={url} onDone={done} />}
         </>
       )}
     </section>
@@ -90,6 +108,38 @@ function Finish({ decisionId, url, onDone }: { decisionId: string; url: string; 
   );
 }
 
+function CloseRefunded({ url, onDone }: { url: string; onDone: (r: Result) => void }) {
+  const [reason, setReason] = useState("");
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function close() {
+    setBusy(true);
+    setError(null);
+    const r = await apiRequest<{ result: DecisionResult }>(url + "/approve", { method: "POST", body: { action: "close_refunded", reason } });
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    setAsking(false);
+    onDone(resultText(r.data.result));
+  }
+  return (
+    <div className="mt-5 border-t border-slate-100 pt-5 dark:border-slate-700" data-testid="close-refunded">
+      <h3 className="font-bold text-slate-800 dark:text-slate-100">Does the buyer already have their money?</h3>
+      <p className={`${mutedCls} mt-1`}>If you paid them another way, or refunded them in the Stripe Dashboard, close the case here. This sends no money.</p>
+      <label className="mt-3 block">
+        <span className={labelCls}>How did the buyer get their money?</span>
+        <textarea className={boxCls} rows={2} maxLength={MAX_NOTE} value={reason} onChange={(e) => setReason(e.target.value)} disabled={busy} />
+        <span className="mt-1 block text-xs text-slate-500 dark:text-slate-300">Only admins see this.</span>
+      </label>
+      <button type="button" className={`${quietBtn} mt-2`} disabled={busy || reason.trim().length < MIN_NOTE} onClick={() => setAsking(true)}>Close as refunded</button>
+      <ConfirmDialog open={asking} busy={busy} error={asking ? error : null} tone="danger" onConfirm={close} onCancel={() => { setAsking(false); setError(null); }} title="Close this case as refunded?" confirmLabel="Close as refunded">
+        <p>Check in Stripe first that the buyer has been paid. After this, the refund can&apos;t be sent again from the case, and both sides are told it&apos;s settled.</p>
+        <p>The payout hold from this case is lifted. The review hold on the order stays.</p>
+      </ConfirmDialog>
+    </div>
+  );
+}
+
 const CHOICES: { outcome: CaseOutcome; help: string }[] = [
   { outcome: "REFUND_FULL", help: "The buyer gets everything this case can cover." },
   { outcome: "REFUND_PARTIAL", help: "The buyer gets part of it. You choose how much." },
@@ -98,17 +148,18 @@ const CHOICES: { outcome: CaseOutcome; help: string }[] = [
 ];
 
 function Recommend({ c, url, replaces, onDone }: { c: AdminCase; url: string; replaces: boolean; onDone: (r: Result) => void }) {
-  const { suggestion, fullCents, returnProblem } = c.decide;
+  const { suggestion, fullCents, returnProblem, sendAgain } = c.decide;
   const [outcome, setOutcome] = useState<CaseOutcome | null>(suggestion?.outcome ?? null);
   const [amount, setAmount] = useState(suggestion?.cents ? plain(suggestion.cents) : "");
   const [reason, setReason] = useState("");
   const [override, setOverride] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const cents = outcome === "REFUND_PARTIAL" ? parseDollarsToCents(amount) : null;
+  const asksAmount = outcome === "REFUND_PARTIAL" && !sendAgain;
+  const cents = asksAmount ? parseDollarsToCents(amount) : null;
   const refunds = outcome !== null && isRefund(outcome);
   const asksOverride = refunds && returnProblem !== null;
-  const ready = outcome !== null && reason.trim().length >= REASON.min && (outcome !== "REFUND_PARTIAL" || (cents !== null && cents > 0 && cents < fullCents)) && (!asksOverride || override.trim().length >= MIN_NOTE);
+  const ready = outcome !== null && reason.trim().length >= REASON.min && (!asksAmount || (cents !== null && cents > 0 && cents < fullCents)) && (!asksOverride || override.trim().length >= MIN_NOTE);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -122,22 +173,22 @@ function Recommend({ c, url, replaces, onDone }: { c: AdminCase; url: string; re
 
   return (
     <form onSubmit={save} className="mt-5 border-t border-slate-100 pt-5 dark:border-slate-700" data-testid="recommend-form" noValidate>
-      <h3 className="font-bold text-slate-800 dark:text-slate-100">{replaces ? "Recommend something else" : "Recommend a decision"}</h3>
-      <p className={`${mutedCls} mt-1`}>{suggestion ? "We filled this in from the seller's answer and the return terms. Change it if you see it differently." : "This moves no money."}{replaces && " It takes the place of the recommendation above."}</p>
-      {c.returns && c.returns.restockingFeeBps > 0 && <p className={`${mutedCls} mt-1`}>The return terms allow a restocking fee of {formatBps(c.returns.restockingFeeBps)}.</p>}
+      <h3 className="font-bold text-slate-800 dark:text-slate-100">{sendAgain ? "Send the refund again" : replaces ? "Recommend something else" : "Recommend a decision"}</h3>
+      <p className={`${mutedCls} mt-1`}>{sendAgain ? "The buyer gets the same amount as before. The seller was already charged for it, so they don't pay twice. Nothing moves until a Super Admin approves it." : suggestion ? "We filled this in from the seller's answer and the return terms. Change it if you see it differently." : "This moves no money."}{replaces && " It takes the place of the recommendation above."}</p>
+      {!sendAgain && c.returns && c.returns.restockingFeeBps > 0 && <p className={`${mutedCls} mt-1`}>The return terms allow a restocking fee of {formatBps(c.returns.restockingFeeBps)}.</p>}
       <fieldset className="mt-4 space-y-2" disabled={busy}>
         <legend className={labelCls}>What should happen?</legend>
-        {CHOICES.map((o) => {
+        {CHOICES.filter((o) => !sendAgain || o.outcome === sendAgain.outcome).map((o) => {
           const off = isRefund(o.outcome) && fullCents <= 0;
           return (
             <label key={o.outcome} className="flex items-start gap-3 rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-600">
               <input type="radio" name="outcome" className="mt-0.5" checked={outcome === o.outcome} disabled={off} onChange={() => setOutcome(o.outcome)} />
-              <span className="text-slate-700 dark:text-slate-200"><span className="font-semibold">{OUTCOME_TEXT[o.outcome]}{o.outcome === "REFUND_FULL" && ", " + fmtCents(fullCents) + " before tax"}</span><span className="block text-xs text-slate-500 dark:text-slate-300">{off ? "There's nothing left to refund." : o.help}</span></span>
+              <span className="text-slate-700 dark:text-slate-200"><span className="font-semibold">{OUTCOME_TEXT[o.outcome]}{(sendAgain || o.outcome === "REFUND_FULL") && ", " + fmtCents(fullCents) + " before tax"}</span><span className="block text-xs text-slate-500 dark:text-slate-300">{off ? "There's nothing left to refund." : sendAgain ? "The refund that came back, once more." : o.help}</span></span>
             </label>
           );
         })}
       </fieldset>
-      {outcome === "REFUND_PARTIAL" && (
+      {asksAmount && (
         <label className="mt-4 block max-w-xs">
           <span className={labelCls}>Refund, before tax ($)</span>
           <input className={boxCls} inputMode="decimal" autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value)} disabled={busy} />
@@ -184,7 +235,7 @@ function Approve({ c, decision: d, url, onDone }: { c: AdminCase; decision: Admi
     setBusy(true);
     setError(null);
     const r = await apiRequest<{ result: DecisionResult }>(url + "/approve", {
-      method: "POST", body: { action: "confirm", decisionId: d.id, waiverReason: refunds && waive ? waiverReason : null, expectedCents: preview.refundCents, expectedPlatformCents: preview.pays?.platformCents ?? 0 },
+      method: "POST", body: { action: "confirm", decisionId: d.id, waiverReason: refunds && waive ? waiverReason : null, expectedCents: preview.refundCents, expectedPlatformCents: preview.pays?.platformCents ?? 0, expectedCardFeeCents: preview.refund?.ourCardFeeCents ?? 0 },
     });
     setBusy(false);
     // The dialog stays open. Trying again is safe: a decision can only be approved once.

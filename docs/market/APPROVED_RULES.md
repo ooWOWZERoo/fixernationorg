@@ -37,6 +37,10 @@ These follow Amazon and Etsy and are the starting values for the M5 spec. Revisi
 | Seller performance target | Order defect rate under 1% | Amazon (official) |
 | Return policy | Each seller states their own return terms on the listing; FNO protection covers "not received" and "not as described" | Etsy shop policies |
 
+## Buyer cases: what the hourly job may do
+
+**Owner confirmed on 2026-12-25.** The hourly case job may complete a refund that a Super Admin has already approved, when that refund was saved but cut off before Stripe answered. It looks for the refund in Stripe first and only sends it when it isn't there, so the buyer can't be refunded twice. It never decides a case. An approval whose refund wasn't saved yet waits for a Super Admin.
+
 ## Backlog (decided to defer)
 
 | # | Item | Note |

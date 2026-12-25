@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { FINISHED, HOUR_MS, isOverdue, type CaseSnapshot, type CaseStatus } from "./case-core";
 import { checkReturn, decisionState, suggestDecision } from "./case-decision-core";
-import { isOwnCase, loadForDecision, recommendProblem } from "./case-decisions";
+import { loadForDecision, recommendProblem, refuseOwn } from "./case-decisions";
 import { reserveLeft } from "./reserve-core";
 import { owedOn } from "./transfers";
 
@@ -58,11 +58,12 @@ export async function loadAdminCases(a: { view: AdminCasesView; status: CaseStat
 }
 export type AdminCases = Awaited<ReturnType<typeof loadAdminCases>>;
 
-/** Null when there's no such case. */
+/** Null when there's no such case. Refuses an admin who is the buyer or on the seller's team: admin notes are in it. */
 export async function loadAdminCase(id: string, viewer: { id: string }, now: Date = new Date()) {
   if (!(await db.marketCase.findUnique({ where: { id }, select: { id: true } }))) return null;
   const l = await loadForDecision(db, id);
   const { c, line, part } = l;
+  refuseOwn(c, viewer.id);
   const [people, messages, transfers, reserve, holds, entries, history, orders, refunds, owedCents, problem] = await Promise.all([
     db.user.findMany({ where: { id: { in: [c.buyerId, ...c.decisions.flatMap((d) => [d.recommendedBy, ...(d.approvedBy ? [d.approvedBy] : [])])] } }, select: { id: true, name: true, email: true } }),
     db.marketCaseMessage.findMany({ where: { caseId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }),
@@ -72,7 +73,7 @@ export async function loadAdminCase(id: string, viewer: { id: string }, now: Dat
     db.marketLedgerEntry.findMany({ where: { subOrderId: c.subOrderId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, journalId: true, account: true, amountCents: true, createdAt: true } }),
     db.marketCase.groupBy({ by: ["status", "outcome"], where: { sellerId: c.sellerId, id: { not: id } }, _count: { _all: true } }),
     db.marketSubOrder.count({ where: { sellerId: c.sellerId, order: { paidAt: { not: null } } } }),
-    db.marketRefund.findMany({ where: { nonce: { in: c.decisions.map((d) => d.refundNonce) } }, select: { nonce: true, amountCents: true, status: true, failure: true } }),
+    db.marketRefund.findMany({ where: { nonce: { in: c.decisions.map((d) => d.refundNonce) } }, select: { id: true, nonce: true, amountCents: true, status: true } }),
     owedOn(db, c.subOrderId),
     recommendProblem(db, l, viewer.id, now),
   ]);
@@ -85,6 +86,9 @@ export async function loadAdminCase(id: string, viewer: { id: string }, now: Dat
   const seller = await db.seller.findUniqueOrThrow({ where: { id: c.sellerId }, select: { displayName: true, tier: true, status: true } });
   const past = (match: (h: (typeof history)[number]) => boolean) => history.filter(match).reduce((n, h) => n + h._count._all, 0);
   const iso = (d: Date | null) => d?.toISOString() ?? null;
+  // Settled with this refund, and the bank sent it back afterwards. When somebody closed the case by hand, the decision has a failure.
+  const settledWith = refunds.find((r) => r.id === c.marketRefundId);
+  const cameBackLater = settledWith?.status === "FAILED" && c.decisions.some((d) => d.refundNonce === settledWith.nonce && d.failure === null);
   const returned = checkReturn(c, "REFUND_FULL", null);
   return {
     id: c.id, orderId: c.orderId, subOrderId: c.subOrderId, sellerId: c.sellerId, kind: c.kind, status: c.status, quantity: c.quantity, buyerStatement: c.buyerStatement, requestedCents: c.requestedCents, simulated: c.simulated,
@@ -109,12 +113,16 @@ export async function loadAdminCase(id: string, viewer: { id: string }, now: Dat
       approvedBy: d.approvedBy && nameOf(d.approvedBy), approvedAt: iso(d.approvedAt), refundCents: d.approvedRefundCents, platformCents: d.approvedPlatformCents, waiverReason: d.waiverReason, failure: d.failure,
       refundStatus: refunds.find((r) => r.nonce === d.refundNonce)?.status ?? null,
     })),
+    /** The bank sent the refund back. Unpaid: the case is open and the buyer is waiting. After: the case was already settled. */
+    cameBack: l.unpaid ? { when: "unpaid" as const, refundCents: l.unpaid.refundCents } : cameBackLater ? { when: "after" as const, refundCents: settledWith!.amountCents } : null,
     /** What this admin can do. The server checks all of it again. */
     decide: {
-      own: isOwnCase(c, viewer.id), problem, fullCents: l.fullCents,
+      problem, fullCents: l.fullCents,
+      /** The refund that came back, with its amount before tax. It's the only thing that can be decided. */
+      sendAgain: l.unpaid && { outcome: l.unpaid.outcome, cents: l.unpaid.cents },
       /** Why a refund has to wait for the item, or null. An admin can say why it shouldn't. */
-      returnProblem: returned.ok ? null : returned.message,
-      suggestion: suggestDecision(c, { proposedCents: c.proposedCents, fullCents: l.fullCents, restockingFeeBps: snapshot.returns?.restockingFeeBps ?? 0 }),
+      returnProblem: returned.ok || l.unpaid ? null : returned.message,
+      suggestion: l.unpaid ? { outcome: l.unpaid.outcome, cents: null } : suggestDecision(c, { proposedCents: c.proposedCents, fullCents: l.fullCents, restockingFeeBps: snapshot.returns?.restockingFeeBps ?? 0 }),
     },
   };
 }

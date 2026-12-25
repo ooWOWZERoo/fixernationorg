@@ -37,9 +37,29 @@ export function checkReturn(c: DecidableCase, outcome: CaseOutcome, overrideReas
   return no("return_not_received", "The seller hasn't said the item is back. Wait for that, or say why the refund shouldn't.");
 }
 
-/** What a decision refunds, before tax. `fullCents` is all this case can still get. */
-export function decidedCents(outcome: CaseOutcome, partialCents: number | null, fullCents: number): { ok: true; cents: number } | Extract<Check, { ok: false }> {
+/** A refund on this case that the bank sent back. We charged the seller for it, and the buyer never got it. */
+export interface UnpaidRefund {
+  outcome: CaseOutcome;
+  /** Before tax. */
+  cents: number;
+}
+
+/** While the buyer is waiting for that money, the only thing left to decide is sending it again. */
+export function checkUnpaid(unpaid: UnpaidRefund | null, d: { outcome: CaseOutcome; cents: number }): Check {
+  if (!unpaid) return YES;
+  if (!isRefund(d.outcome)) return no("buyer_unpaid", "A refund on this case came back, so the buyer still hasn't been paid. Send it again, or have a Super Admin close the case once the buyer has their money.");
+  if (d.outcome !== unpaid.outcome || d.cents !== unpaid.cents) return no("send_again_first", "A refund on this case came back. Send that one again, for the same amount, before anything else.");
+  return YES;
+}
+
+/** What a decision refunds, before tax. `fullCents` is all this case can still get. After a refund came back, it's that same amount again. */
+export function decidedCents(outcome: CaseOutcome, partialCents: number | null, fullCents: number, unpaid: UnpaidRefund | null = null): { ok: true; cents: number } | Extract<Check, { ok: false }> {
   const bad = (code: string, message: string) => ({ ok: false as const, code, message });
+  if (unpaid) {
+    const cents = partialCents ?? unpaid.cents;
+    const check = checkUnpaid(unpaid, { outcome, cents });
+    return check.ok ? { ok: true, cents } : check;
+  }
   if (!isRefund(outcome)) return partialCents === null ? { ok: true, cents: 0 } : bad("bad_amount", "Only a partial refund takes an amount.");
   if (fullCents <= 0) return bad("nothing_to_refund", "There's nothing left to refund on this item.");
   if (outcome === "REFUND_FULL") return partialCents === null ? { ok: true, cents: fullCents } : bad("bad_amount", "Only a partial refund takes an amount.");
@@ -107,9 +127,20 @@ export interface WhoPays {
   platformCents: number;
 }
 
-export function whoPays(a: { costCents: number; reserveCents: number; takeBackCents: number; debtCents: number; nextPayoutCents: number; payer: ShortfallPayer }): WhoPays {
+export interface RefundCosts {
+  costCents: number;
+  reserveCents: number;
+  takeBackCents: number;
+  /** Everything the seller owes on this part once the refund is done, older debts included. */
+  debtCents: number;
+}
+
+/** The part of the debt that this refund caused. The rest was there before. */
+export const uncoveredOf = (a: RefundCosts): number => Math.max(0, Math.min(Math.max(0, a.costCents) - a.reserveCents - a.takeBackCents, a.debtCents));
+
+export function whoPays(a: RefundCosts & { nextPayoutCents: number; payer: ShortfallPayer }): WhoPays {
   const costCents = Math.max(0, a.costCents);
-  const uncovered = Math.max(0, Math.min(costCents - a.reserveCents - a.takeBackCents, a.debtCents));
+  const uncovered = uncoveredOf(a);
   return { costCents, reserveCents: a.reserveCents, takeBackCents: a.takeBackCents, unsentCents: costCents - a.reserveCents - a.takeBackCents - uncovered, ...splitShortfall(uncovered, a.nextPayoutCents, a.payer) };
 }
 

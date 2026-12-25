@@ -185,7 +185,8 @@ export function createSimulatedGateway(store: SimStore, audit: SimAudit, now: ()
       positive(amount, "Refund amount");
       if (fees?.amountCents !== undefined) {
         const { data } = await page<RefundInfo>("re_sim_", (r) => r.paymentIntentId === paymentIntentId, { limit: 1_000 });
-        if (data.reduce((sum, r) => sum + r.amountCents, 0) + amount > fees.amountCents) throw new MarketError("simulated_refund_exceeds_charge", "Refunds cannot add up to more than the payment.");
+        // The money of one that failed is back with us, so it can be sent again.
+        if (data.reduce((sum, r) => sum + (r.status === "failed" ? 0 : r.amountCents), 0) + amount > fees.amountCents) throw new MarketError("simulated_refund_exceeds_charge", "Refunds cannot add up to more than the payment.");
       }
       const refund: RefundInfo = { id, paymentIntentId, amountCents: amount, status: "succeeded", metadata: metadata ?? {} };
       await save(id, refund);
