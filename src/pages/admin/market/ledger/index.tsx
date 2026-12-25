@@ -11,6 +11,7 @@ import {
 } from "@/components/admin/market/ui";
 import { loadMarketAdminBase, type MarketAdminBase } from "@/lib/market/admin-page";
 import type { AccrualBlockReason } from "@/lib/market/commission";
+import type { CommissionGroup, CommissionPayable } from "@/lib/market/commission-views";
 import type { LedgerReconciliation } from "@/lib/market/reconcile";
 import type { ReconcileStatus } from "@/lib/market/reconcile-core";
 import type { NextPageWithLayout } from "@/types/next";
@@ -49,6 +50,7 @@ const ACCOUNTS: Record<string, string> = {
   DISCOUNT_EXPENSE: "Discounts we funded",
   REFUND_CLEARING: "Refunds in progress",
   PAYOUT_CLEARING: "Payouts in progress",
+  EXTERNAL_PAYMENTS: "Paid outside Stripe",
 };
 const words = (v: string) => v.charAt(0) + v.slice(1).toLowerCase().replace(/_/g, " ");
 const accountName = (a: string) => ACCOUNTS[a] ?? words(a);
@@ -56,6 +58,7 @@ const accountName = (a: string) => ACCOUNTS[a] ?? words(a);
 const TABS = [
   { key: "entries", label: "Entries" },
   { key: "reconcile", label: "Compare with Stripe" },
+  { key: "commission", label: "Commission owed" },
   { key: "check", label: "Commission check" },
 ] as const;
 
@@ -102,6 +105,7 @@ const AdminLedgerPage: NextPageWithLayout<MarketAdminBase> = ({ market, isSuper 
         />
       )}
       {tab === "reconcile" && <Reconcile isSuper={isSuper} onJournal={(journal) => go({ journal })} />}
+      {tab === "commission" && <CommissionOwed />}
       {tab === "check" && <CommissionCheck />}
     </div>
   );
@@ -362,6 +366,67 @@ function Reconcile({ isSuper, onJournal }: { isSuper: boolean; onJournal: (id: s
           )}
         </section>
       )}
+    </div>
+  );
+}
+
+function CommissionOwed() {
+  const { state, reload } = useApi<CommissionPayable>("/api/admin/market/ledger/commission");
+  if (state.status === "error") return <ErrorState message={state.error} onRetry={reload} />;
+  if (state.status === "loading") return <table className="w-full" aria-busy="true"><SkeletonRows rows={4} cols={2} /></table>;
+  const { real, test, simulated } = state.data;
+  return (
+    <div className="space-y-6">
+      <section aria-labelledby="commission-title" data-testid="commission-payable">
+        <div className="mb-4 rounded-2xl bg-navy p-6 text-white dark:bg-navy-dark dark:ring-1 dark:ring-white/10">
+          <p className="text-xs font-extrabold uppercase tracking-wider text-amber">Commission payable</p>
+          <h2 id="commission-title" className="mt-1 font-display text-3xl font-normal tabular-nums">{fmtCents(real.totalCents)}</h2>
+          <p className="mt-2 max-w-2xl text-sm text-white/80">
+            Marketplace commission that affiliates have earned and we haven&apos;t paid yet. It includes commission that still has to be approved.
+          </p>
+          <Link href="/admin/commissions" className="mt-3 inline-block text-sm font-semibold text-amber underline-offset-2 hover:underline">Go to the payout queue</Link>
+        </div>
+        {real.rows.length === 0 ? <EmptyState title="No affiliate is owed anything.">Balances show up here when someone buys with an affiliate&apos;s code.</EmptyState> : <CommissionTable group={real} caption="Commission owed to each affiliate" />}
+      </section>
+      {test.rows.length > 0 && <SideGroup title="Test sellers" note="From sales by test sellers. It isn't part of the total above." group={test} testId="commission-test" />}
+      {simulated.rows.length > 0 && <SideGroup title="Simulated sales" note="No real money was involved. It isn't part of the total above." group={simulated} testId="commission-simulated" />}
+    </div>
+  );
+}
+
+function SideGroup({ title, note, group, testId }: { title: string; note: string; group: CommissionGroup; testId: string }) {
+  return (
+    <section aria-label={title} data-testid={testId}>
+      <h2 className="font-display text-xl font-normal text-slate-900 dark:text-slate-100">{title}: {fmtCents(group.totalCents)}</h2>
+      <p className="mb-3 text-sm text-slate-500 dark:text-slate-300">{note}</p>
+      <CommissionTable group={group} caption={title} />
+    </section>
+  );
+}
+
+function CommissionTable({ group, caption }: { group: CommissionGroup; caption: string }) {
+  return (
+    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+      <table className="w-full min-w-[28rem] text-sm">
+        <caption className="sr-only">{caption}</caption>
+        <thead className="bg-slate-50 dark:bg-slate-900">
+          <tr>
+            <th scope="col" className={thCls}>Affiliate</th>
+            <th scope="col" className={`${thCls} text-right`}>Owed</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+          {group.rows.map((r) => (
+            <tr key={r.affiliateId}>
+              <td className={tdCls}><Link href={`/admin/affiliates/${r.affiliateId}`} className="font-semibold text-navy underline-offset-2 hover:underline dark:text-sky-200">{r.affiliate}</Link></td>
+              <td className={`${tdCls} text-right font-semibold tabular-nums`}>
+                {fmtCents(r.cents)}
+                {r.cents < 0 && <span className="block text-xs font-normal text-slate-500 dark:text-slate-400">Paid, then the buyer was refunded</span>}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

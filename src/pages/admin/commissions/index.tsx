@@ -8,7 +8,7 @@ import { AdminLayout } from "@/components/layout/AdminLayout";
 import type { NextPageWithLayout } from "@/types/next";
 import { HeroCard, InsightPanel, StatStrip } from "@/components/dashboard/parts";
 import { startOfMonth } from "@/lib/admin-stats";
-import { isRefundReversal } from "@/lib/market/commission";
+import { MARKET_COMMISSION_SOURCE, isRefundReversal } from "@/lib/market/commission";
 import {
   commissionHero,
   commissionInsights,
@@ -31,6 +31,8 @@ type EntryRow = {
   createdAt: string;
   /** Added when a marketplace order was refunded. Nobody can change it by hand. */
   automatic: boolean;
+  /** From a Fixer Market sale. Paying it needs a Super Admin and a payment reference. */
+  market: boolean;
 };
 
 type AffiliateGroup = {
@@ -54,6 +56,7 @@ interface Props {
   summary: SummaryRow[];
   paidThisMonth: PaidThisMonth;
   loadedAt: string;
+  isSuper: boolean;
 }
 
 const LEDGER_BADGE: Record<string, string> = {
@@ -69,10 +72,12 @@ function fmt(n: number) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n);
 }
 
-const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, summary, paidThisMonth, loadedAt }) => {
+const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, summary, paidThisMonth, loadedAt, isSuper }) => {
   const [groups, setGroups] = useState(initialGroups);
   const [transitioning, setTransitioning] = useState<Set<string>>(new Set());
   const [batchId, setBatchId] = useState("");
+  const [reference, setReference] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
   const totalApproved = groups.reduce((sum, g) => sum + g.totalApproved, 0);
   const approvedCount = groups.reduce((sum, g) => sum + g.entries.length, 0);
@@ -91,13 +96,14 @@ const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, sum
     entryId: string,
     action: "pay" | "approve" | "hold" | "reverse",
     extra?: Record<string, string>
-  ) => {
+  ): Promise<boolean> => {
+    setError(null);
     setTransitioning((prev) => new Set(prev).add(entryId));
     try {
       const res = await fetch(`/api/admin/commissions/${entryId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, payoutBatchId: batchId.trim() || undefined, ...extra }),
+        body: JSON.stringify({ action, payoutBatchId: batchId.trim() || undefined, ...(action === "pay" ? { reference: reference.trim() || undefined } : {}), ...extra }),
       });
       if (res.ok) {
         const updated = await res.json();
@@ -117,7 +123,14 @@ const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, sum
             }))
             .filter((g) => g.entries.some((e) => e.status === "APPROVED"))
         );
+      } else {
+        const failed = await res.json().catch(() => ({}));
+        setError(failed.error ?? "That didn't work. Reload the page and try again.");
       }
+      return res.ok;
+    } catch {
+      setError("We couldn't reach the site, so we don't know if that was saved. Reload the page to check.");
+      return false;
     } finally {
       setTransitioning((prev) => {
         const next = new Set(prev);
@@ -130,11 +143,16 @@ const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, sum
   const payAll = async (affiliateId: string) => {
     const group = groups.find((g) => g.affiliateId === affiliateId);
     if (!group) return;
-    const approvedEntries = group.entries.filter((e) => e.status === "APPROVED" && !e.automatic);
-    for (const entry of approvedEntries) {
-      await transition(entry.id, "pay");
+    const approvedEntries = group.entries.filter((e) => e.status === "APPROVED" && !e.automatic && (isSuper || !e.market));
+    if (approvedEntries.some((e) => e.market) && !reference.trim()) {
+      setError("Add a payment reference first. This affiliate has marketplace commission, and those payments need one.");
+      return;
     }
+    // Stop at the first problem, so its message stays on screen.
+    for (const entry of approvedEntries) if (!(await transition(entry.id, "pay"))) return;
   };
+
+  const hasMarket = allApproved.some((e) => e.market);
 
   return (
     <div>
@@ -174,9 +192,10 @@ const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, sum
       )}
 
       {/* Batch ID input */}
-      <div className="mb-5 flex items-center gap-3">
-        <label className="text-sm font-semibold text-slate-700 shrink-0 dark:text-slate-200">Payout batch ID</label>
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <label htmlFor="payout-batch" className="text-sm font-semibold text-slate-700 shrink-0 dark:text-slate-200">Payout batch ID</label>
         <input
+          id="payout-batch"
           value={batchId}
           onChange={(e) => setBatchId(e.target.value)}
           placeholder="Optional — e.g. AUG-2026"
@@ -184,6 +203,31 @@ const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, sum
         />
         <p className="text-xs text-slate-500 dark:text-slate-400">Applied to all "Mark paid" actions below</p>
       </div>
+
+      {hasMarket && (
+        <div className="mb-5" data-testid="market-payment-reference">
+          <div className="flex flex-wrap items-center gap-3">
+            <label htmlFor="payment-reference" className="text-sm font-semibold text-slate-700 shrink-0 dark:text-slate-200">Payment reference</label>
+            <input
+              id="payment-reference"
+              value={reference}
+              maxLength={200}
+              disabled={!isSuper}
+              onChange={(e) => setReference(e.target.value)}
+              aria-describedby="payment-reference-help"
+              placeholder="Check number or transfer id"
+              className="w-full max-w-xs rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy disabled:opacity-50 dark:border-slate-700 dark:focus:border-sky-400 dark:focus:ring-sky-400"
+            />
+          </div>
+          <p id="payment-reference-help" className="mt-1.5 max-w-3xl text-xs text-slate-500 dark:text-slate-400">
+            {isSuper
+              ? "Marketplace commission needs this. Pay the affiliate first, then mark it as paid here. We record the payment but don't send any money."
+              : "Only a Super Admin can mark marketplace commission as paid."}
+          </p>
+        </div>
+      )}
+
+      {error && <p role="alert" className="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200">{error}</p>}
 
       {groups.length === 0 ? (
         <div className="rounded-xl border border-slate-200 bg-white py-16 text-center dark:border-slate-700 dark:bg-slate-800">
@@ -235,6 +279,7 @@ const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, sum
                 </div>
 
                 {/* Entries */}
+                <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="border-b border-slate-100 dark:border-slate-700">
                     <tr>
@@ -250,7 +295,7 @@ const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, sum
                       <tr key={e.id} className="hover:bg-slate-50 transition-colors dark:hover:bg-slate-700">
                         <td className="px-4 py-3">
                           <p className="font-medium text-slate-900 dark:text-slate-100">{e.description ?? e.sourceType}</p>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">{e.sourceType}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">{e.market ? "Marketplace sale" : e.sourceType}</p>
                         </td>
                         <td className="hidden px-4 py-3 text-right text-slate-600 sm:table-cell dark:text-slate-300">
                           {fmt(parseFloat(e.grossAmount))}
@@ -265,7 +310,8 @@ const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, sum
                           {e.automatic ? <span className="text-xs text-slate-500 dark:text-slate-400">Added automatically after a refund</span> : <div className="flex items-center justify-end gap-2">
                             <button
                               onClick={() => transition(e.id, "pay")}
-                              disabled={transitioning.has(e.id)}
+                              disabled={transitioning.has(e.id) || (e.market && (!isSuper || !reference.trim()))}
+                              title={e.market && isSuper && !reference.trim() ? "Add a payment reference first" : undefined}
                               className="rounded-lg bg-green-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-green-800 disabled:opacity-40 transition-colors"
                             >
                               {transitioning.has(e.id) ? "…" : "Mark paid"}
@@ -283,6 +329,7 @@ const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, sum
                     ))}
                   </tbody>
                 </table>
+                </div>
               </div>
             );
           })}
@@ -378,6 +425,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
       totalApproved: a.ledgerEntries.reduce((sum, e) => sum + Number(e.commissionAmount), 0),
       entries: a.ledgerEntries.map(({ sourceRef, ...e }) => ({
         ...e,
+        market: e.sourceType === MARKET_COMMISSION_SOURCE,
         automatic: isRefundReversal({ sourceType: e.sourceType, sourceRef }),
         grossAmount: String(e.grossAmount),
         commissionAmount: String(e.commissionAmount),
@@ -387,7 +435,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
       })),
     }));
 
-  return { props: { groups, summary, paidThisMonth, loadedAt: new Date().toISOString() } };
+  return { props: { groups, summary, paidThisMonth, loadedAt: new Date().toISOString(), isSuper: session.user.adminRole === "SUPER_ADMIN" } };
 };
 
 export default CommissionsPage;

@@ -48,6 +48,7 @@ These follow Amazon and Etsy and are the starting values for the M5 spec. Revisi
 | B5 | INFORM Consumers Act | May apply once a seller passes 200 sales and $5,000 in 12 months. M5 adds a warning only. |
 | B6 | Counsel review (D12) | Owner chose not to engage counsel. Risk logged. |
 | B7 | Amazon late-shipment and cancellation thresholds | Could not be confirmed. Scorecard targets set at M5. |
+| B10 | Automatic commission payouts to affiliates | Affiliates are paid by hand (Q1). A Super Admin marks the commission as paid with a payment reference. Paying them through Stripe Connect isn't built. |
 
 ## Owner decisions needed
 
@@ -57,6 +58,7 @@ Found while testing M3d-1. Nothing here is built. Each row says what happens unt
 |---|---|---|
 | B8 | **Assigning a Stripe Dashboard refund to a seller** (today it only flags and holds the order) | Every seller on the order is held for review. Releasing the review hold pays the seller in full, so the refund is FNO's cost. The Super Admin has to tick a box saying so. |
 | B9 | **Orders still waiting for Stripe's card fee on payout day** | They are skipped and wait for the next weekly payout. The Payouts page shows how many there are, and a Super Admin can use "Run now" once the fee is in. |
+| B11 | **Settling the negative row after a paid commission is refunded** | The affiliate's total goes down by the refunded commission, but nothing ever closes that row. If an admin pays the lower total and marks the full entries as paid, the ledger records more than was sent, and the same amount comes off again next time. Until this is decided, record what was really paid. |
 
 ## Sources (checked 2026-12-24)
 

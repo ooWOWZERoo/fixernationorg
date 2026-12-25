@@ -5,6 +5,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { MARKET_COMMISSION_SOURCE, isRefundReversal } from "@/lib/market/commission";
 import type { NextPageWithLayout } from "@/types/next";
 
 // ── types ─────────────────────────────────────────────────────────────────────
@@ -35,6 +36,10 @@ type CommissionRuleRow = {
 };
 
 type LedgerRow = {
+  /** From a Fixer Market sale. Paying it needs a Super Admin and a payment reference. */
+  market?: boolean;
+  /** Added when a marketplace order was refunded. Nobody can change it by hand. */
+  automatic?: boolean;
   id: string;
   status: string;
   sourceType: string;
@@ -78,6 +83,7 @@ interface Props {
   affiliate: AffiliateDetail;
   totalOwed: number;
   totalPaid: number;
+  isSuper: boolean;
 }
 
 // ── constants ─────────────────────────────────────────────────────────────────
@@ -122,7 +128,7 @@ function pct(rate: string | null | undefined) {
 
 // ── component ─────────────────────────────────────────────────────────────────
 
-const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, totalOwed, totalPaid }) => {
+const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, totalOwed, totalPaid, isSuper }) => {
   const [affiliate, setAffiliate] = useState(initial);
   const [activeTab, setActiveTab] = useState<"promo" | "rules" | "ledger" | "settings">("promo");
 
@@ -170,6 +176,8 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
   const [transitioningEntry, setTransitioningEntry] = useState<Set<string>>(new Set());
   const [reverseTarget, setReverseTarget] = useState<string | null>(null);
   const [reverseReason, setReverseReason] = useState("");
+  const [payTarget, setPayTarget] = useState<string | null>(null);
+  const [payReference, setPayReference] = useState("");
 
   // Settings form
   const [settings, setSettings] = useState({
@@ -287,6 +295,7 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
     action: "approve" | "hold" | "release" | "pay" | "reverse",
     extra?: Record<string, string>
   ) => {
+    setLedgerResult(null);
     setTransitioningEntry((prev) => new Set(prev).add(entryId));
     try {
       const res = await fetch(`/api/admin/commissions/${entryId}`, {
@@ -302,6 +311,10 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
             e.id === entryId ? { ...e, status: updated.status } : e
           ),
         }));
+        if (action === "pay") {
+          setPayTarget(null);
+          setPayReference("");
+        }
       } else {
         const failed = await res.json().catch(() => ({}));
         setLedgerResult({ ok: false, message: failed.error ?? "That didn't work. Reload and try again." });
@@ -677,11 +690,17 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
                                   </button>
                                 </div>
                               )}
-                              {l.status === "APPROVED" && (
+                              {l.automatic && <span className="text-xs text-slate-500 dark:text-slate-400">Added automatically after a refund</span>}
+                              {l.status === "APPROVED" && !l.automatic && (
                                 <div className="flex items-center justify-end gap-1.5">
                                   <button
-                                    onClick={() => handleLedgerTransition(l.id, "pay")}
-                                    disabled={transitioningEntry.has(l.id)}
+                                    onClick={() => {
+                                      if (!l.market) return void handleLedgerTransition(l.id, "pay");
+                                      setPayReference("");
+                                      setPayTarget(payTarget === l.id ? null : l.id);
+                                    }}
+                                    disabled={transitioningEntry.has(l.id) || (l.market && !isSuper)}
+                                    title={l.market && !isSuper ? "Only a Super Admin can mark marketplace commission as paid" : undefined}
                                     className="rounded px-2 py-1 text-xs font-semibold text-green-700 hover:bg-green-50 disabled:opacity-40 dark:text-green-400"
                                   >
                                     {transitioningEntry.has(l.id) ? "…" : "Mark paid"}
@@ -704,6 +723,36 @@ const AffiliateDetailPage: NextPageWithLayout<Props> = ({ affiliate: initial, to
                               )}
                             </td>
                           </tr>
+                          {payTarget === l.id && (
+                            <tr key={`${l.id}-pay`}>
+                              <td colSpan={5} className="bg-green-50 px-4 py-3 dark:bg-green-950">
+                                <form
+                                  className="flex flex-wrap items-center gap-2"
+                                  onSubmit={(e) => { e.preventDefault(); void handleLedgerTransition(l.id, "pay", { reference: payReference.trim() }); }}
+                                >
+                                  <label htmlFor={`pay-${l.id}`} className="text-xs font-semibold text-slate-700 dark:text-slate-200">Payment reference</label>
+                                  <input
+                                    id={`pay-${l.id}`}
+                                    required
+                                    maxLength={200}
+                                    value={payReference}
+                                    onChange={(e) => setPayReference(e.target.value)}
+                                    placeholder="Check number or transfer id"
+                                    className="min-w-[12rem] flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy dark:border-slate-600 dark:focus:border-sky-400 dark:focus:ring-sky-400"
+                                  />
+                                  <button
+                                    type="submit"
+                                    disabled={!payReference.trim() || transitioningEntry.has(l.id)}
+                                    className="rounded-lg bg-green-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-green-800 disabled:opacity-40"
+                                  >
+                                    Mark {fmt(l.commissionAmount)} as paid
+                                  </button>
+                                  <button type="button" onClick={() => setPayTarget(null)} className="text-xs font-semibold text-slate-600 hover:text-slate-800 dark:text-slate-300">Cancel</button>
+                                  <p className="w-full text-xs text-slate-600 dark:text-slate-300">Pay the affiliate first. This records the payment but doesn&apos;t send any money.</p>
+                                </form>
+                              </td>
+                            </tr>
+                          )}
                           {reverseTarget === l.id && (
                             <tr key={`${l.id}-reverse`}>
                               <td colSpan={5} className="bg-red-50 px-4 py-3 dark:bg-red-950">
@@ -922,9 +971,12 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
     db.commissionLedger.aggregate({ where: { affiliateId: id, status: "PAID" }, _sum: { commissionAmount: true } }),
   ]);
 
+  const ledgerEntries = affiliate.ledgerEntries.map((e) => ({ ...e, market: e.sourceType === MARKET_COMMISSION_SOURCE, automatic: isRefundReversal(e) }));
+
   return {
     props: {
-      affiliate: JSON.parse(JSON.stringify(affiliate)),
+      isSuper: session.user.adminRole === "SUPER_ADMIN",
+      affiliate: JSON.parse(JSON.stringify({ ...affiliate, ledgerEntries })),
       totalOwed: parseFloat(String(owedAgg._sum.commissionAmount ?? 0)),
       totalPaid: parseFloat(String(paidAgg._sum.commissionAmount ?? 0)),
     },

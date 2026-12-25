@@ -3410,6 +3410,7 @@ enum LedgerAccount {
   DISCOUNT_EXPENSE
   REFUND_CLEARING
   PAYOUT_CLEARING
+  EXTERNAL_PAYMENTS
 }
 
 enum LedgerEntryType {
@@ -3421,6 +3422,7 @@ enum LedgerEntryType {
   TRANSFER_REVERSAL
   REFUND
   ADJUSTMENT
+  COMMISSION_PAYOUT
 }
 
 enum StripeEventStatus {
@@ -3445,7 +3447,7 @@ model MarketLedgerEntry {
   subOrderId     String?
   lineId         String?
   type           LedgerEntryType
-  stripeRef      String? // the Stripe object that moved the money: ch_, tr_, trr_ or re_
+  stripeRef      String? // the Stripe object that moved the money: ch_, tr_, trr_ or re_. Null for money paid outside Stripe
   simulated      Boolean         @default(false)
   memo           String?
   createdAt      DateTime        @default(now())

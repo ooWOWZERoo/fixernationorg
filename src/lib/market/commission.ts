@@ -11,6 +11,7 @@ import {
 } from "./commission-guard";
 import { MarketRuleError } from "./errors";
 import { lockJournal, postJournalWith, txLedgerStore } from "./ledger-core";
+import { maskText } from "./scrub";
 
 /** CommissionLedger.sourceType for the mirror row. Its sourceRef is the order line id. */
 export const MARKET_COMMISSION_SOURCE = "MARKET_ORDER_LINE";
@@ -369,7 +370,7 @@ export async function recheckCommissionForApproval(
  * One admin action on a marketplace commission. The approval check, the status
  * change and any ledger journal all happen in the caller's transaction, which
  * must be committed when this returns `ok: false`: the commission was reversed.
- * There is no "pay" here: that comes with seller payouts (SP-M3d).
+ * Paying one is payMarketCommission().
  */
 export async function changeMarketCommission(
   tx: Prisma.TransactionClient,
@@ -399,4 +400,81 @@ export async function changeMarketCommission(
     metadata: { reversedCents, lineId: accrual.lineId, sellerId: accrual.sellerId, simulated: accrual.simulated },
   });
   return { ok: true };
+}
+
+export const MAX_PAYMENT_REFERENCE = 200;
+
+export interface CommissionPayment {
+  /** How it was paid: a check number, a transfer id or a note. */
+  reference: string;
+  payoutBatchId?: string | null;
+  notes?: string | null;
+}
+
+export type CommissionPayResult =
+  /** `replayed`: it was already paid with this same reference, and nothing changed. */
+  | { ok: true; paidCents: number; replayed: boolean }
+  | { ok: false; reason: SelfDealingReason };
+
+/**
+ * Records that an affiliate was paid by hand, outside Stripe. No money moves here. It takes
+ * the same lock as a refund and an admin's reversal, so only one of them can have the
+ * commission as it was. Like changeMarketCommission(), commit when this returns `ok: false`:
+ * nothing was paid, and the audit log says why.
+ */
+export async function payMarketCommission(
+  tx: Prisma.TransactionClient,
+  commissionLedgerId: string,
+  payment: CommissionPayment,
+  actor: MarketActor,
+  now: Date = new Date(),
+): Promise<CommissionPayResult> {
+  const reference = maskText(payment.reference.trim());
+  if (reference === "" || reference.length > MAX_PAYMENT_REFERENCE) {
+    throw new MarketRuleError("payment_reference_needed", "Add a payment reference, such as the check number or transfer id. It can be up to " + MAX_PAYMENT_REFERENCE + " characters.", 400);
+  }
+  await lockCommission(tx, commissionLedgerId);
+  const mirror = await tx.commissionLedger.findUnique({
+    where: { id: commissionLedgerId },
+    select: { status: true, sourceType: true, sourceRef: true, commissionAmount: true, notes: true, affiliate: { select: { userId: true, stripeConnectId: true, status: true } } },
+  });
+  if (!mirror || mirror.sourceType !== MARKET_COMMISSION_SOURCE) throw new MarketRuleError("not_found", "That marketplace commission doesn't exist.", 404);
+  const accrual = await loadAccrual(tx, mirror.sourceRef);
+  const journalId = commissionJournalId(accrual.lineId) + ":paid";
+
+  if (mirror.status === "PAID") {
+    const paid = await tx.marketLedgerEntry.findFirst({ where: { journalId, account: "COMMISSION_PAYABLE" }, select: { amountCents: true, memo: true } });
+    if (paid && paid.memo === reference) return { ok: true, paidCents: paid.amountCents, replayed: true };
+    throw new MarketRuleError("already_paid", "This commission is already marked as paid.");
+  }
+  if (mirror.status !== "APPROVED") throw new MarketRuleError("not_approved", "Only an approved commission can be marked as paid. Reload the page to see where this one is.");
+  if (mirror.affiliate.status !== "ACTIVE") throw new MarketRuleError("affiliate_not_active", "This affiliate isn't active, so the commission can't be paid. Make them active first.");
+
+  const facts = { lineId: accrual.lineId, orderId: accrual.orderId, sellerId: accrual.sellerId, affiliateId: accrual.affiliateId, simulated: accrual.simulated };
+  const reason = selfDealingReason({ affiliateUserId: mirror.affiliate.userId, affiliateStripeConnectId: mirror.affiliate.stripeConnectId }, await loadGuardSeller(tx, accrual.sellerId));
+  if (reason) {
+    await marketAuditTx(tx, "market.commission.blocked", { actor, resource: "CommissionLedger", resourceId: commissionLedgerId, metadata: { ...facts, reason, stage: "payment", reversedCents: 0 } });
+    return { ok: false, reason };
+  }
+
+  const { _sum } = await tx.marketLedgerEntry.aggregate({ where: { lineId: accrual.lineId, account: "COMMISSION_PAYABLE" }, _sum: { amountCents: true } });
+  const owedCents = -(_sum.amountCents ?? 0);
+  // The admin pays what the row says, so it has to be what the ledger says too.
+  if (owedCents <= 0 || centsToDecimal(owedCents) !== mirror.commissionAmount.toFixed(2)) {
+    throw new MarketRuleError("commission_mismatch", "This commission's amount doesn't match the marketplace ledger, so it can't be paid until someone has looked into it.");
+  }
+
+  const notes = [mirror.notes, payment.notes?.trim()].filter(Boolean).join("\n") || null;
+  await moveMirror(tx, commissionLedgerId, ["APPROVED"], { status: "PAID", paidAt: now, payoutBatchId: payment.payoutBatchId ?? null, notes });
+  const shared = { type: "COMMISSION_PAYOUT" as const, sellerId: accrual.sellerId, affiliateId: accrual.affiliateId, orderId: accrual.orderId, subOrderId: accrual.subOrderId, lineId: accrual.lineId, memo: reference };
+  // Not PLATFORM_CASH: that account is FNO's Stripe balance, and this money never touched it.
+  await postJournalWith(txLedgerStore(tx, actor), {
+    journalId, simulated: accrual.simulated,
+    entries: [{ ...shared, account: "COMMISSION_PAYABLE", amountCents: owedCents }, { ...shared, account: "EXTERNAL_PAYMENTS", amountCents: -owedCents }],
+  });
+  await marketAuditTx(tx, "market.commission.paid", {
+    actor, resource: "CommissionLedger", resourceId: commissionLedgerId,
+    metadata: { ...facts, paidCents: owedCents, reference, external: true, payoutBatchId: payment.payoutBatchId ?? null },
+  });
+  return { ok: true, paidCents: owedCents, replayed: false };
 }

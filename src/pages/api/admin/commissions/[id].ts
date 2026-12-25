@@ -6,7 +6,7 @@ import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { logAction } from "@/lib/audit";
 import { sendRuleError } from "@/lib/market/admin-api";
-import { MARKET_COMMISSION_SOURCE, changeMarketCommission, isRefundReversal } from "@/lib/market/commission";
+import { MARKET_COMMISSION_SOURCE, changeMarketCommission, isRefundReversal, payMarketCommission } from "@/lib/market/commission";
 
 const ADMIN_ROLES = ["ADMIN", "SUPER_ADMIN"];
 
@@ -19,6 +19,8 @@ const paySchema = z.object({
   action: z.literal("pay"),
   payoutBatchId: z.string().max(100).optional(),
   notes: z.string().max(500).optional(),
+  /** Required for a marketplace commission: how the affiliate was paid. */
+  reference: z.string().max(200).optional(),
 });
 const reverseSchema = z.object({
   action: z.literal("reverse"),
@@ -62,14 +64,21 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(409).json({ error: "This entry was added automatically when a marketplace order was refunded, so it can't be changed here.", code: "market_reversal_row" });
   }
 
-  if (TERMINAL_STATUSES.includes(entry.status)) {
+  const isMarket = entry.sourceType === MARKET_COMMISSION_SOURCE;
+  // Paying one of these is written to the marketplace ledger, and only a Super Admin moves money there.
+  if (isMarket && parsed.data.action === "pay" && session.user.adminRole !== "SUPER_ADMIN") {
+    return res.status(403).json({ error: "Only a Super Admin can mark a marketplace commission as paid.", code: "super_admin_only" });
+  }
+  // Sending the same marketplace payment twice is answered further down.
+  const maybeReplay = isMarket && parsed.data.action === "pay" && entry.status === "PAID";
+
+  if (TERMINAL_STATUSES.includes(entry.status) && !maybeReplay) {
     return res.status(409).json({ error: `Cannot modify a ${entry.status.toLowerCase()} entry.` });
   }
 
   const { action } = parsed.data;
   let updateData: Prisma.CommissionLedgerUpdateManyMutationInput = {};
   let auditAction = "";
-  const isMarket = entry.sourceType === MARKET_COMMISSION_SOURCE;
 
   if (action === "approve") {
     if (!["PENDING", "ON_HOLD"].includes(entry.status)) {
@@ -96,10 +105,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     auditAction = "commission.released";
   }
 
-  if (action === "pay") {
-    if (isMarket) {
-      return res.status(409).json({ error: "Marketplace commissions are paid through seller payouts, coming in a later phase.", code: "market_commission_payout" });
-    }
+  if (action === "pay" && !isMarket) {
     if (entry.status !== "APPROVED") {
       return res.status(409).json({ error: "Only APPROVED entries can be marked as paid." });
     }
@@ -134,18 +140,24 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   } as const;
 
   let updated;
-  if (isMarket && action !== "pay") {
+  if (isMarket) {
     // A seller can't earn commission on their own sales, even if they joined the seller after the sale.
     // The check, the status change and the ledger entries commit together.
+    const actor = { id: session.user.id, email: session.user.email };
+    const payment = parsed.data.action === "pay" ? { ...parsed.data, reference: parsed.data.reference ?? "" } : null;
     try {
-      const actor = { id: session.user.id, email: session.user.email };
       const result = await db.$transaction(async (tx) => {
-        const check = await changeMarketCommission(tx, id, action, updateData, actor);
+        const check = payment
+          ? await payMarketCommission(tx, id, payment, actor)
+          : await changeMarketCommission(tx, id, action as Exclude<typeof action, "pay">, updateData, actor);
         return { check, row: await tx.commissionLedger.findUniqueOrThrow({ where: { id }, select }) };
-      });
+      }, { timeout: 20_000, maxWait: 10_000 });
       if (!result.check.ok) {
-        return res.status(409).json({ error: "This affiliate is now part of the seller's team or shares its payout account, so the commission was reversed instead.", code: result.check.reason, status: "REVERSED" });
+        const why = "This affiliate is now part of the seller's team or shares its payout account, so ";
+        return res.status(409).json({ error: why + (payment ? "the commission can't be paid. Reverse it instead." : "the commission was reversed instead."), code: result.check.reason, status: result.row.status });
       }
+      // Everything about a payment is in its own audit entry, written with it.
+      if (payment) return res.status(200).json(result.row);
       updated = result.row;
     } catch (err) {
       return sendRuleError(res, err);

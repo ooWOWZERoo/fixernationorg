@@ -19,6 +19,7 @@ test("a member can't open the ledger or its APIs", async ({ page }) => {
   await page.goto("/admin/market/ledger");
   await expect(page).not.toHaveURL(/\/admin\/market/);
   expect([401, 403]).toContain((await page.request.get("/api/admin/market/ledger")).status());
+  expect([401, 403]).toContain((await page.request.get("/api/admin/market/ledger/commission")).status());
   expect([401, 403]).toContain((await page.request.post("/api/admin/market/commission-check", { data: {} })).status());
 });
 
@@ -34,11 +35,20 @@ test("an admin can read the ledger but not run the Stripe comparison", async ({ 
   expect(res.status()).toBe(403);
 });
 
+test("an admin can see what affiliates are owed in commission", async ({ page }) => {
+  await signInAsTestAdmin(page);
+  await page.goto("/admin/market/ledger");
+  await page.getByRole("button", { name: "Commission owed" }).click();
+  await expect(page).toHaveURL(/tab=commission/);
+  await expect(page.getByTestId("commission-payable")).toContainText("Commission payable");
+  await expect(page.getByRole("link", { name: "Go to the payout queue" })).toHaveAttribute("href", "/admin/commissions");
+});
+
 for (const theme of ["light", "dark"]) {
   test(`no accessibility problems in ${theme} mode`, async ({ page }) => {
     if (theme === "dark") await page.addInitScript(() => window.localStorage.setItem("fn_admin_theme", "dark"));
     await signInAsTestAdmin(page);
-    for (const tab of ["entries", "reconcile", "check"]) {
+    for (const tab of ["entries", "reconcile", "commission", "check"]) {
       await page.goto("/admin/market/ledger?tab=" + tab);
       await expect(page.getByRole("heading", { level: 1, name: "Ledger" })).toBeVisible();
       expect((await new AxeBuilder({ page }).include("main").analyze()).violations, tab).toEqual([]);
