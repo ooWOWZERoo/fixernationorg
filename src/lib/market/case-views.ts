@@ -4,8 +4,8 @@ import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { CASE_KINDS, FINISHED, allowedActions, canMessage, checkOpen, isOverdue, kindFits, type CaseAction, type CaseKind, type CaseSnapshot } from "./case-core";
 import { caseAmounts, lineFacts, loadCaseLines, loadCasePolicy } from "./cases";
+import { findOpenChargeback } from "./chargeback-check";
 import { latestProtection } from "./documents";
-import { openDispute } from "./refund";
 import { hasSellerRole } from "./seller-rules";
 
 export const CASES_PER_PAGE = 20;
@@ -80,7 +80,7 @@ export async function loadCaseForm(orderId: string, buyerId: string, now: Date =
   const lines = await loadCaseLines(db, { orderId, buyerId });
   if (lines.length === 0) return null;
   const [policy, dispute, protection, ownTeams] = await Promise.all([
-    loadCasePolicy(), openDispute(db, orderId), latestProtection(),
+    loadCasePolicy(), findOpenChargeback(db, orderId), latestProtection(),
     db.seller.findMany({ where: { id: { in: lines.map((l) => l.subOrder.sellerId) }, OR: [{ ownerUserId: buyerId }, { members: { some: { userId: buyerId } } }] }, select: { id: true } }),
   ]);
   const own = new Set(ownTeams.map((s) => s.id));

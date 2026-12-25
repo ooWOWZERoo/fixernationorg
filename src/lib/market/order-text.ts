@@ -101,7 +101,7 @@ export const sellerReserveEstimateText = (r: { cents: number; releaseDays: numbe
 export const REVIEW_RELEASE_WARNING = "Once this is released, the seller can be paid in full, even if part of the order was already refunded in the Stripe Dashboard. We don't take that refund off their payout.";
 
 /** The Stripe or refund id a hold is about. Our own labels, and the amount after a charge id, aren't for reading. */
-export const holdRefText = (refId: string): string | null => (/^(ch|dp|du|re|mrf)_/.test(refId) ? refId.split(":")[0] : null);
+export const holdRefText = (refId: string): string | null => (/^(ch|dp|du|re|mrf|issfr)_/.test(refId) ? refId.split(":")[0] : null);
 
 const NO_COMMISSION: Record<AccrualBlockReason, string> = {
   SELLER_OWNER: "The code is the seller's own",
@@ -151,15 +151,17 @@ export function journalText(journalId: string): string {
   if (journalId.startsWith("reversal:")) return "Taken back from a seller";
   if (journalId.startsWith("reserve:")) return journalId.endsWith(":held") ? "Put in the seller's reserve" : journalId.endsWith(":released") ? "Reserve released" : "Paid from the seller's reserve";
   if (journalId.startsWith("refund:")) return journalId.endsWith(":waiver") ? "Card fee waived" : "Refund";
+  if (journalId.startsWith("chargeback:")) return journalId.endsWith(":lost") ? "Lost bank dispute" : journalId.endsWith(":late_win") ? "Dispute won after a loss" : "Bank dispute money at Stripe";
   if (journalId.startsWith("case:")) return "Covered by us, from a buyer case";
   if (journalId.includes(":processing:")) return "Processing fee";
+  if (journalId.includes(":commission:refund:") && journalId.endsWith(":restored")) return "Commission given back";
   if (journalId.includes(":commission:refund:")) return "Commission taken back";
   if (journalId.includes(":commission")) return "Commission";
   if (journalId.includes(":pay:")) return "Payment";
   return "Other";
 }
 
-const EMAIL: Record<string, string> = { BUYER_ORDER_PAID: "Order confirmation to the buyer", SELLER_NEW_ORDER: "New order email to a seller", BUYER_ORDER_SHIPPED: "Shipping email to the buyer", BUYER_ORDER_CANCELED: "Cancellation email to the buyer", BUYER_REFUNDED: "Refund email to the buyer", BUYER_CASE: "Case email to the buyer", SELLER_CASE: "Case email to a seller" };
+const EMAIL: Record<string, string> = { BUYER_ORDER_PAID: "Order confirmation to the buyer", SELLER_NEW_ORDER: "New order email to a seller", BUYER_ORDER_SHIPPED: "Shipping email to the buyer", BUYER_ORDER_CANCELED: "Cancellation email to the buyer", BUYER_REFUNDED: "Refund email to the buyer", BUYER_CASE: "Case email to the buyer", SELLER_CASE: "Case email to a seller", SELLER_CHARGEBACK: "Dispute email to a seller" };
 export const emailText = (kind: string): string => EMAIL[kind] ?? kind;
 
 export const TRANSFER_TEXT: Record<"PENDING" | "SENT" | "FAILED", StatusText> = {

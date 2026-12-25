@@ -1,12 +1,13 @@
 // Test payments, on the development Preview only. Each one changes what the
 // simulated Stripe answers, then runs the same code a real payment does.
 import { randomBytes } from "crypto";
+import type Stripe from "stripe";
 import { db } from "@/lib/db";
 import { marketAuditTx, type AuditBy } from "./audit-row";
-import { BuyerError } from "./errors";
+import { BuyerError, MarketError } from "./errors";
 import { finalizeMarketPayment, type FinalizeState } from "./finalize";
 import { getGateway, type StripeGateway } from "./gateway";
-import { paySimulatedSession, reportSimulatedFee } from "./gateway/simulated-pay";
+import { decideSimulatedDispute, openSimulatedDispute, paySimulatedSession, reportSimulatedFee } from "./gateway/simulated-pay";
 import { settingStore } from "./gateway/simulated";
 import { getMarketFlags } from "./flags";
 import { lockOrder } from "./order-changes";
@@ -58,15 +59,43 @@ export async function simulateFeeReport(gateway: StripeGateway, a: { orderId: st
   return settleProcessingFee(gateway, id);
 }
 
-/** Sends the webhook handler the event Stripe would send for a dispute, or for a refund made in its dashboard. */
-export async function simulateEvent(gateway: StripeGateway, a: { orderId: string; kind: "dispute" | "refund"; by: AuditBy }): Promise<void> {
+export type SimulatedEvent = "dispute" | "inquiry" | "fraud_warning" | "refund";
+
+async function deliver(gateway: StripeGateway, type: string, object: Record<string, unknown>): Promise<void> {
+  const reply = await handleMarketEvent({ id: "evt_sim_" + randomBytes(12).toString("hex"), type: type as Stripe.Event.Type, data: { object } }, async () => gateway);
+  if (reply?.status !== 200) throw new BuyerError("simulation_failed", "The test event wasn't handled. Check the logs.", 500);
+}
+
+/** Does what the buyer's bank or somebody in Stripe's dashboard would, then sends the webhook handler the event Stripe would send for it. */
+export async function simulateEvent(gateway: StripeGateway, a: { orderId: string; kind: SimulatedEvent; by: AuditBy }): Promise<void> {
   const { id, totalCents, stripeChargeId, stripePaymentIntentId } = await testPayment(a.orderId);
   if (!stripeChargeId || !stripePaymentIntentId) throw new BuyerError("not_paid", "This order isn't paid yet.");
   const n = randomBytes(12).toString("hex");
-  await db.$transaction((tx) => marketAuditTx(tx, "market.simulated." + a.kind, { ...a.by, resource: "MarketOrder", resourceId: a.orderId, metadata: { paymentId: id, amountCents: totalCents, simulated: true } }));
-  const event = a.kind === "dispute"
-    ? { type: "charge.dispute.created" as const, data: { object: { id: "dp_sim_" + n, charge: stripeChargeId, payment_intent: stripePaymentIntentId, amount: totalCents } } }
-    : { type: "charge.refunded" as const, data: { object: { id: stripeChargeId, payment_intent: stripePaymentIntentId, transfer_group: null, amount_refunded: totalCents } } };
-  const reply = await handleMarketEvent({ id: "evt_sim_" + n, ...event }, async () => gateway);
-  if (reply?.status !== 200) throw new BuyerError("simulation_failed", "The test event wasn't handled. Check the logs.", 500);
+  const about = { charge: stripeChargeId, payment_intent: stripePaymentIntentId };
+  const disputeId = await db.$transaction(async (tx) => {
+    await marketAuditTx(tx, "market.simulated." + a.kind, { ...a.by, resource: "MarketOrder", resourceId: a.orderId, metadata: { paymentId: id, amountCents: totalCents, simulated: true } });
+    return a.kind === "dispute" || a.kind === "inquiry" ? (await openSimulatedDispute(settingStore(tx), { chargeId: stripeChargeId, seed: n, inquiry: a.kind === "inquiry" })).id : null;
+  });
+  if (disputeId) return deliver(gateway, "charge.dispute.created", { id: disputeId, ...about });
+  if (a.kind === "fraud_warning") return deliver(gateway, "radar.early_fraud_warning.created", { id: "issfr_sim_" + n, ...about, fraud_type: "made_with_stolen_card", actionable: true });
+  return deliver(gateway, "charge.refunded", { id: stripeChargeId, payment_intent: stripePaymentIntentId, transfer_group: null, amount_refunded: totalCents });
+}
+
+export const BANK_DECISIONS = ["win", "lose", "escalate", "close_inquiry"] as const;
+export type BankDecision = (typeof BANK_DECISIONS)[number];
+
+/** The bank makes up its mind about a test dispute. Winning one that was lost works too. */
+export async function simulateBank(gateway: StripeGateway, a: { chargebackId: string; what: BankDecision; by: AuditBy }): Promise<void> {
+  const c = await db.marketChargeback.findFirst({ where: { id: a.chargebackId, simulated: true }, select: { stripeDisputeId: true } });
+  if (!c) throw new BuyerError("not_simulated", "This isn't a test dispute, so there's nothing to simulate.");
+  try {
+    await db.$transaction(async (tx) => {
+      await decideSimulatedDispute(settingStore(tx), c.stripeDisputeId, a.what);
+      await marketAuditTx(tx, "market.simulated.bank", { ...a.by, resource: "MarketChargeback", resourceId: a.chargebackId, metadata: { what: a.what, simulated: true } });
+    });
+  } catch (err) {
+    if (err instanceof MarketError && err.code === "simulated_dispute_closed") throw new BuyerError(err.code, "The bank can't do that to this dispute now.");
+    throw err;
+  }
+  await deliver(gateway, a.what === "escalate" ? "charge.dispute.funds_withdrawn" : "charge.dispute.closed", { id: c.stripeDisputeId });
 }

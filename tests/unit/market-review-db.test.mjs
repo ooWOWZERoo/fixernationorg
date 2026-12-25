@@ -64,16 +64,17 @@ test("route: a book dispute isn't held up by abandoned market checkouts, and is 
   await db.marketPayment.updateMany({ where: { id: { in: waiting.map((w) => w.id) } }, data: { stripeCheckoutSessionId: null } });
   const book = { id: "dp_1", charge: "ch_3Book", payment_intent: "pi_3Book", amount: 100 };
   const down = async () => { throw new Error("no key"); };
-  const never = async () => assert.fail("no need to ask Stripe");
   const both = async (load) => [await route("charge.dispute.created", book, load), await route("refund.failed", book, load)];
-  const fine = [{ code: 200, claimed: 0 }, { code: 200, claimed: 0 }];
+  // Nothing else handles disputes, so a book's is marked as done here. Its refunds are left to the older code.
+  const fine = [{ code: 200, claimed: 1 }, { code: 200, claimed: 0 }];
+  const bookCharge = async () => ({ retrieveCharge: async () => ({ transferGroup: null }) });
   try {
-    assert.deepEqual(await both(never), fine);
+    assert.deepEqual(await both(down), fine);
     const c = await open();
     await end(c);
     await db.$executeRaw`UPDATE "MarketPayment" SET "updatedAt" = now() - interval '25 hours' WHERE "id" = ${c.paymentId}`;
-    assert.deepEqual(await both(never), fine);
     assert.deepEqual(await both(down), fine);
+    assert.deepEqual(await both(bookCharge), fine);
     // Closed a moment ago, or still open: it could have been paid.
     const again = [{ code: 500, claimed: 0 }, { code: 500, claimed: 0 }];
     await db.marketPayment.update({ where: { id: c.paymentId }, data: { status: "EXPIRED" } });
@@ -83,7 +84,7 @@ test("route: a book dispute isn't held up by abandoned market checkouts, and is 
     assert.deepEqual(await both(async () => ({ retrieveCharge: async () => { throw new Error("Stripe is down"); } })), again);
     // A real charge while Stripe is simulated can't be ours. Neither can one from another group.
     assert.deepEqual(await both(async () => c.g.gw), fine);
-    assert.deepEqual(await both(async () => ({ retrieveCharge: async () => ({ transferGroup: null }) })), fine);
+    assert.deepEqual(await both(bookCharge), fine);
   } finally {
     for (const w of waiting) await db.marketPayment.update({ where: { id: w.id }, data: { stripeCheckoutSessionId: w.stripeCheckoutSessionId } });
   }

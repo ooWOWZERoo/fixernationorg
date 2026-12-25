@@ -8,6 +8,7 @@ import { buildNewOrderEmail, buildOrderCanceledEmail, buildOrderPaidEmail, build
 import { buildCaseEmail } from "@/lib/emails/market-case";
 import { siteOrigin } from "@/lib/site-origin";
 import { buyerCasePath, noticeText, sellerCasePath, type CaseNoticeStep } from "./case-text";
+import { sellerChargebackNotice, sellerChargebackPath, type ChargebackStep } from "./chargeback-text";
 import { errorKind } from "./connect-errors";
 import { MarketError } from "./errors";
 import { adminOrderPath, buyerOrderPath, sellerOrderPath } from "./order-text";
@@ -144,6 +145,12 @@ async function buildEmail(n: { kind: string; ref: string; orderId: string; subOr
     const notice = noticeText(step as CaseNoticeStep, to, part.name);
     if (!notice) throw new MarketError("notification_unknown", "There's no such case email.");
     return { to: to === "BUYER" ? order.buyer.email : part.seller.owner.email, ...buildCaseEmail({ notice, orderId: n.orderId, simulated, to, url: siteOrigin() + (to === "BUYER" ? buyerCasePath : sellerCasePath)(caseId) }) };
+  }
+  if (n.kind === "SELLER_CHARGEBACK" && part) {
+    // The dispute and the step, from chargebacks.ts.
+    const [chargebackId, step] = n.ref.split(":");
+    const notice = sellerChargebackNotice(step as ChargebackStep, part.name);
+    return { to: part.seller.owner.email, ...buildCaseEmail({ notice, orderId: n.orderId, simulated, to: "SELLER", url: siteOrigin() + sellerChargebackPath(chargebackId), button: "Open the dispute" }) };
   }
   if (n.kind !== "SELLER_NEW_ORDER" || !part) throw new MarketError("notification_unknown", "There's no such order email.");
   return { to: part.seller.owner.email, ...buildNewOrderEmail({ orderId: n.orderId, simulated, shopName: part.name, items: part.items, url: siteOrigin() + sellerPath(part.sellerId) }) };

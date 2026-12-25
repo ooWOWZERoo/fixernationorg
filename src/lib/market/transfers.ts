@@ -140,13 +140,15 @@ export async function planPayout(a: { subOrderId: string; now: Date; by: PayoutB
 
 async function saveTransfers(tx: Tx, a: { subOrderId: string; sellerId: string; orderId: string; simulated: boolean; cents: number; by: PayoutBy }): Promise<string[]> {
   const { stripeAccountId } = await tx.seller.findUniqueOrThrow({ where: { id: a.sellerId }, select: { stripeAccountId: true } });
-  const payments = await tx.marketPayment.findMany({ where: { orderId: a.orderId, status: "PAID", stripeChargeId: { not: null } }, orderBy: [{ paidAt: "asc" }, { id: "asc" }], select: { id: true, totalCents: true, refundedCents: true } });
+  const payments = await tx.marketPayment.findMany({ where: { orderId: a.orderId, status: "PAID", stripeChargeId: { not: null } }, orderBy: [{ paidAt: "asc" }, { id: "asc" }], select: { id: true, totalCents: true, refundedCents: true, stripeChargeId: true } });
   if (!stripeAccountId || payments.length === 0) throw new MarketError("payout_not_possible", "This order has no charge or no seller account to pay.");
   const rooms = [];
   for (const p of payments) {
     const used = await tx.marketTransfer.aggregate({ where: { paymentId: p.id, usesSourceCharge: true, status: { not: "FAILED" } }, _sum: { amountCents: true } });
-    // Money refunded to the buyer isn't on the charge any more. Anything that doesn't fit is still sent, just not from the charge.
-    rooms.push({ paymentId: p.id, leftCents: p.totalCents - p.refundedCents - (used._sum.amountCents ?? 0) });
+    const disputed = await tx.marketChargeback.aggregate({ where: { stripeChargeId: p.stripeChargeId! }, _sum: { withdrawnCents: true, reinstatedCents: true } });
+    const takenCents = (disputed._sum.withdrawnCents ?? 0) - (disputed._sum.reinstatedCents ?? 0);
+    // Money the buyer got back, from us or from their bank, isn't on the charge any more. Anything that doesn't fit is still sent, just not from the charge.
+    rooms.push({ paymentId: p.id, leftCents: p.totalCents - p.refundedCents - Math.max(0, takenCents) - (used._sum.amountCents ?? 0) });
   }
   const ids: string[] = [];
   for (const piece of splitTransfer(a.cents, rooms)) {

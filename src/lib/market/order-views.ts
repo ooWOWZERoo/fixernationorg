@@ -3,6 +3,7 @@
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { lineNetCents } from "./finalize-core";
+import { isWithBank } from "./chargeback-check";
 import { UNRECORDED_PAYMENT } from "./order-text";
 import { lineLeft, shippingLeft } from "./refund-core";
 
@@ -66,6 +67,8 @@ export async function loadBuyerOrder(orderId: string, buyerId: string) {
     refundedCents: refunds.reduce((n, r) => n + r.amountCents, 0),
     late: isLate(o),
     checking: isChecking(o),
+    /** Their bank is looking at the payment. That is all a buyer hears about a dispute. */
+    withBank: await isWithBank(o.id),
     createdAt: createdAt.toISOString(),
     paidAt: paidAt?.toISOString() ?? null,
     expiresAt: expiresAt.toISOString(),
@@ -125,6 +128,7 @@ export async function loadAdminOrder(orderId: string) {
           reversals: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, status: true, amountCents: true, failure: true } },
         },
       },
+      chargebacks: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, stripeStatus: true, evidenceSubmittedAt: true, amountCents: true, reason: true } },
       notifications: { where: { sentAt: null }, orderBy: { id: "asc" }, select: { id: true, kind: true, attempts: true } },
       subOrders: {
         orderBy: { id: "asc" },

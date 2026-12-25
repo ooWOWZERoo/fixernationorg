@@ -257,6 +257,7 @@ async function reverseOwed(tx: Prisma.TransactionClient, accrual: Awaited<Return
 
 export interface CommissionRefund {
   lineId: string;
+  /** The refund, or the chargeback we lost. */
   refundId: string;
   /** This refund's share of the commission. Never more than is still owed on the line is taken. */
   amountCents: number;
@@ -267,10 +268,13 @@ export const COMMISSION_REVERSAL_SOURCE = "REVERSAL";
 
 /** True for the rows made below. An admin can add a "REVERSAL" by hand too, for other commissions, and those stay theirs to change. */
 export const isRefundReversal = (row: { sourceType: string; sourceRef: string | null }): boolean =>
-  row.sourceType === COMMISSION_REVERSAL_SOURCE && /:mrf_[0-9a-f]+$/.test(row.sourceRef ?? "");
+  row.sourceType === COMMISSION_REVERSAL_SOURCE && /:(mrf|mcb)_[0-9a-f]+$/.test(row.sourceRef ?? "");
+
+const isChargebackId = (id: string) => id.startsWith("mcb_");
+const LOST_DISPUTE = "The buyer's bank took the payment back.";
 
 /**
- * Takes back a line's commission in step with a refund. A commission nobody has paid
+ * Takes back a line's commission in step with a refund or a lost dispute. A commission nobody has paid
  * yet is lowered, or reversed when nothing is left of it. One that was paid stays as it
  * was, and a negative row takes it out of the affiliate's next payment. Returns the
  * cents taken back. Doing it again for the same refund changes nothing.
@@ -287,6 +291,7 @@ export async function reverseLineCommission(tx: Prisma.TransactionClient, a: Com
   const leftCents = -(_sum.amountCents ?? 0);
   const cents = Math.min(a.amountCents, leftCents);
   if (cents <= 0) return 0;
+  const disputed = isChargebackId(a.refundId);
 
   const shared = { type: "COMMISSION_REVERSAL" as const, sellerId: accrual.sellerId, affiliateId: accrual.affiliateId, orderId: accrual.orderId, subOrderId: accrual.subOrderId, lineId: a.lineId };
   await postJournalWith(txLedgerStore(tx, actor), {
@@ -297,11 +302,11 @@ export async function reverseLineCommission(tx: Prisma.TransactionClient, a: Com
   const mirror = await tx.commissionLedger.findFirst({ where: { sourceType: MARKET_COMMISSION_SOURCE, sourceRef: a.lineId } });
   let outcome: "lowered" | "reversed" | "negative_row" | "row_closed" | "no_row" = "no_row";
   if (mirror) {
-    const note = "$" + centsToDecimal(cents) + " taken back after refund " + a.refundId + ".";
+    const note = "$" + centsToDecimal(cents) + " taken back after " + (disputed ? "lost dispute " : "refund ") + a.refundId + ".";
     const { count } = await tx.commissionLedger.updateMany({
       where: { id: mirror.id, status: { in: ["PENDING", "ON_HOLD", "APPROVED"] } },
       data: cents === leftCents
-        ? { status: "REVERSED", reversedAt: now, reversedBy: actor === "system" ? "system:market" : actor.id ?? null, reversalReason: "The order was refunded." }
+        ? { status: "REVERSED", reversedAt: now, reversedBy: actor === "system" ? "system:market" : actor.id ?? null, reversalReason: disputed ? LOST_DISPUTE : "The order was refunded." }
         : { commissionAmount: centsToDecimal(leftCents - cents), notes: mirror.notes ? mirror.notes + "\n" + note : note },
     });
     if (count === 1) outcome = cents === leftCents ? "reversed" : "lowered";
@@ -311,7 +316,7 @@ export async function reverseLineCommission(tx: Prisma.TransactionClient, a: Com
       await tx.commissionLedger.create({
         data: {
           affiliateId: mirror.affiliateId, sourceType: COMMISSION_REVERSAL_SOURCE, sourceRef: a.lineId + ":" + a.refundId, status: "APPROVED", approvedAt: now,
-          description: (accrual.simulated ? "[Simulated] " : "") + "Refund on a marketplace sale that was already paid out",
+          description: (accrual.simulated ? "[Simulated] " : "") + (disputed ? "Lost bank dispute" : "Refund") + " on a marketplace sale that was already paid out",
           grossAmount: "0.00", commissionRate: mirror.commissionRate, commissionAmount: centsToDecimal(-cents),
         },
       });
@@ -322,6 +327,44 @@ export async function reverseLineCommission(tx: Prisma.TransactionClient, a: Com
     metadata: { refundId: a.refundId, commissionCents: cents, leftCents: leftCents - cents, outcome, commissionLedgerId: mirror?.id ?? null, sellerId: accrual.sellerId, affiliateId: accrual.affiliateId, simulated: accrual.simulated },
   });
   return cents;
+}
+
+/**
+ * Gives a line's commission back after a dispute we had lost was won after all. The entry that took
+ * it stays, and a second one undoes it. "unclear" means somebody changed or paid the affiliate's
+ * side since, so nothing was moved and an admin has to look. Doing it again changes nothing.
+ */
+export async function restoreLineCommission(tx: Prisma.TransactionClient, a: { lineId: string; chargebackId: string }, actor: MarketActor | "system" = "system"): Promise<"restored" | "nothing" | "unclear"> {
+  const takenId = commissionJournalId(a.lineId) + ":refund:" + a.chargebackId;
+  const journalId = takenId + ":restored";
+  await lockJournal(tx, commissionJournalId(a.lineId));
+  await lockJournal(tx, journalId);
+  const taken = await tx.marketLedgerEntry.findFirst({ where: { journalId: takenId, account: "COMMISSION_PAYABLE" } });
+  if (!taken || (await tx.marketLedgerEntry.findFirst({ where: { journalId }, select: { id: true } }))) return "nothing";
+  const cents = taken.amountCents;
+  const negative = await tx.commissionLedger.findFirst({ where: { sourceType: COMMISSION_REVERSAL_SOURCE, sourceRef: a.lineId + ":" + a.chargebackId } });
+  const mirror = await tx.commissionLedger.findFirst({ where: { sourceType: MARKET_COMMISSION_SOURCE, sourceRef: a.lineId } });
+  const note = "$" + centsToDecimal(cents) + " given back: dispute " + a.chargebackId + " was won after all.";
+  const notes = (before: string | null) => (before ? before + "\n" + note : note);
+  let done = 0;
+  if (negative) {
+    ({ count: done } = await tx.commissionLedger.updateMany({ where: { id: negative.id, status: { in: ["PENDING", "ON_HOLD", "APPROVED"] } }, data: { status: "REVERSED", reversedAt: new Date(), reversedBy: actor === "system" ? "system:market" : actor.id ?? null, reversalReason: "The dispute was won after all." } }));
+  } else if (mirror?.status === "REVERSED" && mirror.reversalReason === LOST_DISPUTE) {
+    // It waits for approval again, whatever it was before.
+    ({ count: done } = await tx.commissionLedger.updateMany({ where: { id: mirror.id, status: "REVERSED" }, data: { status: "PENDING", commissionAmount: centsToDecimal(cents), reversedAt: null, reversedBy: null, reversalReason: null, notes: notes(mirror.notes) } }));
+  } else if (mirror) {
+    ({ count: done } = await tx.commissionLedger.updateMany({ where: { id: mirror.id, status: { in: ["PENDING", "ON_HOLD", "APPROVED"] } }, data: { commissionAmount: { increment: centsToDecimal(cents) }, notes: notes(mirror.notes) } }));
+  }
+  if (done > 0) {
+    const shared = { type: "COMMISSION_REVERSAL" as const, sellerId: taken.sellerId, affiliateId: taken.affiliateId, orderId: taken.orderId, subOrderId: taken.subOrderId, lineId: a.lineId };
+    await postJournalWith(txLedgerStore(tx, actor), {
+      journalId, simulated: taken.simulated,
+      entries: [{ ...shared, account: "COMMISSION_PAYABLE", amountCents: 0 - cents }, { ...shared, account: "PLATFORM_REVENUE", amountCents: cents }],
+    });
+  }
+  const outcome = done > 0 ? "restored" as const : "unclear" as const;
+  await marketAuditTx(tx, "market.commission.restored", { actor, resource: "MarketOrderLine", resourceId: a.lineId, metadata: { chargebackId: a.chargebackId, commissionCents: cents, outcome, commissionLedgerId: mirror?.id ?? null, sellerId: taken.sellerId, affiliateId: taken.affiliateId, simulated: taken.simulated } });
+  return outcome;
 }
 
 export type ApprovalCheck = { ok: true } | { ok: false; reason: SelfDealingReason };

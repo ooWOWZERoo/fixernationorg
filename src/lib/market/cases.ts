@@ -10,7 +10,8 @@ import {
   type BuyerAction, type CaseAction, type CaseKind, type CasePolicy, type LineFacts, type SellerAction,
 } from "./case-core";
 import { notifyCase } from "./case-notify";
-import { KIND_TEXT, stepText } from "./case-text";
+import { KIND_TEXT, adminCasePath, stepText } from "./case-text";
+import { findOpenChargeback } from "./chargeback-check";
 import { errorKind } from "./connect-errors";
 import { latestProtection } from "./documents";
 import { MarketRuleError } from "./errors";
@@ -18,9 +19,8 @@ import { isMarketEnabled } from "./flags";
 import { checkShipment, type ShipmentInput } from "./fulfilment-core";
 import { placePayoutHold } from "./holds";
 import { lockOrder } from "./order-changes";
-import { alertAdmins, sendPendingMarketNotifications } from "./order-notify";
+import { notifyAdmins, sendPendingMarketNotifications } from "./order-notify";
 import { getPolicyNumber, getPolicySnapshot, type PolicyKey } from "./policy";
-import { openDispute } from "./refund";
 import { lineLeft, shippingLeft } from "./refund-core";
 import { getMarketRules } from "./rules";
 
@@ -111,7 +111,7 @@ async function readyToOpen(tx: Tx, buyerId: string, input: OpenCaseInput, now: D
     throw refuse("own_shop", "You're on the team that sold this, so you can't open a case on it.", 403);
   }
   const policy = await loadCasePolicy(tx);
-  const facts = lineFacts(line, (await openDispute(tx, line.subOrder.orderId)) !== null);
+  const facts = lineFacts(line, (await findOpenChargeback(tx, line.subOrder.orderId)) !== null);
   const check = checkOpen(input.kind, facts, policy, now);
   if (!check.ok) throw refuse(check.code, check.message, check.code === "policy_not_configured" ? 503 : 409);
   if (!Number.isInteger(input.quantity) || input.quantity < 1 || input.quantity > line.quantity) throw refuse("bad_quantity", "Choose how many, from 1 to " + line.quantity + ".", 400);
@@ -233,7 +233,7 @@ async function step(tx: Tx, a: Step): Promise<{ id: string; orderId: string }> {
   });
   await notifyCase(tx, c, action, who.side === "BUYER" ? ["SELLER"] : who.side === "SELLER" ? ["BUYER"] : ["BUYER", "SELLER"], now);
   const admin = ADMIN_NOTICE[action];
-  if (admin) await alertAdmins(tx, c.orderId, admin.title, admin.body);
+  if (admin) await notifyAdmins(tx, { type: "MARKET_CASE_REVIEW", title: admin.title, body: admin.body, link: adminCasePath(c.id) });
   return { id: c.id, orderId: c.orderId };
 }
 

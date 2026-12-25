@@ -46,6 +46,22 @@ const clean = (r) => assert.deepEqual([r.variances, r.totalVarianceCents, r.unba
 const journal = (entries, over = {}) => ledger.postJournal({ journalId: "test:" + rnd(), simulated: false, entries, ...over }, { actor: "system" });
 const cash = (cents, stripeRef) => [{ account: "PLATFORM_CASH", amountCents: cents, type: "ADJUSTMENT", stripeRef }, { account: "PLATFORM_REVENUE", amountCents: -cents, type: "ADJUSTMENT" }];
 
+test("a bank dispute Stripe took money for and we never recorded is a variance, until it's synced (C4)", { skip }, async () => {
+  const s = live();
+  const t0 = await mark();
+  const o = await sale(s);
+  const dp = "dp_tst_" + rnd();
+  s.txn({ type: "adjustment", sourceId: dp, chargeId: o.chargeId, amountCents: -6000, feeCents: 1500, netCents: -7500 });
+  const t1 = await mark();
+  const before = await run(s, t0, t1);
+  assert.deepEqual(before.variances.map((v) => v.stripeRef), [dp]);
+  assert.equal(before.totalVarianceCents, 7500);
+  const chargebacks = loadServer("src/lib/market/chargebacks.ts", base);
+  const gw = { ...s.gw, retrieveDispute: async () => ({ id: dp, chargeId: o.chargeId, paymentIntentId: o.paymentIntentId, amountCents: 6000, reason: "general", status: "needs_response", isChargeRefundable: false, evidenceDueAt: null, submissionCount: 0 }), retrieveBalanceTransactionsForDispute: async () => s.extra.filter((t) => t.sourceId === dp) };
+  await quiet(() => chargebacks.syncChargeback(gw, dp));
+  clean(await run(s, t0, await mark()));
+});
+
 test("a payment and its refund on different days both match", { skip }, async () => {
   const s = live();
   const t0 = await mark();
@@ -376,7 +392,8 @@ test("the ledger page lists days that are still open, whatever the last run said
   const oldest = await db.marketPayment.findFirstOrThrow({ where: { simulated: false }, orderBy: { createdAt: "asc" } });
   await db.marketPayment.update({ where: { id: oldest.id }, data: { createdAt: new Date(today - 4 * DAY + 5_000) } });
   const made = [];
-  const record = async (from, to, metadata, createdAt = new Date()) => made.push((await db.auditLog.create({ data: { action: "market.ledger.reconciled", resource: "MarketLedgerEntry", resourceId: iso(from) + "/" + iso(to), createdAt, metadata: { from: iso(from), to: iso(to), ...metadata } } })).id);
+  // Each one a little later than the last, even when they are saved in the same millisecond.
+  const record = async (from, to, metadata, createdAt = new Date(Date.now() + made.length)) => made.push((await db.auditLog.create({ data: { action: "market.ledger.reconciled", resource: "MarketLedgerEntry", resourceId: iso(from) + "/" + iso(to), createdAt, metadata: { from: iso(from), to: iso(to), ...metadata } } })).id);
   const page = async () => (await api("admin/market/ledger/index", { as: plainAdmin, method: "GET" })).body;
   try {
     for (const n of [4, 2]) await record(today - n * DAY, today - (n - 1) * DAY, { automatic: true, incomplete: false });

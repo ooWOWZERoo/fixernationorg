@@ -72,7 +72,7 @@ const oldDebt = async (o, cents) => {
   const part = { type: "ADJUSTMENT", orderId: o.orderId, subOrderId: o.sub, sellerId: o.seller.id };
   await loadServer("src/lib/market/ledger.ts", base).postJournal({ journalId: "test:" + rnd(), simulated: true, entries: [{ ...part, account: "SELLER_PAYABLE", amountCents: cents }, { ...part, account: "PLATFORM_REVENUE", amountCents: -cents }] }, { actor: "system" });
 };
-const overspent = (c) => db.notification.count({ where: { userId: superAdmin.id, title: "A case cost more than was approved", link: { contains: c.orderId } } });
+const overspent = (c) => db.notification.count({ where: { userId: superAdmin.id, title: "A case cost more than was approved", link: "/admin/market/cases/" + c.caseId } });
 /** A claim for everything the buyer paid. The seller's 5,046 can't cover the 5,250 it costs them. */
 const everything = async (over = {}) => { await policy({ "protection.claimCap": "order_amount_paid" }); return dispute({ ask: 6000, ...over }); };
 

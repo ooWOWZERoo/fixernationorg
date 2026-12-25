@@ -15,7 +15,9 @@ import { runWeeklySummary } from "@/lib/analytics/weekly-summary";
 import { siteOrigin } from "@/lib/site-origin";
 import { resumeDecisions } from "@/lib/market/case-decisions";
 import { sweepCases } from "@/lib/market/cases";
+import { alertChargebackDeadlines, syncAllChargebacks } from "@/lib/market/chargebacks";
 import { runCredentialSweep } from "@/lib/market/credentials";
+import { getGateway } from "@/lib/market/gateway";
 import { runPayoutSweep } from "@/lib/market/payout";
 import { reconcileYesterday } from "@/lib/market/reconcile-daily";
 import { runRollup } from "@/lib/analytics/rollup";
@@ -860,12 +862,23 @@ async function runMarketCredentials(): Promise<{ message: string }> {
 }
 
 // Hourly. Settles cases an admin decided once their refund has finished, also while the marketplace is off. While it's on, it
-// sends cases the seller didn't answer in time to our team. It never decides or starts a refund.
+// sends cases the seller didn't answer in time to our team. It never decides or starts a refund. It also warns admins
+// about bank disputes whose deadline is close, because once a day would be too late for that.
 async function runMarketCases(): Promise<{ message: string }> {
+  const alerts = await alertChargebackDeadlines();
   const d = await resumeDecisions();
   const r = await sweepCases();
-  const settled = `${d.settled} settled, ${d.failed} couldn't be finished`;
+  const settled = `${d.settled} settled, ${d.failed} couldn't be finished${alerts > 0 ? `, ${alerts} dispute deadlines close` : ""}`;
   return { message: r.off ? `Cases: ${settled}. The marketplace is off, so nothing else was looked at` : `Cases: ${settled}, ${r.escalated} sent to an admin, ${r.failed} failed${r.more ? ", more to do" : ""}` };
+}
+
+// Daily, also while the marketplace is off. Reads every marketplace dispute from Stripe again, in case an event never came, and
+// finishes what follows for the money. It never answers a dispute. With no marketplace payments it never calls Stripe.
+async function runMarketChargebacks(): Promise<{ message: string }> {
+  const alerts = await alertChargebackDeadlines();
+  const r = await syncAllChargebacks(getGateway);
+  if (r.failed > 0) throw new Error(`Disputes: ${r.synced} synced, ${r.failed} failed`);
+  return { message: `Disputes: ${r.synced} synced${r.more ? ", more to do" : ""}, ${alerts} deadlines close` };
 }
 
 const JOBS: Record<string, JobHandler> = {
@@ -888,6 +901,7 @@ const JOBS: Record<string, JobHandler> = {
   "market-sweep": runMarketSweep,
   "market-credentials": runMarketCredentials,
   "market-cases": runMarketCases,
+  "market-chargebacks": runMarketChargebacks,
 };
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {

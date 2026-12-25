@@ -20,7 +20,7 @@ export interface UnbalancedJournal {
   offByCents: number;
 }
 
-/** We asked Stripe to take money back from a seller and never heard if it did. Then the refund it was for failed. */
+/** We asked Stripe to take money back from a seller and never heard if it did. Then the refund it was for failed, or the dispute was won. */
 export interface UnconfirmedReversal {
   reversalId: string;
   refundId: string | null;
@@ -145,7 +145,7 @@ async function testSellerCheck(all: Iterable<About>): Promise<(a: About | undefi
 
 const findUnconfirmed = (to: Date) =>
   db.marketTransferReversal.findMany({
-    where: { status: "PENDING", createdAt: { lt: to }, refund: { status: "FAILED" }, transfer: { simulated: false } },
+    where: { status: "PENDING", createdAt: { lt: to }, OR: [{ refund: { status: "FAILED" } }, { chargeback: { stripeStatus: { in: ["won", "warning_closed"] } } }], transfer: { simulated: false } },
     orderBy: { createdAt: "asc" }, take: MAX_UNCONFIRMED,
     select: { id: true, refundId: true, amountCents: true, createdAt: true, transfer: { select: { stripeTransferId: true, sellerId: true, subOrder: { select: { orderId: true } } } } },
   });

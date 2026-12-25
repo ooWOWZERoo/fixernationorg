@@ -83,7 +83,7 @@ export function decidedText(outcome: CaseOutcome, cents: number | null): string 
 export const DECIDED_STEP: Record<CaseOutcome, CaseNoticeStep> = { REFUND_FULL: "DECIDED_REFUND", REFUND_PARTIAL: "DECIDED_REFUND", REPLACEMENT: "DECIDED_REPLACEMENT", NO_REFUND: "DECIDED_NO_REFUND" };
 export const OUTCOME_TEXT: Record<CaseOutcome, string> = { REFUND_FULL: "Full refund", REFUND_PARTIAL: "Partial refund", REPLACEMENT: "Replace it or redo the work", NO_REFUND: "No refund" };
 
-export type CaseNoticeStep = CaseAction | "OPENED" | "MESSAGE" | "DECIDED_REFUND" | "DECIDED_REPLACEMENT" | "DECIDED_NO_REFUND";
+export type CaseNoticeStep = CaseAction | "OPENED" | "MESSAGE" | "REOPENED" | "DECIDED_REFUND" | "DECIDED_REPLACEMENT" | "DECIDED_NO_REFUND";
 export interface NoticeText { title: string; body: string }
 
 /** What each side is told, on the site and by email. No statement text, no message text and no address, ever. Null when that side isn't told. */
@@ -96,6 +96,7 @@ export function noticeText(step: CaseNoticeStep, to: "BUYER" | "SELLER", shop: s
       case "ESCALATE": return { title: "A case went to our team", body: "The buyer asked us to step in on a case with " + shop + ". You can still add messages." };
       case "TIME_OUT": return { title: "A case went to our team", body: "The time to answer a buyer of " + shop + " ran out, so we're looking at it now. You can still add messages." };
       case "WITHDRAW": return { title: "A buyer withdrew their case", body: "You don't need to answer the case with " + shop + " any more." };
+      case "REOPENED": return { title: "A case is open again", body: "The refund for a case with " + shop + " didn't reach the buyer, so our team is looking at it again. The payout for that order is on hold." };
       case "DECIDED_REFUND": return { title: "We decided a case", body: "We refunded a buyer of " + shop + ". The case shows how much and why." };
       case "DECIDED_REPLACEMENT": return { title: "We decided a case", body: "We decided that " + shop + " should replace an item or do the work again. The case says why. Please get in touch with the buyer." };
       case "DECIDED_NO_REFUND": return { title: "We decided a case", body: "A buyer of " + shop + " won't be getting a refund. The case says why." };
@@ -110,6 +111,7 @@ export function noticeText(step: CaseNoticeStep, to: "BUYER" | "SELLER", shop: s
     case "DECLINE": return { title: "The seller declined your case", body: shop + " said no. You can read why, and ask our team to step in if you don't agree." };
     case "RETURN_RECEIVED": return { title: "The seller has your return", body: shop + " says your item is back with them. " + NOT_PAID_YET };
     case "TIME_OUT": return { title: "Our team is looking at your case", body: shop + " didn't answer in time, so your case came to us. You don't need to do anything." };
+    case "REOPENED": return { title: "Your refund didn't arrive", body: "Your bank sent back the refund for your order from " + shop + ". We've opened your case again, and our team will get in touch about another way to pay you." };
     case "DECIDED_REFUND": return { title: "Your case is settled", body: "We decided you should get a refund for your order from " + shop + ", and it's on its way. The case shows how much and why." };
     case "DECIDED_REPLACEMENT": return { title: "Your case is settled", body: "We decided that " + shop + " should replace the item or do the work again. The case says why." };
     case "DECIDED_NO_REFUND": return { title: "Your case is settled", body: "We looked at your case with " + shop + " and decided against a refund. The case says why." };

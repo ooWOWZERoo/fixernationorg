@@ -193,14 +193,16 @@ test("a dispute on a two-seller order holds both, once, even when it arrives bef
   const c = await open({ pairs: [[await a.listing(), 1], [await b.listing(), 1]] });
   const { chargeId, paymentIntentId } = await pay(c);
   // A dispute doesn't carry the transfer group, so the charge has to be looked up.
-  const dispute = { id: "dp_" + rnd(), charge: chargeId, payment_intent: paymentIntentId, amount: 12000 };
+  const { id } = await sim.openSimulatedDispute(c.g.store, { chargeId, seed: rnd() });
+  const dispute = { id, charge: chargeId, payment_intent: paymentIntentId, amount: 12000 };
   assert.equal((await deliver(c, event("charge.dispute.created", dispute))).status, 200);
   assert.equal((await deliver(c, event("charge.dispute.created", dispute))).status, 200);
   assert.equal((await order(c.orderId)).status, "PAID");
   const h = await holds(c.orderId);
   assert.deepEqual(h.map((x) => [x.reason, x.refId, x.releasedAt]), [["CHARGEBACK", dispute.id, null], ["CHARGEBACK", dispute.id, null]]);
   assert.deepEqual(h.map((x) => x.sellerId).sort(), [a.seller.id, b.seller.id].sort());
-  assert.equal(await audits(c.paymentId, "market.dispute.opened"), 1);
+  const row = await db.marketChargeback.findUniqueOrThrow({ where: { stripeDisputeId: id } });
+  assert.deepEqual([row.orderId, row.amountCents, row.withdrawnCents, await audits(row.id, "market.chargeback.opened")], [c.orderId, 12000, 12000, 1]);
   await ledger(c.orderId);
 });
 
@@ -239,7 +241,7 @@ test("book, membership and unknown events aren't claimed, and Stripe isn't asked
       event("checkout.session.completed", { id: "cs_1", metadata: { bookCartCheckoutId: "b1" } }), event("checkout.session.expired", { id: "cs_1", metadata: { bookOrderId: "b1" } }),
       event("checkout.session.completed", { id: "cs_1", metadata: null }), event("customer.subscription.updated", { id: "sub_1" }), event("invoice.payment_failed", { id: "in_1" }),
       event("charge.updated", { id: "ch_1", payment_intent: "pi_1", transfer_group: null }), event("charge.refunded", { id: "ch_1", payment_intent: null, transfer_group: "group_1" }),
-      event("charge.dispute.created", { id: "dp_1", charge: "ch_1", payment_intent: "pi_1" }), event("refund.failed", { id: "re_1", charge: "ch_1", payment_intent: "pi_1" }),
+      event("refund.failed", { id: "re_1", charge: "ch_1", payment_intent: "pi_1" }),
     ]) {
       assert.equal(await webhook(e, async () => assert.fail("no need to ask Stripe")), null, e.type);
       assert.equal(await db.stripeEventLog.count({ where: { id: e.id } }), 0, e.type);
@@ -247,13 +249,15 @@ test("book, membership and unknown events aren't claimed, and Stripe isn't asked
   } finally {
     for (const w of waiting) await db.marketPayment.update({ where: { id: w.id }, data: { stripeCheckoutSessionId: w.stripeCheckoutSessionId } });
   }
-  // While one of ours is waiting, a book dispute is looked up once and still left alone.
-  await open();
+  // Nothing else here handles disputes, so one about a book is looked up once and marked as dealt with.
   const asked = [];
   const gw = { retrieveCharge: async (id) => { asked.push(id); return { id, paymentIntentId: "pi_1", transferGroup: null }; } };
-  const e = event("charge.dispute.created", { id: "dp_1", charge: "ch_1", payment_intent: "pi_1" });
-  assert.equal(await webhook(e, async () => gw), null);
-  assert.deepEqual([asked, await db.stripeEventLog.count({ where: { id: e.id } })], [["ch_1"], 0]);
+  for (const e of [event("charge.dispute.created", { id: "dp_1", charge: "ch_1", payment_intent: "pi_1" }), event("radar.early_fraud_warning.created", { id: "issfr_1", charge: "ch_1", payment_intent: "pi_1", fraud_type: "misc", actionable: true })]) {
+    for (let i = 0; i < 2; i++) assert.equal((await webhook(e, async () => gw)).status, 200);
+    assert.equal((await db.stripeEventLog.findUniqueOrThrow({ where: { id: e.id } })).status, "DONE");
+  }
+  assert.ok(asked.every((x) => x === "ch_1"));
+  assert.equal(await db.marketChargeback.count({ where: { stripeDisputeId: "dp_1" } }) + await db.marketFraudWarning.count({ where: { id: "issfr_1" } }), 0);
 });
 
 test("one line whose commission is blocked and one that pays", { skip }, async () => {

@@ -12,8 +12,8 @@ export interface CaseHead {
   subOrderId: string;
 }
 
-/** Steps happen once per case. Messages don't, so each side gets at most one email an hour about those. */
-const refFor = (caseId: string, step: CaseNoticeStep, now: Date) => caseId + ":" + step + (step === "MESSAGE" ? ":" + Math.floor(now.getTime() / HOUR_MS) : "");
+/** Most steps happen once per case. Messages don't, so each side gets at most one email an hour about those. A case that came back is decided again, and that's news too. */
+const refFor = (caseId: string, step: CaseNoticeStep, now: Date) => caseId + ":" + step + (step === "MESSAGE" || step === "REOPENED" || step.startsWith("DECIDED_") ? ":" + Math.floor(now.getTime() / HOUR_MS) : "");
 
 export async function notifyCase(tx: Tx, c: CaseHead, step: CaseNoticeStep, to: readonly ("BUYER" | "SELLER")[], now: Date): Promise<void> {
   const { buyerId, seller } = await tx.marketCase.findUniqueOrThrow({ where: { id: c.id }, select: { buyerId: true, seller: { select: { displayName: true, ownerUserId: true } } } });

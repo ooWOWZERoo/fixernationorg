@@ -231,11 +231,11 @@ test("no refund during a dispute, and one that hadn't gone out yet is dropped", 
   await sweep(s);
   assert.equal((await refunds(o.orderId))[0].status, "FAILED");
   assert.equal(await db.notification.count({ where: { userId: superAdmin.id, title: "A marketplace refund failed", link: "/admin/market/orders/" + o.orderId } }), 1);
-  await assert.rejects(giveBack(s, o, { expectedCents: 5500 }), (e) => e.code === "disputed");
+  await assert.rejects(giveBack(s, o, { expectedCents: 5500 }), (e) => e.code === "chargeback_open");
   assert.equal(await account(o.orderId, "REFUND_CLEARING"), 0);
   const p = await paid(s);
   await dispute(p);
-  await assert.rejects(cancel(s, p), (e) => e.code === "disputed");
+  await assert.rejects(cancel(s, p), (e) => e.code === "chargeback_open");
   assert.equal((await order(p.orderId)).subOrders[0].status, "PAID");
 });
 

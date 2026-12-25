@@ -7,7 +7,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { disconnect, mails } from "./_market-db.mjs";
 import { loadServer } from "./_market-load.mjs";
-import { DAY, base as moneyBase, db, deliver, event, giveBack, holds, paid, plainAdmin, prepare, quiet, rnd, shop, skip, sold, stripe, user } from "./_market-money.mjs";
+import { DAY, base as moneyBase, db, deliver, event, giveBack, holds, paid, plainAdmin, prepare, quiet, rnd, shop, sim, skip, sold, stripe, user } from "./_market-money.mjs";
 
 const HOUR = 3_600_000;
 const POLICY = { "cases.sellerResponseHours": "48", "returns.windowDays": "30", "returns.shippingPayer": "seller_when_faulty", "returns.restockingFeeBps": "0", "protection.windowDays": "90", "protection.claimCap": "line_amount_paid" };
@@ -195,10 +195,12 @@ test("refunded, disputed at the bank, or canceled: no case", { skip }, async () 
   await assert.rejects(open(half, { requestedCents: 1001 }), code("bad_amount"));
   assert.equal((await get((await open(half)).id)).requestedCents, 1000);
   const disputed = await order();
-  assert.equal((await event(s, "charge.dispute.created", { id: "dp_" + rnd(), charge: disputed.payment.stripeChargeId, payment_intent: disputed.payment.stripePaymentIntentId, amount: 6000 })).status, 200);
+  const dp = await sim.openSimulatedDispute(s.store, { chargeId: disputed.payment.stripeChargeId, seed: rnd() });
+  const told = (type) => event(s, type, { id: dp.id, charge: disputed.payment.stripeChargeId, payment_intent: disputed.payment.stripePaymentIntentId, amount: 6000 });
+  assert.equal((await told("charge.dispute.created")).status, 200);
   await assert.rejects(open(disputed), (err) => code("chargeback_open")(err) && /bank is handling it/.test(err.message));
-  const [hold] = await activeHolds(disputed.sub);
-  await db.$transaction((tx) => holds.releasePayoutHold(tx, { holdId: hold.id, note: "Won", by: "system", now: new Date() }));
+  await sim.decideSimulatedDispute(s.store, dp.id, "win");
+  assert.equal((await told("charge.dispute.closed")).status, 200);
   await open(disputed);
   const canceled = await order();
   await db.marketSubOrder.update({ where: { id: canceled.sub }, data: { status: "CANCELED" } });
@@ -301,7 +303,7 @@ test("agreeing to a refund records an offer and moves no money", { skip }, async
   assert.deepEqual([await ledger(), await db.marketRefund.count({ where: { orderId: o.orderId } }), s.made("createRefund").length, (await activeHolds(o.sub)).length], [entries, 0, 0, 1]);
   assert.deepEqual(c.messages.map((m) => m.authorRole), ["SYSTEM", "SYSTEM", "SELLER"]);
   await assert.rejects(answer(o, id, "DECLINE", { note: "Changed my mind" }), code("wrong_status"));
-  assert.equal(await db.notification.count({ where: { userId: plainAdmin.id, link: { contains: o.orderId }, title: { contains: "agreed to refund" } } }), 1);
+  assert.equal(await db.notification.count({ where: { userId: plainAdmin.id, link: "/admin/market/cases/" + id, title: { contains: "agreed to refund" } } }), 1);
 });
 
 test("a partial offer is less than what was asked, and saying no needs a reason", { skip }, async () => {
@@ -361,7 +363,7 @@ test("the sweep sends an overdue case to an admin once, and leaves the rest alon
   assert.equal((await get(a.id)).escalatedAt.getTime(), now.getTime());
   const told = await db.notification.findMany({ where: { link: { contains: a.id }, title: { in: ["A case went to our team", "Our team is looking at your case"] } }, select: { userId: true } });
   assert.deepEqual(told.map((t) => t.userId).sort(), [late.who.id, late.owner.id].sort());
-  assert.equal(await db.notification.count({ where: { userId: plainAdmin.id, link: { contains: late.orderId }, title: { contains: "needs a decision" } } }), 1);
+  assert.equal(await db.notification.count({ where: { userId: plainAdmin.id, link: "/admin/market/cases/" + a.id, title: { contains: "needs a decision" } } }), 1);
   assert.equal((await activeHolds(late.sub)).length, 1);
   assert.equal(await db.marketRefund.count({ where: { orderId: late.orderId } }), 0);
 });

@@ -5,12 +5,15 @@ import { db } from "@/lib/db";
 import { marketAuditTx } from "./audit-row";
 import { errorKind } from "./connect-errors";
 import { closeOpenPayment } from "./close-payment";
-import { GatewayIdMismatchError, MarketError, SimulatedNotFoundError } from "./errors";
+import { mayHaveUnrecordedPayment, mustBeRecorded, ownerByGroup, ownerOfCharge, ownerOfGroup, recordedPayment, type LoadGateway, type Owner } from "./charge-owner";
+import { alertNoOrder, syncChargeback } from "./chargebacks";
+import { MarketError } from "./errors";
 import { claimEvent, completeEvent, failEvent } from "./event-log";
 import { finalizeMarketPayment, findSessionPayment } from "./finalize";
 import { getGateway, type StripeGateway } from "./gateway";
 import { OUR_TRANSFER_GROUP } from "./gateway/guards";
-import { holdForReview, holdWholeOrder } from "./holds";
+import { holdForReview } from "./holds";
+import { recordFraudWarning } from "./fraud-warnings";
 import { lockOrder } from "./order-changes";
 import { alertAdmins } from "./order-notify";
 import { settleProcessingFee } from "./processing-fee";
@@ -21,62 +24,46 @@ export interface MarketEventReply {
   body: Record<string, unknown>;
 }
 
-type LoadGateway = () => Promise<StripeGateway>;
 type EventLike = Pick<Stripe.Event, "id" | "type"> & { data: { object: unknown } };
 
-/** Which of our payments an event is about. The payment is null when the mark is ours but there's no such order here. */
-type Target = { kind: "session"; sessionId: string } | { kind: "payment"; paymentId: string | null };
+/** What an event is about. The payment is null when the mark is ours but there's no such order here. */
+type Target =
+  | { kind: "session"; sessionId: string }
+  | { kind: "payment"; paymentId: string | null }
+  | { kind: "dispute"; disputeId: string }
+  | { kind: "warning"; paymentId: string | null }
+  /** A dispute or fraud warning on a book or a membership. Nothing else here handles those, so it's marked as done. */
+  | { kind: "ignored" };
 
 const refId = (v: string | { id: string } | null | undefined): string | null => (!v ? null : typeof v === "string" ? v : v.id);
-
-async function paymentForGroup(transferGroup: string): Promise<Target> {
-  const payment = await db.marketPayment.findFirst({
-    where: { order: { transferGroup }, stripeCheckoutSessionId: { not: null } },
-    orderBy: { attempt: "desc" },
-    select: { id: true },
-  });
-  return { kind: "payment", paymentId: payment?.id ?? null };
-}
-
-async function paymentForCharge(chargeId: string | null, paymentIntentId: string | null): Promise<Target | null> {
-  const ids = [...(chargeId ? [{ stripeChargeId: chargeId }] : []), ...(paymentIntentId ? [{ stripePaymentIntentId: paymentIntentId }] : [])];
-  const payment = ids.length > 0 ? await db.marketPayment.findFirst({ where: { OR: ids }, select: { id: true } }) : null;
-  return payment && { kind: "payment", paymentId: payment.id };
-}
-
-/** After this long, a checkout that ended is taken to have ended unpaid. */
-const RECENTLY_CLOSED_MS = 24 * 60 * 60_000;
+const isDispute = (type: string) => type.startsWith("charge.dispute.");
+const paymentTarget = (owner: Owner | null): Target | null => owner && { kind: "payment", paymentId: owner.paymentId };
 
 /**
- * Whether one of our checkouts could have been paid without us knowing yet. Most
- * were simply abandoned, and those mustn't drag book and membership events in here.
+ * For disputes and warnings Stripe is asked about every charge we don't know. A site where the
+ * marketplace has no Stripe can't ask and can't have sold anything, so there it isn't ours.
  */
-async function mayHaveUnrecordedPayment(): Promise<boolean> {
-  const found = await db.marketPayment.findFirst({
-    where: {
-      stripeCheckoutSessionId: { not: null }, stripeChargeId: null,
-      OR: [{ status: "OPEN" }, { status: { in: ["EXPIRED", "CANCELED"] }, updatedAt: { gte: new Date(Date.now() - RECENTLY_CLOSED_MS) } }],
-    },
-    select: { id: true },
-  });
-  return found !== null;
-}
-
-/** The order group on a charge we have no record of. Null when it can't be ours. */
-async function groupOfCharge(chargeId: string, loadGateway: LoadGateway): Promise<string | null> {
-  const gateway = await loadGateway();
+async function ownerOrAsk(chargeId: string | null, paymentIntentId: string | null, loadGateway: LoadGateway): Promise<Owner | null> {
+  const known = await ownerOfCharge(chargeId, paymentIntentId);
+  if (known || !chargeId) return known;
+  let gateway: StripeGateway;
   try {
-    const { transferGroup } = await gateway.retrieveCharge(chargeId);
-    return transferGroup?.startsWith(OUR_TRANSFER_GROUP) ? transferGroup : null;
+    gateway = await loadGateway();
   } catch (err) {
-    // A real charge while Stripe is simulated, or the other way round.
-    if (err instanceof GatewayIdMismatchError || err instanceof SimulatedNotFoundError) return null;
-    throw err;
+    if (await mayHaveUnrecordedPayment()) throw err;
+    return null;
   }
+  return ownerByGroup(gateway, chargeId);
 }
 
 /** Null means the event belongs to books, memberships or something else on this Stripe account. */
 async function findTarget(event: EventLike, loadGateway: LoadGateway): Promise<Target | null> {
+  if (isDispute(event.type)) {
+    const d = event.data.object as Stripe.Dispute;
+    // Ours from before, whatever the event says about its charge.
+    if (await db.marketChargeback.findUnique({ where: { stripeDisputeId: d.id }, select: { id: true } })) return { kind: "dispute", disputeId: d.id };
+    return (await ownerOrAsk(refId(d.charge), refId(d.payment_intent), loadGateway)) ? { kind: "dispute", disputeId: d.id } : { kind: "ignored" };
+  }
   switch (event.type) {
     case "checkout.session.completed":
     case "checkout.session.expired": {
@@ -87,40 +74,26 @@ async function findTarget(event: EventLike, loadGateway: LoadGateway): Promise<T
     case "charge.updated":
     case "charge.refunded": {
       const c = event.data.object as Stripe.Charge;
-      const known = await paymentForCharge(c.id, refId(c.payment_intent));
-      return known ?? (c.transfer_group?.startsWith(OUR_TRANSFER_GROUP) ? paymentForGroup(c.transfer_group) : null);
+      const known = await ownerOfCharge(c.id, refId(c.payment_intent));
+      return paymentTarget(known ?? (c.transfer_group?.startsWith(OUR_TRANSFER_GROUP) ? await ownerOfGroup(c.transfer_group) : null));
     }
-    case "refund.failed":
-    case "charge.dispute.created": {
-      const o = event.data.object as Stripe.Refund | Stripe.Dispute;
-      const chargeId = refId(o.charge);
-      const known = await paymentForCharge(chargeId, refId(o.payment_intent));
-      if (known || !chargeId) return known;
-      // These don't say which order the charge was for. It only matters while one of ours could be unrecorded.
+    case "refund.failed": {
+      const r = event.data.object as Stripe.Refund;
+      const chargeId = refId(r.charge);
+      const known = await ownerOfCharge(chargeId, refId(r.payment_intent));
+      if (known || !chargeId) return paymentTarget(known);
+      // It doesn't say which order the charge was for. That only matters while one of ours could be unrecorded.
       if (!(await mayHaveUnrecordedPayment())) return null;
-      const group = await groupOfCharge(chargeId, loadGateway);
-      return group ? paymentForGroup(group) : null;
+      return paymentTarget(await ownerByGroup(await loadGateway(), chargeId));
+    }
+    case "radar.early_fraud_warning.created": {
+      const w = event.data.object as Stripe.Radar.EarlyFraudWarning;
+      const owner = await ownerOrAsk(refId(w.charge), refId(w.payment_intent), loadGateway);
+      return owner ? { kind: "warning", paymentId: owner.paymentId } : { kind: "ignored" };
     }
     default:
       return null;
   }
-}
-
-/** Finishes the payment first when the event overtook it. Null while Stripe still says it's unpaid. */
-async function recordedPayment(gateway: StripeGateway, paymentId: string | null) {
-  const payment = paymentId && (await db.marketPayment.findUnique({ where: { id: paymentId } }));
-  if (!payment) throw new MarketError("payment_unknown", "This charge is marked as ours, but no order here matches it.");
-  if (payment.status === "PAID") return payment;
-  if (!payment.stripeCheckoutSessionId) throw new MarketError("payment_unknown", "This payment has no checkout to look up.");
-  const { state } = await finalizeMarketPayment(gateway, payment.stripeCheckoutSessionId);
-  return state === "not_paid" || state === "not_charged" ? null : db.marketPayment.findUniqueOrThrow({ where: { id: paymentId } });
-}
-
-async function mustBeRecorded(gateway: StripeGateway, paymentId: string | null) {
-  const payment = await recordedPayment(gateway, paymentId);
-  // There's a charge, so Stripe's answer about the checkout is only behind. Its next try will find it paid.
-  if (!payment) throw new MarketError("payment_not_paid", "Stripe has a charge for this checkout but doesn't call it paid yet.");
-  return payment;
 }
 
 async function closeExpired(gateway: StripeGateway, sessionId: string): Promise<void> {
@@ -137,13 +110,20 @@ async function closeExpired(gateway: StripeGateway, sessionId: string): Promise<
 /** cents as dollars, for admins. */
 const dollars = (cents: number) => "$" + (cents / 100).toFixed(2);
 
-async function handle(event: EventLike, target: Target, gateway: StripeGateway): Promise<void> {
+async function handle(event: EventLike, target: Exclude<Target, { kind: "ignored" }>, gateway: StripeGateway): Promise<void> {
   if (target.kind === "session") {
     if (event.type === "checkout.session.expired") return closeExpired(gateway, target.sessionId);
     const { state } = await finalizeMarketPayment(gateway, target.sessionId);
     // We take cards only, so a finished checkout is always paid. Anything else needs a look.
     if (state === "not_paid") throw new MarketError("payment_not_paid", "Stripe says this checkout is finished but not paid.");
     return;
+  }
+  // Only the id counts. What the event says about the dispute may be old by now.
+  if (target.kind === "dispute") return void (await syncChargeback(gateway, target.disputeId));
+  if (target.kind === "warning") {
+    const w = event.data.object as Stripe.Radar.EarlyFraudWarning;
+    if (target.paymentId === null) return alertNoOrder("fraud_warning", w.id);
+    return recordFraudWarning({ id: w.id, chargeId: refId(w.charge) ?? "", fraudType: w.fraud_type, actionable: w.actionable }, await mustBeRecorded(gateway, target.paymentId));
   }
   switch (event.type) {
     case "charge.updated": {
@@ -190,18 +170,6 @@ async function handle(event: EventLike, target: Target, gateway: StripeGateway):
       });
       return;
     }
-    case "charge.dispute.created": {
-      const dispute = event.data.object as Stripe.Dispute;
-      const payment = await mustBeRecorded(gateway, target.paymentId);
-      await db.$transaction(async (tx) => {
-        await lockOrder(tx, payment.orderId);
-        const placed = await holdWholeOrder(tx, { orderId: payment.orderId, reason: "CHARGEBACK", refId: dispute.id, note: "The buyer's bank opened a dispute for " + dollars(dispute.amount) + ".", by: "system", now: new Date() });
-        if (placed === 0) return;
-        await marketAuditTx(tx, "market.dispute.opened", { actor: "system", resource: "MarketPayment", resourceId: payment.id, metadata: { orderId: payment.orderId, eventId: event.id, disputeId: dispute.id, amountCents: dispute.amount, held: placed, simulated: payment.simulated } });
-        await alertAdmins(tx, payment.orderId, "A marketplace payment is disputed", "The buyer's bank opened a dispute for " + dollars(dispute.amount) + ". Payouts for this order are on hold. Answer the dispute in Stripe before its deadline.");
-      });
-      return;
-    }
     default:
       throw new MarketError("event_unhandled", "No handler for " + event.type + ".");
   }
@@ -223,7 +191,7 @@ export async function handleMarketEvent(event: EventLike, loadGateway: LoadGatew
   // An error makes Stripe try again later, in case the request that has it dies.
   if (claim.claimedAt === null) return { status: 409, body: { error: "This event is already being handled." } };
   try {
-    await handle(event, target, await loadGateway());
+    if (target.kind !== "ignored") await handle(event, target, await loadGateway());
     await completeEvent(event.id, claim.claimedAt);
     return { status: 200, body: { received: true } };
   } catch (err) {

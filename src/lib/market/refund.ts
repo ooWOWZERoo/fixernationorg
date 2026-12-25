@@ -6,6 +6,8 @@ import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { marketAuditTx, type AuditBy } from "./audit-row";
 import { reverseLineCommission } from "./commission";
+import { reopenAfterBounce } from "./case-reopen";
+import { chargebackRefusal, findOpenChargeback } from "./chargeback-check";
 import { errorKind, isRefusal, refusalText } from "./connect-errors";
 import { MarketRuleError } from "./errors";
 import { canMove, movesInto } from "./fulfilment-core";
@@ -37,15 +39,18 @@ async function refundablePayment(tx: Tx, orderId: string) {
   const [payment, extra] = order.payments;
   if (!payment?.stripePaymentIntentId) throw new MarketRuleError("not_paid", "This order has no recorded payment, so there's nothing to refund.");
   if (extra) throw new MarketRuleError("two_payments", "This order was paid more than once. Sort it out in Stripe first.");
-  if (await openDispute(tx, orderId)) throw new MarketRuleError("disputed", "The buyer's bank has opened a dispute on this payment, so it can't be refunded. The bank decides who gets the money.");
   if (await tx.marketRefund.findFirst({ where: { paymentId: payment.id, status: "PENDING" }, select: { id: true } })) {
     throw new MarketRuleError("refund_running", "Another refund on this order isn't finished yet. Wait for that one first.");
   }
   return { ...payment, paymentIntentId: payment.stripePaymentIntentId, orderSimulated: order.simulated };
 }
 
-/** A bank dispute that's still open on any part of the order, or null. */
-export const openDispute = (tx: Tx, orderId: string) => tx.marketPayoutHold.findFirst({ where: { subOrder: { orderId }, reason: "CHARGEBACK", releasedAt: null }, select: { id: true } });
+/** While the buyer's bank only asks about a payment, all that's left of it can be refunded, and nothing less. A real dispute stops every refund. */
+async function checkDispute(tx: Tx, orderId: string, isFull: boolean): Promise<void> {
+  const check = chargebackRefusal(await findOpenChargeback(tx, orderId), isFull);
+  if (!check.ok) throw new MarketRuleError(check.code, check.message);
+}
+const leaves = (payment: { totalCents: number; refundedCents: number }, cents: number) => payment.totalCents - payment.refundedCents - cents;
 
 // ---- Showing it before it's done ----
 
@@ -84,9 +89,10 @@ const nullableSum = (values: (number | null)[]): number | null => (values.some((
 /** Changes nothing. Refuses for the same reasons the refund itself would. */
 export async function previewRefund(a: { orderId: string; request: RefundRequest; waive: boolean }): Promise<RefundPreview> {
   return db.$transaction(async (tx) => {
-    await refundablePayment(tx, a.orderId);
+    const payment = await refundablePayment(tx, a.orderId);
     const parts = await loadParts(tx, a.orderId);
     const plan = planRefund(parts, a.request);
+    await checkDispute(tx, a.orderId, leaves(payment, plan.amountCents) <= 0);
     const rows: PartPreview[] = [];
     for (const s of plan.parts) {
       const part = parts.find((p) => p.id === s.subOrderId)!;
@@ -127,6 +133,7 @@ interface NewRefund {
 async function saveRefund(tx: Tx, a: NewRefund): Promise<{ id: string; plan: RefundPlan }> {
   const payment = await refundablePayment(tx, a.orderId);
   const plan = planRefund(await loadParts(tx, a.orderId), a.request);
+  await checkDispute(tx, a.orderId, leaves(payment, plan.amountCents) <= 0);
   if (plan.amountCents <= 0) throw new MarketRuleError("nothing_to_refund", "There's nothing to refund. Enter an amount above zero.", 400);
   if (plan.amountCents > payment.totalCents - payment.refundedCents) throw new MarketRuleError("refund_too_much", "That's more than is left of this payment.", 400);
   const id = newId("mrf_");
@@ -304,7 +311,9 @@ async function askStripe(gateway: StripeGateway, r: Refund, a: { resumed: boolea
       console.error("[market] couldn't look up a refund:", r.id, errorKind(err));
       return "waiting";
     }
-    if (!info && (await openDispute(db, r.orderId))) {
+    // Its own amount is counted as refunded already.
+    const payment = await db.marketPayment.findUniqueOrThrow({ where: { id: r.paymentId }, select: { totalCents: true, refundedCents: true } });
+    if (!info && !chargebackRefusal(await findOpenChargeback(db, r.orderId), leaves(payment, 0) <= 0).ok) {
       if (Date.now() - r.createdAt.getTime() < STALE_MS) return "waiting";
       await undo(r, "The buyer's bank opened a dispute before it was sent.", a.by);
       return "answered";
@@ -489,8 +498,10 @@ export async function refundBounced(refundId: string, by: PayoutBy): Promise<voi
     const refId = (r.stripeRefundId ?? r.id) + (leftToAdmin ? ":bounced" : "");
     const isNew = await holdForReview(tx, { orderId: r.orderId, subOrderIds: partIds(r), refId, note: reason, by: "system", now: new Date() });
     await marketAuditTx(tx, "market.refund.failed", { ...audited(by), resource: "MarketRefund", resourceId: r.id, metadata: { orderId: r.orderId, stripeRefundId: r.stripeRefundId, amountCents: r.amountCents, simulated: r.simulated } });
-    if (isNew) await alertAdmins(tx, r.orderId, "A marketplace refund failed", reason);
+    // Its case, if it had one, is the better place to pick this up.
+    if (!(await reopenAfterBounce(tx, r, new Date())) && isNew) await alertAdmins(tx, r.orderId, "A marketplace refund failed", reason);
   }, TX_OPTIONS);
+  await sendEmails(r.orderId);
 }
 
 /** Our refund for one of Stripe's, by the id we put on it or the one it was given. */

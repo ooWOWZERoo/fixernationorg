@@ -59,7 +59,7 @@ export function ReleaseHold({ hold, onDone }: { hold: { id: string; reason: stri
   return (
     <NoteAction label="Release" title="Release this hold?" confirmLabel="Release hold" body={{ action: "release", holdId: hold.id }} review={hold.reason === "SELLER_REVIEW"} onDone={onDone}>
       {hold.reason === "CHARGEBACK"
-        ? <p>Only release this once the dispute is closed in Stripe. After that the seller can be paid, and this order can be refunded.</p>
+        ? <p>This goes away by itself once the dispute is over and in our ledger. If you release it now, the seller can be paid while the bank still has the money.</p>
         : <p>Any other hold on this order stays. If this was the last one, the seller is paid with the next payouts.</p>}
     </NoteAction>
   );

@@ -11,7 +11,7 @@ import {
   type Check, type ShortfallPayer, type WhoPays,
 } from "./case-decision-core";
 import { notifyCase } from "./case-notify";
-import { DECIDED_STEP, decidedText } from "./case-text";
+import { DECIDED_STEP, adminCasePath, decidedText } from "./case-text";
 import { addMessage, caseAmounts, checkedText, loadCaseLines, paymentsLeft, sendEmails } from "./cases";
 import { chargebackRefusal, findOpenChargeback } from "./chargeback-check";
 import { errorKind } from "./connect-errors";
@@ -20,7 +20,7 @@ import { getGateway, type StripeGateway } from "./gateway";
 import { releasePayoutHold, requireNote } from "./holds";
 import { postJournal } from "./ledger";
 import { lockOrder } from "./order-changes";
-import { alertAdmins } from "./order-notify";
+import { notifyAdmins } from "./order-notify";
 import { getPolicySnapshot } from "./policy";
 import { settleProcessingFee } from "./processing-fee";
 import { previewRefund, recoverRefunds, runRefund, startRefund, type RefundPreview, type RefundResult } from "./refund";
@@ -347,9 +347,12 @@ async function complete(decisionId: string, by: PayoutBy): Promise<boolean> {
       platformCents = Math.min(needed, d.approvedPlatformCents ?? 0);
       if (platformCents > 0) {
         const entry = { type: "PROTECTION" as const, orderId: c.orderId, subOrderId: c.subOrderId, sellerId: c.sellerId, memo: "What the seller couldn't cover on a buyer case" };
-        await postJournal({ journalId: "case:" + c.id + ":protection", simulated: c.simulated, entries: [{ ...entry, account: "PROTECTION_EXPENSE", amountCents: platformCents }, { ...entry, account: "SELLER_PAYABLE", amountCents: -platformCents }] }, { tx, actor: actorOf(by) });
+        // A case that came back after its refund bounced can have been covered once already.
+        const journalId = "case:" + c.id + ":protection";
+        const before = await tx.marketLedgerEntry.count({ where: { journalId } });
+        await postJournal({ journalId: before > 0 ? journalId + ":" + d.id : journalId, simulated: c.simulated, entries: [{ ...entry, account: "PROTECTION_EXPENSE", amountCents: platformCents }, { ...entry, account: "SELLER_PAYABLE", amountCents: -platformCents }] }, { tx, actor: actorOf(by) });
       }
-      if (needed > platformCents) await alertAdmins(tx, c.orderId, "A case cost more than was approved", "We couldn't take back as much from the seller as expected. We covered only what was approved, and the seller owes us the rest.");
+      if (needed > platformCents) await notifyAdmins(tx, { type: "MARKET_CASE_REVIEW", title: "A case cost more than was approved", body: "We couldn't take back as much from the seller as expected. We covered only what was approved, and the seller owes us the rest.", link: adminCasePath(c.id) });
     }
     await resolve(tx, { c, d, refund: { id: refund.id, cents: refund.amountCents }, platformCents, by, now });
     return c.orderId;
