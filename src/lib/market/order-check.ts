@@ -20,7 +20,7 @@ export async function checkOrderWithStripe(orderId: string, loadGateway: () => P
   if (!payment?.stripeCheckoutSessionId) return { payment: "nothing_to_check", fee: null };
   const gateway = await loadGateway();
   const state = payment.status === "PAID" ? "already_paid" : (await finalizeMarketPayment(gateway, payment.stripeCheckoutSessionId)).state;
-  return { payment: state, fee: state === "not_paid" ? "not_paid" : await settleProcessingFee(gateway, payment.id) };
+  return { payment: state, fee: state === "not_paid" || state === "not_charged" ? "not_paid" : await settleProcessingFee(gateway, payment.id) };
 }
 
 /**

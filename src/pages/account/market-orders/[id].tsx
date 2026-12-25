@@ -28,6 +28,7 @@ interface Props {
 
 function headline({ order, returned, checked, canSimulate }: Props): { title: string; text: React.ReactNode } {
   if (order.late) return { title: "Your payment came in too late", text: "This order had already ended, so it won't ship. Our team has been told, and they'll look at your refund." };
+  if (order.checking) return { title: "We're checking your order", text: "We've received your payment and are checking your order. You don't need to do anything, and please don't pay again." };
   switch (order.status) {
     case "PENDING":
       if (canSimulate) return { title: "Your test order is ready to pay", text: <>We&apos;re holding its items until <When value={order.expiresAt} time />.</> };
@@ -49,7 +50,7 @@ const MarketOrderPage: NextPageWithLayout<Props> = (props) => {
   const { order, returned, canSimulate } = props;
   const router = useRouter();
   const cart = useMarketCart();
-  const status = orderStatusText(order.status, order.late);
+  const status = orderStatusText(order.status, order.late, order.checking);
   const { title, text } = headline(props);
   const justPaid = returned && order.status === "PAID";
   // The address keeps its ?checkout=success, so remember that this order was already taken out of the cart.
@@ -97,8 +98,8 @@ const MarketOrderPage: NextPageWithLayout<Props> = (props) => {
               <section key={p.id} className={sellerCard} aria-label={"From " + p.seller} data-testid="order-part">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="font-bold text-navy">From {p.seller}</h2>
-                  {/* For a late or ended order the note at the top says it all. */}
-                  {!order.late && <StatusChip tone={part.tone}>{part.text}</StatusChip>}
+                  {/* For a late order, or one we're checking, the note at the top says it all. */}
+                  {!order.late && !order.checking && <StatusChip tone={part.tone}>{part.text}</StatusChip>}
                 </div>
                 <ul className="mt-3 divide-y divide-navy/10">
                   {p.lines.map((l) => (
@@ -126,7 +127,7 @@ const MarketOrderPage: NextPageWithLayout<Props> = (props) => {
             {order.discountCents > 0 && <Row label={"Discount" + (order.promoCode ? " (" + order.promoCode + ")" : "")} cents={-order.discountCents} />}
             {order.taxCalculated && order.paidAt && <Row label="Sales tax" cents={order.taxCents} />}
             <div className="mt-2 flex items-baseline justify-between gap-4 border-t border-navy/10 pt-3 text-navy">
-              <dt className="font-bold">{order.status === "PENDING" ? "To pay, before tax" : "Total"}</dt>
+              <dt className="font-bold">{order.status === "PENDING" && !order.checking ? "To pay, before tax" : "Total"}</dt>
               <dd className="font-display text-3xl tabular-nums">{fmtCents(order.totalCents)}</dd>
             </div>
           </dl>
@@ -208,7 +209,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
   const checked = await finishOnView(id, returned);
   const order = await loadBuyerOrder(id, userId);
   if (!order) return { notFound: true };
-  const canSimulate = order.simulated && order.status === "PENDING" && (await loadSimulatedGateway()) !== null;
+  const canSimulate = order.simulated && order.status === "PENDING" && !order.checking && (await loadSimulatedGateway()) !== null;
   return { props: { order, returned, checked, canSimulate } };
 };
 

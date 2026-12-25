@@ -2,43 +2,16 @@
 // because a buyer can pay at the last second and that sale must not be lost.
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { marketAuditTx, type AuditBy } from "./audit-row";
+import type { AuditBy } from "./audit-row";
+import { closeOpenPayment } from "./close-payment";
 import { errorKind } from "./connect-errors";
-import { MarketError } from "./errors";
 import type { CheckoutSessionInfo, StripeGateway } from "./gateway/types";
 import { idempotencyKeyFor } from "./gateway/guards";
-import { releaseVariantStock } from "./listing-stock";
+import { sendPendingMarketNotifications } from "./order-notify";
 import { onPaidSession, type PaidSessionHook } from "./paid-session";
 
 /** A payment with no session is one we never finished starting. It gets this much longer, in case it still is. */
 const NO_SESSION_GRACE_MS = 10 * 60_000;
-
-/**
- * Ends an open payment: the payment, its order and the seller parts close, and
- * the stock goes back, with an audit entry. Returns false when the payment is no
- * longer open, so whoever got there first wins. Run it in a transaction.
- */
-export async function closeOpenPayment(
-  tx: Prisma.TransactionClient,
-  a: { paymentId: string; outcome: "EXPIRED" | "CANCELED"; reason: string; by: AuditBy | "system"; now: Date },
-): Promise<boolean> {
-  const { count } = await tx.marketPayment.updateMany({ where: { id: a.paymentId, status: "OPEN" }, data: { status: a.outcome } });
-  if (count === 0) return false;
-  const { orderId } = await tx.marketPayment.findUniqueOrThrow({ where: { id: a.paymentId }, select: { orderId: true } });
-  const order = await tx.marketOrder.updateMany({ where: { id: orderId, status: "PENDING" }, data: { status: a.outcome } });
-  // An open payment on an order that isn't pending should be impossible. Undo everything and let someone look.
-  if (order.count !== 1) throw new MarketError("order_not_pending", "The order for this payment isn't waiting to be paid.");
-  await tx.marketSubOrder.updateMany({ where: { orderId, status: "PENDING" }, data: { status: "CANCELED", canceledAt: a.now, canceledBy: "system:market" } });
-  const lines = await tx.marketOrderLine.findMany({ where: { subOrder: { orderId } }, select: { variantId: true, quantity: true } });
-  const stuck = await releaseVariantStock(tx, lines.flatMap((l) => (l.variantId ? [{ variantId: l.variantId, quantity: l.quantity }] : [])));
-  if (stuck) throw new MarketError("release_mismatch", "The stock held for option " + stuck + " doesn't match this order.");
-  await marketAuditTx(tx, "market.reservation.released", {
-    ...(a.by === "system" ? { actor: "system" as const } : a.by),
-    resource: "MarketOrder", resourceId: orderId,
-    metadata: { paymentId: a.paymentId, outcome: a.outcome, reason: a.reason, lineCount: lines.length },
-  });
-  return true;
-}
 
 export type LeftReason = "stripe_unreachable" | "wrong_stripe_mode" | "paid_not_finished" | "session_unclear" | "release_failed";
 
@@ -91,7 +64,7 @@ export async function within<T>(work: Promise<T>, ms: number | undefined): Promi
   if (ms === undefined) return work;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    return await Promise.race([work, new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("Stripe took too long")), ms); })]);
+    return await Promise.race([work, new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("It took too long")), ms); })]);
   } finally {
     clearTimeout(timer);
   }
@@ -134,8 +107,8 @@ async function settlePayments(due: SweptPayment[], opts: SweepOptions, ending: (
       }
       if (state === "paid") {
         try {
-          await onPaid(gateway, sessionId);
-          report.paid += 1;
+          if ((await onPaid(gateway, sessionId)) === "released") report.released += 1;
+          else report.paid += 1;
         } catch (err) {
           await leave("paid_not_finished", err);
         }
@@ -156,7 +129,11 @@ async function settlePayments(due: SweptPayment[], opts: SweepOptions, ending: (
 const holding = (variantIds: string[] | undefined): Prisma.MarketPaymentWhereInput =>
   variantIds ? { order: { subOrders: { some: { lines: { some: { variantId: { in: variantIds } } } } } } } : {};
 
-/** Safe to run at any time, and by two people at once. */
+/** How many unsent order emails one sweep tries, and how long it waits for them. */
+const SWEEP_EMAILS = 10;
+const SWEEP_EMAIL_WAIT_MS = 8_000;
+
+/** Safe to run at any time, and by two people at once. Also sends order emails that didn't go out earlier. */
 export async function releaseExpiredReservations(opts: ReleaseOptions): Promise<ReleaseReport> {
   const { now = new Date(), limit = 50, retryAfterMs } = opts;
   const due = await db.marketPayment.findMany({
@@ -175,6 +152,11 @@ export async function releaseExpiredReservations(opts: ReleaseOptions): Promise<
     select: PAYMENT_SELECT,
   });
   const report = await settlePayments(due, { ...opts, now }, (p) => ({ outcome: "EXPIRED", reason: p.stripeCheckoutSessionId ? "session_expired" : "never_started" }));
+  // Not while a visitor waits for a page.
+  if (opts.stripeTimeoutMs === undefined) {
+    await within(sendPendingMarketNotifications({ limit: Math.min(limit, SWEEP_EMAILS) }), SWEEP_EMAIL_WAIT_MS)
+      .catch((err) => console.error("[market] unsent order emails are still waiting:", errorKind(err)));
+  }
   return { checked: due.length, ...report, more: due.length === limit };
 }
 

@@ -12,10 +12,13 @@ import type { CheckoutLineItemInfo, CheckoutSessionInfo, StripeGateway } from ".
 import { postJournal } from "./ledger";
 import { consumeVariantStock } from "./listing-stock";
 import { flagForReview, holdWholeOrder, lockOrder } from "./order-changes";
-import { notifyLatePayment, notifyPaidOrder } from "./order-notify";
+import { alertAdmins, notifyLatePayment, notifyPaidOrder, sendPendingMarketNotifications } from "./order-notify";
+import { needsReview, reviewNotCharged, reviewUnrecordedPayment } from "./payment-review";
 import { settleProcessingFee } from "./processing-fee";
 
 export const LATE_PAYMENT_REASON = "The buyer paid after this checkout had ended. Nothing ships and no stock was taken. It needs a refund.";
+
+const DISCOUNT_GAP_REASON = "Stripe took off a different discount from the one we showed the buyer. Check the promo code's coupon.";
 
 export type FinalizeState =
   /** This call recorded the payment. */
@@ -24,7 +27,9 @@ export type FinalizeState =
   | "late"
   | "already_paid"
   /** Stripe says it hasn't been paid. Nothing was changed. */
-  | "not_paid";
+  | "not_paid"
+  /** Stripe finished the checkout for free, which we never allow. The order is canceled, and admins are told. */
+  | "not_charged";
 
 export interface FinalizeResult {
   state: FinalizeState;
@@ -35,41 +40,79 @@ export interface FinalizeResult {
 type Tx = Prisma.TransactionClient;
 type PaidSession = CheckoutSessionInfo & { paymentIntentId: string; latestChargeId: string; amountTotalCents: number };
 
-/** Our payment for a session. One whose session id never got saved is found by the id we gave Stripe. */
-export async function findSessionPayment(session: Pick<CheckoutSessionInfo, "id" | "metadata">) {
+type SessionRef = Pick<CheckoutSessionInfo, "id" | "metadata">;
+
+/** One whose session id never got saved is found by the id we gave Stripe. */
+async function lookUpPayment(session: SessionRef) {
   const include = { order: { select: { buyerId: true, currency: true } } } as const;
   const bySession = await db.marketPayment.findUnique({ where: { stripeCheckoutSessionId: session.id }, include });
   const payment = bySession ?? (session.metadata.marketPaymentId ? await db.marketPayment.findUnique({ where: { id: session.metadata.marketPaymentId }, include }) : null);
   if (!payment) throw new MarketError("payment_unknown", "No marketplace payment matches this checkout.");
+  return payment;
+}
+
+function checkBelongs(payment: Awaited<ReturnType<typeof lookUpPayment>>, session: SessionRef): void {
   if (payment.stripeCheckoutSessionId !== null && payment.stripeCheckoutSessionId !== session.id) throw new MarketError("payment_mismatch", "This payment belongs to a different checkout.");
   if (session.metadata.marketOrderId !== payment.orderId || session.metadata.userId !== payment.order.buyerId) throw new MarketError("payment_mismatch", "This checkout belongs to a different order or buyer.");
+}
+
+/** Our payment for a session. */
+export async function findSessionPayment(session: SessionRef) {
+  const payment = await lookUpPayment(session);
+  checkBelongs(payment, session);
   return payment;
 }
 
 /**
  * Always asks Stripe what happened. A caller passes only the session id, never
  * what a webhook or a web address said about it. Throws when Stripe's answer
- * doesn't fit the order, and then nothing has changed.
+ * doesn't fit the order. Then nothing is recorded as paid, but if money was taken
+ * the order is put on hold and admins are told, once.
  */
 export async function finalizeMarketPayment(gateway: StripeGateway, sessionId: string, now: Date = new Date()): Promise<FinalizeResult> {
   const session = await gateway.retrieveCheckoutSession(sessionId);
   if (session.id !== sessionId) throw new MarketError("payment_mismatch", "Stripe answered about a different checkout.");
-  const payment = await findSessionPayment(session);
+  const payment = await lookUpPayment(session);
   const result = (state: FinalizeState): FinalizeResult => ({ state, orderId: payment.orderId, paymentId: payment.id });
   if (payment.simulated !== (gateway.kind === "simulated")) throw new MarketError("wrong_stripe_mode", "This order was made in a different Stripe mode from the one that's on now.");
-  if (payment.status === "PAID") return result("already_paid");
-  if (session.paymentStatus !== "paid") return result("not_paid");
+  try {
+    checkBelongs(payment, session);
+    if (payment.status === "PAID") {
+      // An earlier run may have died before its emails went out.
+      await sendEmails(payment.orderId);
+      return result("already_paid");
+    }
+    if (session.status === "complete" && session.paymentStatus === "no_payment_required") {
+      await reviewNotCharged({ paymentId: payment.id, orderId: payment.orderId, session, now });
+      return result("not_charged");
+    }
+    if (session.paymentStatus !== "paid") return result("not_paid");
+    return result(await recordPaid(gateway, payment, session, now));
+  } catch (err) {
+    if (session.paymentStatus === "paid" && needsReview(err)) {
+      // In its own transaction: the one that refused has already been undone.
+      await reviewUnrecordedPayment({ paymentId: payment.id, orderId: payment.orderId, session, error: err, now })
+        .catch((e) => console.error("[market] a payment that doesn't match wasn't flagged:", payment.orderId, errorKind(e)));
+    }
+    throw err;
+  }
+}
+
+const sendEmails = (orderId: string) =>
+  sendPendingMarketNotifications({ orderId }).catch((err) => console.error("[market] order emails not sent yet:", orderId, errorKind(err)));
+
+async function recordPaid(gateway: StripeGateway, payment: Awaited<ReturnType<typeof lookUpPayment>>, session: CheckoutSessionInfo, now: Date): Promise<"paid" | "late" | "already_paid"> {
   if (session.mode !== "payment" || session.currency !== payment.order.currency) throw new MarketError("payment_mismatch", "This checkout has a different currency or type.");
   if (!session.paymentIntentId || !session.latestChargeId || session.amountTotalCents === null) throw new MarketError("payment_incomplete", "Stripe says this is paid but hasn't given its charge yet.");
-  const items = await gateway.listCheckoutLineItems(sessionId); // throws when there's more than one page
+  const items = await gateway.listCheckoutLineItems(session.id); // throws when there's more than one page
 
   const state = await db.$transaction((tx) => record(tx, payment.id, payment.orderId, session as PaidSession, items, now), { timeout: 30_000, maxWait: 10_000 });
-  if (state === "already_paid") return result(state);
-
-  // The sale is saved. Nothing below can undo it, and the fee is asked for again later.
-  await settleProcessingFee(gateway, payment.id).catch((err) => console.error("[market] processing fee not settled yet:", payment.orderId, errorKind(err)));
-  await (state === "paid" ? notifyPaidOrder(payment.orderId) : notifyLatePayment(payment.orderId)).catch((err) => console.error("[market] order messages failed:", payment.orderId, errorKind(err)));
-  return result(state);
+  // The sale is saved, and so are its messages. Nothing below can undo it, and the fee is asked for again later.
+  if (state !== "already_paid") {
+    await settleProcessingFee(gateway, payment.id).catch((err) => console.error("[market] processing fee not settled yet:", payment.orderId, errorKind(err)));
+  }
+  await sendEmails(payment.orderId);
+  return state;
 }
 
 async function record(tx: Tx, paymentId: string, orderId: string, session: PaidSession, items: CheckoutLineItemInfo[], now: Date): Promise<"paid" | "late" | "already_paid"> {
@@ -128,10 +171,17 @@ async function record(tx: Tx, paymentId: string, orderId: string, session: PaidS
 
   // A cent of rounding per line is expected. More than that means the coupon isn't what we think it is.
   const discountGapCents = paid.discountCents - order.discountCents;
-  if (Math.abs(discountGapCents) > items.length) await flagForReview(tx, orderId, "Stripe took off a different discount from the one we showed the buyer. Check the promo code's coupon.");
+  if (Math.abs(discountGapCents) > items.length) {
+    await flagForReview(tx, orderId, DISCOUNT_GAP_REASON);
+    await holdWholeOrder(tx, { orderId, reason: "SELLER_REVIEW", note: DISCOUNT_GAP_REASON, by: "system", now });
+    await alertAdmins(tx, orderId, "A marketplace discount doesn't match", "Stripe took off a different discount from the one the buyer saw. Payouts for this order are on hold until someone checks it.");
+  }
   if (late) {
     await flagForReview(tx, orderId, LATE_PAYMENT_REASON);
     await holdWholeOrder(tx, { orderId, reason: "SELLER_REVIEW", note: LATE_PAYMENT_REASON, by: "system", now });
+    await notifyLatePayment(tx, order);
+  } else {
+    await notifyPaidOrder(tx, orderId, paymentId);
   }
   await marketAuditTx(tx, late ? "market.order.paid_late" : "market.order.paid", {
     actor: "system", resource: "MarketOrder", resourceId: orderId,

@@ -184,6 +184,22 @@ test("admin: a pending fee is settled by opening the order, the breakdown adds u
   assert.equal((await api(ADMIN + "index", { id: "nope", method: "GET" })).code, 404);
 });
 
+test("a payment we couldn't match: the buyer reads that we have it, and an admin can resend emails", { skip }, async () => {
+  const { orderId } = await placed();
+  const { UNRECORDED_PAYMENT } = loadServer("src/lib/market/order-text.ts", base);
+  await db.marketOrder.update({ where: { id: orderId }, data: { reviewReason: UNRECORDED_PAYMENT + " Internal detail." } });
+  as(buyer);
+  const html = await page("[id]", { id: orderId, query: { checkout: "success" } });
+  assert.match(html, /We&#x27;ve received your payment and are checking your order/);
+  assert.doesNotMatch(html, /Internal detail|Waiting for payment|To pay|Simulate payment/);
+  assert.match(await page("index"), /Checking your payment/);
+  as(admin);
+  const { body } = await api(ADMIN + "index", { id: orderId, method: "GET" });
+  assert.doesNotMatch(await adminPage("[id]", body, { id: orderId }), /Retry notifications/);
+  body.order.notifications = [{ id: "n1", kind: "BUYER_ORDER_PAID", attempts: 2 }];
+  assert.match(await adminPage("[id]", body, { id: orderId }), /Order confirmation to the buyer, tried 2 times.*Retry notifications/s);
+});
+
 test("the guards: a buyer's own order, and a seller's own paid part", { skip }, async () => {
   const guards = loadServer("src/lib/market/participant.ts", base);
   const ask = async (fn, ...args) => { const res = { code: 200, status(c) { this.code = c; return this; }, json() { return this; } }; const got = await fn({ query: {} }, res, ...args); return got ? "ok" : res.code; };

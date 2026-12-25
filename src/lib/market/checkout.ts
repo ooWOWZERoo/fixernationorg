@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { PROMO_CODE_INVALID_MESSAGE } from "@/lib/promo-codes";
 import { marketAuditTx, type AuditBy } from "./audit-row";
 import { taxCodeFor } from "./checkout-core";
+import { closeOpenPayment } from "./close-payment";
 import { loadCommissionContext } from "./commission";
 import { evaluateCommission } from "./commission-guard";
 import { errorKind } from "./connect-errors";
@@ -18,7 +19,7 @@ import { reserveVariantStock } from "./listing-stock";
 import { buyerOrderPath } from "./order-text";
 import { sellerOwedCents } from "./pricing";
 import { loadPromo, quoteMarketCart, sellerPaysForDiscount, shippingDiscountFor, type Promo, type SellableCart } from "./quote";
-import { closeBuyerCheckouts, closeOpenPayment, releaseExpiredReservations } from "./reservations";
+import { closeBuyerCheckouts, releaseExpiredReservations } from "./reservations";
 import { stripeReturnOrigin } from "./return-origin";
 import { getMarketRules } from "./rules";
 

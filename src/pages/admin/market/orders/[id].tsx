@@ -10,7 +10,7 @@ import {
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { loadMarketAdminBase, type MarketAdminBase } from "@/lib/market/admin-page";
 import type { OrderCheck } from "@/lib/market/order-check";
-import { HOLD_TEXT, journalText, noCommissionText, orderStatusText, partStatusText, paymentText } from "@/lib/market/order-text";
+import { HOLD_TEXT, emailText, journalText, noCommissionText, orderStatusText, partStatusText, paymentText } from "@/lib/market/order-text";
 import type { AdminOrder } from "@/lib/market/order-views";
 import type { NextPageWithLayout } from "@/types/next";
 
@@ -35,6 +35,7 @@ const AdminOrderPage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
       {state.status === "ready" && url && (
         <div className="space-y-6">
           <Summary order={state.data.order} url={url} reload={reload} />
+          {state.data.order.notifications.length > 0 && <UnsentEmails order={state.data.order} url={url} reload={reload} />}
           {state.data.canSimulate && <Simulate order={state.data.order} url={url} reload={reload} />}
           {state.data.order.subOrders.map((s) => <Part key={s.id} part={s} />)}
           <Payments order={state.data.order} />
@@ -48,6 +49,7 @@ const AdminOrderPage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
 function checkResult(r: OrderCheck): string {
   if (r.payment === "nothing_to_check") return "This order never got a Stripe checkout, so there's nothing to check.";
   if (r.payment === "not_paid") return "Stripe says this checkout hasn't been paid.";
+  if (r.payment === "not_charged") return "Stripe finished this checkout without charging anything, so the order is canceled.";
   if (r.fee === "pending") return "Stripe hasn't worked out its fee yet. That can take an hour. Try again later.";
   if (r.payment === "already_paid") return r.fee === "settled" ? "The fee is settled." : "The payment and its fee are both recorded.";
   return "We found the payment at Stripe and recorded it.";
@@ -66,7 +68,8 @@ function Summary({ order: o, url, reload }: { order: AdminOrder; url: string; re
     const r = await apiRequest<OrderCheck>(url + "/check", { method: "POST" });
     setResult(r.ok ? { ok: true, text: checkResult(r.data) } : { ok: false, text: r.error });
     setBusy(false);
-    if (r.ok) reload();
+    // Also when it failed: a payment that doesn't match leaves a note on the order.
+    reload();
   }
 
   return (
@@ -96,6 +99,33 @@ function Summary({ order: o, url, reload }: { order: AdminOrder; url: string; re
         </div>
       )}
       {label && <button type="button" className={`${quietBtn} mt-4`} onClick={check} disabled={busy}>{busy ? "Asking Stripe..." : label}</button>}
+      <div aria-live="polite">{result && <div className="mt-3"><FormMessage ok={result.ok}>{result.text}</FormMessage></div>}</div>
+    </section>
+  );
+}
+
+function UnsentEmails({ order: o, url, reload }: { order: AdminOrder; url: string; reload: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function retry() {
+    setBusy(true);
+    setResult(null);
+    const r = await apiRequest<{ sent: number; failed: number }>(url + "/notifications", { method: "POST" });
+    if (!r.ok) setResult({ ok: false, text: r.error });
+    else if (r.data.failed > 0) setResult({ ok: false, text: "Some emails still didn't go out. Check that email is working, then try again." });
+    else if (r.data.sent === 0) setResult({ ok: true, text: "Those emails are being sent right now. Look again in about ten minutes." });
+    setBusy(false);
+    reload();
+  }
+
+  return (
+    <section className={cardCls} aria-labelledby="unsent-title" data-testid="unsent-emails">
+      <h2 id="unsent-title" className={h2Cls}>Emails that haven&apos;t gone out</h2>
+      <ul className="mt-2 space-y-1 text-sm text-slate-600 dark:text-slate-300">
+        {o.notifications.map((n) => <li key={n.id}>{emailText(n.kind)}, {n.attempts === 0 ? "not tried yet" : n.attempts === 1 ? "tried once" : "tried " + n.attempts + " times"}</li>)}
+      </ul>
+      <button type="button" className={`${quietBtn} mt-4`} onClick={retry} disabled={busy}>{busy ? "Sending..." : "Retry notifications"}</button>
       <div aria-live="polite">{result && <div className="mt-3"><FormMessage ok={result.ok}>{result.text}</FormMessage></div>}</div>
     </section>
   );

@@ -35,7 +35,7 @@ const MarketOrdersPage: NextPageWithLayout<Props> = ({ list, page }) => (
       <>
         <ul className="mt-6 space-y-4" aria-label="Your orders">
           {list.orders.map((o) => {
-            const status = orderStatusText(o.status, o.late);
+            const status = orderStatusText(o.status, o.late, o.checking);
             const [first, ...others] = o.items;
             return (
               <li key={o.id} className={sellerCard} data-testid="market-order">

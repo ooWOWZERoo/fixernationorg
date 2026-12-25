@@ -3710,6 +3710,7 @@ model MarketOrder {
   payments    MarketPayment[]
   acceptances MarketDocumentAcceptance[]
   ledger      MarketLedgerEntry[]
+  notifications MarketNotification[]
 
   @@index([buyerId, createdAt])
   @@index([status, expiresAt])
@@ -3754,6 +3755,7 @@ model MarketSubOrder {
   lines  MarketOrderLine[]
   holds  MarketPayoutHold[]
   ledger MarketLedgerEntry[]
+  notifications MarketNotification[]
 
   @@unique([orderId, sellerId])
   @@index([sellerId, status])
@@ -3846,4 +3848,26 @@ model MarketPayoutHold {
 
   @@index([subOrderId])
   @@index([sellerId])
+}
+
+// An email about an order. Saved in the transaction that records the payment, and sent after it.
+model MarketNotification {
+  id            String    @id @default(cuid())
+  kind          String // see order-notify.ts
+  ref           String // what it's about: the payment id, or the sub-order id
+  orderId       String
+  subOrderId    String?
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now())
+  sentAt        DateTime?
+  lastError     String? // the kind of error, never its message
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  order    MarketOrder     @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  subOrder MarketSubOrder? @relation(fields: [subOrderId], references: [id], onDelete: Restrict)
+
+  @@unique([kind, ref])
+  @@index([orderId])
+  @@index([sentAt, nextAttemptAt])
 }

@@ -3,13 +3,16 @@
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { lineNetCents } from "./finalize-core";
+import { UNRECORDED_PAYMENT } from "./order-text";
 
 export const ORDERS_PER_PAGE = 20;
 
-/** Abandoned checkouts aren't orders to a buyer. One that was paid late is, because their money is in it. */
-const BUYER_ORDERS: Prisma.MarketOrderWhereInput = { OR: [{ status: { notIn: ["CANCELED", "EXPIRED"] } }, { payments: { some: { status: "PAID" } } }] };
+/** Abandoned checkouts aren't orders to a buyer. One that took their money is, however it ended. */
+const BUYER_ORDERS: Prisma.MarketOrderWhereInput = { OR: [{ status: { notIn: ["CANCELED", "EXPIRED"] } }, { payments: { some: { status: "PAID" } } }, { reviewReason: { contains: UNRECORDED_PAYMENT } }] };
 const PAID_PAYMENTS = { where: { status: "PAID" }, select: { id: true } } as const;
 const isLate = (o: { status: string; payments: unknown[] }) => (o.status === "EXPIRED" || o.status === "CANCELED") && o.payments.length > 0;
+/** We have the buyer's money but couldn't match it to the order. An admin is on it. */
+const isChecking = (o: { reviewReason: string | null; payments: unknown[] }) => o.payments.length === 0 && (o.reviewReason?.includes(UNRECORDED_PAYMENT) ?? false);
 
 /** Null when this person has never ordered anything. */
 export async function loadBuyerOrders(buyerId: string, page: number) {
@@ -22,7 +25,7 @@ export async function loadBuyerOrders(buyerId: string, page: number) {
     skip: (page - 1) * ORDERS_PER_PAGE,
     take: ORDERS_PER_PAGE,
     select: {
-      id: true, status: true, totalCents: true, simulated: true, createdAt: true, payments: PAID_PAYMENTS,
+      id: true, status: true, totalCents: true, simulated: true, createdAt: true, reviewReason: true, payments: PAID_PAYMENTS,
       subOrders: { orderBy: { id: "asc" }, select: { seller: { select: { displayName: true } }, lines: { orderBy: { id: "asc" }, select: { titleSnapshot: true, quantity: true } } } },
     },
   });
@@ -30,7 +33,7 @@ export async function loadBuyerOrders(buyerId: string, page: number) {
     total,
     pages: Math.ceil(total / ORDERS_PER_PAGE),
     orders: rows.map((o) => ({
-      id: o.id, status: o.status, late: isLate(o), totalCents: o.totalCents, simulated: o.simulated, createdAt: o.createdAt.toISOString(),
+      id: o.id, status: o.status, late: isLate(o), checking: isChecking(o), totalCents: o.totalCents, simulated: o.simulated, createdAt: o.createdAt.toISOString(),
       sellers: o.subOrders.map((s) => s.seller.displayName),
       items: o.subOrders.flatMap((s) => s.lines.map((l) => ({ title: l.titleSnapshot, quantity: l.quantity }))),
     })),
@@ -44,7 +47,7 @@ export async function loadBuyerOrder(orderId: string, buyerId: string) {
     where: { id: orderId, buyerId },
     select: {
       id: true, status: true, simulated: true, createdAt: true, paidAt: true, expiresAt: true, taxCalculated: true, promoCode: true,
-      subtotalCents: true, shippingCents: true, discountCents: true, taxCents: true, totalCents: true, payments: PAID_PAYMENTS,
+      subtotalCents: true, shippingCents: true, discountCents: true, taxCents: true, totalCents: true, reviewReason: true, payments: PAID_PAYMENTS,
       subOrders: {
         orderBy: { id: "asc" },
         select: {
@@ -56,10 +59,11 @@ export async function loadBuyerOrder(orderId: string, buyerId: string) {
     },
   });
   if (!o) return null;
-  const { payments: _payments, subOrders, createdAt, paidAt, expiresAt, ...rest } = o;
+  const { payments: _payments, reviewReason: _reason, subOrders, createdAt, paidAt, expiresAt, ...rest } = o;
   return {
     ...rest,
     late: isLate(o),
+    checking: isChecking(o),
     createdAt: createdAt.toISOString(),
     paidAt: paidAt?.toISOString() ?? null,
     expiresAt: expiresAt.toISOString(),
@@ -112,6 +116,7 @@ export async function loadAdminOrder(orderId: string) {
     include: {
       buyer: { select: { name: true, email: true } },
       payments: { orderBy: [{ attempt: "asc" }, { id: "asc" }] },
+      notifications: { where: { sentAt: null }, orderBy: { id: "asc" }, select: { id: true, kind: true, attempts: true } },
       subOrders: {
         orderBy: { id: "asc" },
         include: { seller: { select: { displayName: true } }, lines: { orderBy: { id: "asc" } }, holds: { orderBy: [{ placedAt: "asc" }, { id: "asc" }] } },
