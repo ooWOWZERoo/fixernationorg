@@ -247,6 +247,8 @@ test("Run now, retry and holds are for Super Admins only, and work with the mark
   const s = stripe();
   site.gw = s.gw;
   const o = await sold(s);
+  // The page and a run take the 100 that waited longest. Orders other tests left behind can't push this one out.
+  await db.marketSubOrder.update({ where: { id: o.sub }, data: { payoutEligibleAt: new Date("2000-01-01") } });
   for (const as of [null, await user(), plainAdmin]) {
     assert.equal((await api("admin/market/payouts/run", { as })).code, 403);
     assert.equal((await api("admin/market/holds", { as, body: { action: "place", subOrderId: o.sub, note: "Not allowed" } })).code, 403);

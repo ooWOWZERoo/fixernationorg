@@ -37,8 +37,13 @@ export function lineNetAfterRefunds(l: ReserveLine): number {
 
 const whole = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : null);
 
-/** The reserve on one part of an order. Shipping isn't in it. A line whose terms name no rate, or no time, adds nothing. */
+/**
+ * The reserve on one part of an order. Shipping isn't in it. A line whose terms name no rate,
+ * or no time, adds nothing. While the policy isn't set the terms aren't even read. Once it
+ * is, terms that can't be read throw: that must never pass for "no reserve agreed".
+ */
 export function reserveFor(lines: ReserveLine[], policy: ReservePolicy): number {
+  if (policy.bps === null || policy.releaseDays === null) return 0;
   return lines.reduce((sum, l) => {
     const bps = inForce(whole(lineTerms(l).reserveBps), policy.bps);
     const days = inForce(termsDays(l.termsSnapshot, "reserveReleaseDays"), policy.releaseDays);

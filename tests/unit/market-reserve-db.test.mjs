@@ -120,6 +120,74 @@ test("turning the policy on doesn't reach back to a part that already had its fi
   assert.equal(await row(o), null);
 });
 
+test("a first payout that all went to an older debt still counts as the first", { skip }, async () => {
+  const s = stripe();
+  const sh = await newShop();
+  const [old, o] = [await sold(s, { shops: [sh] }), await sold(s, { shops: [sh] })];
+  await pay(s, old.sub);
+  await adjust(old, OWED);
+  assert.deepEqual(await pay(s, o.sub), { state: "paid", reason: null, sentCents: 0, offsetCents: OWED });
+  assert.equal((await db.marketSubOrder.findUniqueOrThrow({ where: { id: o.sub } })).status, "COMPLETED");
+  await setPolicy();
+  await adjust(o, -500);
+  assert.equal((await pay(s, o.sub)).sentCents, 500);
+  assert.equal(await row(o), null);
+});
+
+test("a part that was paid but not closed yet has had its first payout too", { skip }, async () => {
+  const s = stripe();
+  const o = await make(s);
+  const at = { subOrderId: o.sub, now: new Date(), by: "system" };
+  // The run stops right after Stripe's answer.
+  const { transferIds: [id] } = await transferLib.planPayout(at);
+  assert.equal(await transferLib.sendTransfer(s.gw, id, { ...at, resumed: false }), "sent");
+  assert.equal((await db.marketSubOrder.findUniqueOrThrow({ where: { id: o.sub } })).status, "DELIVERED");
+  await setPolicy();
+  await adjust(o, -500);
+  assert.equal((await pay(s, o.sub)).sentCents, 500);
+  assert.equal(await row(o), null);
+});
+
+test("a reserve is never more than what's payable", { skip }, async () => {
+  const s = stripe();
+  await setPolicy();
+  const o = await make(s);
+  await adjust(o, OWED - 246);
+  assert.equal((await pay(s, o.sub)).sentCents, 0);
+  assert.equal((await row(o)).heldCents, 246);
+  assert.deepEqual([await owed(o.sub), await inReserve(o)], [0, 246]);
+});
+
+test("a refund uses no more of the reserve than the seller owes after it", { skip }, async () => {
+  const s = stripe();
+  await setPolicy();
+  const o = await make(s);
+  await pay(s, o.sub);
+  await adjust(o, -50);
+  // It costs the seller 85, and 50 of that comes off what we still owed them.
+  await giveBack(s, o, { lines: [{ lineId: await lineOf(o), cents: 100 }] });
+  assert.equal((await row(o)).consumedCents, 35);
+  assert.deepEqual([await owed(o.sub), await inReserve(o), (await reversals(o.sub)).length], [0, KEPT - 35, 0]);
+});
+
+test("a release waits its turn behind whatever else is changing the order", { skip }, async () => {
+  const s = stripe();
+  await setPolicy();
+  const o = await make(s);
+  await pay(s, o.sub);
+  await due(o);
+  const { lockOrder } = loadServer("src/lib/market/order-changes.ts", base);
+  let releasing;
+  await db.$transaction(async (tx) => {
+    await lockOrder(tx, o.orderId);
+    await holds.placePayoutHold(tx, { subOrderId: o.sub, reason: "CASE", refId: "case_9", note: "Test", by: "system", now: new Date() });
+    releasing = release();
+    await new Promise((r) => setTimeout(r, 750));
+  }, { timeout: 20_000 });
+  await releasing;
+  assert.deepEqual([(await row(o)).status, await inReserve(o)], ["HELD", KEPT], "the hold was there first");
+});
+
 test("a refund takes what it cost and no more, even when the seller already owed something on the order", { skip }, async () => {
   const s = stripe();
   await setPolicy();
@@ -316,25 +384,61 @@ test("while payouts are paused nothing is sent or released, and refunds still wo
   await checkLedger(assert, paidOut.orderId, waiting.orderId);
 });
 
-test("a pause catches a transfer that was planned but not sent yet", { skip }, async () => {
+test("a pause catches a transfer that was planned but not sent yet, and it's only given up on once it's old", { skip }, async () => {
   const s = stripe();
   const o = await make(s);
   const at = { subOrderId: o.sub, now: new Date(), by: "system" };
-  const plan = await transferLib.planPayout(at);
+  const { transferIds: [id] } = await transferLib.planPayout(at);
+  const status = async () => (await transfers(o.sub)).map((t) => [t.id, t.status]);
   await pause.setPayoutsPaused({ paused: true, reason: "Stop everything", by: by() });
-  assert.equal(await transferLib.sendTransfer(s.gw, plan.transferIds[0], { ...at, resumed: false }), "failed");
-  assert.equal(s.made("createTransfer").length, 0);
-  assert.match((await transfers(o.sub))[0].failure, /paused/);
-  // An older one that an earlier run left open isn't sent either.
-  await pause.setPayoutsPaused({ paused: false, reason: "Start again", by: by() });
-  const again = await transferLib.planPayout(at);
-  await db.marketTransfer.update({ where: { id: again.transferIds[0] }, data: { createdAt: new Date(Date.now() - DAY) } });
-  await pause.setPayoutsPaused({ paused: true, reason: "Stop everything", by: by() });
+  assert.equal(await transferLib.sendTransfer(s.gw, id, { ...at, resumed: false }), "waiting");
+  await sweep(s);
+  assert.deepEqual(await status(), [[id, "PENDING"]], "another run may still be asking for it");
+  // Too old for that, and Stripe doesn't have it.
+  await db.marketTransfer.update({ where: { id }, data: { createdAt: new Date(Date.now() - DAY) } });
   await sweep(s);
   assert.equal(s.made("createTransfer").length, 0);
-  assert.ok((await transfers(o.sub)).every((t) => t.status === "FAILED" && /paused/.test(t.failure)));
+  assert.deepEqual(await status(), [[id, "FAILED"]]);
+  assert.match((await transfers(o.sub))[0].failure, /paused/);
   await pause.setPayoutsPaused({ paused: false, reason: "Start again", by: by() });
   assert.equal((await pay(s, o.sub)).sentCents, OWED);
+});
+
+test("a short pause doesn't lose the planned transfer: the same one is sent afterwards", { skip }, async () => {
+  const s = stripe();
+  const o = await make(s);
+  const at = { subOrderId: o.sub, now: new Date(), by: "system" };
+  const { transferIds: [id] } = await transferLib.planPayout(at);
+  await pause.setPayoutsPaused({ paused: true, reason: "Stop everything", by: by() });
+  await transferLib.sendTransfer(s.gw, id, { ...at, resumed: false });
+  await pause.setPayoutsPaused({ paused: false, reason: "Start again", by: by() });
+  await pay(s, o.sub);
+  assert.deepEqual((await transfers(o.sub)).map((t) => [t.id, t.status, t.amountCents]), [[id, "SENT", OWED]]);
+  assert.equal(await owed(o.sub), 0);
+});
+
+test("a pause while another run is already asking Stripe for the transfer never pays it twice", { skip }, async () => {
+  const s = stripe();
+  const o = await make(s);
+  const at = { subOrderId: o.sub, now: new Date(), by: "system" };
+  // Run A plans it. Run B picks it up, Stripe makes it, and the answer gets lost.
+  const { transferIds: [id] } = await transferLib.planPayout(at);
+  s.fault = ({ name, when }) => { if (name === "createTransfer" && when === "after") throw timeout(); };
+  assert.equal(await quiet(() => transferLib.sendTransfer(s.gw, id, { ...at, resumed: true })), "waiting");
+  s.fault = null;
+  await pause.setPayoutsPaused({ paused: true, reason: "Stop everything", by: by() });
+  assert.equal(await transferLib.sendTransfer(s.gw, id, { ...at, resumed: false }), "waiting");
+  assert.equal((await transfers(o.sub))[0].status, "PENDING");
+  await pause.setPayoutsPaused({ paused: false, reason: "Start again", by: by() });
+  await pay(s, o.sub);
+  await sweep(s);
+  const { transferGroup } = await db.marketOrder.findUniqueOrThrow({ where: { id: o.orderId } });
+  const atStripe = (await s.gw.listTransfers({ transferGroup, limit: 100 })).data;
+  assert.deepEqual(atStripe.map((t) => t.amountCents), [OWED]);
+  assert.ok(atStripe.reduce((n, t) => n + t.amountCents, 0) <= o.payment.totalCents);
+  assert.deepEqual((await transfers(o.sub)).map((t) => [t.id, t.status]), [[id, "SENT"]]);
+  assert.equal(await owed(o.sub), 0);
+  await checkLedger(assert, o.orderId);
 });
 
 test("a pause halfway through a run leaves the rest for the next run", { skip }, async () => {
@@ -439,9 +543,67 @@ test("the seller sees what's kept back, why and until when, and no admin notes",
   const partB = await money.loadSellerPartMoney(b.sub);
   assert.deepEqual([partB.owedCents, partB.wait, partB.holds, partB.reserve], [OWED, "on_hold", ["MANUAL"], null]);
   const held = await money.loadSellerHeldMoney(sh.seller.id);
-  assert.deepEqual([held.onHoldCents, held.reserveCents, held.rows.length, held.more], [OWED, KEPT, 2, false]);
+  assert.deepEqual(held.totals, [{ simulated: true, onHoldCents: OWED, reserveCents: KEPT }]);
+  assert.deepEqual([held.rows.length, held.more], [2, false]);
   assert.doesNotMatch(JSON.stringify([partB, held]), /Secret/);
   assert.deepEqual((await money.loadSellerHeldMoney((await shop()).seller.id)).rows, []);
-  const admin = await payout.loadHeldMoney();
-  assert.ok(admin.reserveCents >= KEPT && admin.reserveCount >= 1);
+});
+
+test("test money and real money are never added together", { skip }, async () => {
+  const s = stripe();
+  await setPolicy();
+  const sh = await newShop();
+  const [a, b, c] = [await sold(s, { shops: [sh] }), await sold(s, { shops: [sh] }), await sold(s, { shops: [sh] })];
+  await pay(s, a.sub);
+  await pay(s, b.sub);
+  await place(c, "CASE", "case_1");
+  const before = await payout.loadHeldMoney();
+  // No live Stripe in tests, so two of the orders are only labeled as real.
+  for (const o of [b, c]) await db.marketOrder.update({ where: { id: o.orderId }, data: { simulated: false } });
+  await db.marketSellerReserve.update({ where: { subOrderId: b.sub }, data: { simulated: false } });
+  try {
+    const held = await money.loadSellerHeldMoney(sh.seller.id);
+    assert.deepEqual(held.totals, [{ simulated: false, onHoldCents: OWED, reserveCents: KEPT }, { simulated: true, onHoldCents: 0, reserveCents: KEPT }]);
+    assert.deepEqual(held.rows.filter((r) => r.simulated).map((r) => r.subOrderId), [a.sub]);
+    const total = (h, simulated) => h.reserveTotals.find((t) => t.simulated === simulated) ?? { count: 0, cents: 0 };
+    const after = await payout.loadHeldMoney();
+    assert.equal(after.reserveCount, before.reserveCount);
+    assert.deepEqual([total(after, false).count - total(before, false).count, total(after, false).cents - total(before, false).cents], [1, KEPT]);
+    assert.deepEqual([total(after, true).count - total(before, true).count, total(after, true).cents - total(before, true).cents], [-1, -KEPT]);
+  } finally {
+    for (const o of [b, c]) await db.marketOrder.update({ where: { id: o.orderId }, data: { simulated: true } });
+    await db.marketSellerReserve.update({ where: { subOrderId: b.sub }, data: { simulated: true } });
+  }
+});
+
+test("before the first payout a new seller is told what may be kept back, and only while it would be", { skip }, async () => {
+  const s = stripe();
+  const text = loadServer("src/lib/market/order-text.ts", base);
+  const estimate = async (o) => (await money.loadSellerPartMoney(o.sub)).reserveEstimate;
+  const o = await paid(s, { shops: [await newShop()] });
+  assert.equal(await estimate(o), null, "policy not set");
+  await setPolicy({ "reserves.newSellerBps": "1000" });
+  assert.equal(await estimate(o), null, "half a policy");
+  await setPolicy();
+  assert.deepEqual(await estimate(o), { cents: KEPT, releaseDays: 90 }, "not delivered yet");
+  assert.match(text.sellerReserveEstimateText(await estimate(o)), /\$4\.04 .*reserve.* 90 days/);
+  assert.equal(await estimate(await sold(s)), null, "no reserve in the terms");
+  assert.equal(await estimate(await make(s, TERMS, { tier: "TRUSTED" })), null, "not a New seller");
+  const sent = await make(s);
+  assert.deepEqual(await estimate(sent), { cents: KEPT, releaseDays: 90 });
+  await adjust(sent, OWED - 246);
+  assert.equal((await estimate(sent)).cents, 246, "no more than what's owed");
+  await adjust(sent, 246 - OWED);
+  // The estimate is what the payout then keeps, and after that there's nothing left to estimate.
+  await pay(s, sent.sub);
+  assert.equal((await row(sent)).heldCents, KEPT);
+  await adjust(sent, -500);
+  assert.equal(await estimate(sent), null);
+  // Paid before the policy was set: too late for a reserve.
+  await clean();
+  const early = await make(s);
+  await pay(s, early.sub);
+  await setPolicy();
+  await adjust(early, -500);
+  assert.equal(await estimate(early), null);
 });

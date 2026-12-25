@@ -104,14 +104,15 @@ export async function loadHeldMoney(a: { reason?: PayoutHoldReason } = {}) {
       where: { releasedAt: null, ...(a.reason ? { reason: a.reason } : {}) }, orderBy: [{ placedAt: "desc" }, { id: "desc" }], take: MAX_ROWS,
       select: { id: true, reason: true, note: true, placedAt: true, seller: { select: { displayName: true } }, subOrder: { select: { orderId: true, order: { select: { simulated: true } } } } },
     }),
-    db.marketSellerReserve.aggregate({ where: { status: "HELD" }, _count: { _all: true }, _sum: { heldCents: true, consumedCents: true, releasedCents: true } }),
+    db.marketSellerReserve.groupBy({ by: ["simulated"], where: { status: "HELD" }, orderBy: { simulated: "asc" }, _count: { _all: true }, _sum: { heldCents: true, consumedCents: true, releasedCents: true } }),
     db.marketSellerReserve.findMany({ where: { status: "HELD" }, orderBy: [{ releaseAt: "asc" }, { id: "asc" }], take: MAX_ROWS, include: { seller: { select: { displayName: true } }, subOrder: { select: { orderId: true } } } }),
   ]);
   return {
     byReason: counts.map((c) => ({ reason: c.reason, count: c._count._all })),
     holds: holds.map((h) => ({ id: h.id, reason: h.reason, note: h.note, placedAt: h.placedAt.toISOString(), shop: h.seller.displayName, orderId: h.subOrder.orderId, simulated: h.subOrder.order.simulated })),
-    reserveCount: sums._count._all,
-    reserveCents: reserveLeft({ heldCents: sums._sum.heldCents ?? 0, consumedCents: sums._sum.consumedCents ?? 0, releasedCents: sums._sum.releasedCents ?? 0 }),
+    reserveCount: sums.reduce((n, r) => n + r._count._all, 0),
+    /** Real money first. Test money is never added to it. */
+    reserveTotals: sums.map((r) => ({ simulated: r.simulated, count: r._count._all, cents: reserveLeft({ heldCents: r._sum.heldCents ?? 0, consumedCents: r._sum.consumedCents ?? 0, releasedCents: r._sum.releasedCents ?? 0 }) })),
     reserves: reserves.map((r) => ({ id: r.id, orderId: r.subOrder.orderId, shop: r.seller.displayName, heldCents: r.heldCents, usedCents: r.consumedCents, leftCents: reserveLeft(r), releaseAt: r.releaseAt.toISOString(), simulated: r.simulated })),
   };
 }

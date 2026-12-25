@@ -122,6 +122,8 @@ Smaller choices made while building it, also for the owner to confirm:
 - **The reserve is kept back before older debts are netted (R9)**, so a debt comes out of what's left.
 - **A reserve only covers its own order.** It isn't used for debts on the seller's other orders.
 - **A due reserve waits** while the order has any payout hold or an unfinished refund. Reserves are released by the daily run, and the money goes out with the next weekly payout.
+- **Saved terms that can't be read** only matter once both reserve policy values are set. While either is unset, no reserve is kept and the terms aren't read. Once both are set, the payout for that order stops with an error instead of going out without a reserve. This shouldn't come up: the column can't be empty, and an order whose terms can't be read is refused when its payment is recorded.
+- **A transfer planned just before a pause** stays open. The next run asks Stripe whether it went out. If Stripe doesn't have it, it's sent once payouts are running again. If they're still paused and it's more than 10 minutes old, it's marked as not sent, and the money is paid after the pause.
 - **While payouts are paused**, debts aren't netted either, because that is part of a payout. The missed payout day is caught up by the first daily run after the pause.
 
 ### Buyer cases: choices made while building (SP-M5b)
