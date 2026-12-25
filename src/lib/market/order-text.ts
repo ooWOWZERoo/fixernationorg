@@ -5,6 +5,7 @@ import type { HandlingState } from "./fulfilment-core";
 import type { PartResult, SweepReport } from "./payout";
 import type { WaitReason } from "./payout-views";
 import type { RefundResult } from "./refund";
+import type { SellerWait } from "./seller-money";
 import { formatCents } from "./terms-form";
 
 export const buyerOrderPath = (orderId: string) => "/account/market-orders/" + encodeURIComponent(orderId);
@@ -68,7 +69,29 @@ export const DELIVERED_BY_TEXT = {
   ADMIN: "Our team marked it as delivered.",
 } as const;
 
-export const HOLD_TEXT: Record<PayoutHoldReason, string> = { MANUAL: "Held by an admin", CHARGEBACK: "Payment disputed", SELLER_REVIEW: "Needs a review" };
+export const HOLD_TEXT: Record<PayoutHoldReason, string> = { MANUAL: "Held by an admin", CHARGEBACK: "Payment disputed", SELLER_REVIEW: "Needs a review", CASE: "Buyer opened a case", FRAUD_WARNING: "Fraud warning on the payment" };
+
+/** Why a seller's money is on hold, in words for them. Admin notes stay with admins. */
+export const SELLER_HOLD_TEXT: Record<PayoutHoldReason, string> = {
+  MANUAL: "Our team put this payout on hold.",
+  CHARGEBACK: "The buyer's bank opened a dispute about this payment.",
+  SELLER_REVIEW: "We're reviewing this order.",
+  CASE: "The buyer reported a problem with this order.",
+  FRAUD_WARNING: "The buyer's payment needs another check.",
+};
+
+/** When money that's still owed goes out. A date, if there is one, is shown next to it. */
+export const SELLER_WAIT_TEXT: Record<SellerWait, string> = {
+  not_delivered: "The payout wait starts once this order is delivered.",
+  on_hold: "It can go out once the hold is lifted and your payout wait is over.",
+  waiting: "It goes out with the first weekly payout after your payout wait ends.",
+  seller_suspended: "It waits until your seller account is active again.",
+  stripe_not_ready: "It waits until your Stripe setup is finished.",
+  paused: "We've paused payouts to all sellers for now. It goes out once we start them again.",
+  next_payout: "It goes out with the next weekly payout.",
+};
+
+export const SELLER_RESERVE_TEXT = "We keep part of a new seller's earnings for a while, in case of refunds or bank disputes. What's left of it goes out with the first weekly payout after this date.";
 
 /** Shown before a review hold is released, and sent back when somebody tries it without confirming. */
 export const REVIEW_RELEASE_WARNING = "Once this is released, the seller can be paid in full, even if part of the order was already refunded in the Stripe Dashboard. We don't take that refund off their payout.";
@@ -100,6 +123,7 @@ export function journalText(journalId: string): string {
   if (journalId.startsWith("transfer:")) return "Payout to a seller";
   if (journalId.startsWith("offset:")) return "Debt taken from a payout";
   if (journalId.startsWith("reversal:")) return "Taken back from a seller";
+  if (journalId.startsWith("reserve:")) return journalId.endsWith(":held") ? "Put in the seller's reserve" : journalId.endsWith(":released") ? "Reserve released" : "Paid from the seller's reserve";
   if (journalId.startsWith("refund:")) return journalId.endsWith(":waiver") ? "Card fee waived" : "Refund";
   if (journalId.includes(":processing:")) return "Processing fee";
   if (journalId.includes(":commission:refund:")) return "Commission taken back";
@@ -144,6 +168,8 @@ const count = (n: number, one: string, many: string): string => n + " " + (n ===
 /** What a payout run did. */
 export function sweepText(r: SweepReport): string {
   const said: string[] = [];
+  if (r.paused) said.push(r.payoutsRan ? "Payouts were paused while this was running, so some sellers weren't paid." : "Payouts are paused, so no seller was paid.");
+  if (r.reservesReleased > 0) said.push(count(r.reservesReleased, "reserve was", "reserves were") + " released: " + formatCents(r.reservesReleasedCents) + ".");
   if (r.paid > 0) said.push("Paid " + count(r.paid, "order", "orders") + ": " + formatCents(r.sentCents) + " sent" + (r.offsetCents > 0 ? ", and " + formatCents(r.offsetCents) + " kept for what sellers owed us" : "") + ".");
   if (r.failed > 0) said.push(count(r.failed, "payout", "payouts") + " didn't go through.");
   if (r.waiting > 0) said.push(count(r.waiting, "payout is", "payouts are") + " waiting for a clear answer from Stripe.");
@@ -156,6 +182,7 @@ export function sweepText(r: SweepReport): string {
 }
 
 const SKIPPED: Record<NonNullable<PartResult["reason"]>, string> = {
+  payouts_paused: "Payouts are paused. Start them again first.",
   wrong_status: "This order can't be paid out in its current status.",
   not_yet: "The payout wait for this order isn't over yet.",
   held: "This order has a payout hold. Release it first.",

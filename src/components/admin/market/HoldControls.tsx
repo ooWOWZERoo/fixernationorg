@@ -68,7 +68,7 @@ export function ReleaseHold({ hold, onDone }: { hold: { id: string; reason: stri
 export function FinishReview({ orderId, onDone }: { orderId: string; onDone: () => void }) {
   return (
     <NoteAction label="Finish review" title="Finish reviewing this order?" confirmLabel="Finish review" body={{ action: "finish_review", orderId }} review onDone={onDone}>
-      <p>This clears the note and releases every review hold on the order. Holds for a dispute, or ones an admin placed, stay where they are.</p>
+      <p>This clears the note and releases every review hold on the order. Holds for a dispute, or ones an admin placed, stay where they are. If a seller canceled and the buyer is still owed the refund, that part of the review stays open too.</p>
     </NoteAction>
   );
 }

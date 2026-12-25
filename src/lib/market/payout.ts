@@ -1,6 +1,7 @@
 // The payout job. Every day it marks old shipments as delivered and finishes anything
 // an earlier run left open. On the payout day it also pays sellers. It never looks at
-// the marketplace switches: people who already sold something still get paid. When there
+// the marketplace switches: people who already sold something still get paid. Only the
+// pause on the Payouts page stops it, and refunds carry on even then. When there
 // is nothing to do it never asks for Stripe, so an idle site needs no Stripe setup.
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -11,8 +12,10 @@ import { MarketRuleError } from "./errors";
 import { completeSubOrder } from "./fulfilment";
 import { getGateway, type StripeGateway } from "./gateway";
 import { payoutsDue } from "./payout-core";
+import { arePayoutsPaused } from "./payout-pause";
 import { settleProcessingFee } from "./processing-fee";
 import { runRefund, unfinishedRefunds } from "./refund";
+import { releaseDueReserves } from "./reserve";
 import { resumeReversal, resumeReversals, strandedReversals } from "./reversals";
 import { getMarketRules } from "./rules";
 import { assertSameMode, audited, owedOn, planPayout, resumeTransfers, sendTransfer, type PayoutBlock, type PayoutBy } from "./transfers";
@@ -102,6 +105,11 @@ export async function payPart(gateway: StripeGateway, a: { subOrderId: string; n
 
 export interface SweepReport {
   delivery: AutoDeliveryReport;
+  /** Payouts are paused, so nothing was paid or released. */
+  paused: boolean;
+  /** Reserves whose time was up. That happens every day, and the money goes out on the payout day. */
+  reservesReleased: number;
+  reservesReleasedCents: number;
   /** False on a day that isn't a payout day. */
   payoutsRan: boolean;
   paid: number;
@@ -135,11 +143,17 @@ export async function runPayoutSweep(opts: SweepOptions = {}): Promise<SweepRepo
   const limit = Math.min(Math.max(Math.trunc(opts.limit ?? DEFAULT_LIMIT), 1), MAX_LIMIT);
   const stopAt = Date.now() + budgetMs;
   const delivery = await runAutoDelivery({ now, by });
-  const report: SweepReport = { delivery, payoutsRan: false, paid: 0, sentCents: 0, offsetCents: 0, failed: 0, waiting: 0, skipped: {}, more: false };
+  const report: SweepReport = { delivery, paused: false, reservesReleased: 0, reservesReleasedCents: 0, payoutsRan: false, paid: 0, sentCents: 0, offsetCents: 0, failed: 0, waiting: 0, skipped: {}, more: false };
   let gateway: StripeGateway | null = null;
   const stripe = async () => (gateway ??= await loadGateway());
 
   await finishOpenWork(stripe, { now, by, limit, stopAt, report });
+
+  if (await arePayoutsPaused()) return { ...report, paused: true };
+  const reserves = await releaseDueReserves({ now, by, limit, stopAt });
+  report.reservesReleased = reserves.released;
+  report.reservesReleasedCents = reserves.cents;
+  report.more = reserves.more;
 
   const { payoutCadence } = await getMarketRules(["payoutCadence"]);
   if (!force && !payoutsDue(now, await lastSweepAt(), payoutCadence)) return report;
@@ -170,8 +184,10 @@ export async function runPayoutSweep(opts: SweepOptions = {}): Promise<SweepRepo
     }
   }
   await db.$transaction(async (tx) => {
+    // Paused halfway counts as unfinished: the first run after the pause picks it up.
+    report.paused = await arePayoutsPaused(tx);
     // With more to do, tomorrow's run carries on instead of waiting a week.
-    if (!report.more) await tx.setting.upsert({ where: { key: LAST_SWEEP_KEY }, create: { key: LAST_SWEEP_KEY, value: now.toISOString() }, update: { value: now.toISOString() } });
+    if (!report.more && !report.paused) await tx.setting.upsert({ where: { key: LAST_SWEEP_KEY }, create: { key: LAST_SWEEP_KEY, value: now.toISOString() }, update: { value: now.toISOString() } });
     const { delivery: _delivery, ...counts } = report;
     await marketAuditTx(tx, "market.payout.swept", { ...audited(by), resource: "MarketTransfer", resourceId: "sweep", metadata: { ...counts, force } });
   });

@@ -52,7 +52,7 @@ export const POLICY_DEFS = {
   "reserves.newSellerBps": {
     group: "Holds and reserves",
     label: "Reserve held back from new sellers",
-    help: "A share of each new seller's earnings that we keep for a while to cover refunds and bank disputes. It applies to sellers on the New tier only.",
+    help: "A share of each new seller's earnings that we keep for a while to cover refunds and bank disputes. It applies to sellers on the New tier only, and only to orders sold under terms that name a reserve. This number is the one used.",
     decision: "OD1",
     spec: { type: "int", min: 0, max: 5000, unit: "basis points (100 = 1%)" },
     recommended: "1000",
@@ -62,7 +62,7 @@ export const POLICY_DEFS = {
   "reserves.releaseDays": {
     group: "Holds and reserves",
     label: "How long a reserve is held",
-    help: "Counted from the day the order becomes eligible for payout. Card disputes can arrive up to 120 days after payment, so a shorter period leaves a gap.",
+    help: "Counted from the day the order becomes eligible for payout. Card disputes can arrive up to 120 days after payment, so a shorter period leaves a gap. The terms have to name a period too, and this number is the one used.",
     decision: "OD2",
     spec: { type: "int", min: 0, max: 365, unit: "days after payout eligibility" },
     recommended: "90",
@@ -72,7 +72,7 @@ export const POLICY_DEFS = {
   "holds.newSellerDays": {
     group: "Holds and reserves",
     label: "Extra payout wait for new sellers",
-    help: "Days added to the payout date for orders placed while the seller is on the New tier.",
+    help: "Days added to the ordinary payout wait of a New seller whose terms name a hold. The whole wait is never shorter than the \"Payout wait for new sellers\" rule on the Marketplace page.",
     decision: "OD3",
     spec: { type: "int", min: 0, max: 365, unit: "extra days" },
     recommended: "7",

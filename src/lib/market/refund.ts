@@ -13,13 +13,14 @@ import { canMove, movesInto } from "./fulfilment-core";
 import { getGateway, type StripeGateway } from "./gateway";
 import { idempotencyKeyFor } from "./gateway/guards";
 import type { RefundInfo } from "./gateway/types";
-import { holdForReview, releasePayoutHold, requireNote } from "./holds";
+import { holdForReview, releasePayoutHold, releaseResentCancels, requireNote } from "./holds";
 import { postJournal } from "./ledger";
 import { restoreVariantStock } from "./listing-stock";
 import { GOODS_PART, lockOrder } from "./order-changes";
 import { alertAdmins, notifyCanceled, notifyRefunded, sendPendingMarketNotifications } from "./order-notify";
 import { settleProcessingFee } from "./processing-fee";
 import { cardFeeShare, everythingLeft, planRefund, planReversals, refundEntries, refundsAll, shippingLeft, lineLeft, waiverEntries, type PartShare, type RefundPlan, type RefundRequest } from "./refund-core";
+import { reserveCovers } from "./reserve-core";
 import { resumeReversals, takeBack } from "./reversals";
 import { maskText } from "./scrub";
 import { STALE_MS, TX_OPTIONS, actorOf, assertSameMode, audited, findInPages, newId, owedOn, type PayoutBy } from "./transfers";
@@ -61,6 +62,8 @@ export interface PartPreview {
   sellerCents: number;
   /** The card fee on this share. Null while Stripe hasn't told us. */
   cardFeeCents: number | null;
+  /** Paid from the seller's reserve on this order, before anything is taken back. */
+  reserveCents: number;
   /** Taken back from what we already sent the seller. */
   takeBackCents: number;
   /** What the seller will owe us on this order afterwards, if everything goes through. */
@@ -97,8 +100,10 @@ export async function previewRefund(a: { orderId: string; request: RefundRequest
       const waived = a.waive ? cardFeeCents ?? 0 : 0;
       const owes = s.sellerCents - waived - (await owedOn(tx, s.subOrderId));
       const sent = await tx.marketTransfer.findMany({ where: { subOrderId: s.subOrderId, status: { not: "FAILED" } }, select: { id: true, amountCents: true, reversedCents: true } });
-      const takeBackCents = planReversals({ refundCents: s.sellerCents - waived, debtCents: owes, transfers: sent.map((t) => ({ id: t.id, leftCents: t.amountCents - t.reversedCents })) }).reduce((n, r) => n + r.cents, 0);
-      rows.push({ subOrderId: s.subOrderId, shop: part.seller.displayName, sellerCents: s.sellerCents, cardFeeCents, takeBackCents, willOweCents: Math.max(0, owes - takeBackCents) });
+      const reserve = await tx.marketSellerReserve.findUnique({ where: { subOrderId: s.subOrderId } });
+      const reserveCents = reserveCovers(Math.min(s.sellerCents - waived, owes), reserve);
+      const takeBackCents = planReversals({ refundCents: s.sellerCents - waived - reserveCents, debtCents: owes - reserveCents, transfers: sent.map((t) => ({ id: t.id, leftCents: t.amountCents - t.reversedCents })) }).reduce((n, r) => n + r.cents, 0);
+      rows.push({ subOrderId: s.subOrderId, shop: part.seller.displayName, sellerCents: s.sellerCents, cardFeeCents, reserveCents, takeBackCents, willOweCents: Math.max(0, owes - reserveCents - takeBackCents) });
     }
     const cardFee = nullableSum(rows.map((r) => r.cardFeeCents));
     return {
@@ -223,7 +228,8 @@ export async function cancelSubOrder(a: { subOrderId: string; sellerId: string; 
     const before = await tx.marketRefund.findUnique({ where: { nonce }, select: { id: true } });
     if (before) return { id: before.id, orderId, resumed: true };
     // Part of it may have been refunded in Stripe already, and nobody has said for which seller. The buyer could be paid twice.
-    if (await tx.marketPayoutHold.findFirst({ where: { subOrder: { orderId }, reason: "SELLER_REVIEW", releasedAt: null }, select: { id: true } })) {
+    // A review of the whole order has a hold on this part too. One that's only about another seller doesn't stop this one.
+    if (await tx.marketPayoutHold.findFirst({ where: { subOrderId: a.subOrderId, reason: "SELLER_REVIEW", releasedAt: null }, select: { id: true } })) {
       throw new MarketRuleError("under_review", "This order is under review, so it can't be canceled yet. Contact support.");
     }
     const part = (await loadParts(tx, orderId)).find((p) => p.id === a.subOrderId)!;
@@ -368,6 +374,7 @@ async function book(saved: Refund, info: RefundInfo, by: PayoutBy): Promise<void
     await moveStatuses(tx, r, by);
     await marketAuditTx(tx, "market.refund.sent", { ...audited(by), resource: "MarketRefund", resourceId: r.id, metadata: { orderId: r.orderId, amountCents: r.amountCents, stripeRefundId: info.id, status, late, simulated: r.simulated } });
     if (late) await correctFailure(tx, r);
+    await releaseResentCancels(tx, { orderId: r.orderId, now: new Date() });
     // A canceled order already has its own message, with the amount in it.
     if (!isCancel(r)) await notifyRefunded(tx, { refundId: r.id, orderId: r.orderId, amountCents: r.amountCents, subOrderIds: parts.map((p) => p.subOrderId) });
   }, TX_OPTIONS);
@@ -470,16 +477,21 @@ async function checkOnBank(gateway: StripeGateway, r: Refund, by: PayoutBy): Pro
 /**
  * The bank sent a refund back after Stripe had taken it. An admin has to decide what
  * happens next, so the ledger stays as it is and nothing more is taken from the seller.
+ * One that leaveToAdmin() took is FAILED already, but still says why it was first refused.
  */
 export async function refundBounced(refundId: string, by: PayoutBy): Promise<void> {
   const r = await db.marketRefund.findUniqueOrThrow({ where: { id: refundId } });
   await db.$transaction(async (tx) => {
     await lockOrder(tx, r.orderId);
-    const { count: first } = await tx.marketRefund.updateMany({ where: { id: r.id, status: { in: ["PROCESSING", "SUCCEEDED"] } }, data: { status: "FAILED", failure: DID_NOT_REACH } });
-    if (first === 0) return;
+    const failed = { status: "FAILED" as const, failure: DID_NOT_REACH };
+    const booked = await tx.marketRefund.updateMany({ where: { id: r.id, status: { in: ["PROCESSING", "SUCCEEDED"] } }, data: failed });
+    const leftToAdmin = booked.count === 0 && (await tx.marketRefund.updateMany({ where: { id: r.id, status: "FAILED", stripeRefundId: { not: null }, failure: { not: DID_NOT_REACH } }, data: failed })).count > 0;
+    if (booked.count === 0 && !leftToAdmin) return;
     await tx.marketRefund.updateMany({ where: { id: r.id, settledAt: null }, data: { settledAt: new Date() } });
     const reason = "A refund of " + dollars(r.amountCents) + " didn't reach the buyer (" + r.stripeRefundId + "). Check it in Stripe.";
-    const isNew = await holdForReview(tx, { orderId: r.orderId, subOrderIds: partIds(r), refId: r.stripeRefundId ?? r.id, note: reason, by: "system", now: new Date() });
+    // The first note about it has a hold under Stripe's id already, and this one needs its own.
+    const refId = (r.stripeRefundId ?? r.id) + (leftToAdmin ? ":bounced" : "");
+    const isNew = await holdForReview(tx, { orderId: r.orderId, subOrderIds: partIds(r), refId, note: reason, by: "system", now: new Date() });
     await marketAuditTx(tx, "market.refund.failed", { ...audited(by), resource: "MarketRefund", resourceId: r.id, metadata: { orderId: r.orderId, stripeRefundId: r.stripeRefundId, amountCents: r.amountCents, simulated: r.simulated } });
     if (isNew) await alertAdmins(tx, r.orderId, "A marketplace refund failed", reason);
   }, TX_OPTIONS);
@@ -506,7 +518,7 @@ export async function recoverRefunds(gateway: StripeGateway, payment: { id: stri
 
 type OutsidePayment = { id: string; orderId: string; stripeChargeId: string | null };
 const outsideRef = (p: OutsidePayment) => (p.stripeChargeId ?? p.id) + ":";
-/** For the hold about refunds made outside. It carries the amount, so we know later how much an admin has looked at. */
+/** For the hold about refunds made outside. It carries everything made so far (see OutsideRefunds), so we know later how much an admin has looked at. */
 export const outsideRefId = (p: OutsidePayment, cents: number): string => outsideRef(p) + cents;
 
 /** The most that was refunded outside and already put in front of an admin, whether or not they're done with it. Call lockOrder() first. */
@@ -515,23 +527,35 @@ export async function flaggedOutsideCents(tx: Tx, p: OutsidePayment): Promise<nu
   return holds.reduce((most, h) => Math.max(most, Number(h.refId.slice(outsideRef(p).length)) || 0), 0);
 }
 
+export interface OutsideRefunds {
+  /** What the buyer has from them now. */
+  cents: number;
+  /** All that were ever made, with the ones that failed. It only goes up, so a refund that replaces a failed one is news. */
+  madeCents: number;
+}
+
 /**
  * How much of a payment was refunded by somebody other than us. `reportedCents` is what
  * the event says was refunded in all. Stripe's own list is read too, so a refund we started is
  * known by our id even when its event gets here before our own record of it is finished.
  */
-export async function outsideRefundCents(gateway: StripeGateway, payment: { id: string; stripePaymentIntentId: string | null }, reportedCents: number): Promise<number> {
-  if (!payment.stripePaymentIntentId) return reportedCents;
-  let [ours, theirs] = [0, 0];
+export async function outsideRefunds(gateway: StripeGateway, payment: { id: string; stripePaymentIntentId: string | null }, reportedCents: number): Promise<OutsideRefunds> {
+  if (!payment.stripePaymentIntentId) return { cents: reportedCents, madeCents: reportedCents };
+  let [ours, theirs, made] = [0, 0, 0];
   await findInPages((startingAfter) => gateway.listRefunds({ paymentIntentId: payment.stripePaymentIntentId!, limit: 100, startingAfter }).then(async (page) => {
     for (const x of page.data) {
       // Ours count even when they failed later: the event may be from before that.
-      if (await ourRefund(payment.id, x)) ours += x.amountCents;
-      else if (bankStatus(x.status) !== "FAILED") theirs += x.amountCents;
+      if (await ourRefund(payment.id, x)) {
+        ours += x.amountCents;
+        continue;
+      }
+      made += x.amountCents;
+      if (bankStatus(x.status) !== "FAILED") theirs += x.amountCents;
     }
     return page;
   }), () => false);
-  return Math.max(theirs, reportedCents - ours);
+  const cents = Math.max(theirs, reportedCents - ours);
+  return { cents, madeCents: Math.max(made, cents) };
 }
 
 /** Refunds that still have something to do, for the daily run. */

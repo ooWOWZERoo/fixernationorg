@@ -567,7 +567,6 @@ function TermsField({
       </div>
       <p id={id + "-h"} className="mt-1 text-xs text-slate-500 dark:text-slate-400">
         {d.help}
-        {d.storedOnly ? " Saved only for now." : ""}
         {blank && (
           <span className="font-semibold text-sky-800 dark:text-sky-200">
             {" "}{scope === "GLOBAL" ? " Not set." : " Inherits from wider terms."}

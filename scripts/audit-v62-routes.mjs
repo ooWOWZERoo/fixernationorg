@@ -41,7 +41,7 @@ const marketRoutes = ["/market", "/admin/market", "/api/admin/market/flags", "/a
   "/api/admin/market/ledger/commission", "/api/admin/commissions/pay-all",
   "/account/seller/availability", "/api/market/seller/availability", "/api/market/seller/availability/rules", "/api/market/seller/availability/rules/[id]",
   "/api/market/seller/availability/exceptions", "/api/market/seller/availability/exceptions/[id]", "/api/market/listings/[id]/slots",
-  "/admin/market/policy", "/api/admin/market/policy",
+  "/admin/market/policy", "/api/admin/market/policy", "/api/admin/market/payouts/holds", "/api/admin/market/payouts/pause",
   "/admin/market/reports", "/admin/market/credentials", "/account/seller/credentials", "/api/market/listings/[id]/report", "/api/market/seller/credentials",
   "/api/admin/market/reports", "/api/admin/market/reports/[id]", "/api/admin/market/credentials", "/api/admin/market/credentials/[id]/verify", "/api/admin/market/credentials/sweep",
   "/api/market/checkout/booking", "/account/bookings", "/account/bookings/[id]", "/account/seller/bookings"];

@@ -163,8 +163,9 @@ test("releasing the holds for one note leaves the note about a canceled order th
   assert.equal((await note(o)).split("\n").length, 2);
   for (const h of (await openHolds(o)).filter((x) => x.refId.startsWith("ch_"))) await holds.releaseHold({ holdId: h.id, note: "The Dashboard refund is fine", confirmed: true, by: by() });
   assert.match(await note(o), /^The seller canceled part of this order, but the refund didn't go through\. Send it again/);
-  await holds.finishReview({ orderId: o.orderId, note: "Sent it by hand", confirmed: true, by: by() });
-  assert.equal(await note(o), null);
+  // It can't be waved away either. See market-review-holds-db.test.mjs.
+  await assert.rejects(holds.finishReview({ orderId: o.orderId, note: "Sent it by hand", confirmed: true, by: by() }), (e) => e.code === "refund_owed");
+  assert.match(await note(o), /Send it again/);
 });
 
 /** One run is refused by Stripe while another one's refund goes through. */

@@ -34,6 +34,12 @@ export async function getPolicy(key: PolicyKey, client: Reader = db): Promise<{ 
   return read.configured ? { configured: true, value: read.value } : { configured: false };
 }
 
+/** A number of days or basis points. Null while it isn't set, which switches off whatever needs it. */
+export async function getPolicyNumber(key: PolicyKey, client: Reader = db): Promise<number | null> {
+  const p = await getPolicy(key, client);
+  return p.configured && typeof p.value === "number" ? p.value : null;
+}
+
 /**
  * The values in force right now for the keys a case, dispute or review window
  * needs, to copy onto its own record (G14). Pass the caller's transaction so the

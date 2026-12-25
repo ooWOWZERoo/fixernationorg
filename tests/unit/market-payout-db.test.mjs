@@ -73,7 +73,7 @@ test("one of two holds released leaves the order held, and an admin's hold never
   await assert.rejects(holds.releaseHold({ holdId: manual.id, note: "All good now", by: by() }), (e) => e.code === "already_released");
   await holds.releaseHold({ holdId: left[0].id, note: "The dispute was won", by: by() });
   assert.equal((await pay(s, o.sub)).state, "paid");
-  const [entry] = await audits(manual.id, "market.payout_hold.released");
+  const [entry] = await audits(manual.id, "market.payout.hold_released");
   assert.equal(entry.userId ?? entry.actorId, superAdmin.id);
 });
 

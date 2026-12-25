@@ -2,7 +2,7 @@ import Link from "next/link";
 import { useRouter } from "next/router";
 import { useState } from "react";
 import type { GetServerSideProps } from "next";
-import { apiRequest, DraftBadge, fmtDateTime } from "@/components/admin/market/ui";
+import { apiRequest, DraftBadge, fmtCents, fmtDateTime, When } from "@/components/admin/market/ui";
 import { FormMessage, RingHeroCard, StatusChip, type Tone } from "@/components/dashboard/parts";
 import { SiteLayout } from "@/components/layout/SiteLayout";
 import { ConnectChip, SellerShell, StartConnectButton, sellerCard, sellerPrimaryBtn, sellerQuietBtn, withSeller } from "@/components/market/seller-ui";
@@ -11,6 +11,8 @@ import { loadChecklist } from "@/lib/market/checklist-data";
 import { isDraftLabelled } from "@/lib/market/draft-label";
 import { marketGate } from "@/lib/market/gate";
 import { connectView, type ConnectView } from "@/lib/market/onboarding";
+import { SELLER_HOLD_TEXT, sellerOrderPath } from "@/lib/market/order-text";
+import { loadSellerHeldMoney, type SellerHeldMoney } from "@/lib/market/seller-money";
 import { loadSalesSummary, type SalesSummary } from "@/lib/market/seller-orders";
 import { loadSellerPage, type SellerChoice } from "@/lib/market/seller-page";
 import type { SellerRoleName } from "@/lib/market/seller-rules";
@@ -28,6 +30,7 @@ interface Home {
   connect: ConnectView;
   simulatedMode: boolean;
   sales: SalesSummary;
+  held: SellerHeldMoney;
 }
 type Props = { choose: SellerChoice[] } | { home: Home };
 
@@ -80,6 +83,7 @@ function SellerHome({ home }: { home: Home }) {
 
       <h2 className="mt-8 font-display text-2xl font-normal text-navy">Sales</h2>
       <Sales home={home} />
+      {home.held.rows.length > 0 && <HeldMoney held={home.held} />}
     </SellerShell>
   );
 }
@@ -103,6 +107,31 @@ function Sales({ home }: { home: Home }) {
       </p>
       <Link href={withSeller("/account/seller/orders", home.id)} className={`mt-4 ${sales.toShip > 0 ? sellerPrimaryBtn : sellerQuietBtn}`}>{sales.toShip > 0 ? "Ship your orders" : "See your orders"}</Link>
     </div>
+  );
+}
+
+function HeldMoney({ held }: { held: SellerHeldMoney }) {
+  return (
+    <section className={`${sellerCard} mt-4`} aria-labelledby="held-title" data-testid="held-money">
+      <h3 id="held-title" className="font-bold text-navy">Money we&apos;re keeping back</h3>
+      <p className="mt-1 text-sm text-ink-soft">
+        {held.onHoldCents > 0 && fmtCents(held.onHoldCents) + " is on hold. "}
+        {held.reserveCents > 0 && fmtCents(held.reserveCents) + " is in your reserve, in case of refunds or bank disputes."}
+      </p>
+      <ul className="mt-3 divide-y divide-navy/10">
+        {held.rows.map((r) => (
+          <li key={r.subOrderId} className="flex flex-wrap items-start justify-between gap-3 py-3 text-sm">
+            <div className="min-w-0">
+              <Link href={sellerOrderPath(r.subOrderId)} className="font-semibold text-navy underline underline-offset-2">{r.title}</Link>
+              {r.onHoldCents > 0 && r.holds.map((h) => <p key={h} className="mt-1 text-ink-soft">{SELLER_HOLD_TEXT[h]} It can&apos;t be paid until that&apos;s settled.</p>)}
+              {r.reserveCents > 0 && <p className="mt-1 text-ink-soft">Reserve, kept until <When value={r.releaseAt} />. It goes out with the first weekly payout after that.</p>}
+            </div>
+            <span className="font-bold tabular-nums text-ink">{fmtCents(r.onHoldCents + r.reserveCents)}</span>
+          </li>
+        ))}
+      </ul>
+      {held.more && <p className="mt-2 text-sm text-ink-soft">Only the first {held.rows.length} orders are listed. The totals cover all of them.</p>}
+    </section>
   );
 }
 
@@ -185,7 +214,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
     const gate = await marketGate(ctx);
     if (gate) return gate;
   }
-  const { steps, agreement, simulatedMode } = await loadChecklist(seller);
+  const [{ steps, agreement, simulatedMode }, held] = await Promise.all([loadChecklist(seller), loadSellerHeldMoney(seller.id)]);
   return {
     props: {
       home: {
@@ -199,6 +228,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
         connect: connectView(seller),
         simulatedMode,
         sales,
+        held,
       },
     },
   };

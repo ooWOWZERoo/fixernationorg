@@ -36,6 +36,7 @@ const createSchema = z
     returnWindowDays: whole(3650),
     payoutDelayDays: whole(3650),
     reserveBps: whole(MAX_BPS),
+    reserveReleaseDays: whole(3650),
     holdDaysNewSeller: whole(3650),
     effectiveFrom: when,
     effectiveTo: when,

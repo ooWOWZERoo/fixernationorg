@@ -14,6 +14,8 @@ import {
 } from "./fulfilment-core";
 import { GOODS_PART, lockOrder } from "./order-changes";
 import { notifyFulfilment, sendPendingMarketNotifications } from "./order-notify";
+import { getPolicyNumber } from "./policy";
+import { newSellerExtraDays } from "./reserve-core";
 import { maskText } from "./scrub";
 import { getMarketRules } from "./rules";
 
@@ -128,9 +130,11 @@ export async function recordDelivery(
     where: { id: a.subOrderId },
     select: { orderId: true, sellerId: true, seller: { select: { tier: true, activatedAt: true } }, lines: { select: { termsSnapshot: true } } },
   });
+  const snapshots = sub.lines.map((l) => l.termsSnapshot);
   const eligibleAt = payoutEligibleAt({
     deliveredAt: a.now,
-    snapshot: snapshotPayoutDelay(sub.lines.map((l) => l.termsSnapshot), a.rules.payoutDelayDays),
+    snapshot: snapshotPayoutDelay(snapshots, a.rules.payoutDelayDays),
+    newSellerExtraDays: newSellerExtraDays(snapshots, await getPolicyNumber("holds.newSellerDays", tx)),
     tier: sub.seller.tier,
     activatedAt: sub.seller.activatedAt,
     rules: a.rules,

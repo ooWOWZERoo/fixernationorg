@@ -1,9 +1,11 @@
 import Head from "next/head";
 import Link from "next/link";
+import { useRouter } from "next/router";
 import { useState } from "react";
 import type { GetServerSideProps } from "next";
 import { FormMessage, StatusChip } from "@/components/dashboard/parts";
 import { ReleaseHold } from "@/components/admin/market/HoldControls";
+import { PausePayouts, PausedNotice } from "@/components/admin/market/PausePayouts";
 import {
   ConfirmDialog, EmptyState, ErrorState, MarketFlagBanner, MarketHeader, SimulatedBadge, SkeletonRows, SuperAdminNote, apiRequest, cardCls, fmtCents, fmtDate, fmtDateTime, primaryBtn, quietBtn, tdCls, thCls, useApi,
 } from "@/components/admin/market/ui";
@@ -11,7 +13,7 @@ import { AdminLayout } from "@/components/layout/AdminLayout";
 import { loadMarketAdminBase, type MarketAdminBase } from "@/lib/market/admin-page";
 import { HOLD_TEXT, PAYOUT_WAIT_TEXT, adminOrderPath, partResultText, sweepText } from "@/lib/market/order-text";
 import type { PartResult, SweepReport } from "@/lib/market/payout";
-import type { PayoutConsole } from "@/lib/market/payout-views";
+import type { HeldMoney, PayoutConsole } from "@/lib/market/payout-views";
 import type { NextPageWithLayout } from "@/types/next";
 
 const h2Cls = "font-display text-xl font-normal text-slate-900 dark:text-slate-100";
@@ -28,15 +30,16 @@ const PayoutsPage: NextPageWithLayout<MarketAdminBase> = ({ market, isSuper }) =
       <Head><title>Marketplace payouts | Admin</title></Head>
       <MarketFlagBanner market={market} />
       <MarketHeader current="/admin/market/payouts" title="Payouts" intro="Sellers are paid once a week for orders whose wait is over. This keeps running when the marketplace is off, so nobody waits for money they've earned." />
-      <SuperAdminNote isSuper={isSuper} what="run payouts or release holds" />
+      <SuperAdminNote isSuper={isSuper} what="run or pause payouts, or release holds" />
       {state.status === "error" && <ErrorState message={state.error} onRetry={reload} />}
       {state.status === "loading" && <table className="w-full"><tbody><SkeletonRows rows={4} cols={4} /></tbody></table>}
       {data && (
         <div className="space-y-6">
+          {data.pause && <PausedNotice pause={data.pause} />}
           <Hero data={data} isSuper={isSuper} reload={reload} />
           {data.failed.length > 0 && <Failed data={data} isSuper={isSuper} reload={reload} />}
           <Due data={data} />
-          <Holds data={data} isSuper={isSuper} reload={reload} />
+          <Held isSuper={isSuper} reload={reload} />
           <Debts data={data} />
         </div>
       )}
@@ -66,10 +69,15 @@ function Hero({ data, isSuper, reload }: { data: PayoutConsole; isSuper: boolean
           <h2 id="ready-title" className={mutedCls}>Ready to send</h2>
           <p className="font-display text-5xl tabular-nums text-slate-900 dark:text-white" data-testid="ready-amount">{fmtCents(data.readyCents)}</p>
           <p className={`${mutedCls} mt-1`}>
-            {data.readyCount === 0 ? "No seller has money ready right now." : (data.moreDue ? "At least " : "") + data.readyCount + (data.readyCount === 1 ? " order is ready" : " orders are ready") + ", before anything a seller owes us."}
+            {data.readyCount === 0 ? "No seller has money ready right now." : (data.moreDue ? "At least " : "") + data.readyCount + (data.readyCount === 1 ? " order is ready" : " orders are ready") + ", before anything a seller owes us or a new seller's reserve."}
           </p>
         </div>
-        {isSuper && <button type="button" className={primaryBtn} onClick={() => setAsking(true)} disabled={busy}>{busy ? "Paying..." : "Run now"}</button>}
+        {isSuper && (
+          <div className="flex flex-wrap gap-2">
+            <PausePayouts paused={data.pause !== null} onDone={reload} />
+            {!data.pause && <button type="button" className={primaryBtn} onClick={() => setAsking(true)} disabled={busy}>{busy ? "Paying..." : "Run now"}</button>}
+          </div>
+        )}
       </div>
       <dl className="mt-4 grid gap-3 border-t border-slate-100 pt-4 text-sm dark:border-slate-700 sm:grid-cols-3">
         <div>
@@ -78,7 +86,7 @@ function Hero({ data, isSuper, reload }: { data: PayoutConsole; isSuper: boolean
         </div>
         <div>
           <dt className={mutedCls}>Next payouts</dt>
-          <dd className="font-semibold text-slate-800 dark:text-slate-100">{s.problem ?? (s.due ? "With the next daily run" : new Date(s.next!).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" }))}</dd>
+          <dd className="font-semibold text-slate-800 dark:text-slate-100">{s.problem ?? (data.pause ? "Paused" : s.due ? "With the next daily run" : new Date(s.next!).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" }))}</dd>
         </div>
         <div>
           <dt className={mutedCls}>Waiting for card fee</dt>
@@ -89,7 +97,7 @@ function Hero({ data, isSuper, reload }: { data: PayoutConsole; isSuper: boolean
       {data.unfinished > 0 && <p className={`${mutedCls} mt-3`}>{data.unfinished === 1 ? "One transfer is" : data.unfinished + " transfers are"} waiting for a clear answer from Stripe. The daily run checks again.</p>}
       <div aria-live="polite">{result && <div className="mt-3"><FormMessage ok={result.ok}>{result.text}</FormMessage></div>}</div>
       <ConfirmDialog open={asking} title="Pay sellers now?" confirmLabel="Pay now" busy={busy} onConfirm={run} onCancel={() => setAsking(false)}>
-        <p>This sends {data.moreDue && "at least "}{fmtCents(data.readyCents)} for {data.readyCount === 1 ? "one order" : data.readyCount + " orders"}, less anything a seller owes us. It doesn&apos;t wait for the weekly payout day.</p>
+        <p>This sends {data.moreDue && "at least "}{fmtCents(data.readyCents)} for {data.readyCount === 1 ? "one order" : data.readyCount + " orders"}, less anything a seller owes us and any reserve we keep back. It doesn&apos;t wait for the weekly payout day.</p>
         <p>Shipped orders that have waited long enough are marked as delivered first.</p>
       </ConfirmDialog>
     </section>
@@ -125,7 +133,7 @@ function Failed({ data, isSuper, reload }: { data: PayoutConsole; isSuper: boole
                 <td className={tdCls}><StatusChip tone="action">Failed</StatusChip> <span className="text-slate-600 dark:text-slate-300">{f.failure}</span></td>
                 <td className={`${tdCls} whitespace-nowrap`}>{fmtDateTime(f.updatedAt)}</td>
                 <td className={numCls}>{fmtCents(f.amountCents)}</td>
-                <td className={tdCls}>{isSuper && <button type="button" className={quietBtn} disabled={busy !== null} onClick={() => retry(f.subOrderId)} aria-label={"Retry the payout to " + f.shop}>{busy === f.subOrderId ? "Trying..." : "Retry"}</button>}</td>
+                <td className={tdCls}>{isSuper && !data.pause && <button type="button" className={quietBtn} disabled={busy !== null} onClick={() => retry(f.subOrderId)} aria-label={"Retry the payout to " + f.shop}>{busy === f.subOrderId ? "Trying..." : "Retry"}</button>}</td>
               </tr>
             ))}
           </tbody>
@@ -168,12 +176,33 @@ function Due({ data }: { data: PayoutConsole }) {
   );
 }
 
-function Holds({ data, isSuper, reload }: { data: PayoutConsole; isSuper: boolean; reload: () => void }) {
+function Held({ isSuper, reload }: { isSuper: boolean; reload: () => void }) {
+  const router = useRouter();
+  const reason = typeof router.query.hold === "string" ? router.query.hold : "";
+  const { state, reload: reloadHeld } = useApi<HeldMoney>("/api/admin/market/payouts/holds" + (reason ? "?reason=" + encodeURIComponent(reason) : ""));
+  const choose = (hold: string) => router.replace({ pathname: router.pathname, query: hold ? { hold } : {} }, undefined, { shallow: true, scroll: false });
+  if (state.status === "error") return <ErrorState message={state.error} onRetry={reloadHeld} />;
+  if (state.status === "loading") return <table className="w-full"><tbody><SkeletonRows rows={2} cols={4} /></tbody></table>;
+  const done = () => { reloadHeld(); reload(); };
+  return (
+    <>
+      <Holds data={state.data} reason={reason} choose={choose} isSuper={isSuper} reload={done} />
+      <Reserves data={state.data} />
+    </>
+  );
+}
+
+function Holds({ data, reason, choose, isSuper, reload }: { data: HeldMoney; reason: string; choose: (reason: string) => void; isSuper: boolean; reload: () => void }) {
+  const total = data.byReason.reduce((n, r) => n + r.count, 0);
+  const filter = (key: string, label: string, n: number) => (
+    <button key={key} type="button" aria-pressed={reason === key} onClick={() => choose(key)} className={`${quietBtn} ${reason === key ? "ring-2 ring-navy dark:ring-sky-300" : ""}`}>{label} ({n})</button>
+  );
   return (
     <section className={cardCls} aria-labelledby="holds-title" data-testid="payout-holds">
       <h2 id="holds-title" className={h2Cls}>Payout holds</h2>
-      <p className={`${mutedCls} mt-1`}>To place one, open the order and choose &quot;Hold payout&quot;.</p>
-      {data.holds.length === 0 ? <p className={`${mutedCls} mt-3`}>No payouts are on hold.</p> : (
+      <p className={`${mutedCls} mt-1`}>To place one, open the order and choose &quot;Hold payout&quot;. Releasing one hold leaves any others on the order where they are.</p>
+      {total > 0 && <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Show holds by reason">{filter("", "All", total)}{data.byReason.map((r) => filter(r.reason, HOLD_TEXT[r.reason], r.count))}</div>}
+      {data.holds.length === 0 ? <p className={`${mutedCls} mt-3`}>{total === 0 ? "No payouts are on hold." : "No payouts are on hold for this reason."}</p> : (
         <div className="mt-3 overflow-x-auto">
           <table className={tableCls}>
             <caption className="sr-only">Active payout holds</caption>
@@ -192,6 +221,40 @@ function Holds({ data, isSuper, reload }: { data: PayoutConsole; isSuper: boolea
             </tbody>
           </table>
         </div>
+      )}
+    </section>
+  );
+}
+
+function Reserves({ data }: { data: HeldMoney }) {
+  return (
+    <section className={cardCls} aria-labelledby="reserves-title" data-testid="seller-reserves">
+      <h2 id="reserves-title" className={h2Cls}>Seller reserves</h2>
+      <p className={`${mutedCls} mt-1`}>Part of a new seller&apos;s earnings, kept back for refunds and bank disputes. On its release date the rest goes back to what we owe the seller, and the next weekly payout sends it.</p>
+      {data.reserveCount === 0 ? <p className={`${mutedCls} mt-3`}>No reserves are held. They need the reserve values on the Policy page, and terms that name a reserve.</p> : (
+        <>
+          <p className="mt-3 text-sm font-semibold text-slate-800 dark:text-slate-100">{fmtCents(data.reserveCents)} held on {data.reserveCount === 1 ? "1 order" : data.reserveCount + " orders"}</p>
+          <div className="mt-3 overflow-x-auto">
+            <table className={tableCls}>
+              <caption className="sr-only">Seller reserves by release date</caption>
+              <thead className="bg-slate-50 dark:bg-slate-900"><tr>
+                <th scope="col" className={thCls}>Seller</th><th scope="col" className={thCls}>Release date</th><th scope="col" className={`${thCls} text-right`}>Kept back</th><th scope="col" className={`${thCls} text-right`}>Used</th><th scope="col" className={`${thCls} text-right`}>Left</th>
+              </tr></thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                {data.reserves.map((r) => (
+                  <tr key={r.id}>
+                    <td className={tdCls}><Link href={adminOrderPath(r.orderId)} className={linkCls}>{r.shop}</Link> {r.simulated && <SimulatedBadge />}</td>
+                    <td className={`${tdCls} whitespace-nowrap`}>{fmtDate(r.releaseAt)}</td>
+                    <td className={numCls}>{fmtCents(r.heldCents)}</td>
+                    <td className={numCls}>{fmtCents(r.usedCents)}</td>
+                    <td className={numCls}>{fmtCents(r.leftCents)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {data.reserveCount > data.reserves.length && <p className={`${mutedCls} mt-2`}>Only the first {data.reserves.length} are shown.</p>}
+        </>
       )}
     </section>
   );

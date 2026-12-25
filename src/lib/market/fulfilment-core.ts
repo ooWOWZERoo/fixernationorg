@@ -96,17 +96,20 @@ export interface PayoutRules {
   newSellerPeriodDays: number;
 }
 
+/** A number of days in the terms saved with an order line. Null when they don't name one, or it can't be used. */
+export function termsDays(snapshot: unknown, field: "payoutDelayDays" | "holdDaysNewSeller" | "reserveReleaseDays"): number | null {
+  const terms = snapshot && typeof snapshot === "object" ? (snapshot as { terms?: unknown }).terms : null;
+  const days = terms && typeof terms === "object" ? (terms as Record<string, unknown>)[field] : null;
+  return typeof days === "number" && Number.isInteger(days) && days >= 0 ? days : null;
+}
+
 /**
  * The payout wait an order was sold under. Each line's terms may name one; a line
  * that doesn't uses the setting, and the part waits for the longest. Null when no
  * line names one, which means the setting applies as it stands today.
  */
 export function snapshotPayoutDelay(snapshots: unknown[], settingDays: number): number | null {
-  const named = snapshots.map((s) => {
-    const terms = s && typeof s === "object" ? (s as { terms?: unknown }).terms : null;
-    const days = terms && typeof terms === "object" ? (terms as { payoutDelayDays?: unknown }).payoutDelayDays : null;
-    return typeof days === "number" && Number.isInteger(days) && days >= 0 ? days : null;
-  });
+  const named = snapshots.map((s) => termsDays(s, "payoutDelayDays"));
   if (named.every((d) => d === null)) return null;
   return Math.max(...named.map((d) => d ?? settingDays));
 }
@@ -117,16 +120,18 @@ export interface PayoutTiming {
   snapshot: number | null;
   tier: "NEW" | "TRUSTED" | "TOP";
   activatedAt: Date | null;
+  /** On top of the ordinary wait, for a new seller. Null or missing when that's off. */
+  newSellerExtraDays?: number | null;
   rules: PayoutRules;
 }
 
-/** Days to wait after delivery. A new seller waits 14 in all, not 7 and then 14 more. */
+/** Days to wait after delivery. A new seller waits 14 in all, not 7 and then 14 more. The extra days count towards those 14, and can only make the wait longer. */
 export function payoutDelayDays(a: PayoutTiming): number {
   const base = a.snapshot ?? a.rules.payoutDelayDays;
   // A seller with no start date can't be shown to be past the new-seller period.
   const age = a.activatedAt === null ? -1 : a.deliveredAt.getTime() - a.activatedAt.getTime();
   const isNew = a.tier === "NEW" && !(age >= a.rules.newSellerPeriodDays * DAY_MS);
-  return isNew ? Math.max(base, a.rules.newSellerDelayDays) : base;
+  return isNew ? Math.max(base + (a.newSellerExtraDays ?? 0), a.rules.newSellerDelayDays) : base;
 }
 
 /** Worked out once, when delivery is recorded, and then saved. Nothing moves it afterwards. */

@@ -23,8 +23,6 @@ export interface FieldDef {
   help: string;
   kind: FieldKind;
   max: number;
-  /** Stored but not applied to sales yet. */
-  storedOnly?: boolean;
   /** The only value allowed for now, so the form shows it instead of asking. */
   fixed?: FeePayerName;
 }
@@ -62,10 +60,11 @@ export const FIELD_GROUPS: FieldGroup[] = [
     ],
   },
   {
-    title: "Saved for later",
+    title: "New sellers",
     fields: [
-      def({ key: "reserveBps", label: "Reserve", help: "Saved with the version, but not applied to payouts yet.", kind: "percent", max: MAX_BPS, storedOnly: true }),
-      def({ key: "holdDaysNewSeller", label: "Hold for new sellers", help: "Saved with the version, but not applied to payouts yet.", kind: "days", max: 3650, storedOnly: true }),
+      def({ key: "reserveBps", label: "Reserve", help: "A share of a New seller's earnings to keep back. Leave it blank for no reserve. It also needs both reserve values on the Policy page, and the payout uses those numbers.", kind: "percent", max: MAX_BPS }),
+      def({ key: "reserveReleaseDays", label: "Reserve kept for", help: "Counted from the day the order can be paid out. Without it there's no reserve. The Policy page has the number the payout uses.", kind: "days", max: 3650 }),
+      def({ key: "holdDaysNewSeller", label: "Hold for new sellers", help: "Extra days a New seller waits for a payout. Leave it blank for none. It also needs the value on the Policy page, and the payout uses that number.", kind: "days", max: 3650 }),
     ],
   },
 ];
