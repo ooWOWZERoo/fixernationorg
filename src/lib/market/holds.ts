@@ -4,7 +4,8 @@ import type { PayoutHoldReason, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { marketAuditTx, type AuditBy } from "./audit-row";
 import { MarketRuleError } from "./errors";
-import { lockOrder } from "./order-changes";
+import { flagForReview, lockOrder } from "./order-changes";
+import { REVIEW_RELEASE_WARNING } from "./order-text";
 import { maskText } from "./scrub";
 
 type Tx = Prisma.TransactionClient;
@@ -49,9 +50,22 @@ export async function holdWholeOrder(tx: Tx, a: Omit<PlaceHold, "subOrderId"> & 
 }
 
 /**
- * Lifts exactly one hold. Any other hold on the same part stays. When it was the
- * order's last review hold, the review note goes too, and the audit entry keeps
- * its words. Returns false when somebody else already lifted it. Call lockOrder() first.
+ * Leaves a note for an admin, with a hold of its own on every part it's about (all of them
+ * when none are named). A note without a hold would be lost with the next release.
+ * False when the order already says this. Call lockOrder() first.
+ */
+export async function holdForReview(tx: Tx, a: { orderId: string; subOrderIds?: string[]; refId: string; note: string; by: By; now: Date }): Promise<boolean> {
+  const isNew = await flagForReview(tx, a.orderId, a.note);
+  const hold = { reason: "SELLER_REVIEW" as const, refId: a.refId, note: a.note, by: a.by, now: a.now };
+  if (a.subOrderIds) for (const subOrderId of a.subOrderIds) await placePayoutHold(tx, { ...hold, subOrderId });
+  else await holdWholeOrder(tx, { ...hold, orderId: a.orderId });
+  return isNew;
+}
+
+/**
+ * Lifts exactly one hold. Any other hold on the same part stays. The order's review
+ * note then says what its open review holds say, and goes away with the last one.
+ * Returns false when somebody else already lifted it. Call lockOrder() first.
  */
 export async function releasePayoutHold(tx: Tx, a: { holdId: string; note: string; by: By; now: Date }): Promise<boolean> {
   const { count } = await tx.marketPayoutHold.updateMany({ where: { id: a.holdId, releasedAt: null }, data: { releasedAt: a.now, releasedBy: byId(a.by) } });
@@ -62,17 +76,18 @@ export async function releasePayoutHold(tx: Tx, a: { holdId: string; note: strin
     ...audited(a.by), resource: "MarketPayoutHold", resourceId: hold.id,
     metadata: { orderId, subOrderId: hold.subOrderId, sellerId: hold.sellerId, reason: hold.reason, refId: hold.refId, note: maskText(a.note) },
   });
-  if (hold.reason === "SELLER_REVIEW") await clearReviewIfDone(tx, { ...a, orderId });
+  if (hold.reason === "SELLER_REVIEW") await rebuildReview(tx, { ...a, orderId });
   return true;
 }
 
-async function clearReviewIfDone(tx: Tx, a: { orderId: string; note: string; by: By }): Promise<boolean> {
-  if (await tx.marketPayoutHold.findFirst({ where: { subOrder: { orderId: a.orderId }, reason: "SELLER_REVIEW", releasedAt: null }, select: { id: true } })) return false;
+/** The notes on the review holds that are still open, oldest first, are the order's review note. */
+async function rebuildReview(tx: Tx, a: { orderId: string; note: string; by: By }): Promise<void> {
+  const open = await tx.marketPayoutHold.findMany({ where: { subOrder: { orderId: a.orderId }, reason: "SELLER_REVIEW", releasedAt: null }, orderBy: [{ placedAt: "asc" }, { id: "asc" }], select: { note: true } });
+  const left = [...new Set(open.flatMap((h) => (h.note ? [h.note] : [])))].join("\n") || null;
   const { reviewReason } = await tx.marketOrder.findUniqueOrThrow({ where: { id: a.orderId }, select: { reviewReason: true } });
-  if (reviewReason === null) return false;
-  await tx.marketOrder.update({ where: { id: a.orderId }, data: { reviewReason: null } });
-  await marketAuditTx(tx, "market.order.review_cleared", { ...audited(a.by), resource: "MarketOrder", resourceId: a.orderId, metadata: { reviewReason, note: maskText(a.note) } });
-  return true;
+  if (reviewReason === left) return;
+  await tx.marketOrder.update({ where: { id: a.orderId }, data: { reviewReason: left } });
+  await marketAuditTx(tx, left === null ? "market.order.review_cleared" : "market.order.review_updated", { ...audited(a.by), resource: "MarketOrder", resourceId: a.orderId, metadata: { reviewReason, left, note: maskText(a.note) } });
 }
 
 // ---- What a Super Admin can do ----
@@ -102,19 +117,26 @@ export async function placeManualHold(a: { subOrderId: string; note: string; by:
   }, TX_OPTIONS);
 }
 
-export async function releaseHold(a: { holdId: string; note: string; by: AuditBy }): Promise<void> {
+/** After a review the seller can be paid in full, so the admin has to say they know. */
+function requireConfirmed(confirmed: boolean): void {
+  if (!confirmed) throw new MarketRuleError("confirm_needed", REVIEW_RELEASE_WARNING + " Tick the box to confirm.", 400);
+}
+
+export async function releaseHold(a: { holdId: string; note: string; confirmed?: boolean; by: AuditBy }): Promise<void> {
   const note = requireNote(a.note);
   await db.$transaction(async (tx) => {
-    const hold = await tx.marketPayoutHold.findUnique({ where: { id: a.holdId }, select: { subOrder: { select: { orderId: true } } } });
+    const hold = await tx.marketPayoutHold.findUnique({ where: { id: a.holdId }, select: { reason: true, subOrder: { select: { orderId: true } } } });
     if (!hold) throw gone("hold");
+    if (hold.reason === "SELLER_REVIEW") requireConfirmed(a.confirmed ?? false);
     await lockOrder(tx, hold.subOrder.orderId);
     if (!(await releasePayoutHold(tx, { holdId: a.holdId, note, by: a.by, now: new Date() }))) throw new MarketRuleError("already_released", "This hold was already released. Reload the page.");
   }, TX_OPTIONS);
 }
 
 /** Finishes a review: every review hold on the order goes, and so does its note. Dispute and admin holds stay. */
-export async function finishReview(a: { orderId: string; note: string; by: AuditBy }): Promise<{ released: number }> {
+export async function finishReview(a: { orderId: string; note: string; confirmed?: boolean; by: AuditBy }): Promise<{ released: number }> {
   const note = requireNote(a.note);
+  requireConfirmed(a.confirmed ?? false);
   return db.$transaction(async (tx) => {
     await lockOrder(tx, a.orderId);
     const order = await tx.marketOrder.findUnique({ where: { id: a.orderId }, select: { reviewReason: true } });
@@ -122,8 +144,8 @@ export async function finishReview(a: { orderId: string; note: string; by: Audit
     const holds = await tx.marketPayoutHold.findMany({ where: { subOrder: { orderId: a.orderId }, reason: "SELLER_REVIEW", releasedAt: null }, select: { id: true }, orderBy: { id: "asc" } });
     if (holds.length === 0 && order.reviewReason === null) throw new MarketRuleError("nothing_to_review", "This order isn't waiting for a review any more. Reload the page.");
     for (const h of holds) await releasePayoutHold(tx, { holdId: h.id, note, by: a.by, now: new Date() });
-    // Some notes come without a hold.
-    if (holds.length === 0) await clearReviewIfDone(tx, { orderId: a.orderId, note, by: a.by });
+    // A note from before every note had a hold.
+    if (holds.length === 0) await rebuildReview(tx, { orderId: a.orderId, note, by: a.by });
     return { released: holds.length };
   }, TX_OPTIONS);
 }

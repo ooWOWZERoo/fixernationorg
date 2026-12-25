@@ -200,6 +200,16 @@ const CHANGE_FROM = {
 
 export type MarketCommissionAction = keyof typeof CHANGE_FROM;
 
+/**
+ * Everything that changes a marketplace commission takes this lock first, the same one the
+ * accrual uses. Without it a refund and an admin can both see it as still owed and both
+ * take it back. Read the row again after it.
+ */
+async function lockCommission(tx: Prisma.TransactionClient, commissionLedgerId: string): Promise<void> {
+  const row = await tx.commissionLedger.findUnique({ where: { id: commissionLedgerId }, select: { sourceType: true, sourceRef: true } });
+  if (row?.sourceType === MARKET_COMMISSION_SOURCE && row.sourceRef) await lockJournal(tx, commissionJournalId(row.sourceRef));
+}
+
 /** Updates the mirror row only if its status still allows it, so a concurrent change is never overwritten. */
 async function moveMirror(tx: Prisma.TransactionClient, id: string, from: CommissionLedgerStatus[], data: Prisma.CommissionLedgerUpdateManyMutationInput): Promise<void> {
   const { count } = await tx.commissionLedger.updateMany({ where: { id, status: { in: from } }, data });
@@ -253,6 +263,10 @@ export interface CommissionRefund {
 /** CommissionLedger.sourceType for what a refund takes back from a commission that was already paid. */
 export const COMMISSION_REVERSAL_SOURCE = "REVERSAL";
 
+/** True for the rows made below. An admin can add a "REVERSAL" by hand too, for other commissions, and those stay theirs to change. */
+export const isRefundReversal = (row: { sourceType: string; sourceRef: string | null }): boolean =>
+  row.sourceType === COMMISSION_REVERSAL_SOURCE && /:mrf_[0-9a-f]+$/.test(row.sourceRef ?? "");
+
 /**
  * Takes back a line's commission in step with a refund. A commission nobody has paid
  * yet is lowered, or reversed when nothing is left of it. One that was paid stays as it
@@ -279,7 +293,7 @@ export async function reverseLineCommission(tx: Prisma.TransactionClient, a: Com
   });
 
   const mirror = await tx.commissionLedger.findFirst({ where: { sourceType: MARKET_COMMISSION_SOURCE, sourceRef: a.lineId } });
-  let outcome: "lowered" | "reversed" | "negative_row" | "no_row" = "no_row";
+  let outcome: "lowered" | "reversed" | "negative_row" | "row_closed" | "no_row" = "no_row";
   if (mirror) {
     const note = "$" + centsToDecimal(cents) + " taken back after refund " + a.refundId + ".";
     const { count } = await tx.commissionLedger.updateMany({
@@ -288,8 +302,10 @@ export async function reverseLineCommission(tx: Prisma.TransactionClient, a: Com
         ? { status: "REVERSED", reversedAt: now, reversedBy: actor === "system" ? "system:market" : actor.id ?? null, reversalReason: "The order was refunded." }
         : { commissionAmount: centsToDecimal(leftCents - cents), notes: mirror.notes ? mirror.notes + "\n" + note : note },
     });
-    outcome = count === 1 ? (cents === leftCents ? "reversed" : "lowered") : "negative_row";
-    if (count === 0) {
+    if (count === 1) outcome = cents === leftCents ? "reversed" : "lowered";
+    // Only money the affiliate already has comes out of their next payment.
+    else outcome = (await tx.commissionLedger.findUniqueOrThrow({ where: { id: mirror.id }, select: { status: true } })).status === "PAID" ? "negative_row" : "row_closed";
+    if (outcome === "negative_row") {
       await tx.commissionLedger.create({
         data: {
           affiliateId: mirror.affiliateId, sourceType: COMMISSION_REVERSAL_SOURCE, sourceRef: a.lineId + ":" + a.refundId, status: "APPROVED", approvedAt: now,
@@ -321,6 +337,7 @@ export async function recheckCommissionForApproval(
   actor: MarketActor | "system",
   now: Date = new Date(),
 ): Promise<ApprovalCheck> {
+  await lockCommission(tx, commissionLedgerId);
   const mirror = await tx.commissionLedger.findUnique({
     where: { id: commissionLedgerId },
     select: { sourceType: true, sourceRef: true, affiliate: { select: { userId: true, stripeConnectId: true } } },
@@ -361,6 +378,7 @@ export async function changeMarketCommission(
   data: Prisma.CommissionLedgerUpdateManyMutationInput,
   actor: MarketActor | "system",
 ): Promise<ApprovalCheck> {
+  await lockCommission(tx, commissionLedgerId);
   if (action === "approve") {
     const check = await recheckCommissionForApproval(tx, commissionLedgerId, actor);
     if (!check.ok) return check;

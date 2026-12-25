@@ -71,7 +71,7 @@ function Hero({ data, isSuper, reload }: { data: PayoutConsole; isSuper: boolean
         </div>
         {isSuper && <button type="button" className={primaryBtn} onClick={() => setAsking(true)} disabled={busy}>{busy ? "Paying..." : "Run now"}</button>}
       </div>
-      <dl className="mt-4 grid gap-3 border-t border-slate-100 pt-4 text-sm dark:border-slate-700 sm:grid-cols-2">
+      <dl className="mt-4 grid gap-3 border-t border-slate-100 pt-4 text-sm dark:border-slate-700 sm:grid-cols-3">
         <div>
           <dt className={mutedCls}>Last payouts</dt>
           <dd className="font-semibold text-slate-800 dark:text-slate-100" data-testid="last-sweep">{s.lastSweepAt ? fmtDateTime(s.lastSweepAt) : "Not run yet"}</dd>
@@ -79,6 +79,11 @@ function Hero({ data, isSuper, reload }: { data: PayoutConsole; isSuper: boolean
         <div>
           <dt className={mutedCls}>Next payouts</dt>
           <dd className="font-semibold text-slate-800 dark:text-slate-100">{s.problem ?? (s.due ? "With the next daily run" : new Date(s.next!).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" }))}</dd>
+        </div>
+        <div>
+          <dt className={mutedCls}>Waiting for card fee</dt>
+          <dd className="font-semibold text-slate-800 dark:text-slate-100" data-testid="fee-pending-count">{data.feePendingCount === 0 ? "None" : (data.moreDue ? "At least " : "") + data.feePendingCount + (data.feePendingCount === 1 ? " order" : " orders")}</dd>
+          {data.feePendingCount > 0 && <dd className={`${mutedCls} mt-1`}>If Stripe hasn&apos;t reported the fee by payout day, the order waits for the next one.</dd>}
         </div>
       </dl>
       {data.unfinished > 0 && <p className={`${mutedCls} mt-3`}>{data.unfinished === 1 ? "One transfer is" : data.unfinished + " transfers are"} waiting for a clear answer from Stripe. The daily run checks again.</p>}

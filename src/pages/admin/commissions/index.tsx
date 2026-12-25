@@ -8,6 +8,7 @@ import { AdminLayout } from "@/components/layout/AdminLayout";
 import type { NextPageWithLayout } from "@/types/next";
 import { HeroCard, InsightPanel, StatStrip } from "@/components/dashboard/parts";
 import { startOfMonth } from "@/lib/admin-stats";
+import { isRefundReversal } from "@/lib/market/commission";
 import {
   commissionHero,
   commissionInsights,
@@ -28,6 +29,8 @@ type EntryRow = {
   approvedAt: string | null;
   pendingUntil: string | null;
   createdAt: string;
+  /** Added when a marketplace order was refunded. Nobody can change it by hand. */
+  automatic: boolean;
 };
 
 type AffiliateGroup = {
@@ -127,7 +130,7 @@ const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, sum
   const payAll = async (affiliateId: string) => {
     const group = groups.find((g) => g.affiliateId === affiliateId);
     if (!group) return;
-    const approvedEntries = group.entries.filter((e) => e.status === "APPROVED");
+    const approvedEntries = group.entries.filter((e) => e.status === "APPROVED" && !e.automatic);
     for (const entry of approvedEntries) {
       await transition(entry.id, "pay");
     }
@@ -259,7 +262,7 @@ const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, sum
                           {e.approvedAt ? new Date(e.approvedAt).toLocaleDateString() : "—"}
                         </td>
                         <td className="px-4 py-3 text-right">
-                          <div className="flex items-center justify-end gap-2">
+                          {e.automatic ? <span className="text-xs text-slate-500 dark:text-slate-400">Added automatically after a refund</span> : <div className="flex items-center justify-end gap-2">
                             <button
                               onClick={() => transition(e.id, "pay")}
                               disabled={transitioning.has(e.id)}
@@ -274,7 +277,7 @@ const CommissionsPage: NextPageWithLayout<Props> = ({ groups: initialGroups, sum
                             >
                               Hold
                             </button>
-                          </div>
+                          </div>}
                         </td>
                       </tr>
                     ))}
@@ -334,6 +337,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
             id: true,
             status: true,
             sourceType: true,
+            sourceRef: true,
             description: true,
             grossAmount: true,
             commissionAmount: true,
@@ -372,8 +376,9 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
       userEmail: a.user.email,
       applicationId: a.application?.id ?? null,
       totalApproved: a.ledgerEntries.reduce((sum, e) => sum + Number(e.commissionAmount), 0),
-      entries: a.ledgerEntries.map((e) => ({
+      entries: a.ledgerEntries.map(({ sourceRef, ...e }) => ({
         ...e,
+        automatic: isRefundReversal({ sourceType: e.sourceType, sourceRef }),
         grossAmount: String(e.grossAmount),
         commissionAmount: String(e.commissionAmount),
         approvedAt: e.approvedAt?.toISOString() ?? null,

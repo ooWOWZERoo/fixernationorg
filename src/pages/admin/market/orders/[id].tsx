@@ -12,7 +12,7 @@ import { RefundPanel } from "@/components/admin/market/RefundPanel";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { loadMarketAdminBase, type MarketAdminBase } from "@/lib/market/admin-page";
 import type { OrderCheck } from "@/lib/market/order-check";
-import { DELIVERED_BY_TEXT, HOLD_TEXT, TRANSFER_TEXT, emailText, journalText, noCommissionText, orderStatusText, partStatusText, paymentText } from "@/lib/market/order-text";
+import { DELIVERED_BY_TEXT, HOLD_TEXT, TRANSFER_TEXT, emailText, holdRefText, journalText, noCommissionText, orderStatusText, partStatusText, paymentText } from "@/lib/market/order-text";
 import type { AdminOrder } from "@/lib/market/order-views";
 import type { NextPageWithLayout } from "@/types/next";
 
@@ -202,7 +202,7 @@ function Part({ part: s, url, isSuper, paid, reload }: { part: AdminOrder["subOr
             {s.holds.map((h) => (
               <li key={h.id} className="flex flex-wrap items-center gap-2">
                 <StatusChip tone={h.releasedAt ? "neutral" : "action"}>{h.releasedAt ? "Released" : HOLD_TEXT[h.reason]}</StatusChip>
-                <span className="text-slate-600 dark:text-slate-300">{h.note} Since {fmtDateTime(h.placedAt)}{h.refId && ", " + h.refId}.</span>
+                <span className="text-slate-600 dark:text-slate-300">{h.note} Since {fmtDateTime(h.placedAt)}{holdRefText(h.refId) && ", " + holdRefText(h.refId)}.</span>
                 {isSuper && !h.releasedAt && <ReleaseHold hold={h} onDone={reload} />}
               </li>
             ))}

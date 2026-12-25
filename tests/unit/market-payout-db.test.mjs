@@ -11,7 +11,7 @@ after(disconnect);
 const KEY = "market.payout.lastSweepAt";
 const setLast = (at) => (at ? db.setting.upsert({ where: { key: KEY }, create: { key: KEY, value: at.toISOString() }, update: { value: at.toISOString() } }) : db.setting.deleteMany({ where: { key: KEY } }));
 const part = (id) => db.marketSubOrder.findUniqueOrThrow({ where: { id } });
-const hold = (subOrderId, reason, refId = "") => db.$transaction((tx) => holds.placePayoutHold(tx, { subOrderId, reason, refId, note: "Test hold", by: "system", now: new Date() }));
+const hold = (subOrderId, reason, refId = "", note = "Test hold") => db.$transaction((tx) => holds.placePayoutHold(tx, { subOrderId, reason, refId, note, by: "system", now: new Date() }));
 /** Puts an entry straight in the ledger, so a seller starts out owing us money. */
 const debt = async (o, cents) => {
   const id = "test:" + rnd();
@@ -81,17 +81,17 @@ test("the review note goes only with the last review hold, and other holds stay"
   const s = stripe();
   const o = await paid(s, { shops: [await shop(), await shop()] });
   await db.marketOrder.update({ where: { id: o.orderId }, data: { reviewReason: "Look at this" } });
-  for (const x of o.subs) await hold(x.id, "SELLER_REVIEW", "r1");
+  for (const x of o.subs) await hold(x.id, "SELLER_REVIEW", "r1", "Look at this");
   await hold(o.sub, "CHARGEBACK", "dp_2");
   const review = await db.marketPayoutHold.findMany({ where: { reason: "SELLER_REVIEW", subOrder: { orderId: o.orderId } } });
-  await holds.releaseHold({ holdId: review[0].id, note: "First one is fine", by: by() });
+  await holds.releaseHold({ holdId: review[0].id, note: "First one is fine", confirmed: true, by: by() });
   assert.equal((await order(o.orderId)).reviewReason, "Look at this");
-  await holds.finishReview({ orderId: o.orderId, note: "Second one too", by: by() });
+  await holds.finishReview({ orderId: o.orderId, note: "Second one too", confirmed: true, by: by() });
   assert.equal((await order(o.orderId)).reviewReason, null);
   const [cleared] = await audits(o.orderId, "market.order.review_cleared");
   assert.match(JSON.stringify(cleared), /Look at this/);
   assert.equal(await db.marketPayoutHold.count({ where: { subOrderId: o.sub, releasedAt: null } }), 1);
-  await assert.rejects(holds.finishReview({ orderId: o.orderId, note: "Once more", by: by() }), (e) => e.code === "nothing_to_review");
+  await assert.rejects(holds.finishReview({ orderId: o.orderId, note: "Once more", confirmed: true, by: by() }), (e) => e.code === "nothing_to_review");
 });
 
 test("what a seller owes is taken from the next payout first, oldest order first", { skip }, async () => {

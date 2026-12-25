@@ -174,12 +174,12 @@ async function record(tx: Tx, paymentId: string, orderId: string, session: PaidS
   const discountGapCents = paid.discountCents - order.discountCents;
   if (Math.abs(discountGapCents) > items.length) {
     await flagForReview(tx, orderId, DISCOUNT_GAP_REASON);
-    await holdWholeOrder(tx, { orderId, reason: "SELLER_REVIEW", note: DISCOUNT_GAP_REASON, by: "system", now });
+    await holdWholeOrder(tx, { orderId, reason: "SELLER_REVIEW", refId: "discount-gap", note: DISCOUNT_GAP_REASON, by: "system", now });
     await alertAdmins(tx, orderId, "A marketplace discount doesn't match", "Stripe took off a different discount from the one the buyer saw. Payouts for this order are on hold until someone checks it.");
   }
   if (late) {
     await flagForReview(tx, orderId, LATE_PAYMENT_REASON);
-    await holdWholeOrder(tx, { orderId, reason: "SELLER_REVIEW", note: LATE_PAYMENT_REASON, by: "system", now });
+    await holdWholeOrder(tx, { orderId, reason: "SELLER_REVIEW", refId: "paid-late", note: LATE_PAYMENT_REASON, by: "system", now });
     await notifyLatePayment(tx, order);
   } else {
     await notifyPaidOrder(tx, orderId, paymentId);

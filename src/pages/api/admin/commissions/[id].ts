@@ -6,7 +6,7 @@ import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { logAction } from "@/lib/audit";
 import { sendRuleError } from "@/lib/market/admin-api";
-import { MARKET_COMMISSION_SOURCE, changeMarketCommission } from "@/lib/market/commission";
+import { MARKET_COMMISSION_SOURCE, changeMarketCommission, isRefundReversal } from "@/lib/market/commission";
 
 const ADMIN_ROLES = ["ADMIN", "SUPER_ADMIN"];
 
@@ -53,9 +53,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const entry = await db.commissionLedger.findUnique({
     where: { id },
-    select: { id: true, status: true, affiliateId: true, sourceType: true },
+    select: { id: true, status: true, affiliateId: true, sourceType: true, sourceRef: true },
   });
   if (!entry) return res.status(404).json({ error: "Not found" });
+
+  // Its amount is in the marketplace ledger already, so changing the row alone would leave the two apart.
+  if (isRefundReversal(entry)) {
+    return res.status(409).json({ error: "This entry was added automatically when a marketplace order was refunded, so it can't be changed here.", code: "market_reversal_row" });
+  }
 
   if (TERMINAL_STATUSES.includes(entry.status)) {
     return res.status(409).json({ error: `Cannot modify a ${entry.status.toLowerCase()} entry.` });

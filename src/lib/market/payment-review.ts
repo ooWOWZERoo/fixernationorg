@@ -27,7 +27,7 @@ interface Case {
 
 async function flagAndHold(tx: Prisma.TransactionClient, c: Case, a: { reason: string; action: string; code: string; title: string; body: string }): Promise<void> {
   if (!(await flagForReview(tx, c.orderId, a.reason))) return;
-  const held = await holdWholeOrder(tx, { orderId: c.orderId, reason: "SELLER_REVIEW", note: a.reason, by: "system", now: c.now });
+  const held = await holdWholeOrder(tx, { orderId: c.orderId, reason: "SELLER_REVIEW", refId: a.code, note: a.reason, by: "system", now: c.now });
   await marketAuditTx(tx, a.action, {
     actor: "system", resource: "MarketOrder", resourceId: c.orderId,
     metadata: { paymentId: c.paymentId, sessionId: c.session.id, chargeId: c.session.latestChargeId, amountCents: c.session.amountTotalCents, code: a.code, held },

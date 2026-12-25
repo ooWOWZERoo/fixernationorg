@@ -9,11 +9,11 @@ import { GatewayIdMismatchError, MarketError, SimulatedNotFoundError } from "./e
 import { claimEvent, completeEvent, failEvent } from "./event-log";
 import { finalizeMarketPayment, findSessionPayment } from "./finalize";
 import { getGateway, type StripeGateway } from "./gateway";
-import { holdWholeOrder } from "./holds";
-import { flagForReview, lockOrder } from "./order-changes";
+import { holdForReview, holdWholeOrder } from "./holds";
+import { lockOrder } from "./order-changes";
 import { alertAdmins } from "./order-notify";
 import { settleProcessingFee } from "./processing-fee";
-import { ourRefund, outsideRefundCents, refundBounced, runRefund } from "./refund";
+import { flaggedOutsideCents, ourRefund, outsideRefId, outsideRefundCents, recoverRefunds, refundBounced, runRefund } from "./refund";
 
 export interface MarketEventReply {
   status: 200 | 409 | 500;
@@ -154,14 +154,17 @@ async function handle(event: EventLike, target: Target, gateway: StripeGateway):
     case "charge.refunded": {
       const charge = event.data.object as Stripe.Charge;
       const payment = await mustBeRecorded(gateway, target.paymentId);
+      // One of ours that we had given up on. It belongs in the ledger before anything is compared.
+      await recoverRefunds(gateway, payment);
       const outsideCents = await outsideRefundCents(gateway, payment, charge.amount_refunded);
       // Every cent of it is a refund we started ourselves.
       if (outsideCents <= 0) return;
       const reason = "A refund was made in the Stripe Dashboard, " + dollars(outsideCents) + " in all so far. It isn't in our ledger, and nobody has decided which seller it belongs to.";
       await db.$transaction(async (tx) => {
         await lockOrder(tx, payment.orderId);
-        const isNew = await flagForReview(tx, payment.orderId, reason);
-        await holdWholeOrder(tx, { orderId: payment.orderId, reason: "SELLER_REVIEW", refId: payment.stripeChargeId ?? "", note: reason, by: "system", now: new Date() });
+        // An admin has seen this much, or is about to. Only more than that is news.
+        if (outsideCents <= (await flaggedOutsideCents(tx, payment))) return;
+        const isNew = await holdForReview(tx, { orderId: payment.orderId, refId: outsideRefId(payment, outsideCents), note: reason, by: "system", now: new Date() });
         await marketAuditTx(tx, "market.refund.external", { actor: "system", resource: "MarketPayment", resourceId: payment.id, metadata: { orderId: payment.orderId, eventId: event.id, refundedCents: outsideCents, simulated: payment.simulated } });
         if (isNew) await alertAdmins(tx, payment.orderId, "A marketplace refund needs sorting out", reason);
       });
@@ -180,7 +183,7 @@ async function handle(event: EventLike, target: Target, gateway: StripeGateway):
       const reason = "A refund of " + dollars(refund.amount) + " didn't reach the buyer (" + refund.id + "). Check it in Stripe.";
       await db.$transaction(async (tx) => {
         await lockOrder(tx, payment.orderId);
-        const isNew = await flagForReview(tx, payment.orderId, reason);
+        const isNew = await holdForReview(tx, { orderId: payment.orderId, refId: refund.id, note: reason, by: "system", now: new Date() });
         await marketAuditTx(tx, "market.refund.failed", { actor: "system", resource: "MarketPayment", resourceId: payment.id, metadata: { orderId: payment.orderId, eventId: event.id, refundId: refund.id, amountCents: refund.amount, simulated: payment.simulated } });
         if (isNew) await alertAdmins(tx, payment.orderId, "A marketplace refund failed", reason);
       });

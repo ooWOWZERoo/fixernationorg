@@ -70,6 +70,12 @@ export const DELIVERED_BY_TEXT = {
 
 export const HOLD_TEXT: Record<PayoutHoldReason, string> = { MANUAL: "Held by an admin", CHARGEBACK: "Payment disputed", SELLER_REVIEW: "Needs a review" };
 
+/** Shown before a review hold is released, and sent back when somebody tries it without confirming. */
+export const REVIEW_RELEASE_WARNING = "Once this is released, the seller can be paid in full, even if part of the order was already refunded in the Stripe Dashboard. We don't take that refund off their payout.";
+
+/** The Stripe or refund id a hold is about. Our own labels, and the amount after a charge id, aren't for reading. */
+export const holdRefText = (refId: string): string | null => (/^(ch|dp|du|re|mrf)_/.test(refId) ? refId.split(":")[0] : null);
+
 const NO_COMMISSION: Record<AccrualBlockReason, string> = {
   SELLER_OWNER: "The code is the seller's own",
   SELLER_MEMBER: "The code belongs to the seller's team",

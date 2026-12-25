@@ -49,6 +49,15 @@ These follow Amazon and Etsy and are the starting values for the M5 spec. Revisi
 | B6 | Counsel review (D12) | Owner chose not to engage counsel. Risk logged. |
 | B7 | Amazon late-shipment and cancellation thresholds | Could not be confirmed. Scorecard targets set at M5. |
 
+## Owner decisions needed
+
+Found while testing M3d-1. Nothing here is built. Each row says what happens until the owner decides.
+
+| # | Item | Today |
+|---|---|---|
+| B8 | **Assigning a Stripe Dashboard refund to a seller** (today it only flags and holds the order) | Every seller on the order is held for review. Releasing the review hold pays the seller in full, so the refund is FNO's cost. The Super Admin has to tick a box saying so. |
+| B9 | **Orders still waiting for Stripe's card fee on payout day** | They are skipped and wait for the next weekly payout. The Payouts page shows how many there are, and a Super Admin can use "Run now" once the fee is in. |
+
 ## Sources (checked 2026-12-24)
 
 - [Etsy: How to Receive Your Etsy Payments Deposit](https://help.etsy.com/hc/articles/360046998234)

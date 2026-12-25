@@ -13,6 +13,7 @@ import { getGateway, type StripeGateway } from "./gateway";
 import { payoutsDue } from "./payout-core";
 import { settleProcessingFee } from "./processing-fee";
 import { runRefund, unfinishedRefunds } from "./refund";
+import { resumeReversal, resumeReversals, strandedReversals } from "./reversals";
 import { getMarketRules } from "./rules";
 import { assertSameMode, audited, owedOn, planPayout, resumeTransfers, sendTransfer, type PayoutBlock, type PayoutBy } from "./transfers";
 
@@ -79,6 +80,7 @@ export async function payPart(gateway: StripeGateway, a: { subOrderId: string; n
   if (!sub) throw new MarketRuleError("not_found", "That order doesn't exist.", 404);
   assertSameMode(gateway, sub.order.simulated);
   if (!(await resumeTransfers(gateway, { subOrderIds: [a.subOrderId], now: a.now, by: a.by }))) return result("waiting");
+  if (!(await resumeReversals(gateway, { subOrderId: a.subOrderId }, a.by))) return result("waiting");
   // What the seller is owed isn't known until Stripe's own fee is.
   for (const p of sub.order.payments) if ((await settleProcessingFee(gateway, p.id)) === "pending") return result("skipped", { reason: "fee_pending" });
 
@@ -184,7 +186,7 @@ interface OpenWork {
   report: SweepReport;
 }
 
-/** Transfers and refunds a run started and never confirmed. Checked every day, because the money may already have moved. */
+/** Transfers, refunds and reversals a run started and never confirmed. Checked every day, because the money may already have moved. */
 async function finishOpenWork(stripe: () => Promise<StripeGateway>, w: OpenWork): Promise<void> {
   const open = await db.marketTransfer.findMany({ where: { status: "PENDING" }, orderBy: { createdAt: "asc" }, take: w.limit, select: { id: true, simulated: true } });
   for (const t of open) {
@@ -203,6 +205,15 @@ async function finishOpenWork(stripe: () => Promise<StripeGateway>, w: OpenWork)
       if (r.simulated === (gateway.kind === "simulated")) await runRefund(gateway, r.id, { resumed: true, by: w.by });
     } catch (err) {
       console.error("[market] unfinished refund not checked:", r.id, errorKind(err));
+    }
+  }
+  for (const r of await strandedReversals({ limit: w.limit })) {
+    if (Date.now() > w.stopAt) return;
+    try {
+      const gateway = await stripe();
+      if (r.transfer.simulated === (gateway.kind === "simulated")) await resumeReversal(gateway, r.id, w.by);
+    } catch (err) {
+      console.error("[market] unfinished reversal not checked:", r.id, errorKind(err));
     }
   }
 }

@@ -12,14 +12,14 @@ import { canMove, movesInto } from "./fulfilment-core";
 import { getGateway, type StripeGateway } from "./gateway";
 import { idempotencyKeyFor } from "./gateway/guards";
 import type { RefundInfo } from "./gateway/types";
-import { requireNote } from "./holds";
+import { holdForReview, releasePayoutHold, requireNote } from "./holds";
 import { postJournal } from "./ledger";
 import { restoreVariantStock } from "./listing-stock";
-import { flagForReview, lockOrder } from "./order-changes";
+import { lockOrder } from "./order-changes";
 import { alertAdmins, notifyCanceled, notifyRefunded, sendPendingMarketNotifications } from "./order-notify";
 import { settleProcessingFee } from "./processing-fee";
 import { cardFeeShare, everythingLeft, planRefund, planReversals, refundEntries, refundsAll, shippingLeft, lineLeft, waiverEntries, type PartShare, type RefundPlan, type RefundRequest } from "./refund-core";
-import { takeBack } from "./reversals";
+import { resumeReversals, takeBack } from "./reversals";
 import { maskText } from "./scrub";
 import { STALE_MS, TX_OPTIONS, actorOf, assertSameMode, audited, findInPages, newId, owedOn, type PayoutBy } from "./transfers";
 
@@ -215,6 +215,10 @@ export async function cancelSubOrder(a: { subOrderId: string; sellerId: string; 
     await lockOrder(tx, orderId);
     const before = await tx.marketRefund.findUnique({ where: { nonce }, select: { id: true } });
     if (before) return { id: before.id, orderId, resumed: true };
+    // Part of it may have been refunded in Stripe already, and nobody has said for which seller. The buyer could be paid twice.
+    if (await tx.marketPayoutHold.findFirst({ where: { subOrder: { orderId }, reason: "SELLER_REVIEW", releasedAt: null }, select: { id: true } })) {
+      throw new MarketRuleError("under_review", "This order is under review, so it can't be canceled yet. Contact support.");
+    }
     const part = (await loadParts(tx, orderId)).find((p) => p.id === a.subOrderId)!;
     if (!canMove(part.status, "CANCELED")) throw new MarketRuleError("wrong_status", "Only an order that hasn't shipped can be canceled. Reload the page to see where it is.");
     const { id, plan } = await saveRefund(tx, { orderId, subOrderId: part.id, request: everythingLeft([part]), reason, waiverReason: null, nonce, by: a.by });
@@ -236,6 +240,8 @@ const loadRefund = (id: string) => db.marketRefund.findUniqueOrThrow({ where: { 
 type Refund = Awaited<ReturnType<typeof loadRefund>>;
 const partsOf = (r: Pick<Refund, "allocation">): PartShare[] => r.allocation as unknown as PartShare[];
 const planOf = (r: Refund): RefundPlan => ({ amountCents: r.amountCents, taxCents: r.taxCents, shippingCents: r.shippingCents, parts: partsOf(r) });
+const partIds = (r: Pick<Refund, "allocation">) => partsOf(r).map((p) => p.subOrderId);
+const dollars = (cents: number) => "$" + (cents / 100).toFixed(2);
 const isCancel = (r: Pick<Refund, "nonce">) => r.nonce.startsWith("cancel:");
 
 const sendEmails = (orderId: string) =>
@@ -245,8 +251,13 @@ const sendEmails = (orderId: string) =>
 export async function runRefund(gateway: StripeGateway, refundId: string, a: { resumed: boolean; by: PayoutBy }): Promise<RefundResult> {
   let r = await loadRefund(refundId);
   const result = (state: RefundState): RefundResult => ({ refundId, state, failure: r.failure });
-  if (r.status === "FAILED") return result("failed");
+  if (r.status === "FAILED" && !a.resumed) return result("failed");
   assertSameMode(gateway, r.simulated);
+  if (r.status === "FAILED") {
+    // The bank can send it back while we're still taking the money from the seller.
+    await resumeReversals(gateway, { refundId: r.id }, a.by);
+    return result("failed");
+  }
   if (r.status === "PENDING") {
     const answer = await askStripe(gateway, r, a);
     r = await loadRefund(refundId);
@@ -319,31 +330,76 @@ async function undo(r: Refund, failure: string, by: PayoutBy, stripeRefundId: st
     await marketAuditTx(tx, "market.refund.refused", { ...audited(by), resource: "MarketRefund", resourceId: r.id, metadata: { orderId: r.orderId, amountCents: r.amountCents, failure, stripeRefundId, simulated: r.simulated } });
     if (!isCancel(r)) {
       // An admin who sent it just now sees the answer. When a job or an event finds out, somebody has to be told.
-      if (by === "system") await alertAdmins(tx, r.orderId, "A marketplace refund failed", "The refund of $" + (r.amountCents / 100).toFixed(2) + " didn't go through. " + failure + " You can send it again from the order page.");
+      if (by === "system") await alertAdmins(tx, r.orderId, "A marketplace refund failed", "The refund of " + dollars(r.amountCents) + " didn't go through. " + failure + " You can send it again from the order page.");
       return;
     }
     // The seller has canceled and the buyer was told. Somebody has to get them their money.
     const reason = "The seller canceled part of this order, but the refund didn't go through. Send it again from this page.";
-    await flagForReview(tx, r.orderId, reason);
+    await holdForReview(tx, { orderId: r.orderId, subOrderIds: partIds(r), refId: r.id, note: reason, by: "system", now: new Date() });
     await alertAdmins(tx, r.orderId, "A canceled order still needs its refund", reason);
   }, TX_OPTIONS);
 }
 
-/** Stripe has it. The ledger, the commission and the statuses all follow in one go. */
-async function book(r: Refund, info: RefundInfo, by: PayoutBy): Promise<void> {
-  const parts = partsOf(r);
+/**
+ * Stripe has it. The ledger, the commission and the statuses all follow in one go. A refund
+ * we had marked as failed, because one run was refused while another one's went through, is
+ * booked like any other if it still fits, and handed to an admin if it doesn't.
+ */
+async function book(saved: Refund, info: RefundInfo, by: PayoutBy): Promise<void> {
   await db.$transaction(async (tx) => {
-    await lockOrder(tx, r.orderId);
+    await lockOrder(tx, saved.orderId);
+    const now = await tx.marketRefund.findUniqueOrThrow({ where: { id: saved.id }, select: { status: true, stripeRefundId: true } });
+    const late = now.status === "FAILED" && now.stripeRefundId === null;
+    if (now.status !== "PENDING" && !late) return;
+    const r = late ? await countAgain(tx, saved, info) : saved;
+    if (!r) return leaveToAdmin(tx, saved, info, by);
+    const parts = partsOf(r);
     const status = bankStatus(info.status);
-    const done = await tx.marketRefund.updateMany({ where: { id: r.id, status: "PENDING" }, data: { status, stripeRefundId: info.id } });
-    if (done.count === 0) return;
+    await tx.marketRefund.update({ where: { id: r.id }, data: { status, stripeRefundId: info.id, failure: null, settledAt: null } });
     await postJournal({ journalId: "refund:" + r.id, simulated: r.simulated, entries: refundEntries(r.orderId, info.id, planOf(r)) }, { tx, actor: actorOf(by) });
     for (const p of parts) for (const l of p.lines) if (l.commissionCents > 0) await reverseLineCommission(tx, { lineId: l.lineId, refundId: r.id, amountCents: l.commissionCents }, actorOf(by));
     await moveStatuses(tx, r, by);
-    await marketAuditTx(tx, "market.refund.sent", { ...audited(by), resource: "MarketRefund", resourceId: r.id, metadata: { orderId: r.orderId, amountCents: r.amountCents, stripeRefundId: info.id, status, simulated: r.simulated } });
+    await marketAuditTx(tx, "market.refund.sent", { ...audited(by), resource: "MarketRefund", resourceId: r.id, metadata: { orderId: r.orderId, amountCents: r.amountCents, stripeRefundId: info.id, status, late, simulated: r.simulated } });
+    if (late) await correctFailure(tx, r);
     // A canceled order already has its own message, with the amount in it.
     if (!isCancel(r)) await notifyRefunded(tx, { refundId: r.id, orderId: r.orderId, amountCents: r.amountCents, subOrderIds: parts.map((p) => p.subOrderId) });
   }, TX_OPTIONS);
+}
+
+/** The totals were put back when it failed, and other refunds may have followed, so its shares are worked out again. Null when it no longer fits. */
+async function countAgain(tx: Tx, r: Refund, info: RefundInfo): Promise<Refund | null> {
+  const request: RefundRequest = {
+    lines: partsOf(r).flatMap((p) => p.lines.map((l) => ({ lineId: l.lineId, cents: l.cents }))),
+    shipping: partsOf(r).map((p) => ({ subOrderId: p.subOrderId, cents: p.shippingCents })),
+  };
+  let plan: RefundPlan;
+  try {
+    plan = planRefund(await loadParts(tx, r.orderId), request);
+  } catch (err) {
+    if (err instanceof MarketRuleError) return null;
+    throw err;
+  }
+  if (plan.amountCents !== info.amountCents) return null;
+  await count(tx, { paymentId: r.paymentId, amountCents: plan.amountCents }, plan.parts, 1);
+  const shares = { taxCents: plan.taxCents, shippingCents: plan.shippingCents };
+  await tx.marketRefund.update({ where: { id: r.id }, data: { ...shares, allocation: plan.parts as unknown as Prisma.InputJsonValue } });
+  return { ...r, ...shares, allocation: plan.parts as unknown as Prisma.JsonValue };
+}
+
+/** The buyer has money we can't account for. Saving Stripe's id keeps this to one note. */
+async function leaveToAdmin(tx: Tx, r: Refund, info: RefundInfo, by: PayoutBy): Promise<void> {
+  await tx.marketRefund.update({ where: { id: r.id }, data: { stripeRefundId: info.id } });
+  const reason = "Stripe made a refund of " + dollars(info.amountCents) + " that we had marked as failed (" + info.id + "). It's more than is left to refund on this order, so it isn't in our ledger. Check it in Stripe.";
+  await holdForReview(tx, { orderId: r.orderId, subOrderIds: partIds(r), refId: info.id, note: reason, by: "system", now: new Date() });
+  await marketAuditTx(tx, "market.refund.unbooked", { ...audited(by), resource: "MarketRefund", resourceId: r.id, metadata: { orderId: r.orderId, amountCents: info.amountCents, stripeRefundId: info.id, simulated: r.simulated } });
+  await alertAdmins(tx, r.orderId, "A marketplace refund needs sorting out", reason);
+}
+
+/** Admins were told to send it again. That would pay the buyer twice. */
+async function correctFailure(tx: Tx, r: Refund): Promise<void> {
+  const holds = await tx.marketPayoutHold.findMany({ where: { subOrder: { orderId: r.orderId }, reason: "SELLER_REVIEW", refId: r.id, releasedAt: null }, select: { id: true } });
+  for (const h of holds) await releasePayoutHold(tx, { holdId: h.id, note: "The refund went through after all.", by: "system", now: new Date() });
+  await alertAdmins(tx, r.orderId, "A marketplace refund went through after all", "We told you the refund of " + dollars(r.amountCents) + " had failed, but Stripe did send it. Don't send it again.");
 }
 
 async function moveStatuses(tx: Tx, r: Refund, by: PayoutBy): Promise<void> {
@@ -415,8 +471,8 @@ export async function refundBounced(refundId: string, by: PayoutBy): Promise<voi
     const { count: first } = await tx.marketRefund.updateMany({ where: { id: r.id, status: { in: ["PROCESSING", "SUCCEEDED"] } }, data: { status: "FAILED", failure: DID_NOT_REACH } });
     if (first === 0) return;
     await tx.marketRefund.updateMany({ where: { id: r.id, settledAt: null }, data: { settledAt: new Date() } });
-    const reason = "A refund of $" + (r.amountCents / 100).toFixed(2) + " didn't reach the buyer (" + r.stripeRefundId + "). Check it in Stripe.";
-    const isNew = await flagForReview(tx, r.orderId, reason);
+    const reason = "A refund of " + dollars(r.amountCents) + " didn't reach the buyer (" + r.stripeRefundId + "). Check it in Stripe.";
+    const isNew = await holdForReview(tx, { orderId: r.orderId, subOrderIds: partIds(r), refId: r.stripeRefundId ?? r.id, note: reason, by: "system", now: new Date() });
     await marketAuditTx(tx, "market.refund.failed", { ...audited(by), resource: "MarketRefund", resourceId: r.id, metadata: { orderId: r.orderId, stripeRefundId: r.stripeRefundId, amountCents: r.amountCents, simulated: r.simulated } });
     if (isNew) await alertAdmins(tx, r.orderId, "A marketplace refund failed", reason);
   }, TX_OPTIONS);
@@ -426,6 +482,30 @@ export async function refundBounced(refundId: string, by: PayoutBy): Promise<voi
 export async function ourRefund(paymentId: string, refund: { id: string; metadata?: Record<string, string> | null }) {
   const mine = refund.metadata?.marketRefundId;
   return db.marketRefund.findFirst({ where: { paymentId, OR: [{ stripeRefundId: refund.id }, ...(mine ? [{ id: mine }] : [])] } });
+}
+
+/** Refunds we marked as failed without an id from Stripe. If Stripe did make one, it's booked now. */
+export async function recoverRefunds(gateway: StripeGateway, payment: { id: string; stripePaymentIntentId: string | null }): Promise<void> {
+  if (!payment.stripePaymentIntentId) return;
+  for (const { id } of await db.marketRefund.findMany({ where: { paymentId: payment.id, status: "FAILED", stripeRefundId: null }, orderBy: { createdAt: "asc" }, select: { id: true } })) {
+    const r = await loadRefund(id);
+    const info = await findRefund(gateway, r);
+    if (!info || bankStatus(info.status) === "FAILED") continue;
+    await book(r, info, "system");
+    await runRefund(gateway, id, { resumed: true, by: "system" });
+    await sendEmails(r.orderId);
+  }
+}
+
+type OutsidePayment = { id: string; orderId: string; stripeChargeId: string | null };
+const outsideRef = (p: OutsidePayment) => (p.stripeChargeId ?? p.id) + ":";
+/** For the hold about refunds made outside. It carries the amount, so we know later how much an admin has looked at. */
+export const outsideRefId = (p: OutsidePayment, cents: number): string => outsideRef(p) + cents;
+
+/** The most that was refunded outside and already put in front of an admin, whether or not they're done with it. Call lockOrder() first. */
+export async function flaggedOutsideCents(tx: Tx, p: OutsidePayment): Promise<number> {
+  const holds = await tx.marketPayoutHold.findMany({ where: { subOrder: { orderId: p.orderId }, reason: "SELLER_REVIEW", refId: { startsWith: outsideRef(p) } }, select: { refId: true } });
+  return holds.reduce((most, h) => Math.max(most, Number(h.refId.slice(outsideRef(p).length)) || 0), 0);
 }
 
 /**

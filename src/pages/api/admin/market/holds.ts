@@ -7,8 +7,9 @@ const id = z.string().min(1).max(64);
 const note = z.string().max(2000);
 const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("place"), subOrderId: id, note }).strict(),
-  z.object({ action: z.literal("release"), holdId: id, note }).strict(),
-  z.object({ action: z.literal("finish_review"), orderId: id, note }).strict(),
+  // `confirmed` is the box about paying the seller in full. A review hold isn't released without it.
+  z.object({ action: z.literal("release"), holdId: id, note, confirmed: z.boolean().optional() }).strict(),
+  z.object({ action: z.literal("finish_review"), orderId: id, note, confirmed: z.boolean().optional() }).strict(),
 ]);
 
 // POST: place or release a payout hold, or finish an order's review. Super Admin only (R13). Always says why, and

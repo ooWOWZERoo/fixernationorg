@@ -10,7 +10,7 @@ import { postJournal } from "./ledger";
 import { lockOrder } from "./order-changes";
 import { alertAdmins } from "./order-notify";
 import { planReversals, reversalEntries } from "./refund-core";
-import { TX_OPTIONS, actorOf, assertSameMode, audited, findInPages, newId, owedOn, resumeTransfers, type PayoutBy, type SendResult } from "./transfers";
+import { STALE_MS, TX_OPTIONS, actorOf, assertSameMode, audited, findInPages, newId, owedOn, resumeTransfers, type PayoutBy, type SendResult } from "./transfers";
 
 export interface TakeBack {
   refundId: string;
@@ -35,6 +35,8 @@ export async function takeBack(gateway: StripeGateway, a: TakeBack, by: PayoutBy
 async function plan(a: TakeBack, by: PayoutBy): Promise<string[]> {
   return db.$transaction(async (tx) => {
     await lockOrder(tx, a.orderId);
+    // The bank may have sent it back since this run started.
+    if ((await tx.marketRefund.findUniqueOrThrow({ where: { id: a.refundId }, select: { status: true } })).status === "FAILED") return [];
     if (await tx.marketTransferReversal.findFirst({ where: { refundId: a.refundId, transfer: { subOrderId: a.subOrderId } }, select: { id: true } })) return [];
     const transfers = await tx.marketTransfer.findMany({
       where: { subOrderId: a.subOrderId, status: "SENT" }, orderBy: [{ sentAt: "desc" }, { id: "desc" }],
@@ -54,8 +56,27 @@ async function plan(a: TakeBack, by: PayoutBy): Promise<string[]> {
   }, TX_OPTIONS);
 }
 
+/**
+ * Reversals a run left open and whose refund has nothing else to do, whatever became of it:
+ * one can still be open when the bank sends the refund back. The rest belong to takeBack().
+ */
+export const strandedReversals = (a: { limit?: number; refundId?: string; subOrderId?: string }) =>
+  db.marketTransferReversal.findMany({
+    where: { status: "PENDING", OR: [{ refundId: null }, { refund: { settledAt: { not: null } } }], ...(a.refundId ? { refundId: a.refundId } : {}), ...(a.subOrderId ? { transfer: { subOrderId: a.subOrderId } } : {}) },
+    orderBy: { createdAt: "asc" }, take: a.limit, select: { id: true, transfer: { select: { simulated: true } } },
+  });
+
+export const resumeReversal = (gateway: StripeGateway, reversalId: string, by: PayoutBy): Promise<SendResult> => sendReversal(gateway, reversalId, { resumed: true, by });
+
+/** False when Stripe's answer about one of them isn't clear yet. */
+export async function resumeReversals(gateway: StripeGateway, a: { refundId?: string; subOrderId?: string }, by: PayoutBy): Promise<boolean> {
+  let clear = true;
+  for (const r of await strandedReversals(a)) if ((await resumeReversal(gateway, r.id, by)) === "waiting") clear = false;
+  return clear;
+}
+
 const load = (id: string) =>
-  db.marketTransferReversal.findUniqueOrThrow({ where: { id }, include: { transfer: { select: { stripeTransferId: true, simulated: true, sellerId: true, subOrderId: true, subOrder: { select: { orderId: true } } } } } });
+  db.marketTransferReversal.findUniqueOrThrow({ where: { id }, include: { refund: { select: { status: true } }, transfer: { select: { stripeTransferId: true, simulated: true, sellerId: true, subOrderId: true, subOrder: { select: { orderId: true } } } } } });
 type Saved = Awaited<ReturnType<typeof load>>;
 
 async function sendReversal(gateway: StripeGateway, reversalId: string, a: { resumed: boolean; by: PayoutBy }): Promise<SendResult> {
@@ -64,14 +85,22 @@ async function sendReversal(gateway: StripeGateway, reversalId: string, a: { res
   assertSameMode(gateway, r.transfer.simulated);
   const transferId = r.transfer.stripeTransferId;
   if (!transferId) throw new Error("a sent transfer has no Stripe id");
+  // The buyer never got this refund, so nothing more is taken from the seller for it. What Stripe already took is still recorded.
+  const bounced = r.refund?.status === "FAILED";
   let info: TransferReversalInfo | null = null;
-  if (a.resumed) {
+  if (a.resumed || bounced) {
     try {
       info = await findInPages((startingAfter) => gateway.listTransferReversals({ transferId, limit: 100, startingAfter }), (x) => x.metadata.marketReversalId === r.id);
     } catch (err) {
       console.error("[market] couldn't look up a reversal:", r.id, errorKind(err));
       return "waiting";
     }
+  }
+  if (!info && bounced) {
+    // Another run may be asking Stripe for it at this very moment.
+    if (Date.now() - r.createdAt.getTime() < STALE_MS) return "waiting";
+    await markFailed(r, "It wasn't taken back, because the refund didn't reach the buyer.", a.by, { alert: false });
+    return "failed";
   }
   try {
     info ??= await gateway.createTransferReversal({ transferId, amountCents: r.amountCents, metadata: { marketReversalId: r.id, marketRefundId: r.refundId ?? "" }, idempotencyKey: idempotencyKeyFor("reversal", r.id) });
@@ -105,14 +134,14 @@ async function markSent(r: Saved, info: TransferReversalInfo, by: PayoutBy): Pro
   }, TX_OPTIONS);
 }
 
-async function markFailed(r: Saved, failure: string, by: PayoutBy): Promise<void> {
+async function markFailed(r: Saved, failure: string, by: PayoutBy, opts = { alert: true }): Promise<void> {
   const f = facts(r);
   await db.$transaction(async (tx) => {
     await lockOrder(tx, f.orderId);
     const { count } = await tx.marketTransferReversal.updateMany({ where: { id: r.id, status: "PENDING" }, data: { status: "FAILED", failure } });
     if (count === 0) return;
     await marketAuditTx(tx, "market.reversal.failed", { ...audited(by), resource: "MarketTransferReversal", resourceId: r.id, metadata: { ...f, amountCents: r.amountCents, failure } });
-    await alertShort(tx, f.orderId);
+    if (opts.alert) await alertShort(tx, f.orderId);
   }, TX_OPTIONS);
 }
 

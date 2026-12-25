@@ -83,6 +83,8 @@ export async function loadPayoutConsole(now: Date = new Date()) {
     schedule: when,
     due: rows,
     moreDue: due.length > MAX_ROWS,
+    /** Whatever else they wait for. With `moreDue` it's at least this many. */
+    feePendingCount: due.slice(0, MAX_ROWS).filter((p) => p.feePending).length,
     readyCount: ready.length,
     readyCents: ready.reduce((n, r) => n + r.owedCents, 0),
     unfinished,
