@@ -21,12 +21,17 @@ export function escapeLike(text: string): string {
   return text.replace(/[\\%_]/g, "\\$&");
 }
 
-/** Approved listings from active sellers only. Every word must appear in the title or the description. */
+/**
+ * Approved listings from active sellers in open categories only. Suspending a seller
+ * or closing a category hides their listings here at query time and changes nothing
+ * stored. Every word must appear in the title or the description.
+ */
 export function listingSearchWhere(s: ListingSearch): Prisma.MarketListingWhereInput {
   const words = (s.q ?? "").slice(0, MAX_QUERY_LENGTH).trim().split(/\s+/).filter(Boolean).slice(0, MAX_WORDS);
   return {
     status: "APPROVED",
     seller: { status: "ACTIVE" },
+    category: { active: true, OR: [{ parentId: null }, { parent: { active: true } }] },
     ...(s.categoryId ? { categoryId: s.categoryId } : {}),
     ...(s.type ? { type: s.type } : {}),
     ...(s.sellerId ? { sellerId: s.sellerId } : {}),

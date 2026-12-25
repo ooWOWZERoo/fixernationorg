@@ -29,11 +29,35 @@ const ACTIONS: Record<ListingAction, { from: ListingStatusName; to: ListingStatu
   republish: { from: "UNPUBLISHED", to: "APPROVED" },
 };
 
-/** The status after an action, or null when the action isn't allowed from here. */
-export function nextListingStatus(from: ListingStatusName, action: ListingAction): ListingStatusName | null {
+export type ListingActor = "SELLER" | "ADMIN";
+/** Who took the listing off the shop. Null on rows from before this was recorded, which count as the seller. */
+export type UnpublishedBy = ListingActor | null;
+
+/** What each side may do. Approving and rejecting are only for admins; submitting is only for sellers. */
+const ALLOWED: Record<ListingActor, readonly ListingAction[]> = {
+  SELLER: ["submit", "unpublish", "republish"],
+  ADMIN: ["approve", "reject", "unpublish", "republish"],
+};
+
+/**
+ * The status after an action, or null when the action isn't allowed from here
+ * or by this person. A seller can't bring back a listing an admin took down.
+ */
+export function nextListingStatus(from: ListingStatusName, action: ListingAction, who: { by: ListingActor; unpublishedBy: UnpublishedBy }): ListingStatusName | null {
+  if (!ALLOWED[who.by].includes(action)) return null;
   const step = ACTIONS[action];
-  return step.from === from ? step.to : null;
+  if (step.from !== from) return null;
+  if (action === "republish" && who.by === "SELLER" && who.unpublishedBy === "ADMIN") return null;
+  return step.to;
 }
+
+/** The columns to write when a listing comes off the shop. Reason is kept for admin takedowns. */
+export function unpublishRecord(by: ListingActor, reason: string | null, now: Date) {
+  return { unpublishedBy: by, unpublishedAt: now, unpublishReason: by === "ADMIN" ? reason : null };
+}
+
+/** The same columns once the listing is no longer unpublished. */
+export const CLEARED_UNPUBLISH = { unpublishedBy: null, unpublishedAt: null, unpublishReason: null } as const;
 
 /** Changes to these need a fresh review. "price" includes variant prices. A new category changes which commercial terms apply. */
 export const MATERIAL_FIELDS = ["title", "price", "description", "media", "type", "category"] as const;
@@ -42,10 +66,13 @@ export type MaterialField = (typeof MATERIAL_FIELDS)[number];
 /**
  * The status after a saved edit, or null when the listing can't be edited now.
  * A material edit to an unpublished listing goes back to DRAFT. Otherwise a
- * seller could unpublish, rewrite and republish without a review.
+ * seller could unpublish, rewrite and republish without a review. A listing an
+ * admin took down can't be edited by the seller at all.
  */
-export function statusAfterEdit(from: ListingStatusName, material: readonly MaterialField[]): ListingStatusName | null {
+export function statusAfterEdit(from: ListingStatusName, material: readonly MaterialField[], unpublishedBy: UnpublishedBy): ListingStatusName | null {
   if (from === "PENDING_REVIEW") return null;
+  // An admin takedown stays as it is until an admin reinstates it.
+  if (from === "UNPUBLISHED" && unpublishedBy === "ADMIN") return null;
   if (from === "REJECTED") return "DRAFT";
   if (material.length === 0) return from;
   if (from === "APPROVED") return "PENDING_REVIEW";

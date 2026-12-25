@@ -17,11 +17,11 @@ test("a category change counts as material, so a live listing goes back to revie
   assert.deepEqual(rules.changedMaterialFields(base, { ...base, categoryId: "c2" }), ["category"]);
   assert.deepEqual(rules.changedMaterialFields(base, { ...base }), []);
   assert.ok(rules.MATERIAL_FIELDS.includes("category"));
-  assert.deepEqual(STATUSES.map((s) => rules.statusAfterEdit(s, ["category"])), ["DRAFT", null, "PENDING_REVIEW", "DRAFT", "DRAFT"]);
+  assert.deepEqual(STATUSES.map((s) => rules.statusAfterEdit(s, ["category"], null)), ["DRAFT", null, "PENDING_REVIEW", "DRAFT", "DRAFT"]);
 });
 
 test("the go-live gate lists everything missing, and passes when nothing is", () => {
-  const ready = { sellerStatus: "ACTIVE", agreement: "signed", connect: "ready", accountUnusable: false, categoryActive: true, type: "GOODS_PHYSICAL", depositBps: null, territoryCount: 0 };
+  const ready = { sellerStatus: "ACTIVE", agreement: "signed", connect: "ready", accountUnusable: false, categoryActive: true, type: "GOODS_PHYSICAL", depositBps: null, territoryCount: 0, imageCount: 1, hasShippingProfile: true };
   assert.deepEqual(goLiveProblems(ready), []);
   assert.equal(goLiveProblems({ ...ready, sellerStatus: "DRAFT" }).length, 1);
   assert.equal(goLiveProblems({ ...ready, sellerStatus: "SUSPENDED" }).length, 1);
@@ -33,7 +33,7 @@ test("the go-live gate lists everything missing, and passes when nothing is", ()
 });
 
 test("a service also needs a deposit from 0 to 100% and at least one place", () => {
-  const svc = { sellerStatus: "ACTIVE", agreement: "signed", connect: "ready", accountUnusable: false, categoryActive: true, type: "SERVICE", depositBps: 2500, territoryCount: 1 };
+  const svc = { sellerStatus: "ACTIVE", agreement: "signed", connect: "ready", accountUnusable: false, categoryActive: true, type: "SERVICE", depositBps: 2500, territoryCount: 1, imageCount: 0, hasShippingProfile: false };
   assert.deepEqual(goLiveProblems(svc), []);
   assert.deepEqual(goLiveProblems({ ...svc, depositBps: 0 }), []);
   assert.deepEqual(goLiveProblems({ ...svc, depositBps: 10000 }), []);

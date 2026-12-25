@@ -51,6 +51,8 @@ const SECTIONS: Record<string, Section> = {
   "/admin/insights": { label: "Fixer Nation Insights", one: "report" },
   "/admin/market": { label: "Marketplace", one: "marketplace record" },
   "/admin/market/sellers": { label: "Sellers", one: "seller" },
+  "/admin/market/moderation": { label: "Listing review", one: "listing" },
+  "/admin/market/categories": { label: "Categories", one: "category" },
   "/admin/market/documents": { label: "Agreements", one: "agreement" },
   "/admin/market/terms": { label: "Commercial terms", one: "terms version" },
   "/admin/market/ledger": { label: "Ledger", one: "ledger entry" },

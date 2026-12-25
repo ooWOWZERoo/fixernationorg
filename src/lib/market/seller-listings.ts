@@ -11,7 +11,7 @@ import { latestSellerAgreement } from "./documents";
 import type { ListingInput } from "./listing-input";
 import { goLiveProblems } from "./listing-gate";
 import {
-  MAX_LISTINGS_PER_SELLER, changedMaterialFields, nextListingStatus, statusAfterEdit, stockProblem, tracksStock, withDefaultVariant,
+  CLEARED_UNPUBLISH, MAX_LISTINGS_PER_SELLER, changedMaterialFields, nextListingStatus, statusAfterEdit, stockProblem, tracksStock, unpublishRecord, withDefaultVariant,
   type ListingContent, type ListingTypeName,
 } from "./listing-rules";
 import { setVariantStock } from "./listing-stock";
@@ -35,7 +35,7 @@ export const LISTING_INCLUDE = {
 
 export type ListingRow = Prisma.MarketListingGetPayload<{ include: typeof LISTING_INCLUDE }>;
 
-/** Moderation (M2c) should take the same lock before it changes a listing's status. */
+/** Every status change takes this lock first: the seller's own (here) and moderation's (moderation.ts). */
 export function listingLock(tx: Prisma.TransactionClient, listingId: string): Promise<unknown> {
   return tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${"market-listing:" + listingId}))`;
 }
@@ -43,6 +43,9 @@ const sellerLock = (tx: Prisma.TransactionClient, sellerId: string) =>
   tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${"market-seller-listings:" + sellerId}))`;
 
 const notFound = () => new MarketRuleError("listing_not_found", "That listing doesn't exist.", 404);
+const takenDown = () =>
+  new MarketRuleError("listing_taken_down", "Fixer Nation took this listing down, so it can't be changed or put back from your side. Contact us if you'd like it reviewed again.", 409);
+const isTakenDown = (row: { status: string; unpublishedBy: string | null }) => row.status === "UNPUBLISHED" && row.unpublishedBy === "ADMIN";
 const TX = { timeout: 20_000, maxWait: 10_000 };
 
 async function loadScoped(tx: Prisma.TransactionClient, sellerId: string, id: string): Promise<ListingRow> {
@@ -68,8 +71,8 @@ const contentOf = (row: ListingRow): ListingContent => ({
 /** Checks the ids in a request against what this seller may use. */
 async function checkRefs(tx: Prisma.TransactionClient, sellerId: string, input: ListingInput): Promise<void> {
   if (input.taxCode !== null) throw new MarketRuleError("tax_code_not_allowed", "Tax codes are set by Fixer Nation, not by sellers.", 400);
-  const category = await tx.marketCategory.findUnique({ where: { id: input.categoryId }, select: { active: true } });
-  if (!category || !category.active) throw new MarketRuleError("category_invalid", "Pick a category from the list.", 400);
+  const category = await tx.marketCategory.findUnique({ where: { id: input.categoryId }, select: { active: true, parent: { select: { active: true } } } });
+  if (!category || !category.active || (category.parent !== null && !category.parent.active)) throw new MarketRuleError("category_invalid", "Pick a category from the list.", 400);
   if (input.shippingProfileId !== null) {
     if (input.type !== "GOODS_PHYSICAL") throw new MarketRuleError("shipping_not_allowed", "Only physical goods ship.", 400);
     const profile = await tx.shippingProfile.findFirst({ where: { id: input.shippingProfileId, sellerId }, select: { id: true } });
@@ -158,8 +161,8 @@ export async function saveListing(who: Who, id: string, input: ListingInput): Pr
       variants: keepAll ? before.variants.map((v) => ({ id: v.id, priceCents: v.priceCents })) : input.variants.map((v) => ({ id: v.id ?? null, priceCents: v.priceCents })),
       media: input.media,
     });
-    const status = statusAfterEdit(before.status, material);
-    if (status === null) throw new MarketRuleError("listing_in_review", "This listing can't be changed right now.", 409);
+    const status = statusAfterEdit(before.status, material, before.unpublishedBy);
+    if (status === null) throw isTakenDown(before) ? takenDown() : new MarketRuleError("listing_in_review", "This listing can't be changed right now.", 409);
 
     // The status guard means a decision made while this save ran is never overwritten.
     const moved = await tx.marketListing.updateMany({
@@ -167,6 +170,7 @@ export async function saveListing(who: Who, id: string, input: ListingInput): Pr
       data: {
         type: input.type, title: input.title, description: input.description, categoryId: input.categoryId, priceCents: input.priceCents,
         handlingDays: input.handlingDays, shippingProfileId: input.shippingProfileId, status,
+        ...(before.status === "UNPUBLISHED" && status !== "UNPUBLISHED" ? CLEARED_UNPUBLISH : {}),
       },
     });
     if (moved.count !== 1) throw new MarketRuleError("listing_changed", "This listing changed while you were editing. Reload it and try again.", 409);
@@ -234,13 +238,20 @@ export async function deleteListing(who: Who, id: string): Promise<void> {
   }, TX);
 }
 
-/** Server-side go-live check for one listing. Used by submit, and by the page to show what's missing. */
-export async function listingReadiness(sellerId: string, listing: Pick<ListingRow, "type" | "categoryId" | "serviceDetail" | "territories">, client: Pick<Prisma.TransactionClient, "seller" | "marketCategory"> = db): Promise<string[]> {
+/**
+ * Server-side go-live check for one listing. Used by submit, by moderation before an
+ * approval or a reinstatement, and by the page to show what's missing.
+ */
+export async function listingReadiness(
+  sellerId: string,
+  listing: Pick<ListingRow, "type" | "categoryId" | "serviceDetail" | "territories" | "media" | "shippingProfileId">,
+  client: Pick<Prisma.TransactionClient, "seller" | "marketCategory"> = db,
+): Promise<string[]> {
   const seller = await client.seller.findUnique({ where: { id: sellerId } });
   if (!seller) throw new MarketRuleError("seller_not_found", "That seller doesn't exist.", 404);
   const [agreement, category, simulatedGateway] = await Promise.all([
     latestSellerAgreement(),
-    client.marketCategory.findUnique({ where: { id: listing.categoryId }, select: { active: true } }),
+    client.marketCategory.findUnique({ where: { id: listing.categoryId }, select: { active: true, parent: { select: { active: true } } } }),
     isSimulatedGateway(),
   ]);
   const connect = connectView(seller);
@@ -249,10 +260,12 @@ export async function listingReadiness(sellerId: string, listing: Pick<ListingRo
     agreement: agreementState(seller.agreementAcceptedVersion, agreement?.version ?? null),
     connect: connect.state,
     accountUnusable: seller.stripeSimulated && !simulatedGateway,
-    categoryActive: category?.active === true,
+    categoryActive: category !== null && category.active && (category.parent === null || category.parent.active),
     type: listing.type,
     depositBps: listing.serviceDetail?.depositBps ?? null,
     territoryCount: listing.territories.length,
+    imageCount: listing.media.filter((m) => m.kind === "IMAGE").length,
+    hasShippingProfile: listing.shippingProfileId !== null,
   });
 }
 
@@ -263,7 +276,7 @@ export async function submitListing(who: Who, id: string): Promise<SubmitResult>
   return db.$transaction(async (tx) => {
     await listingLock(tx, id);
     const row = await loadScoped(tx, ctx.seller.id, id);
-    if (nextListingStatus(row.status, "submit") === null) {
+    if (nextListingStatus(row.status, "submit", { by: "SELLER", unpublishedBy: row.unpublishedBy }) === null) {
       throw new MarketRuleError(
         "listing_not_submittable",
         row.status === "REJECTED" ? "Make your changes and save them first. Then you can send it back for review." : "Only a draft can be sent for review.",
@@ -287,8 +300,8 @@ export async function unpublishListing(who: Who, id: string): Promise<ListingRow
   return db.$transaction(async (tx) => {
     await listingLock(tx, id);
     const row = await loadScoped(tx, ctx.seller.id, id);
-    if (nextListingStatus(row.status, "unpublish") === null) throw new MarketRuleError("listing_not_live", "Only a live listing can be unpublished.", 409);
-    const moved = await tx.marketListing.updateMany({ where: { id, sellerId: ctx.seller.id, status: "APPROVED" }, data: { status: "UNPUBLISHED" } });
+    if (nextListingStatus(row.status, "unpublish", { by: "SELLER", unpublishedBy: row.unpublishedBy }) === null) throw new MarketRuleError("listing_not_live", "Only a live listing can be unpublished.", 409);
+    const moved = await tx.marketListing.updateMany({ where: { id, sellerId: ctx.seller.id, status: "APPROVED" }, data: { status: "UNPUBLISHED", ...unpublishRecord("SELLER", null, new Date()) } });
     if (moved.count !== 1) throw new MarketRuleError("listing_changed", "This listing changed. Reload it and try again.", 409);
     await marketAuditTx(tx, "market.listing.unpublished", {
       actor: { id: ctx.userId, email: ctx.email }, resource: "MarketListing", resourceId: id, ip,
@@ -337,6 +350,7 @@ export async function setListingTerritories(who: Who, listingId: string, territo
     const row = await loadScoped(tx, ctx.seller.id, listingId);
     if (row.type !== "SERVICE") throw new MarketRuleError("not_a_service", "Only services have a service area.", 400);
     if (row.status === "PENDING_REVIEW") throw new MarketRuleError("listing_in_review", "This listing is waiting for review. You can change it once we've decided.", 409);
+    if (isTakenDown(row)) throw takenDown();
     if (ids.length === 0 && row.status !== "DRAFT" && row.status !== "REJECTED" && row.status !== "UNPUBLISHED") {
       throw new MarketRuleError("territory_required", "A live service needs at least one place. Unpublish it first to clear them all.", 409);
     }
@@ -344,7 +358,7 @@ export async function setListingTerritories(who: Who, listingId: string, territo
     if (found.length !== ids.length) throw new MarketRuleError("territory_invalid", "One of those places isn't available.", 400);
     await tx.marketListingTerritory.deleteMany({ where: { listingId, territoryId: { notIn: ids } } });
     if (ids.length > 0) await tx.marketListingTerritory.createMany({ data: ids.map((territoryId) => ({ listingId, territoryId })), skipDuplicates: true });
-    const status = statusAfterEdit(row.status, []);
+    const status = statusAfterEdit(row.status, [], row.unpublishedBy);
     if (status !== null && status !== row.status) await tx.marketListing.updateMany({ where: { id: listingId, sellerId: ctx.seller.id, status: row.status }, data: { status } });
     await marketAuditTx(tx, "market.listing.updated", {
       actor: { id: ctx.userId, email: ctx.email }, resource: "MarketListing", resourceId: listingId, ip,

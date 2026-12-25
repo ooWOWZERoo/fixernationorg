@@ -4,7 +4,7 @@ type Email = { subject: string; html: string; text: string };
 const escapeHtml = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
-function build(o: { subject: string; heading: string; greeting: string; paragraphs: string[]; button: string; url: string; footer: string }): Email {
+export function build(o: { subject: string; heading: string; greeting: string; paragraphs: string[]; button: string; url: string; footer: string }): Email {
   const text = [o.greeting, ...o.paragraphs, o.url, o.footer, "Fixer Nation Team"].join("\n\n");
   const p = (s: string) => `<p>${escapeHtml(s)}</p>`;
   const url = escapeHtml(o.url);

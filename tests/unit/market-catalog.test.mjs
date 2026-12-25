@@ -13,21 +13,23 @@ const STATUSES = ["DRAFT", "PENDING_REVIEW", "APPROVED", "REJECTED", "UNPUBLISHE
 
 test("only the listed actions move a listing", () => {
   const moves = STATUSES.flatMap((s) => ["submit", "approve", "reject", "unpublish", "republish"].flatMap((a) => {
-    const to = rules.nextListingStatus(s, a);
+    // Each action is allowed for at least one kind of person; together they give exactly the five moves.
+    const to = ["SELLER", "ADMIN"].map((by) => rules.nextListingStatus(s, a, { by, unpublishedBy: null })).find(Boolean);
     return to ? [s + ">" + to] : [];
   }));
   assert.deepEqual(moves, ["DRAFT>PENDING_REVIEW", "PENDING_REVIEW>APPROVED", "PENDING_REVIEW>REJECTED", "APPROVED>UNPUBLISHED", "UNPUBLISHED>APPROVED"]);
 });
 
 test("edits send a listing back for review only when they are material", () => {
-  const after = (s, m) => rules.statusAfterEdit(s, m);
+  const after = (s, m) => rules.statusAfterEdit(s, m, null);
   assert.deepEqual(STATUSES.map((s) => after(s, ["title"])), ["DRAFT", null, "PENDING_REVIEW", "DRAFT", "DRAFT"]);
   assert.deepEqual(STATUSES.map((s) => after(s, [])), ["DRAFT", null, "APPROVED", "DRAFT", "UNPUBLISHED"]);
 });
 
 test("unpublish, rewrite, republish cannot skip review", () => {
-  const down = rules.nextListingStatus("APPROVED", "unpublish");
-  assert.equal(rules.nextListingStatus(rules.statusAfterEdit(down, ["price"]), "republish"), null);
+  const seller = { by: "SELLER", unpublishedBy: "SELLER" };
+  const down = rules.nextListingStatus("APPROVED", "unpublish", seller);
+  assert.equal(rules.nextListingStatus(rules.statusAfterEdit(down, ["price"], "SELLER"), "republish", seller), null);
 });
 
 test("material changes: title, price, description, media and type", () => {
@@ -155,7 +157,7 @@ test("service area: each territory is read by its own scope", () => {
 });
 
 test("search only ever sees approved listings from active sellers", () => {
-  assert.deepEqual(listingSearchWhere({}), { status: "APPROVED", seller: { status: "ACTIVE" } });
+  assert.deepEqual(listingSearchWhere({}), { status: "APPROVED", seller: { status: "ACTIVE" }, category: { active: true, OR: [{ parentId: null }, { parent: { active: true } }] } });
   const where = listingSearchWhere({ q: "  bees  50%_ ", categoryId: "c", type: "SERVICE", sellerId: "s" });
   assert.equal(where.status, "APPROVED");
   assert.deepEqual(where.seller, { status: "ACTIVE" });

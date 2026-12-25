@@ -21,7 +21,7 @@ export async function loadListingsPage(ctx: GetServerSidePropsContext): Promise<
 }
 
 export async function activeCategories(): Promise<{ id: string; name: string }[]> {
-  return db.marketCategory.findMany({ where: { active: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true } });
+  return db.marketCategory.findMany({ where: { active: true, OR: [{ parentId: null }, { parent: { active: true } }] }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true } });
 }
 
 export function shippingOptions(sellerId: string): Promise<{ id: string; name: string }[]> {

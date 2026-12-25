@@ -19,6 +19,8 @@ type Listing = Parameters<typeof draftFromListing>[0] & {
   id: string;
   status: ListingStatusName;
   rejectionReason: string | null;
+  unpublishedBy: "SELLER" | "ADMIN" | null;
+  unpublishReason: string | null;
   publishedAt: string | null;
   updatedAt: string;
   territories: { territory: { id: string; name: string; scope: string } }[];
@@ -53,7 +55,10 @@ const ListingPage: NextPageWithLayout<Props> = ({ isTest, sellerId, canEdit, lis
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(justCreated ? { ok: true, text: "Draft saved." } : null);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<"unpublish" | "delete" | null>(null);
-  const s = STATUS[listing.status];
+  // A listing we took down stays as it is until we put it back.
+  const takenDown = listing.status === "UNPUBLISHED" && listing.unpublishedBy === "ADMIN";
+  const editable = canEdit && !takenDown;
+  const s = takenDown ? { tone: "action" as Tone, text: "Taken down", line: "We took this listing off the shop. It can't be edited or put back from your side." } : STATUS[listing.status];
   const base = "/api/market/seller/listings/" + encodeURIComponent(listing.id);
   const refresh = () => router.replace(router.asPath, undefined, { scroll: false });
 
@@ -76,8 +81,8 @@ const ListingPage: NextPageWithLayout<Props> = ({ isTest, sellerId, canEdit, lis
     }
   }
 
-  const canSubmit = canEdit && listing.status === "DRAFT";
-  const canDelete = canEdit && (listing.status === "DRAFT" || listing.status === "REJECTED") && listing.publishedAt === null;
+  const canSubmit = editable && listing.status === "DRAFT";
+  const canDelete = editable && (listing.status === "DRAFT" || listing.status === "REJECTED") && listing.publishedAt === null;
   const isService = listing.type === "SERVICE";
 
   return (
@@ -93,6 +98,14 @@ const ListingPage: NextPageWithLayout<Props> = ({ isTest, sellerId, canEdit, lis
           <section className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-900" aria-labelledby="why-title">
             <h2 id="why-title" className="font-bold">Why we sent it back</h2>
             <p className="mt-1 whitespace-pre-wrap break-words">{listing.rejectionReason}</p>
+          </section>
+        )}
+
+        {takenDown && (
+          <section className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-900" aria-labelledby="down-title" data-testid="listing-taken-down">
+            <h2 id="down-title" className="font-bold">Why we took it down</h2>
+            <p className="mt-1 whitespace-pre-wrap break-words">{listing.unpublishReason ?? "We didn't leave a reason. Contact us and we'll explain."}</p>
+            <p className="mt-2">If you think we got it wrong, contact us through the website and we'll look again.</p>
           </section>
         )}
 
@@ -119,7 +132,7 @@ const ListingPage: NextPageWithLayout<Props> = ({ isTest, sellerId, canEdit, lis
             sellerId={sellerId}
             listingId={listing.id}
             places={listing.territories.map((t) => t.territory)}
-            canEdit={canEdit && listing.status !== "PENDING_REVIEW"}
+            canEdit={editable && listing.status !== "PENDING_REVIEW"}
             onChanged={() => void refresh()}
           />
         )}
@@ -132,17 +145,17 @@ const ListingPage: NextPageWithLayout<Props> = ({ isTest, sellerId, canEdit, lis
           initial={draftFromListing(listing)}
           categories={categories}
           shipping={shipping}
-          canEdit={canEdit}
+          canEdit={editable}
           onPreviewSite={preview}
           onSaved={() => void refresh()}
         />
 
-        {canEdit && (listing.status === "APPROVED" || canDelete) && (
+        {editable && (listing.status === "APPROVED" || canDelete) && (
           <section className={sellerCard} aria-labelledby="more-title">
             <h2 id="more-title" className="font-display text-xl font-normal text-navy">More</h2>
             {listing.status === "APPROVED" && (
               <div className="mt-3">
-                <p className="text-sm text-ink">Take this listing off the shop. You can&apos;t put it back yourself yet, so ask us if you need that.</p>
+                <p className="text-sm text-ink">Take this listing off the shop. You can&apos;t put it back yourself, so ask us if you need that.</p>
                 {confirm === "unpublish" ? (
                   <div className="mt-3 flex flex-wrap items-center gap-3" role="group" aria-label="Confirm unpublish">
                     <span className="text-sm font-semibold text-ink">Unpublish &quot;{listing.title}&quot;?</span>

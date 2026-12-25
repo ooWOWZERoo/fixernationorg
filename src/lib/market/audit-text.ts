@@ -18,6 +18,8 @@ const FIELD_NAMES: Record<string, string> = {
   isTest: "test setting",
 };
 
+const CATEGORY_FIELDS: Record<string, string> = { name: "name", slug: "web address", parentId: "parent", taxCode: "tax code" };
+
 export function describeAudit(action: string, metadata: Meta): { title: string; detail: string | null } {
   const m = (metadata ?? {}) as Record<string, unknown>;
   switch (action) {
@@ -60,6 +62,28 @@ export function describeAudit(action: string, metadata: Meta): { title: string; 
       return { title: "Stripe status checked by an admin", detail: m.result === "ok" ? null : "The check didn't go through" };
     case "market.simulated.onboarding":
       return { title: "Simulated Stripe setup completed", detail: null };
+    case "market.listing.approved":
+      return { title: "Listing approved", detail: null };
+    case "market.listing.rejected":
+      return { title: "Listing sent back", detail: str(m.reason) ? "Reason: " + m.reason : null };
+    case "market.listing.unpublished":
+      return m.by === "ADMIN"
+        ? { title: "Listing taken off the shop by an admin", detail: str(m.reason) ? "Reason: " + m.reason : null }
+        : { title: "Listing unpublished by the seller", detail: null };
+    case "market.listing.reinstated":
+      return { title: "Listing put back on the shop", detail: m.takenDownBy === "ADMIN" ? "It had been taken down by an admin" : null };
+    case "market.category.created":
+      return { title: "Category added", detail: str(m.label) };
+    case "market.category.updated": {
+      const fields = Array.isArray(m.fields) ? m.fields.filter((f): f is string => typeof f === "string") : [];
+      const active = fields.includes("active") ? (m.activeTo === true ? "Turned on" : "Turned off") : null;
+      const rest = fields.filter((f) => f !== "active").map((f) => CATEGORY_FIELDS[f] ?? f);
+      return { title: "Category updated", detail: [str(m.label), active, rest.length > 0 ? "Changed: " + rest.join(", ") : null].filter(Boolean).join(". ") || null };
+    }
+    case "market.category.deleted":
+      return { title: "Category deleted", detail: str(m.label) };
+    case "market.category.reordered":
+      return { title: "Categories reordered", detail: null };
     default:
       return { title: action.replace(/^market\./, "").replace(/[._]/g, " "), detail: null };
   }

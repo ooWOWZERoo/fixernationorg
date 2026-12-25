@@ -3482,6 +3482,11 @@ enum ListingStatus {
   UNPUBLISHED
 }
 
+enum ListingUnpublishedBy {
+  SELLER
+  ADMIN
+}
+
 model MarketCategory {
   id        String   @id @default(cuid())
   slug      String   @unique
@@ -3517,6 +3522,9 @@ model MarketListing {
   reviewedAt        DateTime?
   rejectionReason   String?       @db.Text
   publishedAt       DateTime?
+  unpublishedBy     ListingUnpublishedBy? // set while UNPUBLISHED; an admin takedown can't be undone by the seller
+  unpublishedAt     DateTime?
+  unpublishReason   String?       @db.Text
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 

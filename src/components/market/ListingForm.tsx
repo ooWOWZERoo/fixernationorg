@@ -64,7 +64,7 @@ export function ListingForm({ sellerId, listingId, status, initial, categories, 
     const after = buildListingPayload(d);
     if (!before.ok || !after.ok) return null;
     const material = changedMaterialFields(contentOf(before.payload), contentOf(after.payload));
-    return { material, to: statusAfterEdit(status, material) };
+    return { material, to: statusAfterEdit(status, material, null) };
   }, [d, start, listingId, status]);
 
   function pickType(type: DraftType) {
@@ -203,7 +203,7 @@ export function ListingForm({ sellerId, listingId, status, initial, categories, 
                 <option value="">None yet</option>
                 {shipping.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
-              <p className={sellerHelp}>{shipping.length === 0 ? "You haven't made one yet. " : ""}<Link href={sellerUrl("/account/seller/shipping", sellerId)} className="font-semibold text-navy underline">Manage shipping profiles</Link></p>
+              <p className={sellerHelp}>Physical items need one before you can send the listing for review. {shipping.length === 0 ? "You haven't made one yet. " : ""}<Link href={sellerUrl("/account/seller/shipping", sellerId)} className="font-semibold text-navy underline">Manage shipping profiles</Link></p>
             </div>
             <div>
               <label htmlFor={id("handling")} className={sellerLabel}>Days to pack and send</label>
@@ -257,7 +257,7 @@ export function ListingForm({ sellerId, listingId, status, initial, categories, 
             ? "This is a test site, so uploads are switched off. Paste a link to a picture on " + ALLOWED_MEDIA_HOSTS.join(" or ") + "."
             : "Uploads aren't available yet. Paste a link to a picture on " + ALLOWED_MEDIA_HOSTS.join(" or ") + ". Pictures from other sites can't be shown, so those links are refused."}
         </p>
-        {d.media.length === 0 && <p className="text-sm text-ink">No pictures yet. Listings with a picture are easier to trust.</p>}
+        {d.media.length === 0 && <p className="text-sm text-ink">{physical ? "No pictures yet. A physical item needs at least one before you can send it for review." : "No pictures yet. Listings with a picture are easier to trust."}</p>}
         <ul className="space-y-3">
           {d.media.map((m, i) => (
             <li key={i} className="flex flex-wrap items-end gap-3">
