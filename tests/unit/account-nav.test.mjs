@@ -59,5 +59,7 @@ test("seller pages open the Seller group", () => {
   const g = navGroups("PROVIDER", { seller: true });
   assert.equal(activeGroupId(g, "/account/seller"), "seller");
   assert.equal(activeGroupId(g, "/account/seller/agreement"), "seller");
+  for (const path of ["/account/seller/listings", "/account/seller/listings/new", "/account/seller/listings/abc", "/account/seller/shipping"]) assert.equal(activeGroupId(g, path), "seller", path);
+  assert.deepEqual(g.find((x) => x.id === "seller").links.map((l) => l.href), ["/account/seller", "/account/seller/listings", "/account/seller/shipping"]);
   assert.equal(activeGroupId(g, "/account/business"), "business");
 });

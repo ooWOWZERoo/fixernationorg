@@ -12,6 +12,17 @@ export const sellerPrimaryBtn =
 export const sellerQuietBtn =
   "inline-block rounded-lg border border-navy/20 bg-white px-4 py-2 text-sm font-semibold text-navy no-underline hover:border-navy/40 disabled:cursor-not-allowed disabled:opacity-60";
 
+export const sellerInput =
+  "w-full rounded-lg border border-navy/20 bg-white px-3 py-2 text-sm text-ink disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-ink-soft";
+export const sellerLabel = "mb-1 block text-sm font-bold text-navy";
+export const sellerHelp = "mt-1 text-xs text-ink-soft";
+
+/** A path with the seller choice and any extra query values. Safe for ids. */
+export function sellerUrl(path: string, sellerId: string, extra: Record<string, string> = {}): string {
+  const q = new URLSearchParams({ sellerId, ...extra });
+  return path + "?" + q.toString();
+}
+
 const CONNECT_CHIP: Record<ConnectState, { tone: Tone; text: string }> = {
   not_started: { tone: "neutral", text: "Not started" },
   details_needed: { tone: "watch", text: "Stripe needs more from you" },

@@ -77,7 +77,11 @@ const AFFILIATE: NavGroupDef = {
 const SELLER: NavGroupDef = {
   id: "seller",
   label: "Seller",
-  links: [{ href: "/account/seller", label: "Seller home", icon: "store" }],
+  links: [
+    { href: "/account/seller", label: "Seller home", icon: "store" },
+    { href: "/account/seller/listings", label: "My listings", icon: "list" },
+    { href: "/account/seller/shipping", label: "Shipping", icon: "route" },
+  ],
 };
 
 // Journey and Account for everyone, plus one role group when the role has one.

@@ -85,15 +85,17 @@ test("validation: price limits and title length", () => {
   assert.equal(ok({ title: "   " }), false);
 });
 
-test("validation: media must be https, and from Cloudinary on Preview", () => {
+test("validation: media must be https and from the host the site can show, in Preview or not", () => {
   const media = (url) => ({ media: [{ kind: "IMAGE", url }] });
   const cloud = "https://res.cloudinary.com/demo/image/upload/a.jpg";
-  assert.equal(ok(media("https://example.com/a.jpg")), true);
-  for (const bad of ["http://example.com/a.jpg", "javascript:alert(1)", "data:image/png;base64,AA", "/a.jpg", "https://u:p@example.com/a.jpg"]) assert.equal(ok(media(bad)), false, bad);
-  assert.equal(ok(media(cloud), true), true);
-  for (const bad of ["https://example.com/a.jpg", "https://res.cloudinary.com.evil.test/a.jpg", "https://evil.test/res.cloudinary.com/a.jpg", "https://res.cloudinary.com:8443/a.jpg", cloud.replace("https", "http")]) {
-    assert.equal(ok(media(bad), true), false, bad);
+  for (const preview of [true, false]) {
+    assert.equal(ok(media(cloud), preview), true);
+    for (const bad of ["https://example.com/a.jpg", "https://res.cloudinary.com.evil.test/a.jpg", "https://evil.test/res.cloudinary.com/a.jpg", "https://res.cloudinary.com:8443/a.jpg", cloud.replace("https", "http"), "javascript:alert(1)", "data:image/png;base64,AA", "/a.jpg", "https://u:p@res.cloudinary.com/a.jpg"]) {
+      assert.equal(ok(media(bad), preview), false, bad);
+    }
   }
+  assert.match(rules.mediaUrlProblem("https://example.com/a.jpg", { preview: true }), /Preview/);
+  assert.doesNotMatch(rules.mediaUrlProblem("https://example.com/a.jpg", { preview: false }), /Preview/);
 });
 
 test("validation: stock by type, booking details, and fields a request may not set", () => {

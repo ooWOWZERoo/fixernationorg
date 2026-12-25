@@ -9,8 +9,17 @@ export const MIN_LISTING_PRICE_CENTS = 100;
 export const MAX_LISTING_PRICE_CENTS = 1_000_000;
 export const MAX_LISTING_TITLE = 120;
 export const DEFAULT_VARIANT_LABEL = "Default";
-/** The only media host Preview accepts, because uploads are switched off there. */
-export const PREVIEW_MEDIA_HOST = "res.cloudinary.com";
+export const MAX_LISTINGS_PER_SELLER = 200;
+export const MAX_VARIANTS_PER_LISTING = 20;
+export const MAX_MEDIA_PER_LISTING = 10;
+/**
+ * The only hosts a listing may link media from. next.config.js allows images
+ * and video from these hosts and no others (img-src and media-src), so a link
+ * anywhere else would save but never show. A test keeps the two lists in step.
+ */
+export const ALLOWED_MEDIA_HOSTS: readonly string[] = ["res.cloudinary.com"];
+/** The host Preview points sellers to, because uploads are switched off there. */
+export const PREVIEW_MEDIA_HOST = ALLOWED_MEDIA_HOSTS[0];
 
 const ACTIONS: Record<ListingAction, { from: ListingStatusName; to: ListingStatusName }> = {
   submit: { from: "DRAFT", to: "PENDING_REVIEW" },
@@ -26,8 +35,8 @@ export function nextListingStatus(from: ListingStatusName, action: ListingAction
   return step.from === from ? step.to : null;
 }
 
-/** Changes to these need a fresh review. "price" includes variant prices. */
-export const MATERIAL_FIELDS = ["title", "price", "description", "media", "type"] as const;
+/** Changes to these need a fresh review. "price" includes variant prices. A new category changes which commercial terms apply. */
+export const MATERIAL_FIELDS = ["title", "price", "description", "media", "type", "category"] as const;
 export type MaterialField = (typeof MATERIAL_FIELDS)[number];
 
 /**
@@ -47,6 +56,7 @@ export interface ListingContent {
   type: ListingTypeName;
   title: string;
   description: string;
+  categoryId: string;
   priceCents: number;
   variants: { id?: string | null; priceCents: number | null }[];
   media: { kind: string; url: string }[];
@@ -65,6 +75,7 @@ export function changedMaterialFields(before: ListingContent, after: ListingCont
     description: before.description !== after.description,
     media: mediaKey(before) !== mediaKey(after),
     type: before.type !== after.type,
+    category: before.categoryId !== after.categoryId,
   };
   return MATERIAL_FIELDS.filter((f) => changed[f]);
 }
@@ -113,6 +124,10 @@ export function mediaUrlProblem(value: string, opts: { preview: boolean }): stri
   }
   if (url.protocol !== "https:") return "The link must start with https://";
   if (url.username || url.password) return "The link can't include a username or password.";
-  if (opts.preview && (url.hostname !== PREVIEW_MEDIA_HOST || url.port !== "")) return "On the Preview site, use a link from " + PREVIEW_MEDIA_HOST + ".";
+  if (!ALLOWED_MEDIA_HOSTS.includes(url.hostname) || url.port !== "") {
+    return opts.preview
+      ? "On the Preview site, use a link from " + PREVIEW_MEDIA_HOST + "."
+      : "Use a link from our image host (" + ALLOWED_MEDIA_HOSTS.join(", ") + "). Other sites' pictures can't be shown.";
+  }
   return null;
 }

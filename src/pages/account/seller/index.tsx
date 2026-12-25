@@ -63,7 +63,7 @@ function SellerHome({ home }: { home: Home }) {
     : agreement.state !== "signed" ? (agreement.state === "none_published" ? "The seller agreement isn't published yet. We'll need your signature once it is." : "Next up: read and sign the seller agreement.")
     : connect.state !== "ready" ? "Next up: finish Stripe setup so you can be paid."
     : home.status === "DRAFT" ? "Your part is done. We still need to approve your account."
-    : "You're set up. We'll let you know when you can add listings.";
+    : "You're set up. Add your first listing.";
 
   return (
     <SellerShell title={home.name} tab="Seller home">
@@ -103,8 +103,11 @@ function SellerHome({ home }: { home: Home }) {
             {home.ready ? <StatusChip tone="ok">Ready</StatusChip> : <StatusChip tone="neutral">Not yet</StatusChip>}
           </div>
           <p className="mt-2 text-sm text-ink-soft">
-            {home.ready ? "Everything we need is in place. Adding listings isn't open yet." : "This turns on once the agreement is signed, Stripe is ready and your account is approved."}
+            {home.ready ? "Everything we need is in place. You can add listings and send them for review." : "This turns on once the agreement is signed, Stripe is ready and your account is approved."}
           </p>
+          {home.status === "ACTIVE" && (
+            <Link href={withSeller("/account/seller/listings", home.id)} className={`mt-4 ${home.ready ? sellerPrimaryBtn : sellerQuietBtn}`}>{home.ready ? "Add listings" : "See your listings"}</Link>
+          )}
         </li>
       </ol>
 

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-  LISTING_TYPES, MAX_LISTING_PRICE_CENTS, MAX_LISTING_TITLE, MIN_LISTING_PRICE_CENTS, mediaUrlProblem, stockProblem,
+  LISTING_TYPES, MAX_LISTING_PRICE_CENTS, MAX_LISTING_TITLE, MAX_MEDIA_PER_LISTING, MAX_VARIANTS_PER_LISTING, MIN_LISTING_PRICE_CENTS, mediaUrlProblem, stockProblem,
 } from "./listing-rules";
 
 const price = z
@@ -62,8 +62,8 @@ export function listingSchema(opts: { preview: boolean }) {
       priceCents: price,
       handlingDays: wholeNumber.max(365).nullable().default(null),
       shippingProfileId: ref.nullable().default(null),
-      variants: z.array(variantSchema).default([]),
-      media: z.array(mediaSchema(opts)).default([]),
+      variants: z.array(variantSchema).max(MAX_VARIANTS_PER_LISTING, "A listing can have up to " + MAX_VARIANTS_PER_LISTING + " options.").default([]),
+      media: z.array(mediaSchema(opts)).max(MAX_MEDIA_PER_LISTING, "A listing can have up to " + MAX_MEDIA_PER_LISTING + " pictures.").default([]),
       service: serviceDetailSchema.nullable().default(null),
     })
     .strict()
