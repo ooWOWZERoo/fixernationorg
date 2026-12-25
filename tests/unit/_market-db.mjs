@@ -100,18 +100,18 @@ export async function quiet(fn) {
 }
 
 /** What the checkout page would show if nothing were sold out. 0 when there's no total to show. */
-export async function shownTotal(items, buyerId, promoCode) {
+export async function shownTotal(items, buyerId, promoCode, simulated = true) {
   const plenty = { findMany: async (a) => (await db.marketListingVariant.findMany(a)).map((v) => ({ ...v, stockQty: null })) };
   const client = new Proxy({}, { get: (_t, k) => (k === "marketListingVariant" ? plenty : db[k]) });
   try {
     const promo = await quoteLib.loadPromo(promoCode);
-    return (await quoteLib.quoteMarketCart(items, { buyerId, simulated: true, promo, now: new Date(), client })).sellable?.discounted.totalCents ?? 0;
+    return (await quoteLib.quoteMarketCart(items, { buyerId, simulated, promo, now: new Date(), client })).sellable?.discounted.totalCents ?? 0;
   } catch { return 0; }
 }
 
 export const start = (buyer, pairs, gw, over = {}) =>
   quiet(async () => lib.startMarketCheckout(
-    { items: toItems(pairs), promoCode: null, expectedTotalCents: await shownTotal(toItems(pairs), buyer.id, over.promoCode), terms, buyer: { id: buyer.id, email: buyer.email }, by: { actor: { id: buyer.id, email: buyer.email }, ip: "1.2.3.4" }, userAgent: "test", ...over },
+    { items: toItems(pairs), promoCode: null, expectedTotalCents: await shownTotal(toItems(pairs), buyer.id, over.promoCode, gw.kind !== "live"), terms, buyer: { id: buyer.id, email: buyer.email }, by: { actor: { id: buyer.id, email: buyer.email }, ip: "1.2.3.4" }, userAgent: "test", ...over },
     { gateway: gw, automaticTax: false },
   ));
 export const variant = (id) => db.marketListingVariant.findUniqueOrThrow({ where: { id } });

@@ -358,7 +358,9 @@ async function book(saved: Refund, info: RefundInfo, by: PayoutBy): Promise<void
     const status = bankStatus(info.status);
     await tx.marketRefund.update({ where: { id: r.id }, data: { status, stripeRefundId: info.id, failure: null, settledAt: null } });
     await postJournal({ journalId: "refund:" + r.id, simulated: r.simulated, entries: refundEntries(r.orderId, info.id, planOf(r)) }, { tx, actor: actorOf(by) });
-    for (const p of parts) for (const l of p.lines) if (l.commissionCents > 0) await reverseLineCommission(tx, { lineId: l.lineId, refundId: r.id, amountCents: l.commissionCents }, actorOf(by));
+    // By line id, the order "Pay all" locks them in too. Any other order and the two could wait for each other.
+    const lines = parts.flatMap((p) => p.lines).sort((x, y) => (x.lineId < y.lineId ? -1 : 1));
+    for (const l of lines) if (l.commissionCents > 0) await reverseLineCommission(tx, { lineId: l.lineId, refundId: r.id, amountCents: l.commissionCents }, actorOf(by));
     await moveStatuses(tx, r, by);
     await marketAuditTx(tx, "market.refund.sent", { ...audited(by), resource: "MarketRefund", resourceId: r.id, metadata: { orderId: r.orderId, amountCents: r.amountCents, stripeRefundId: info.id, status, late, simulated: r.simulated } });
     if (late) await correctFailure(tx, r);

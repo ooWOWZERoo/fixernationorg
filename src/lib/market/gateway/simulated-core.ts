@@ -71,7 +71,7 @@ export function createSimulatedGateway(store: SimStore, audit: SimAudit, now: ()
   }
   async function balanceEntry(idSeed: string, type: string, amountCents: number, sourceId: string, about: Partial<BalanceTransactionInfo>): Promise<void> {
     const id = simId("txn", idSeed);
-    const entry: BalanceTransactionInfo = { id, type, amountCents, feeCents: 0, netCents: amountCents, sourceId, transferGroup: null, paymentIntentId: null, transferId: null, ...about };
+    const entry: BalanceTransactionInfo = { id, type, amountCents, feeCents: 0, netCents: amountCents, sourceId, transferGroup: null, paymentIntentId: null, transferId: null, chargeId: null, ...about };
     await save(id, entry);
   }
 

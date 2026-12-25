@@ -5,7 +5,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLayout } from "@/components/layout/AdminLayout";
-import { MARKET_COMMISSION_SOURCE, isRefundReversal } from "@/lib/market/commission";
+import { MARKET_COMMISSION_SOURCE, isRefundReversal, loadNotPayable } from "@/lib/market/commission";
 import type { NextPageWithLayout } from "@/types/next";
 
 // ── types ─────────────────────────────────────────────────────────────────────
@@ -969,8 +969,10 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
   // Computed from the full ledger, not the capped 50-row `ledgerEntries`
   // included above -- an affiliate with more history than that would
   // otherwise get a silently wrong lifetime total.
+  // Simulated and test sellers' sales aren't owed to anyone. The payout queue leaves them out too.
+  const notPayable = await loadNotPayable(db, id);
   const [owedAgg, paidAgg] = await Promise.all([
-    db.commissionLedger.aggregate({ where: { affiliateId: id, status: "APPROVED" }, _sum: { commissionAmount: true } }),
+    db.commissionLedger.aggregate({ where: { affiliateId: id, status: "APPROVED", id: { notIn: [...notPayable.keys()] } }, _sum: { commissionAmount: true } }),
     db.commissionLedger.aggregate({ where: { affiliateId: id, status: "PAID" }, _sum: { commissionAmount: true } }),
   ]);
 

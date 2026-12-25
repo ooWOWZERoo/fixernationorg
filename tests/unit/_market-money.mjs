@@ -60,6 +60,58 @@ export function stripe() {
   s.made = (name) => calls.filter((c) => c.name === name);
   return s;
 }
+// ---- A Stripe that says it's the live kind ----
+
+const swap = (v, from, to) => (v === undefined ? v : JSON.parse(JSON.stringify(v).replaceAll(from, to)));
+export const toSim = (v) => swap(v, "_tst_", "_sim_");
+export const toLive = (v) => swap(v, "_sim_", "_tst_");
+export const WRITES = ["createConnectAccount", "createAccountLink", "createTransfer", "createTransferReversal", "createRefund", "createCheckoutSession", "expireCheckoutSession"];
+
+/** The simulated Stripe with real-looking ids, dates on its balance transactions, and charges among them. */
+export function live() {
+  const s = stripe();
+  const inner = s.gw;
+  const dates = new Map();
+  s.extra = [];
+  s.asked = [];
+  const simulated = async () => toLive((await inner.listBalanceTransactions({ limit: 100_000 })).data);
+  const gw = { kind: "live" };
+  for (const [name, fn] of Object.entries(inner)) {
+    if (typeof fn !== "function") continue;
+    gw[name] = async (input) => {
+      try { return toLive(await fn(toSim(input))); }
+      finally { if (WRITES.includes(name)) for (const t of await simulated()) if (!dates.has(t.id)) dates.set(t.id, Date.now()); }
+    };
+  }
+  gw.listBalanceTransactions = async ({ sourceId, createdFrom = 0, createdTo = Infinity, startingAfter, limit = 10 } = {}) => {
+    if (sourceId) s.asked.push(sourceId);
+    const all = [...(await simulated()).map((t) => ({ ...t, at: dates.get(t.id) })), ...s.extra]
+      .filter((t) => (sourceId ? t.sourceId === sourceId : t.at / 1000 >= createdFrom && t.at / 1000 < createdTo)).sort((a, b) => (a.id < b.id ? -1 : 1));
+    const rest = startingAfter ? all.filter((t) => t.id > startingAfter) : all;
+    return { data: rest.slice(0, limit), hasMore: rest.length > limit };
+  };
+  const { listTransfers } = gw;
+  gw.listTransfers = async ({ createdFrom = 0, createdTo = Infinity, ...input } = {}) => {
+    const sentAt = new Map((await simulated()).filter((t) => t.type === "transfer").map((t) => [t.sourceId, dates.get(t.id) / 1000]));
+    const page = await listTransfers(input);
+    return { ...page, data: page.data.filter((t) => sentAt.get(t.id) >= createdFrom && sentAt.get(t.id) < createdTo) };
+  };
+  s.gw = gw;
+  s.live = true;
+  s.txn = (t) => s.extra.push({ id: "txn_tst_" + rnd(), at: Date.now(), feeCents: 0, amountCents: t.netCents, transferGroup: null, paymentIntentId: null, transferId: null, chargeId: null, ...t });
+  return s;
+}
+
+/** A shop that's set up with the real Stripe. */
+export async function liveShop(isTest = false) {
+  const sh = await shop();
+  await db.seller.update({ where: { id: sh.seller.id }, data: { stripeSimulated: false, isTest, stripeAccountId: toLive(sh.seller.stripeAccountId) } });
+  return sh;
+}
+
+/** Payout sweeps in the other test files must not find real orders. Call it when a file that makes them is done. */
+export const parkLive = async () => void (await db?.marketSubOrder.updateMany({ where: { order: { simulated: false } }, data: { payoutEligibleAt: new Date(Date.UTC(2200, 0, 1)) } }));
+
 /** What a dropped connection looks like: Stripe may or may not have done it. */
 export const timeout = () => Object.assign(new Error("socket hang up"), { type: "StripeConnectionError" });
 export const refusal = (code) => Object.assign(new Error("no"), { type: "StripeInvalidRequestError", code, statusCode: 400 });
@@ -74,13 +126,13 @@ export async function code(cents, rate) {
 
 /** A paid order. `items` is one [listing options, quantity] list per shop. */
 export async function paid(s, { shops, items = [[{}, 1]], promoCode = null, who = buyer, feePending = false } = {}) {
-  const sellers = shops ?? [await shop()];
+  const sellers = shops ?? [await (s.live ? liveShop() : shop())];
   const pairs = [];
   for (const sh of sellers) for (const [opts, qty] of items) pairs.push([await sh.listing(opts), qty]);
   const { orderId } = await start(who, pairs, s.gw, { promoCode });
   const o = await order(orderId);
   const sessionId = o.payments[0].stripeCheckoutSessionId;
-  await sim.paySimulatedSession(s.store, { sessionId, transferGroup: o.transferGroup, feePending });
+  await sim.paySimulatedSession(s.store, { sessionId: s.live ? toSim(sessionId) : sessionId, transferGroup: o.transferGroup, feePending });
   await quiet(() => finalize(s.gw, sessionId));
   const after = await order(orderId);
   const subs = [...after.subOrders].sort((a, b) => sellers.findIndex((x) => x.seller.id === a.sellerId) - sellers.findIndex((x) => x.seller.id === b.sellerId));

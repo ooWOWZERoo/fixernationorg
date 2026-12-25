@@ -163,7 +163,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return sendRuleError(res, err);
     }
   } else {
-    updated = await db.commissionLedger.update({ where: { id }, data: updateData, select });
+    // Only if it's still where it was. "Pay all" or another admin may have moved it since, and a paid entry has to stay paid.
+    const [moved, row] = await db.$transaction([
+      db.commissionLedger.updateMany({ where: { id, status: entry.status }, data: updateData }),
+      db.commissionLedger.findUnique({ where: { id }, select }),
+    ]);
+    if (moved.count !== 1 || !row) {
+      return res.status(409).json({ error: "This commission changed while you were looking at it, so nothing was saved. Reload the page to see where it is.", code: "commission_changed" });
+    }
+    updated = row;
   }
 
   logAction({

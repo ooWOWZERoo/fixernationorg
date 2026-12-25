@@ -2,6 +2,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { loadNotPayable } from "@/lib/market/commission";
 
 // Providers intentionally have no commissions view, even when they hold an
 // affiliate assignment.
@@ -53,6 +54,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     },
   });
 
+  // Simulated and test sellers' sales are listed but never paid, so they don't count as owed.
+  const notPayable = await loadNotPayable(db, affiliate.id);
+
   const toNum = (d: unknown) => parseFloat(String(d));
 
   const pendingTotal = entries
@@ -60,7 +64,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     .reduce((sum, e) => sum + toNum(e.commissionAmount), 0);
 
   const approvedTotal = entries
-    .filter((e) => e.status === "APPROVED")
+    .filter((e) => e.status === "APPROVED" && !notPayable.has(e.id))
     .reduce((sum, e) => sum + toNum(e.commissionAmount), 0);
 
   const paidTotal = entries

@@ -12,6 +12,7 @@ import {
 import { MarketRuleError } from "./errors";
 import { lockJournal, postJournalWith, txLedgerStore } from "./ledger-core";
 import { maskText } from "./scrub";
+import { isRealSeller } from "./seller-rules";
 
 /** CommissionLedger.sourceType for the mirror row. Its sourceRef is the order line id. */
 export const MARKET_COMMISSION_SOURCE = "MARKET_ORDER_LINE";
@@ -506,6 +507,41 @@ const reversalJournalId = (sourceRef: string): string => {
 };
 const lineOf = (row: { sourceType: string; sourceRef: string | null }): string | null =>
   row.sourceType === MARKET_COMMISSION_SOURCE ? row.sourceRef : isRefundReversal(row) ? row.sourceRef!.slice(0, row.sourceRef!.lastIndexOf(":")) : null;
+
+/** Nobody is paid real money for these: a pretend payment, or a sale by a test seller. */
+export type NotPayable = "simulated" | "test";
+type CommissionReader = Pick<Prisma.TransactionClient, "commissionLedger" | "marketLedgerEntry" | "seller">;
+
+/**
+ * Which of these rows "Pay all" leaves out, and why. A refund's row goes with the sale it came
+ * from. Sorted the same way as loadCommissionPayable(), so both pages say the same amount is owed.
+ */
+async function findNotPayable(client: CommissionReader, rows: { id: string; sourceType: string; sourceRef: string | null }[]): Promise<Map<string, NotPayable>> {
+  const lines = new Map(rows.flatMap((r) => { const line = lineOf(r); return line ? [[r.id, line] as const] : []; }));
+  if (lines.size === 0) return new Map();
+  const accruals = await client.marketLedgerEntry.findMany({
+    where: { journalId: { in: [...new Set(lines.values())].map(commissionJournalId) }, account: "COMMISSION_PAYABLE" },
+    select: { lineId: true, sellerId: true, simulated: true },
+  });
+  const sellers = await client.seller.findMany({ where: { id: { in: [...new Set(accruals.flatMap((a) => a.sellerId ?? []))] } }, select: { id: true, isTest: true } });
+  const testSellers = new Set(sellers.filter((s) => !isRealSeller(s)).map((s) => s.id));
+  const byLine = new Map<string | null, NotPayable>();
+  for (const a of accruals) {
+    if (a.simulated) byLine.set(a.lineId, "simulated");
+    else if (a.sellerId && testSellers.has(a.sellerId)) byLine.set(a.lineId, "test");
+  }
+  return new Map([...lines].flatMap(([id, line]) => { const why = byLine.get(line); return why ? [[id, why] as const] : []; }));
+}
+
+/** The approved rows that aren't really owed, by id. For the pages that add up what is. */
+export async function loadNotPayable(client: CommissionReader, affiliateId?: string): Promise<Map<string, NotPayable>> {
+  const rows = await client.commissionLedger.findMany({
+    where: { affiliateId, status: "APPROVED", sourceType: { in: [MARKET_COMMISSION_SOURCE, COMMISSION_REVERSAL_SOURCE] } },
+    select: { id: true, sourceType: true, sourceRef: true },
+  });
+  return findNotPayable(client, rows);
+}
+
 const toCents = (amount: Prisma.Decimal): number => Math.round(Number(amount.toFixed(2)) * 100);
 
 /** Closes a refund's negative row, because this payment was smaller by that much. */
@@ -542,6 +578,7 @@ export type AffiliatePayResult = { ok: true; paidCents: number; rowIds: string[]
 /**
  * Records one payment for everything an affiliate is owed. What refunds took back comes off
  * it, and those negative rows are closed with it so they can't come off again next time.
+ * Simulated sales and test sellers' sales are left as they are.
  * All of it happens or none of it. Commit when this returns `ok: false`, as above.
  */
 export async function payAffiliateCommissions(tx: Prisma.TransactionClient, a: AffiliatePayment, actor: MarketActor, now: Date = new Date()): Promise<AffiliatePayResult> {
@@ -552,7 +589,9 @@ export async function payAffiliateCommissions(tx: Prisma.TransactionClient, a: A
   const lines = [...new Set(seen.map(lineOf).filter((l): l is string => l !== null))].sort();
   for (const lineId of lines) await lockJournal(tx, commissionJournalId(lineId));
 
-  const all = await tx.commissionLedger.findMany({ where: { ...approved, id: { in: seen.map((r) => r.id) } }, orderBy: [{ approvedAt: "asc" }, { id: "asc" }], select: { id: true, sourceType: true, sourceRef: true, commissionAmount: true, description: true } });
+  const found = await tx.commissionLedger.findMany({ where: { ...approved, id: { in: seen.map((r) => r.id) } }, orderBy: [{ approvedAt: "asc" }, { id: "asc" }], select: { id: true, sourceType: true, sourceRef: true, commissionAmount: true, description: true } });
+  const notPayable = await findNotPayable(tx, found);
+  const all = found.filter((r) => !notPayable.has(r.id));
   if (!a.includeMarket && all.some(isRefundReversal)) {
     throw new MarketRuleError("super_admin_only", "A marketplace refund has to come off this payment, and only a Super Admin can record that.", 403);
   }

@@ -37,6 +37,8 @@ interface ListResponse {
   total: number;
   simulatedCount: number;
   lastRun: { createdAt: string; metadata: Record<string, unknown> | null } | null;
+  /** Days (UTC) nobody has fully checked yet. The last run can be fine while one of these isn't. */
+  openDays: string[];
   page: number;
   pageSize: number;
 }
@@ -264,6 +266,7 @@ function lastRunText(m: Record<string, unknown> | null): string {
 function Reconcile({ isSuper, from: startDay, to: endDay, onJournal }: { isSuper: boolean; from: string; to: string; onJournal: (id: string) => void }) {
   const last = useApi<ListResponse>("/api/admin/market/ledger");
   const lastRun = last.state.status === "ready" ? last.state.data.lastRun : null;
+  const openDays = last.state.status === "ready" ? last.state.data.openDays : [];
   const [from, setFrom] = useState(() => dayOr(startDay, dayString(Date.now() - 6 * DAY_MS)));
   const [to, setTo] = useState(() => dayOr(endDay, dayString(Date.now())));
   const [busy, setBusy] = useState(false);
@@ -289,7 +292,7 @@ function Reconcile({ isSuper, from: startDay, to: endDay, onJournal }: { isSuper
     <div className="space-y-6">
       <form onSubmit={run} className={`${cardCls} mx-auto max-w-3xl`} aria-label="Compare the ledger with Stripe">
         <h2 className="font-display text-xl font-normal text-slate-900 dark:text-slate-100">Does the ledger match Stripe?</h2>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">This reads both sides and lists any differences. It doesn&apos;t change either one. Simulated entries are left out and counted. Yesterday is checked automatically every day, and admins get a notification if something doesn&apos;t match.</p>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">This reads both sides and lists any differences. It doesn&apos;t change either one. Simulated entries are left out and counted. Yesterday is checked automatically every day, and admins get a notification if something doesn&apos;t match or the check can&apos;t finish.</p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="r-from" className={labelCls}>From</label>
@@ -309,6 +312,11 @@ function Reconcile({ isSuper, from: startDay, to: endDay, onJournal }: { isSuper
         {lastRun && (
           <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-300" data-testid="last-run">
             {lastRun.metadata?.automatic ? "Last run, by the daily check, " : "Last run "}{fmtDateTime(lastRun.createdAt)}: {lastRunText(lastRun.metadata)}
+          </p>
+        )}
+        {openDays.length > 0 && (
+          <p role="status" data-testid="open-check-days" className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+            Not fully checked yet: {openDays.join(", ")}. The daily check keeps trying {openDays.length === 1 ? "this day" : "these days"}, or a Super Admin can run {openDays.length === 1 ? "it" : "them"} here.
           </p>
         )}
       </form>
@@ -340,7 +348,7 @@ function Report({ report, onJournal }: { report: LedgerReconciliation; onJournal
       </div>
       {report.incomplete && (
         <p role="alert" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
-          There was too much activity to check all of it. Pick fewer days and run it again.
+          We couldn&apos;t check all of it. Either there was too much activity or Stripe didn&apos;t answer. Run it again, and pick fewer days if that doesn&apos;t help.
           {report.unchecked > 0 && ` ${report.unchecked} ${report.unchecked === 1 ? "item" : "items"} didn't match at first and still ${report.unchecked === 1 ? "needs" : "need"} a closer look.`}
         </p>
       )}

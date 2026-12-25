@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/analytics/admin-auth";
 import { badInput } from "@/lib/market/admin-api";
+import { openCheckDays } from "@/lib/market/reconcile-daily";
 
 const PAGE_SIZE = 50;
 const id = z.string().min(1).max(200);
@@ -34,7 +35,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(200).json({ journalId, entries, sumCents: entries.reduce((sum, e) => sum + e.amountCents, 0) });
   }
 
-  const [total, entries, simulatedCount, lastRun] = await Promise.all([
+  const [total, entries, simulatedCount, lastRun, openDays] = await Promise.all([
     db.marketLedgerEntry.count({ where: filters }),
     db.marketLedgerEntry.findMany({
       where: filters,
@@ -49,6 +50,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       orderBy: { createdAt: "desc" },
       select: { createdAt: true, metadata: true },
     }),
+    openCheckDays(),
   ]);
-  return res.status(200).json({ entries, total, simulatedCount, lastRun, page, pageSize: PAGE_SIZE });
+  return res.status(200).json({ entries, total, simulatedCount, lastRun, openDays, page, pageSize: PAGE_SIZE });
 }

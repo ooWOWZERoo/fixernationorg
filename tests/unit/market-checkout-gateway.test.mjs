@@ -154,12 +154,12 @@ test("live balance transactions say which order, payment or transfer they belong
     asked = params;
     return { has_more: false, data: [
       row("txn_1", { id: "ch_1", object: "charge", transfer_group: "mkt_1", payment_intent: "pi_1" }), row("txn_2", { id: "trr_1", object: "transfer_reversal", transfer: "tr_1" }),
-      row("txn_3", { id: "re_1", object: "refund", payment_intent: { id: "pi_2" } }), row("txn_4", "tr_9"), row("txn_5", null),
+      row("txn_3", { id: "re_1", object: "refund", payment_intent: { id: "pi_2" }, charge: "ch_2" }), row("txn_4", "tr_9"), row("txn_5", null), row("txn_6", { id: "dp_1", object: "dispute", charge: { id: "ch_3" } }),
     ] };
   } } });
   const { data } = await gw.listBalanceTransactions({ createdFrom: 5, createdTo: 9, limit: 100 });
   assert.deepEqual([asked.expand, asked.created], [["data.source"], { gte: 5, lt: 9 }]);
-  assert.deepEqual(data.map((t) => [t.sourceId, t.transferGroup, t.paymentIntentId, t.transferId]), [
-    ["ch_1", "mkt_1", "pi_1", null], ["trr_1", null, null, "tr_1"], ["re_1", null, "pi_2", null], ["tr_9", null, null, null], [null, null, null, null],
+  assert.deepEqual(data.map((t) => [t.sourceId, t.transferGroup, t.paymentIntentId, t.transferId, t.chargeId]), [
+    ["ch_1", "mkt_1", "pi_1", null, null], ["trr_1", null, null, "tr_1", null], ["re_1", null, "pi_2", null, "ch_2"], ["tr_9", null, null, null, null], [null, null, null, null, null], ["dp_1", null, null, null, "ch_3"],
   ]);
 });
