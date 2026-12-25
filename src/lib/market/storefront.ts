@@ -6,13 +6,14 @@ import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { normalizeStateAbbr } from "@/lib/us-states";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { loadBookingOffer, type BookingOffer } from "./booking-offer";
 import { loadSellerBadges } from "./credentials";
 import type { Badge } from "./credential-rules";
 import { isBookingEnabled, isCheckoutEnabled, isMarketEnabled, marketEnv } from "./flags";
 import { listingSearchWhere, type ListingSearch } from "./listing-search-core";
 import { getGateway } from "./gateway";
 import { searchListings } from "./listings";
-import { freeHeldStock } from "./reservations";
+import { freeHeldStock, freeHeldTimes } from "./reservations";
 import { DETAIL_SELECT, SELLER_SELECT } from "./storefront-select";
 import {
   SEARCH_RATE_LIMIT, robotsContent, safeImageUrl, siteOrigin, testSellersVisible, toPublicCard, toPublicListing, totalPages,
@@ -127,12 +128,27 @@ async function listingBadges(slug: string): Promise<Badge[]> {
   return loadSellerBadges(row.seller.id, row.seller.timezone, { states: [...new Set(known.filter((s): s is string => s !== null))], unknownAreas: known.filter((s) => s === null).length });
 }
 
-export async function loadListing(slug: string, includeTestSellers: boolean): Promise<{ listing: PublicListing; isTestSeller: boolean; checkoutOpen: boolean; bookingOpen: boolean; cartOptions: CartOption[]; badges: Badge[] } | null> {
+/**
+ * What a service page needs for its Book button. Times held by overdue checkouts are freed first, once Stripe has closed
+ * them. `gaveUp` is a buyer back from the payment page: theirs is closed too, so their own time shows as open again.
+ */
+async function bookingFor(slug: string, visit: { req: Req; res: Res; gaveUp: boolean }): Promise<{ booking: BookingOffer | null; bookingNote: string | null }> {
+  const userId = (await getServerSession(visit.req, visit.res, authOptions))?.user?.id ?? null;
+  const { offer, note } = await loadBookingOffer(slug, userId);
+  if (offer) {
+    const { sellerId } = await db.marketListing.findUniqueOrThrow({ where: { id: offer.listingId }, select: { sellerId: true } });
+    await freeHeldTimes({ bookingSellerId: sellerId, buyerId: visit.gaveUp ? userId : null, loadGateway: getGateway });
+  }
+  return { booking: offer, bookingNote: note };
+}
+
+export async function loadListing(slug: string, includeTestSellers: boolean, visit: { req: Req; res: Res; gaveUp: boolean }): Promise<{ listing: PublicListing; isTestSeller: boolean; checkoutOpen: boolean; bookingOpen: boolean; cartOptions: CartOption[]; booking: BookingOffer | null; bookingNote: string | null; badges: Badge[] } | null> {
   const load = () => db.marketListing.findFirst({ where: { ...listingSearchWhere({ includeTestSellers }), slug }, select: DETAIL_SELECT });
   let row = await load();
   if (!row) return null;
   const [checkoutOpen, bookingOpen] = await Promise.all([isCheckoutEnabled(), isBookingEnabled()]);
-  const inCart = buyAction(row.type, { checkoutOpen, bookingOpen }).available;
+  const buy = buyAction(row.type, { checkoutOpen, bookingOpen });
+  const inCart = buy.available && row.type !== "SERVICE";
   let cartOptions = inCart ? toCartOptions(row) : [];
   // A sold out item can't be put in a cart, so this page has to notice stock that an abandoned checkout still holds.
   const out = cartOptions.filter((o) => o.stock.state === "out").map((o) => o.variantId);
@@ -141,7 +157,7 @@ export async function loadListing(slug: string, includeTestSellers: boolean): Pr
     if (!row) return null;
     cartOptions = toCartOptions(row);
   }
-  return { listing: toPublicListing(row), isTestSeller: row.seller.isTest, checkoutOpen, bookingOpen, cartOptions, badges: await listingBadges(slug) };
+  return { listing: toPublicListing(row), isTestSeller: row.seller.isTest, checkoutOpen, bookingOpen, cartOptions, badges: await listingBadges(slug), ...(row.type === "SERVICE" && buy.available ? await bookingFor(slug, visit) : { booking: null, bookingNote: null }) };
 }
 
 export async function loadSeller(slug: string, params: SearchParams, includeTestSellers: boolean) {

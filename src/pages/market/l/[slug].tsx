@@ -3,9 +3,11 @@ import Link from "next/link";
 import type { GetServerSideProps } from "next";
 import { SiteLayout } from "@/components/layout/SiteLayout";
 import { AddToCart } from "@/components/market/AddToCart";
+import { BookService } from "@/components/market/BookService";
 import { CredentialBadges } from "@/components/market/CredentialBadges";
 import { ReportListing } from "@/components/market/ReportListing";
 import { Breadcrumbs, FOCUS, MarketHead, SECTION, type MetaProps } from "@/components/market/Storefront";
+import type { BookingOffer } from "@/lib/market/booking-offer";
 import type { Badge } from "@/lib/market/credential-rules";
 import { marketGate } from "@/lib/market/gate";
 import { SELLER_PROVIDED_LABEL, buyAction, listingJsonLd, priceText, stockLabel, type CartOption, type PublicListing } from "@/lib/market/storefront-core";
@@ -20,6 +22,10 @@ interface Props {
   bookingOpen: boolean;
   /** Empty unless this can go in the cart. */
   cartOptions: CartOption[];
+  /** Null unless this is a service that can be booked right now. */
+  booking: BookingOffer | null;
+  /** Why it can't be, when booking is open. */
+  bookingNote: string | null;
   jsonLd: Record<string, unknown>;
   /** Checked license or insurance for a service, current ones only. */
   badges: Badge[];
@@ -46,7 +52,7 @@ function SellerWritten({ text }: { text: string }) {
   );
 }
 
-const ListingPage: NextPageWithLayout<Props> = ({ meta, listing: l, checkoutOpen, bookingOpen, cartOptions, jsonLd, badges }) => {
+const ListingPage: NextPageWithLayout<Props> = ({ meta, listing: l, checkoutOpen, bookingOpen, cartOptions, booking, bookingNote, jsonLd, badges }) => {
   const buy = buyAction(l.type, { checkoutOpen, bookingOpen });
   const [main, ...rest] = l.images;
   const s = l.service;
@@ -111,7 +117,9 @@ const ListingPage: NextPageWithLayout<Props> = ({ meta, listing: l, checkoutOpen
           {s && badges.length > 0 && <div className="mt-4"><CredentialBadges badges={badges} /></div>}
 
           <div className="mt-6">
-            {buy.available ? (
+            {l.type === "SERVICE" && booking ? (
+              <BookService key={l.slug} offer={booking} action={buy.label} />
+            ) : buy.available && l.type !== "SERVICE" ? (
               <AddToCart key={l.slug} label={buy.label} options={cartOptions} />
             ) : (
               <>
@@ -125,7 +133,7 @@ const ListingPage: NextPageWithLayout<Props> = ({ meta, listing: l, checkoutOpen
                   {buy.label}
                 </button>
                 <p id="buy-note" className="mt-2 text-sm text-ink-soft">
-                  {l.type === "SERVICE" ? "You can browse now. Booking isn't open yet." : "You can browse now. Buying isn't open yet."}
+                  {l.type === "SERVICE" ? bookingNote ?? "You can browse now. Booking isn't open yet." : "You can browse now. Buying isn't open yet."}
                 </p>
               </>
             )}
@@ -224,10 +232,10 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
   if (gate) return gate;
   const slug = typeof ctx.params?.slug === "string" ? ctx.params.slug : "";
   const includeTest = await showTestSellers(ctx.req, ctx.res);
-  const data = await loadListing(slug, includeTest);
+  const data = await loadListing(slug, includeTest, { req: ctx.req, res: ctx.res, gaveUp: ctx.query.checkout === "canceled" });
   if (!data) return { notFound: true };
   const meta = await pageMeta(ctx.res, data.isTestSeller);
-  return { props: { meta, listing: data.listing, checkoutOpen: data.checkoutOpen, bookingOpen: data.bookingOpen, cartOptions: data.cartOptions, jsonLd: listingJsonLd(data.listing, meta.origin), badges: data.badges } };
+  return { props: { meta, listing: data.listing, checkoutOpen: data.checkoutOpen, bookingOpen: data.bookingOpen, cartOptions: data.cartOptions, booking: data.booking, bookingNote: data.bookingNote, jsonLd: listingJsonLd(data.listing, meta.origin), badges: data.badges } };
 };
 
 export default ListingPage;

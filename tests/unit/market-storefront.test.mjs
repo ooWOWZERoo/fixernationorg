@@ -90,15 +90,17 @@ test("prices, shipping and service wording", () => {
   assert.equal(freeCancelText(null), null);
 });
 
-test("only physical goods can be bought, and only once checkout is open", () => {
+test("physical goods and services can be bought, and only once that is open", () => {
   const off = { checkoutOpen: false, bookingOpen: false };
   const on = { checkoutOpen: true, bookingOpen: true };
   assert.deepEqual(buyAction("GOODS_PHYSICAL", on), { available: true, label: "Add to cart" });
   assert.deepEqual(buyAction("GOODS_PHYSICAL", off), { available: false, label: "Checkout opens soon" });
   for (const flags of [off, on]) {
     assert.deepEqual(buyAction("GOODS_DIGITAL", flags), { available: false, label: "Checkout opens soon" });
-    assert.deepEqual(buyAction("SERVICE", flags), { available: false, label: "Booking opens soon" });
   }
+  assert.deepEqual(buyAction("SERVICE", on), { available: true, label: "Book" });
+  // A deposit is paid through checkout, so a booking needs both.
+  for (const flags of [off, { ...on, checkoutOpen: false }, { ...on, bookingOpen: false }]) assert.deepEqual(buyAction("SERVICE", flags), { available: false, label: "Booking opens soon" });
 });
 
 test("cart options carry the option id and nothing private", () => {

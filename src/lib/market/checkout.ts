@@ -14,7 +14,7 @@ import { acceptBuyerTerms } from "./documents";
 import { BuyerError } from "./errors";
 import { checkoutExpiresAt } from "./gateway/checkout";
 import { idempotencyKeyFor } from "./gateway/guards";
-import type { CheckoutLineInput, StripeGateway } from "./gateway/types";
+import type { CheckoutLineInput, CreateCheckoutSessionInput, StripeGateway } from "./gateway/types";
 import { reserveVariantStock } from "./listing-stock";
 import { buyerOrderPath } from "./order-text";
 import { sellerOwedCents } from "./pricing";
@@ -115,9 +115,9 @@ async function subOrderData(tx: Prisma.TransactionClient, s: SellableCart, selle
 const ORDER_INCLUDE = { subOrders: { include: { lines: true, seller: { select: { displayName: true } } } }, payments: true } satisfies Prisma.MarketOrderInclude;
 
 /** Checkouts by one buyer take turns, so the count can't be raced. */
-async function checkOpenCheckouts(tx: Prisma.TransactionClient, buyerId: string): Promise<void> {
+export async function checkOpenCheckouts(tx: Prisma.TransactionClient, buyerId: string): Promise<void> {
   await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${"market-buyer:" + buyerId}))`;
-  const open = await tx.marketPayment.count({ where: { status: "OPEN", order: { buyerId } } });
+  const open = await tx.marketPayment.count({ where: { status: "OPEN", kind: { not: "BALANCE" }, order: { buyerId } } });
   if (open >= MAX_OPEN_CHECKOUTS) {
     throw new BuyerError("too_many_checkouts", "You already have " + open + " unpaid checkouts open, and we couldn't close them. Finish paying for one, or wait about half an hour and try again.");
   }
@@ -216,17 +216,22 @@ export function stripeLines({ order, sellable: s }: CreatedOrder): CheckoutLineI
   return [...goods, ...shipping];
 }
 
+interface UnpaidOrder {
+  order: { id: string; transferGroup: string };
+  payment: { id: string };
+}
+
 /**
  * Undoes a checkout the buyer never got to pay for. If Stripe won't close the
- * session, the order keeps its stock and the session id, and a later sweep closes both.
+ * session, the order keeps its stock or its booked time and the session id, and a later sweep closes both.
  */
-async function abandon(gateway: StripeGateway, created: CreatedOrder, sessionId: string | null): Promise<void> {
+async function abandon(gateway: StripeGateway, created: UnpaidOrder, sessionId: string | null): Promise<void> {
   const { payment, order } = created;
   if (sessionId) {
     try {
       await gateway.expireCheckoutSession({ sessionId, idempotencyKey: idempotencyKeyFor("expire", payment.id) });
     } catch (err) {
-      console.error("[market] could not close an unused checkout, its stock stays held:", order.id, errorKind(err));
+      console.error("[market] could not close an unused checkout, what it holds stays held:", order.id, errorKind(err));
       await db.marketPayment.updateMany({ where: { id: payment.id, status: "OPEN" }, data: { stripeCheckoutSessionId: sessionId } })
         .catch((e) => console.error("[market] could not save the session of an unused checkout:", order.id, errorKind(e)));
       return;
@@ -236,17 +241,47 @@ async function abandon(gateway: StripeGateway, created: CreatedOrder, sessionId:
     .catch((err) => console.error("[market] could not cancel a failed checkout, the sweep will:", order.id, errorKind(err)));
 }
 
+export type PaymentPageInput = Pick<CreateCheckoutSessionInput, "lines" | "customerEmail" | "successUrl" | "cancelUrl" | "expiresAt" | "collectShippingAddress" | "automaticTax" | "discount"> & { userId: string; failed: string; /** Left out, there can only be one page for the order. */ idempotencyKey?: string };
+
+/** Asks Stripe for the payment page of an order that is already saved. If that fails, the order is undone (for a balance, only the payment) and the buyer is told. */
+export async function openPaymentPage(gateway: StripeGateway, created: UnpaidOrder, input: PaymentPageInput): Promise<string> {
+  const { order, payment } = created;
+  const { userId, failed, idempotencyKey = idempotencyKeyFor("checkout", order.id), ...page } = input;
+  let sessionId: string | null = null;
+  try {
+    const session = await gateway.createCheckoutSession({
+      ...page,
+      transferGroup: order.transferGroup,
+      metadata: { marketOrderId: order.id, marketPaymentId: payment.id, userId },
+      idempotencyKey,
+    });
+    sessionId = session.id;
+    if (!session.url) throw new Error("the checkout has no payment page");
+    const { count } = await db.marketPayment.updateMany({ where: { id: payment.id, status: "OPEN" }, data: { stripeCheckoutSessionId: session.id } });
+    if (count !== 1) throw new Error("the payment is no longer open");
+    return session.url;
+  } catch (err) {
+    console.error("[market] checkout could not be started:", order.id, errorKind(err));
+    await abandon(gateway, created, sessionId);
+    throw new BuyerError("stripe_failed", failed, 502);
+  }
+}
+
+/** One checkout at a time, so nobody pays twice or is told that what they hold themselves is gone. */
+export async function closeEarlierCheckouts(gateway: StripeGateway, input: { buyer: { id: string }; by: AuditBy }, now: Date | undefined): Promise<void> {
+  const earlier = await closeBuyerCheckouts(input.buyer.id, { loadGateway: async () => gateway, by: input.by, now });
+  if (earlier.paid > 0 || earlier.left.some((l) => l.reason === "paid_not_finished")) {
+    throw new BuyerError("earlier_order_paid", "You already paid for an earlier order, and we're still finishing it. Give it a few minutes before you order again.");
+  }
+}
+
 export async function startMarketCheckout(input: StartCheckoutInput, deps: StartCheckoutDeps): Promise<{ url: string; orderId: string }> {
   const { gateway } = deps;
   // Fails here, before anything is written, when the rule is missing.
   const { reservationMinutes } = await getMarketRules(["reservationMinutes"]);
   const origin = stripeReturnOrigin();
   const promo = await loadPromo(input.promoCode);
-  // One checkout at a time, so nobody pays twice or is told their own held item is sold out.
-  const earlier = await closeBuyerCheckouts(input.buyer.id, { loadGateway: async () => gateway, by: input.by, now: deps.now });
-  if (earlier.paid > 0 || earlier.left.some((l) => l.reason === "paid_not_finished")) {
-    throw new BuyerError("earlier_order_paid", "You already paid for an earlier order, and we're still finishing it. Give it a few minutes before you order again.");
-  }
+  await closeEarlierCheckouts(gateway, input, deps.now);
   // Stock held by abandoned checkouts may be exactly what this buyer needs. A problem here never stops them.
   await releaseExpiredReservations({ loadGateway: async () => gateway, limit: LAZY_RELEASE_LIMIT, now: deps.now })
     .catch((err) => console.error("[market] overdue checkouts weren't cleared:", errorKind(err)));
@@ -254,31 +289,18 @@ export async function startMarketCheckout(input: StartCheckoutInput, deps: Start
   const now = deps.now ?? new Date();
   const expiresAt = checkoutExpiresAt(now, reservationMinutes);
   const created = await createOrder(input, deps, promo, now, new Date(expiresAt * 1000));
-  const { order, payment, sellable } = created;
-
-  let sessionId: string | null = null;
-  try {
-    const session = await gateway.createCheckoutSession({
-      lines: stripeLines(created),
-      customerEmail: input.buyer.email,
-      successUrl: origin + buyerOrderPath(order.id) + "?checkout=success",
-      cancelUrl: origin + "/market/cart?checkout=canceled",
-      expiresAt,
-      transferGroup: order.transferGroup,
-      metadata: { marketOrderId: order.id, marketPaymentId: payment.id, userId: input.buyer.id },
-      collectShippingAddress: true,
-      automaticTax: deps.automaticTax,
-      discount: promo && { couponId: promo.couponId, amountCents: sellable.discounted.discountCents },
-      idempotencyKey: idempotencyKeyFor("checkout", order.id),
-    });
-    sessionId = session.id;
-    if (!session.url) throw new Error("the checkout has no payment page");
-    const { count } = await db.marketPayment.updateMany({ where: { id: payment.id, status: "OPEN" }, data: { stripeCheckoutSessionId: session.id } });
-    if (count !== 1) throw new Error("the payment is no longer open");
-    return { url: session.url, orderId: order.id };
-  } catch (err) {
-    console.error("[market] checkout could not be started:", order.id, errorKind(err));
-    await abandon(gateway, created, sessionId);
-    throw new BuyerError("stripe_failed", "We couldn't open the payment page. You haven't been charged, and your cart is still here. Try again in a minute.", 502);
-  }
+  const { order, sellable } = created;
+  const url = await openPaymentPage(gateway, created, {
+    lines: stripeLines(created),
+    customerEmail: input.buyer.email,
+    successUrl: origin + buyerOrderPath(order.id) + "?checkout=success",
+    cancelUrl: origin + "/market/cart?checkout=canceled",
+    expiresAt,
+    collectShippingAddress: true,
+    automaticTax: deps.automaticTax,
+    discount: promo && { couponId: promo.couponId, amountCents: sellable.discounted.discountCents },
+    userId: input.buyer.id,
+    failed: "We couldn't open the payment page. You haven't been charged, and your cart is still here. Try again in a minute.",
+  });
+  return { url, orderId: order.id };
 }

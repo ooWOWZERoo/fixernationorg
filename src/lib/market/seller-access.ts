@@ -64,6 +64,12 @@ export async function requireSellerMember(
   return { userId, email: session.user.email ?? null, role, seller };
 }
 
+/** Which of these sellers the user owns or works for. */
+export async function ownSellerIds(userId: string, sellerIds: readonly string[]): Promise<Set<string>> {
+  const rows = await db.seller.findMany({ where: { id: { in: [...sellerIds] }, OR: [{ ownerUserId: userId }, { members: { some: { userId } } }] }, select: { id: true } });
+  return new Set(rows.map((r) => r.id));
+}
+
 /** True when the user owns the seller or is on its team. Throws for an unknown seller, so a bad id can't pass the self-commission guard. */
 export async function isSellerSelf(userId: string, sellerId: string): Promise<boolean> {
   const seller = await db.seller.findUnique({

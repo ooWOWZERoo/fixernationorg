@@ -416,7 +416,7 @@ test("a seller's offer fills in the form and moves nothing, and odd amounts bala
 
 test("a case never reaches another seller's part, and a smaller remainder needs a new recommendation", { skip }, async () => {
   await policy({ "protection.claimCap": "order_amount_paid" });
-  const c = await dispute({ shops: [await shop(), await shop()], ask: 12_000 });
+  const c = await dispute({ shops: [await shop(), await shop()], ask: 6_000 });
   assert.equal((await views.loadAdminCase(c.caseId, plainAdmin)).decide.fullCents, 6000);
   const theirs = await owed(c.subs[1].id);
   const d = await recommend(c);

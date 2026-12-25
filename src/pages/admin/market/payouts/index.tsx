@@ -98,7 +98,7 @@ function Hero({ data, isSuper, reload }: { data: PayoutConsole; isSuper: boolean
       <div aria-live="polite">{result && <div className="mt-3"><FormMessage ok={result.ok}>{result.text}</FormMessage></div>}</div>
       <ConfirmDialog open={asking} title="Pay sellers now?" confirmLabel="Pay now" busy={busy} onConfirm={run} onCancel={() => setAsking(false)}>
         <p>This sends {data.moreDue && "at least "}{fmtCents(data.readyCents)} for {data.readyCount === 1 ? "one order" : data.readyCount + " orders"}, less anything a seller owes us and any reserve we keep back. It doesn&apos;t wait for the weekly payout day.</p>
-        <p>Shipped orders that have waited long enough are marked as delivered first.</p>
+        <p>Shipped orders that have waited long enough are marked as delivered first, and bookings with an overdue balance are closed.</p>
       </ConfirmDialog>
     </section>
   );

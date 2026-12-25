@@ -125,7 +125,7 @@ test("a category that needs a credential: parsing, inheritance and what is missi
   assert.deepEqual(R.requirementJson(["INSURANCE", "LICENSE"]), { kinds: ["LICENSE", "INSURANCE"] });
   const parentNeeds = { requiresCredential: null, parent: { requiresCredential: { kinds: ["LICENSE"] } } };
   assert.deepEqual(R.effectiveRequirement(parentNeeds), ["LICENSE"]);
-  assert.deepEqual(R.effectiveRequirement({ requiresCredential: { kinds: ["INSURANCE"] }, parent: { requiresCredential: { kinds: ["LICENSE"] } } }), ["INSURANCE"]);
+  assert.deepEqual(R.effectiveRequirement({ requiresCredential: { kinds: ["INSURANCE"] }, parent: { requiresCredential: { kinds: ["LICENSE"] } } }), ["LICENSE", "INSURANCE"], "a subcategory adds to its parent, it doesn't replace it");
   const now = at("2027-01-01T12:00:00Z");
   const seller = (credentials) => ({ timezone: NY, credentials });
   const needs = { requiresCredential: { kinds: ["LICENSE", "INSURANCE"] } };
@@ -140,6 +140,45 @@ test("a category that needs a credential: parsing, inheritance and what is missi
   assert.equal(R.hasValidCredential(seller([cred()]), lic, now, { state: "TX" }), true);
   assert.equal(R.hasValidCredential(seller([cred()]), lic, now, { state: "CA" }), false);
   assert.equal(R.hasValidCredential(seller([cred()]), lic, now, { state: "Texas" }), true, "full state names are understood");
+});
+
+test("a license has to cover every state asked about, and a state we can't read is refused", () => {
+  const now = at("2027-01-01T12:00:00Z");
+  const seller = (...credentials) => ({ timezone: NY, credentials });
+  const lic = { requiresCredential: { kinds: ["LICENSE"] } };
+  const ins = { requiresCredential: { kinds: ["INSURANCE"] } };
+  const tx = cred();
+  for (const state of ["Califronia", "Southeast", "", "  ", null, undefined]) assert.equal(R.hasValidCredential(seller(tx), lic, now, { state }), false, String(state));
+  for (const state of ["TX", "tx", " Texas ", "T.X."]) assert.equal(R.hasValidCredential(seller(tx), lic, now, { state }), true, state);
+  assert.equal(R.readState("n.y."), "NY");
+  assert.equal(R.readState("new   york"), "NY");
+  assert.equal(R.hasValidCredential(seller(tx), lic, now), true, "no place involved, like goods");
+  assert.equal(R.hasValidCredential(seller(tx), lic, now, { states: ["TX", "CA"] }), false);
+  assert.equal(R.hasValidCredential(seller(tx, cred({ jurisdiction: "CA" })), lic, now, { states: ["TX", "California"] }), true);
+  assert.equal(R.hasValidCredential(seller(tx, cred({ jurisdiction: "CA", status: "REVOKED" })), lic, now, { states: ["TX", "CA"] }), false);
+  assert.equal(R.hasValidCredential(seller(tx), lic, now, { states: ["TX", null] }), false);
+  assert.deepEqual(R.uncoveredLicenseStates(seller(tx), now, { states: ["TX", "ca", "CA", "Nowhere"] }), ["CA", null]);
+  // Insurance has no state rule, even when the place can't be read.
+  assert.equal(R.hasValidCredential(seller(cred({ kind: "INSURANCE", jurisdiction: null })), ins, now, { states: ["CA", null], state: "Califronia" }), true);
+});
+
+test("the seller is told which states are missing, and isn't sent to a form that's closed", () => {
+  assert.match(R.missingCredentialMessage(["LICENSE"], { states: ["NV", "CA"] }), /Still missing: CA, NV\./);
+  assert.match(R.missingCredentialMessage(["LICENSE"], { states: [null] }), /doesn't say which state/);
+  assert.doesNotMatch(R.missingCredentialMessage(["INSURANCE"], { states: ["CA"] }), /CA/);
+  const closed = R.missingCredentialMessage(["LICENSE"], { states: ["CA"], closedKinds: ["LICENSE"] });
+  assert.match(closed, /site owner hasn't opened license checks yet/);
+  assert.doesNotMatch(closed, /Send yours/);
+});
+
+test("a record counts as replaced only by a current one of the same kind and state that runs out later", () => {
+  const now = at("2027-01-10T12:00:00Z");
+  const old = cred();
+  const later = cred({ expiresAt: day("2028-01-12") });
+  assert.equal(R.isReplaced(old, [later], now, NY), true);
+  assert.equal(R.isReplaced(old, [], now, NY), false);
+  assert.equal(R.isReplaced(old, [old], now, NY), false, "not by itself");
+  for (const over of [{ jurisdiction: "CA" }, { kind: "INSURANCE" }, { status: "SUBMITTED" }, { status: "REVOKED" }, { expiresAt: day("2027-01-11") }]) assert.equal(R.isReplaced(old, [{ ...later, ...over }], now, NY), false, JSON.stringify(over));
 });
 
 test("the go-live gate adds the missing credential, and stays quiet when nothing is missing", () => {
@@ -177,6 +216,8 @@ test("what a seller may send: no full numbers, a state for a license, real dates
   };
   assert.match(bad({ referenceLast4: "123456" }, "five or more characters"), /last four/);
   assert.match(bad({ issuer: "License 12345678 Texas" }, "number in the issuer"), /full number/);
+  for (const n of ["123-456-789", "123 456 789", "123.456.789", "123\u2013456", "12-34-56"]) assert.match(bad({ issuer: "Board " + n }, n), /full number/);
+  assert.equal(R.credentialInputSchema.safeParse({ ...ok, issuer: "Region 12 Board, est. 1999" }).success, true, "a few digits are fine");
   assert.match(bad({ jurisdiction: undefined }, "license with no state"), /state/);
   assert.match(bad({ jurisdiction: "Narnia" }, "not a state"), /state/);
   bad({ expiresOn: "2027-02-30" }, "not a day");

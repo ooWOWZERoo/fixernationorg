@@ -12,7 +12,7 @@ import {
   canCorrectTracking, canMove, checkShipment, completionBlock, payoutEligibleAt, snapshotPayoutDelay,
   type PayoutRules, type ShipmentInput, type SubStatus,
 } from "./fulfilment-core";
-import { lockOrder } from "./order-changes";
+import { GOODS_PART, lockOrder } from "./order-changes";
 import { notifyFulfilment, sendPendingMarketNotifications } from "./order-notify";
 import { getPolicyNumber } from "./policy";
 import { newSellerExtraDays } from "./reserve-core";
@@ -43,7 +43,7 @@ const PAYOUT_RULES = ["payoutDelayDays", "newSellerDelayDays", "newSellerPeriodD
 
 /** The order's lock first, so a hold, a refund or another click can't slip in between the read and the change. */
 async function lockPart(tx: Tx, subOrderId: string, where: Prisma.MarketSubOrderWhereInput = {}) {
-  const head = await tx.marketSubOrder.findFirst({ where: { AND: [{ id: subOrderId, order: { paidAt: { not: null } } }, where] }, select: { orderId: true } });
+  const head = await tx.marketSubOrder.findFirst({ where: { AND: [{ id: subOrderId, order: { paidAt: { not: null } } }, GOODS_PART, where] }, select: { orderId: true } });
   if (!head) throw new MarketRuleError("not_found", "That order doesn't exist.", 404);
   await lockOrder(tx, head.orderId);
   return tx.marketSubOrder.findUniqueOrThrow({

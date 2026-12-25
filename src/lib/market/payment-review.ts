@@ -12,7 +12,7 @@ import { alertAdmins } from "./order-notify";
 import { UNRECORDED_PAYMENT } from "./order-text";
 
 /** Refusals that asking Stripe again won't fix by itself. A missing charge or a Stripe outage usually does. */
-const REVIEW_CODES = new Set(["payment_mismatch", "stock_mismatch", "checkout_lines_incomplete", "order_not_pending", "terms_unreadable", "payment_kind_unsupported"]);
+const REVIEW_CODES = new Set(["payment_mismatch", "stock_mismatch", "checkout_lines_incomplete", "order_not_pending", "terms_unreadable", "payment_kind_unsupported", "booking_not_held"]);
 
 export const needsReview = (err: unknown): err is MarketError => err instanceof Error && REVIEW_CODES.has((err as Partial<MarketError>).code ?? "");
 

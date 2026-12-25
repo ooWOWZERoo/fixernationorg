@@ -16,6 +16,7 @@ type Group = {
   openCount: number;
   urgent: boolean;
   raised: boolean;
+  ownShop: boolean;
   reports: { id: string; reason: ReportReason; details: string; createdAt: string; reporter: { id: string; name: string | null; email: string } | null }[];
 };
 type Closed = { id: string; reason: ReportReason; status: "ACTIONED" | "DISMISSED"; resolution: string | null; resolvedAt: string | null; listing: { id: string; title: string } };
@@ -104,19 +105,24 @@ const AdminReportsPage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
                 <li key={r.id} className="py-3 text-sm" data-testid="report-row">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-semibold text-slate-900 dark:text-slate-100">{REASON_LABEL[r.reason]}</p>
-                    <button type="button" className={quietBtn} onClick={() => open({ group: g, action: "dismiss", reportId: r.id })}>Dismiss this one</button>
+                    {!g.ownShop && <button type="button" className={quietBtn} onClick={() => open({ group: g, action: "dismiss", reportId: r.id })}>Dismiss this one</button>}
                   </div>
                   {r.details && <p className="mt-1 whitespace-pre-wrap break-words text-slate-700 dark:text-slate-200">{r.details}</p>}
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    {fmtDateTime(r.createdAt)}. Reported by {r.reporter ? (r.reporter.name ? r.reporter.name + ", " : "") + r.reporter.email : "someone whose account was removed"}. Only admins see this.
+                    {fmtDateTime(r.createdAt)}.{" "}
+                    {g.ownShop ? "The name is hidden because this is your shop." : <>Reported by {r.reporter ? (r.reporter.name ? r.reporter.name + ", " : "") + r.reporter.email : "someone whose account was removed"}. Only admins see this.</>}
                   </p>
                 </li>
               ))}
             </ul>
+            {g.ownShop ? (
+              <p className="mt-3 border-t border-slate-100 pt-3 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300" data-testid="report-own-shop">You own or work for this shop, so another admin has to handle these.</p>
+            ) : (
             <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3 dark:border-slate-700">
               <button type="button" className={quietBtn} onClick={() => open({ group: g, action: "dismiss" })}>Dismiss all</button>
               <button type="button" data-testid="report-unpublish" className={quietBtn} disabled={g.listing.status === "DRAFT" || g.listing.status === "PENDING_REVIEW" || g.listing.status === "REJECTED"} onClick={() => open({ group: g, action: "unpublish" })}>Take it off the shop</button>
             </div>
+            )}
           </li>
         ))}
       </ul>
