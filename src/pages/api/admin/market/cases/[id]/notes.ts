@@ -6,7 +6,7 @@ import { idParam } from "@/lib/market/seller-api";
 
 const bodySchema = z.object({ body: z.string().max(5000) }).strict();
 
-// POST: add a note only admins can read. Any admin. Like every case message, it can't be edited or deleted.
+// POST: add a note only admins can read. Any admin who isn't on one side of the case. Like every case message, it can't be edited or deleted.
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") {

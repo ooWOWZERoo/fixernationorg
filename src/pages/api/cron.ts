@@ -858,7 +858,8 @@ async function runMarketCredentials(): Promise<{ message: string }> {
 }
 
 // Hourly. Settles cases an admin decided once their refund has finished, also while the marketplace is off. While it's on, it
-// sends cases the seller didn't answer in time to our team. It never decides or starts a refund.
+// sends cases the seller didn't answer in time to our team. It never decides on a refund. It can
+// complete one a Super Admin approved, if it was saved before it was cut off: it looks for it in Stripe before sending it.
 async function runMarketCases(): Promise<{ message: string }> {
   const d = await resumeDecisions();
   const r = await sweepCases();

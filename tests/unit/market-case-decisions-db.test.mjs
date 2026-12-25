@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { disconnect, mails } from "./_market-db.mjs";
 import { loadServer } from "./_market-load.mjs";
 import {
-  account, api, audits, base, by, checkLedger, db, giveBack, holds, owed, pay, plainAdmin, prepare, quiet, refunds, refusal, reversals, rnd, shop, skip, sold, stripe, superAdmin, timeout, transfers, user, site,
+  account, api, audits, base, by, checkLedger, db, event, giveBack, holds, owed, pay, plainAdmin, prepare, quiet, refunds, refusal, reversals, rnd, shop, skip, sold, stripe, superAdmin, timeout, transfers, user, site,
 } from "./_market-money.mjs";
 
 const POLICY = { "cases.sellerResponseHours": "48", "returns.windowDays": "30", "returns.shippingPayer": "seller_when_faulty", "returns.restockingFeeBps": "0", "protection.windowDays": "90", "protection.claimCap": "line_amount_paid", "protection.shortfallPayer": "seller_then_platform" };
@@ -56,7 +56,7 @@ const recommend = (c, input = {}, who = plainAdmin) => lib.recommend({ caseId: c
 const preview = (c, decisionId, waive = false, who = superAdmin) => lib.previewApproval({ caseId: c.caseId, decisionId, waive, by: byOf(who) }, gw);
 async function approve(c, decisionId, { waiverReason = null, who = superAdmin, seen } = {}) {
   const p = seen ?? (await preview(c, decisionId, waiverReason !== null, who));
-  return quiet(() => lib.approve({ caseId: c.caseId, decisionId, waiverReason, expectedCents: p.refundCents, expectedPlatformCents: p.pays?.platformCents ?? 0, by: byOf(who) }, gw));
+  return quiet(() => lib.approve({ caseId: c.caseId, decisionId, waiverReason, expectedCents: p.refundCents, expectedPlatformCents: p.pays?.platformCents ?? 0, expectedCardFeeCents: p.refund?.ourCardFeeCents ?? 0, by: byOf(who) }, gw));
 }
 /** The ledger, our totals and the simulated Stripe agree on what the buyer got, once. */
 async function refundedOnce(c, cents) {
@@ -116,7 +116,7 @@ test("the routes: anyone else is turned away, an admin can only recommend, and a
   const made = await route("[id]/recommend", plainAdmin, input);
   assert.equal(made.code, 201);
   const decisionId = made.body.id;
-  const confirm = { action: "confirm", decisionId, waiverReason: null, expectedCents: 5000, expectedPlatformCents: 0 };
+  const confirm = { action: "confirm", decisionId, waiverReason: null, expectedCents: 5000, expectedPlatformCents: 0, expectedCardFeeCents: 0 };
   for (const body of [confirm, { action: "preview", decisionId, waive: false }, { action: "finish", decisionId }]) assert.equal((await route("[id]/approve", plainAdmin, body)).code, 403);
   assert.equal(s.made("createRefund").length, 0);
   assert.equal((await route("[id]/approve", superAdmin, { ...confirm, expectedCents: 4999 })).body.code, "decision_changed");
@@ -368,7 +368,6 @@ test("an admin on either side of the case can't recommend, approve or finish", {
   await assert.rejects(approve(c, d.id, { who: other, seen }), code("own_case"));
   await assert.rejects(recommend(c, {}, c.owner), code("own_case"));
   await assert.rejects(recommend(c, {}, c.who), code("own_case"));
-  assert.equal((await views.loadAdminCase(c.caseId, other)).decide.own, true);
   await approve(c, d.id, { seen });
   await assert.rejects(lib.finishDecision({ caseId: c.caseId, decisionId: d.id, by: byOf(other) }, gw), code("own_case"));
 });
@@ -416,7 +415,9 @@ test("a seller's offer fills in the form and moves nothing, and odd amounts bala
 
 test("a case never reaches another seller's part, and a smaller remainder needs a new recommendation", { skip }, async () => {
   await policy({ "protection.claimCap": "order_amount_paid" });
-  const c = await dispute({ shops: [await shop(), await shop()], ask: 6_000 });
+  const c = await dispute({ shops: [await shop(), await shop()], ask: 6000 });
+  // Opening a case doesn't allow this much any more. Deciding one has its own limit.
+  await db.marketCase.update({ where: { id: c.caseId }, data: { requestedCents: 12_000 } });
   assert.equal((await views.loadAdminCase(c.caseId, plainAdmin)).decide.fullCents, 6000);
   const theirs = await owed(c.subs[1].id);
   const d = await recommend(c);
@@ -482,4 +483,349 @@ test("the decision panel shows a Super Admin the button and an admin why there i
   assert.match(plain, /A Super Admin has to approve this/);
   assert.doesNotMatch(plain, /See who pays/);
   assert.doesNotMatch(plain, /escrow|\u2014/i);
+});
+
+// ---- SP-M5c fixes ----
+
+const LIVE = (r) => !["failed", "canceled"].includes(r.status);
+const atStripe = async (c) => (await s.gw.listRefunds({ paymentIntentId: c.payment.stripePaymentIntentId, limit: 100 })).data;
+/** The bank sends a refund back: Stripe calls it failed, and tells us. */
+async function sendBack(c, row) {
+  const key = "market.sim." + row.stripeRefundId;
+  await s.store.set(key, JSON.stringify({ ...JSON.parse(await s.store.get(key)), status: "failed" }));
+  assert.equal((await event(s, "refund.failed", { id: row.stripeRefundId, charge: c.payment.stripeChargeId, payment_intent: c.payment.stripePaymentIntentId, amount: row.amountCents, metadata: { marketRefundId: row.id } })).status, 200);
+}
+/** A refund that comes back while we're still taking the money from the seller, so the case never settled. `took`: Stripe did take it. */
+async function cameBack({ took = false, input = {}, waiverReason = null, make = dispute, ...opts } = {}) {
+  const c = await make({ before: (o) => pay(s, o.sub), ...opts });
+  const d = await recommend(c, input);
+  s.fault = ({ name, when }) => { if (name === "createTransferReversal" && when === (took ? "after" : "before")) throw timeout(); };
+  assert.equal((await approve(c, d.id, { waiverReason })).state, "finishing");
+  await sendBack(c, (await refunds(c.orderId))[0]);
+  s.fault = null;
+  // The hourly run writes down that it failed, and a reversal this old isn't being asked for any more.
+  await db.$executeRaw`UPDATE "MarketTransferReversal" SET "createdAt" = NOW() - INTERVAL '11 minutes' WHERE "status" = 'PENDING'`;
+  await quiet(() => lib.resumeDecisions({}, gw));
+  return c;
+}
+/** The buyer has the money once, our totals say so once, and the seller paid for it once. */
+async function paidOnceAfterAll(c, cents) {
+  assert.deepEqual((await atStripe(c)).filter(LIVE).map((r) => r.amountCents), [cents]);
+  assert.equal(await account(c.orderId, "REFUND_CLEARING"), -cents);
+  assert.equal((await db.marketPayment.findFirstOrThrow({ where: { orderId: c.orderId } })).refundedCents, cents);
+  for (const r of await atStripe(c)) {
+    const { _sum } = await db.marketLedgerEntry.aggregate({ where: { stripeRef: r.id }, _sum: { amountCents: true } });
+    assert.equal(_sum.amountCents ?? 0, LIVE(r) ? -cents : 0, "the ledger has what Stripe has for each refund");
+  }
+  await checkLedger(assert, c.orderId);
+}
+
+test("an admin who is the buyer or on the shop's team can't open the case or add a note", { skip }, async () => {
+  const c = await dispute();
+  await lib.addNote({ caseId: c.caseId, body: "Seen this seller before", by: byOf(plainAdmin) });
+  const buyer = await db.user.update({ where: { id: c.buyerId }, data: { adminRole: "ADMIN" } });
+  const staff = await db.user.update({ where: { id: (await user()).id }, data: { adminRole: "ADMIN" } });
+  await db.sellerMember.create({ data: { sellerId: c.seller.id, userId: staff.id, role: "STAFF" } });
+  const owner = await db.user.update({ where: { id: c.owner.id }, data: { adminRole: "SUPER_ADMIN" } });
+  for (const as of [buyer, staff, owner]) {
+    const seen = await api("admin/market/cases/[id]/index", { as, id: c.caseId, method: "GET" });
+    assert.deepEqual([seen.code, seen.body.code], [403, "own_case"]);
+    assert.ok(!JSON.stringify(seen.body).includes("Seen this seller"));
+    await assert.rejects(views.loadAdminCase(c.caseId, as), code("own_case"));
+    const note = await api("admin/market/cases/[id]/notes", { as, id: c.caseId, body: { body: "Nothing wrong here" } });
+    assert.deepEqual([note.code, note.body.code], [403, "own_case"]);
+  }
+  assert.equal((await get(c.caseId)).messages.filter((m) => m.adminOnly).length, 1);
+  assert.equal((await api("admin/market/cases/[id]/index", { as: plainAdmin, id: c.caseId, method: "GET" })).code, 200);
+});
+
+test("an older debt on the same part comes out of the next payout first, so we cover the rest", { skip }, async () => {
+  const c = await everything({ before: async (o) => { await pay(s, o.sub); await oldDebt(o, 1000); } });
+  const next = await sold(s, { shops: c.sellers });
+  await oldDebt(next, 5046 - 1100);
+  const d = await recommend(c);
+  const p = await preview(c, d.id);
+  assert.deepEqual([p.pays.takeBackCents, p.pays.nextPayoutCents, p.pays.platformCents], [5046, 100, 104]);
+  assert.equal((await approve(c, d.id, { seen: p })).state, "done");
+  assert.deepEqual([await PLATFORM(c), await owed(c.sub), await owed(next.sub), await overspent(c)], [104, -1100, 1100, 0]);
+  await checkLedger(assert, c.orderId);
+});
+
+test("the same debt is counted when the refund is finished, not only on the screen", { skip }, async () => {
+  const c = await everything({ before: async (o) => { await pay(s, o.sub); await oldDebt(o, 1000); } });
+  const next = await sold(s, { shops: c.sellers });
+  const d = await recommend(c);
+  const seen = await preview(c, d.id);
+  assert.equal(seen.pays.platformCents, 0);
+  const { createRefund } = s.gw;
+  // Most of the next payout goes to something else while Stripe is being asked.
+  s.gw.createRefund = async (i) => { await oldDebt(next, 5046 - 1100); return createRefund(i); };
+  assert.equal((await approve(c, d.id, { seen })).state, "done");
+  assert.deepEqual([await PLATFORM(c), await overspent(c)], [0, 1], "104 is missing, nobody approved it, and an admin is told");
+});
+
+test("two cases on one part share the seller's next payout, and each lifts only its own hold", { skip }, async () => {
+  const sh = [await shop()];
+  const o = await sold(s, { shops: sh, items: [[{ shipping: 0 }, 1], [{ shipping: 0 }, 1]] });
+  const buyerId = (await db.marketOrder.findUniqueOrThrow({ where: { id: o.orderId } })).buyerId;
+  await pay(s, o.sub);
+  const open = [];
+  for (const l of await db.marketOrderLine.findMany({ where: { subOrderId: o.sub }, orderBy: { id: "asc" } })) {
+    const { id } = await quiet(() => cases.openCase({ buyerId, by: byOf({ id: buyerId }), input: { lineId: l.id, kind: "NOT_AS_DESCRIBED", quantity: 1, statement: "The lid was cracked right across" } }));
+    await quiet(() => cases.sellerRespond({ caseId: id, sellerId: o.seller.id, userId: o.owner.id, action: "DECLINE", note: "We don't think so", by: byOf(o.owner) }));
+    open.push({ ...o, buyerId, caseId: id });
+  }
+  const next = await sold(s, { shops: sh });
+  assert.equal(await owed(next.sub), 5046);
+  assert.deepEqual(await activeHolds(o.sub), ["CASE", "CASE"]);
+  s.fault = ({ name, when }) => { if (name === "createTransferReversal" && when === "before") throw refusal("balance_insufficient"); };
+  const [first, second] = open;
+  assert.equal((await approve(first, (await recommend(first)).id)).state, "done");
+  assert.equal(await owed(o.sub), -4250);
+  const left = await db.marketPayoutHold.findMany({ where: { subOrderId: o.sub, releasedAt: null } });
+  assert.deepEqual(left.map((h) => [h.reason, h.refId]), [["CASE", second.caseId]], "the other case keeps its hold");
+  // The seller has emptied their Stripe account, so nothing can be taken back for the second one.
+  await db.$executeRaw`UPDATE "MarketTransfer" SET "reversedCents" = "amountCents" WHERE "subOrderId" = ${o.sub}`;
+  const d = await recommend(second);
+  const p = await preview(second, d.id);
+  assert.deepEqual([p.pays.costCents, p.pays.nextPayoutCents, p.pays.platformCents], [4250, 5046 - 4250, 4250 - (5046 - 4250)]);
+  assert.equal((await approve(second, d.id, { seen: p })).state, "done");
+  assert.equal(await owed(o.sub), -5046, "the seller owes what we still hold for them, and no more");
+  assert.deepEqual(await activeHolds(o.sub), []);
+});
+
+test("a refund that comes back before the case settles is sent again, once, and the seller pays once", { skip }, async () => {
+  const c = await cameBack();
+  let v = await views.loadAdminCase(c.caseId, superAdmin);
+  assert.deepEqual([v.status, v.decisions[0].state, v.cameBack, v.decide.sendAgain, v.decide.problem], ["SELLER_RESPONDED", "failed", { when: "unpaid", refundCents: 5000 }, { outcome: "REFUND_FULL", cents: 5000 }, null]);
+  for (const outcome of ["NO_REFUND", "REPLACEMENT"]) await assert.rejects(recommend(c, { outcome }), code("buyer_unpaid"));
+  await assert.rejects(recommend(c, { outcome: "REFUND_PARTIAL", cents: 100 }), code("send_again_first"));
+  const d = await recommend(c);
+  const p = await preview(c, d.id);
+  assert.deepEqual([p.refundCents, p.pays.costCents, p.pays.takeBackCents, p.pays.platformCents, p.refund.feeCents], [5000, 4250, 4250, 0, 0]);
+  const both = await Promise.allSettled([approve(c, d.id, { seen: p }), approve(c, d.id, { seen: p, who: other })]);
+  assert.equal(both.filter((x) => x.status === "fulfilled").length, 1);
+  await paidOnceAfterAll(c, 5000);
+  const now = await get(c.caseId);
+  assert.deepEqual([now.status, now.outcome, now.resolvedCents, now.marketRefundId], ["RESOLVED", "REFUND_FULL", 5000, (await refunds(c.orderId))[1].id]);
+  assert.equal(await owed(c.sub), 0);
+  v = await views.loadAdminCase(c.caseId, superAdmin);
+  assert.equal(v.cameBack, null);
+  assert.equal((await db.marketOrderLine.findUniqueOrThrow({ where: { id: c.line.id } })).refundedCents, 5000);
+});
+
+test("what Stripe took from the seller the first time isn't taken again", { skip }, async () => {
+  const c = await cameBack({ took: true });
+  const d = await recommend(c);
+  const p = await preview(c, d.id);
+  assert.deepEqual([p.pays.costCents, p.pays.takeBackCents], [0, 0]);
+  assert.equal((await approve(c, d.id, { seen: p })).state, "done");
+  assert.deepEqual((await reversals(c.sub)).map((r) => [r.status, r.amountCents]), [["SENT", 4250]]);
+  await paidOnceAfterAll(c, 5000);
+});
+
+test("an older debt isn't collected along with a refund that's sent again", { skip }, async () => {
+  const c = await cameBack({ took: true, before: async (o) => { await pay(s, o.sub); await oldDebt(o, 500); } });
+  assert.equal((await approve(c, (await recommend(c)).id)).state, "done");
+  assert.deepEqual([(await reversals(c.sub)).length, await owed(c.sub)], [1, -500]);
+});
+
+test("our share of a refund that's sent again is covered once", { skip }, async () => {
+  const c = await cameBack({ make: everything });
+  const d = await recommend(c);
+  const p = await preview(c, d.id);
+  assert.deepEqual([p.pays.costCents, p.pays.takeBackCents, p.pays.platformCents], [5250, 5046, 204]);
+  assert.equal((await approve(c, d.id, { seen: p })).state, "done");
+  assert.deepEqual([await PLATFORM(c), await owed(c.sub)], [204, 0]);
+  await paidOnceAfterAll(c, 6000);
+});
+
+test("a card fee we already took over isn't waived twice", { skip }, async () => {
+  const c = await cameBack({ make: everything, waiverReason: "We listed it wrong" });
+  const fee = await account(c.orderId, "PROCESSING_EXPENSE");
+  const d = await recommend(c);
+  const p = await preview(c, d.id, true);
+  assert.deepEqual([p.refund.ourCardFeeCents, p.pays.costCents], [0, 5046]);
+  assert.equal((await approve(c, d.id, { seen: p, waiverReason: "We listed it wrong" })).state, "done");
+  assert.deepEqual([await account(c.orderId, "PROCESSING_EXPENSE"), await owed(c.sub), await PLATFORM(c)], [fee, 0, 0]);
+  await paidOnceAfterAll(c, 6000);
+});
+
+test("a refund that's sent again can be refused, or come back again, and the totals stay right", { skip }, async () => {
+  const c = await cameBack({ input: { outcome: "REFUND_PARTIAL", cents: 3000 } });
+  await assert.rejects(recommend(c), code("send_again_first"));
+  const again = () => recommend(c, { outcome: "REFUND_PARTIAL", cents: null });
+  s.fault = ({ name, when }) => { if (name === "createRefund" && when === "before") throw refusal("charge_expired_for_capture"); };
+  assert.equal((await approve(c, (await again()).id)).state, "failed");
+  s.fault = ({ name, when }) => { if (name === "createTransferReversal" && when === "before") throw timeout(); };
+  assert.equal((await db.marketPayment.findFirstOrThrow({ where: { orderId: c.orderId } })).refundedCents, 3000);
+  assert.equal((await approve(c, (await again()).id)).state, "finishing");
+  await sendBack(c, (await refunds(c.orderId))[2]);
+  s.fault = null;
+  await db.$executeRaw`UPDATE "MarketTransferReversal" SET "createdAt" = NOW() - INTERVAL '11 minutes' WHERE "status" = 'PENDING'`;
+  await quiet(() => lib.resumeDecisions({}, gw));
+  assert.equal((await approve(c, (await again()).id)).state, "done");
+  await paidOnceAfterAll(c, 3000);
+  assert.equal((await get(c.caseId)).outcome, "REFUND_PARTIAL");
+});
+
+test("a second try that went through after all is found before a third one is sent", { skip }, async () => {
+  const c = await cameBack();
+  s.fault = ({ name, when }) => { if (name === "createRefund" && when === "after") throw refusal("odd"); };
+  assert.equal((await approve(c, (await recommend(c)).id)).state, "failed");
+  s.fault = null;
+  const third = await recommend(c);
+  const made = s.made("createRefund").length;
+  await assert.rejects(approve(c, third.id, { seen: { refundCents: 5000, pays: null } }), (e) => ["case_closed", "refunded_already", "amount_changed"].includes(e.code));
+  assert.equal(s.made("createRefund").length, made);
+  await paidOnceAfterAll(c, 5000);
+  assert.equal((await get(c.caseId)).status, "RESOLVED");
+});
+
+test("a refund somebody made in Stripe stops us from sending it again, on the screen and at the last moment", { skip }, async () => {
+  const c = await cameBack();
+  const d = await recommend(c);
+  const seen = await preview(c, d.id);
+  const outside = () => s.gw.createRefund({ paymentIntentId: c.payment.stripePaymentIntentId, amountCents: 1000, metadata: {}, idempotencyKey: "mkt-refund-dash" + rnd() });
+  const { listRefunds } = s.gw;
+  let looks = 0;
+  s.gw.listRefunds = async (i) => { if (++looks === 2) await outside(); return listRefunds(i); };
+  assert.equal((await approve(c, d.id, { seen })).state, "failed");
+  s.gw.listRefunds = listRefunds;
+  assert.deepEqual((await atStripe(c)).filter(LIVE).map((r) => r.amountCents), [1000]);
+  await assert.rejects(preview(c, (await recommend(c)).id), code("paid_another_way"));
+  assert.equal(await account(c.orderId, "REFUND_CLEARING"), -5000);
+});
+
+test("a Super Admin can close the case as refunded once the buyer has their money, with a reason", { skip }, async () => {
+  const c = await cameBack();
+  site.gw = s.gw;
+  const close = (as, reason = "Paid by bank transfer on Monday") => api("admin/market/cases/[id]/approve", { as, id: c.caseId, body: { action: "close_refunded", reason } });
+  assert.equal((await close(plainAdmin)).code, 403);
+  assert.equal((await close(superAdmin, "  ")).body.code, "reason_needed");
+  await db.sellerMember.create({ data: { sellerId: c.seller.id, userId: other.id, role: "STAFF" } });
+  assert.equal((await close(other)).body.code, "own_case");
+  const made = s.made("createRefund").length;
+  const both = await Promise.all([close(superAdmin), close(superAdmin)]);
+  assert.equal(both.filter((r) => r.code === 200).length, 1, JSON.stringify(both.map((r) => r.body)));
+  assert.equal(s.made("createRefund").length, made, "it sends nothing");
+  const now = await get(c.caseId);
+  assert.deepEqual([now.status, now.outcome, now.resolvedCents, now.resolvedBy], ["RESOLVED", "REFUND_FULL", 5000, superAdmin.id]);
+  assert.deepEqual(await activeHolds(c.sub), ["SELLER_REVIEW"]);
+  const [trail] = await audits(c.caseId, "market.case.refunded");
+  assert.deepEqual([trail.metadata.closedByHand, trail.metadata.note], [true, "Paid by bank transfer on Monday"]);
+  for (const who of [{ side: "BUYER", userId: c.buyerId }, { side: "SELLER", userId: c.owner.id }]) assert.ok(!JSON.stringify(await views.loadCase(c.caseId, who)).includes("bank transfer"));
+  const v = await views.loadAdminCase(c.caseId, superAdmin);
+  assert.ok(JSON.stringify(v.messages).includes("bank transfer"));
+  assert.equal(v.cameBack, null, "it's sorted out");
+  await assert.rejects(recommend(c), code("case_closed"));
+});
+
+test("a case can't be closed by hand unless its refund came back, or while it's being sent again", { skip }, async () => {
+  const close = (c) => quiet(() => lib.closeAsRefunded({ caseId: c.caseId, reason: "Paid by bank transfer", by: by() }, gw));
+  await assert.rejects(close(await dispute()), code("nothing_came_back"));
+  const c = await cameBack();
+  const d = await recommend(c);
+  s.fault = ({ name, when }) => { if (name === "createRefund" && when === "after") throw timeout(); };
+  assert.equal((await approve(c, d.id)).state, "waiting");
+  s.fault = null;
+  await assert.rejects(close(c), code("nothing_came_back"));
+  await quiet(() => lib.resumeDecisions({}, gw));
+  await paidOnceAfterAll(c, 5000);
+  assert.equal((await get(c.caseId)).status, "RESOLVED");
+  const cut = await cameBack();
+  const cd = await recommend(cut);
+  await db.marketCaseDecision.update({ where: { id: cd.id }, data: { approvedBy: superAdmin.id, approvedAt: new Date(), approvedRefundCents: 5000, approvedPlatformCents: 0, shortfallPayer: "seller_then_platform" } });
+  await assert.rejects(close(cut), code("already_running"));
+  await quiet(() => lib.finishDecision({ caseId: cut.caseId, decisionId: cd.id, by: by(), now: new Date(Date.now() + 121_000) }, gw));
+  await paidOnceAfterAll(cut, 5000);
+});
+
+test("a Super Admin on one side of the case changes nothing, not even an earlier refund", { skip }, async () => {
+  const c = await dispute();
+  const d = await recommend(c);
+  s.fault = ({ name, when }) => { if (name === "createRefund" && when === "after") throw refusal("odd"); };
+  await approve(c, d.id);
+  s.fault = null;
+  const again = await recommend(c);
+  await db.sellerMember.create({ data: { sellerId: c.seller.id, userId: other.id, role: "STAFF" } });
+  const seen = { refundCents: 5000, pays: null };
+  await assert.rejects(approve(c, again.id, { who: other, seen }), code("own_case"));
+  await assert.rejects(approve(c, d.id, { seen }), code("not_waiting"));
+  assert.equal((await get(c.caseId)).status, "SELLER_RESPONDED");
+  assert.equal((await refunds(c.orderId))[0].status, "FAILED");
+});
+
+test("closing by hand is refused to somebody on one side before anything is looked up or saved", { skip }, async () => {
+  const c = await cameBack();
+  s.fault = ({ name, when }) => { if (name === "createRefund" && when === "after") throw refusal("odd"); };
+  assert.equal((await approve(c, (await recommend(c)).id)).state, "failed");
+  s.fault = null;
+  const close = (who) => quiet(() => lib.closeAsRefunded({ caseId: c.caseId, reason: "Paid by bank transfer", by: byOf(who) }, gw));
+  await assert.rejects(close(c.owner), code("own_case"));
+  assert.equal((await refunds(c.orderId))[1].status, "FAILED");
+  // For anybody else the second try is found, and the case settles with that one.
+  await assert.rejects(close(superAdmin), code("case_closed"));
+  assert.equal((await get(c.caseId)).marketRefundId, (await refunds(c.orderId))[1].id);
+  await paidOnceAfterAll(c, 5000);
+});
+
+test("the card fee has to be the one that was on the screen", { skip }, async () => {
+  const c = await dispute();
+  const d = await recommend(c);
+  await assert.rejects(approve(c, d.id, { seen: await preview(c, d.id), waiverReason: "Our own mistake" }), code("decision_changed"));
+  await assert.rejects(approve(c, d.id, { seen: await preview(c, d.id, true) }), code("decision_changed"));
+  assert.equal(s.made("createRefund").length, 0);
+  site.gw = s.gw;
+  const body = { action: "confirm", decisionId: d.id, waiverReason: null, expectedCents: 5000, expectedPlatformCents: 0 };
+  assert.equal((await api("admin/market/cases/[id]/approve", { as: superAdmin, id: c.caseId, body })).code, 400, "it has to be sent");
+  assert.equal((await approve(c, d.id, { seen: await preview(c, d.id, true), waiverReason: "Our own mistake" })).state, "done");
+});
+
+test("the hourly run completes an approved refund that was saved but never reached Stripe", { skip }, async () => {
+  const c = await dispute();
+  s.fault = ({ name, when }) => { if (name === "createRefund" && when === "before") throw timeout(); };
+  assert.equal((await approve(c, (await recommend(c)).id)).state, "waiting");
+  assert.equal((await atStripe(c)).length, 0);
+  s.fault = null;
+  assert.deepEqual(await quiet(() => lib.resumeDecisions({}, gw)), { settled: 1, failed: 0 });
+  await refundedOnce(c, 5000);
+});
+
+test("a case doesn't settle while its refund still has something to finish", { skip }, async () => {
+  const c = await dispute({ before: (o) => pay(s, o.sub) });
+  s.fault = ({ name, when }) => { if (name === "createRefund" && when === "after") throw refusal("odd"); };
+  assert.equal((await approve(c, (await recommend(c)).id)).state, "failed");
+  const again = await recommend(c);
+  // It's found now, but Stripe doesn't answer about the seller's money.
+  s.fault = ({ name, when }) => { if (name === "createTransferReversal" && when === "before") throw timeout(); };
+  await assert.rejects(approve(c, again.id, { seen: { refundCents: 5000, pays: null } }), code("refunded_already"));
+  assert.equal((await refunds(c.orderId))[0].settledAt, null);
+  assert.deepEqual([(await get(c.caseId)).status, await activeHolds(c.sub)], ["SELLER_RESPONDED", ["CASE"]]);
+  s.fault = null;
+  await quiet(() => lib.resumeDecisions({}, gw));
+  assert.equal((await get(c.caseId)).status, "RESOLVED");
+  await refundedOnce(c, 5000);
+});
+
+test("a refund that comes back after the case settled is on the admin page, and the buyer's page stays the same", { skip }, async () => {
+  const c = await dispute();
+  await approve(c, (await recommend(c)).id);
+  const buyers = async () => JSON.stringify(await views.loadCase(c.caseId, { side: "BUYER", userId: c.buyerId }));
+  const before = await buyers();
+  const { CameBack, CaseDecisions } = loadServer("src/components/admin/market/CaseDecisions.tsx", base);
+  const html = async (el, id = c.caseId) => renderToStaticMarkup(React.createElement(el, { c: JSON.parse(JSON.stringify(await views.loadAdminCase(id, superAdmin))), url: "/x", isSuper: true, reload() {} }));
+  assert.equal(await html(CameBack), "");
+  await sendBack(c, (await refunds(c.orderId))[0]);
+  assert.equal(await buyers(), before);
+  const banner = await html(CameBack);
+  assert.match(banner, /didn&#x27;t reach the buyer/);
+  assert.ok(banner.includes("/admin/market/orders/" + c.orderId));
+  assert.doesNotMatch(await html(CaseDecisions), /Close as refunded/);
+  const open = await cameBack();
+  const page = (await html(CameBack, open.caseId)) + (await html(CaseDecisions, open.caseId));
+  assert.match(page, /still hasn&#x27;t been paid/);
+  assert.match(page, /Close as refunded/);
+  assert.doesNotMatch(page, /The buyer gets nothing back/);
+  assert.doesNotMatch(banner + page, /escrow|\u2014/i);
 });
