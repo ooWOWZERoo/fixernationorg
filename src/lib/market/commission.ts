@@ -243,6 +243,69 @@ async function reverseOwed(tx: Prisma.TransactionClient, accrual: Awaited<Return
   return owedCents;
 }
 
+export interface CommissionRefund {
+  lineId: string;
+  refundId: string;
+  /** This refund's share of the commission. Never more than is still owed on the line is taken. */
+  amountCents: number;
+}
+
+/** CommissionLedger.sourceType for what a refund takes back from a commission that was already paid. */
+export const COMMISSION_REVERSAL_SOURCE = "REVERSAL";
+
+/**
+ * Takes back a line's commission in step with a refund. A commission nobody has paid
+ * yet is lowered, or reversed when nothing is left of it. One that was paid stays as it
+ * was, and a negative row takes it out of the affiliate's next payment. Returns the
+ * cents taken back. Doing it again for the same refund changes nothing.
+ */
+export async function reverseLineCommission(tx: Prisma.TransactionClient, a: CommissionRefund, actor: MarketActor | "system" = "system", now: Date = new Date()): Promise<number> {
+  const journalId = commissionJournalId(a.lineId) + ":refund:" + a.refundId;
+  await lockJournal(tx, commissionJournalId(a.lineId));
+  await lockJournal(tx, journalId);
+  if (await tx.marketLedgerEntry.findFirst({ where: { journalId }, select: { id: true } })) return 0;
+  const accrual = await tx.marketLedgerEntry.findFirst({ where: { journalId: commissionJournalId(a.lineId), account: "COMMISSION_PAYABLE" } });
+  if (!accrual) return 0;
+  // Paying a commission posts to this account too, so only what was earned and taken back counts here.
+  const { _sum } = await tx.marketLedgerEntry.aggregate({ where: { lineId: a.lineId, account: "COMMISSION_PAYABLE", type: { in: ["COMMISSION_ACCRUAL", "COMMISSION_REVERSAL"] } }, _sum: { amountCents: true } });
+  const leftCents = -(_sum.amountCents ?? 0);
+  const cents = Math.min(a.amountCents, leftCents);
+  if (cents <= 0) return 0;
+
+  const shared = { type: "COMMISSION_REVERSAL" as const, sellerId: accrual.sellerId, affiliateId: accrual.affiliateId, orderId: accrual.orderId, subOrderId: accrual.subOrderId, lineId: a.lineId };
+  await postJournalWith(txLedgerStore(tx, actor), {
+    journalId, simulated: accrual.simulated,
+    entries: [{ ...shared, account: "COMMISSION_PAYABLE", amountCents: cents }, { ...shared, account: "PLATFORM_REVENUE", amountCents: -cents }],
+  });
+
+  const mirror = await tx.commissionLedger.findFirst({ where: { sourceType: MARKET_COMMISSION_SOURCE, sourceRef: a.lineId } });
+  let outcome: "lowered" | "reversed" | "negative_row" | "no_row" = "no_row";
+  if (mirror) {
+    const note = "$" + centsToDecimal(cents) + " taken back after refund " + a.refundId + ".";
+    const { count } = await tx.commissionLedger.updateMany({
+      where: { id: mirror.id, status: { in: ["PENDING", "ON_HOLD", "APPROVED"] } },
+      data: cents === leftCents
+        ? { status: "REVERSED", reversedAt: now, reversedBy: actor === "system" ? "system:market" : actor.id ?? null, reversalReason: "The order was refunded." }
+        : { commissionAmount: centsToDecimal(leftCents - cents), notes: mirror.notes ? mirror.notes + "\n" + note : note },
+    });
+    outcome = count === 1 ? (cents === leftCents ? "reversed" : "lowered") : "negative_row";
+    if (count === 0) {
+      await tx.commissionLedger.create({
+        data: {
+          affiliateId: mirror.affiliateId, sourceType: COMMISSION_REVERSAL_SOURCE, sourceRef: a.lineId + ":" + a.refundId, status: "APPROVED", approvedAt: now,
+          description: (accrual.simulated ? "[Simulated] " : "") + "Refund on a marketplace sale that was already paid out",
+          grossAmount: "0.00", commissionRate: mirror.commissionRate, commissionAmount: centsToDecimal(-cents),
+        },
+      });
+    }
+  }
+  await marketAuditTx(tx, "market.commission.refunded", {
+    actor, resource: "MarketOrderLine", resourceId: a.lineId,
+    metadata: { refundId: a.refundId, commissionCents: cents, leftCents: leftCents - cents, outcome, commissionLedgerId: mirror?.id ?? null, sellerId: accrual.sellerId, affiliateId: accrual.affiliateId, simulated: accrual.simulated },
+  });
+  return cents;
+}
+
 export type ApprovalCheck = { ok: true } | { ok: false; reason: SelfDealingReason };
 
 /**

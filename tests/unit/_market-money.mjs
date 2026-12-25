@@ -4,7 +4,7 @@ import { connect, db, gateway, order, promo, quiet, rnd, shop, skip, start, stub
 import { loadServer, loadTs } from "./_market-load.mjs";
 
 export const DAY = 86_400_000;
-export let base, sim, finalize, fulfil, payout, holds, fees, buyer, superAdmin, plainAdmin;
+export let base, sim, finalize, fulfil, payout, refund, webhook, holds, fees, buyer, superAdmin, plainAdmin;
 /** What getGateway() gives the code under test, and how often it was asked. */
 export const site = { session: null, gw: null, asked: 0 };
 export const RULES = { autoDeliveryDays: "14", payoutDelayDays: "7", newSellerDelayDays: "14", newSellerPeriodDays: "90", payoutCadence: "weekly:MON" };
@@ -26,6 +26,8 @@ export async function prepare() {
   fees = loadServer("src/lib/market/processing-fee.ts", base);
   fulfil = loadServer("src/lib/market/fulfilment.ts", base);
   payout = { ...loadServer("src/lib/market/payout.ts", base), ...loadServer("src/lib/market/payout-views.ts", base) };
+  refund = loadServer("src/lib/market/refund.ts", base);
+  webhook = loadServer("src/lib/market/webhook.ts", base);
   holds = loadServer("src/lib/market/holds.ts", base);
   buyer = await user();
   const adminUser = async (adminRole) => db.user.update({ where: { id: (await user()).id }, data: { adminRole } });
@@ -34,7 +36,7 @@ export async function prepare() {
   // Work an earlier run left open belongs to a gateway that's gone.
   await db.marketTransfer.updateMany({ where: { status: "PENDING" }, data: { status: "FAILED" } });
   await db.marketTransferReversal.updateMany({ where: { status: "PENDING" }, data: { status: "FAILED" } });
-  await db.marketRefund.updateMany({ where: { settledAt: null }, data: { settledAt: new Date(), status: "FAILED" } });
+  await db.marketRefund.updateMany({ where: { OR: [{ settledAt: null }, { status: "PROCESSING" }] }, data: { settledAt: new Date(), status: "FAILED" } });
 }
 
 export const by = () => ({ actor: { id: superAdmin.id, email: superAdmin.email }, ip: "1.2.3.4" });
@@ -95,6 +97,22 @@ export async function sold(s, opts = {}) {
   for (const x of o.subs) await deliver(x.id);
   return o;
 }
+
+let nonces = 0;
+/** What a Super Admin's refund form sends. With no amounts it's everything that's left. */
+export async function giveBack(s, o, { lines, shipping, waive = false, parts, nonce, expectedCents } = {}) {
+  const core = loadServer("src/lib/market/refund-core.ts", base);
+  const all = await db.marketSubOrder.findMany({ where: { orderId: o.orderId, ...(parts ? { id: { in: parts } } : {}) }, include: { lines: true } });
+  const request = lines || shipping ? { lines: lines ?? [], shipping: shipping ?? [] } : core.everythingLeft(all);
+  const preview = await refund.previewRefund({ orderId: o.orderId, request, waive }).catch((e) => { if (expectedCents === undefined) throw e; return null; });
+  const result = await quiet(() => refund.startRefund({
+    orderId: o.orderId, request, reason: "It arrived broken", waiverReason: waive ? "Our mistake" : null, nonce: nonce ?? "n-" + rnd() + nonces++, expectedCents: expectedCents ?? preview.amountCents, by: by(),
+  }, async () => s.gw));
+  return { ...result, preview };
+}
+export const refunds = (orderId) => db.marketRefund.findMany({ where: { orderId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+export const reversals = (subOrderId) => db.marketTransferReversal.findMany({ where: { transfer: { subOrderId } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+export const event = (s, type, object) => quiet(() => webhook.handleMarketEvent({ id: "evt_" + rnd(), type, data: { object } }, async () => s.gw));
 
 export const pay = (s, subOrderId, over = {}) => quiet(() => payout.payPart(s.gw, { subOrderId, now: new Date(), by: "system", ...over }));
 export const sweep = (s, over = {}) => quiet(() => payout.runPayoutSweep({ force: true, limit: 500, loadGateway: async () => s.gw, ...over }));

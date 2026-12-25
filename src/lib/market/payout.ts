@@ -12,6 +12,7 @@ import { completeSubOrder } from "./fulfilment";
 import { getGateway, type StripeGateway } from "./gateway";
 import { payoutsDue } from "./payout-core";
 import { settleProcessingFee } from "./processing-fee";
+import { runRefund, unfinishedRefunds } from "./refund";
 import { getMarketRules } from "./rules";
 import { assertSameMode, audited, owedOn, planPayout, resumeTransfers, sendTransfer, type PayoutBlock, type PayoutBy } from "./transfers";
 
@@ -183,7 +184,7 @@ interface OpenWork {
   report: SweepReport;
 }
 
-/** Transfers a run started and never confirmed. Checked every day, because the money may already have left. */
+/** Transfers and refunds a run started and never confirmed. Checked every day, because the money may already have moved. */
 async function finishOpenWork(stripe: () => Promise<StripeGateway>, w: OpenWork): Promise<void> {
   const open = await db.marketTransfer.findMany({ where: { status: "PENDING" }, orderBy: { createdAt: "asc" }, take: w.limit, select: { id: true, simulated: true } });
   for (const t of open) {
@@ -193,6 +194,15 @@ async function finishOpenWork(stripe: () => Promise<StripeGateway>, w: OpenWork)
       if (t.simulated === (gateway.kind === "simulated")) await sendTransfer(gateway, t.id, { resumed: true, now: w.now, by: w.by });
     } catch (err) {
       console.error("[market] unfinished transfer not checked:", t.id, errorKind(err));
+    }
+  }
+  for (const r of await unfinishedRefunds(w.limit)) {
+    if (Date.now() > w.stopAt) return;
+    try {
+      const gateway = await stripe();
+      if (r.simulated === (gateway.kind === "simulated")) await runRefund(gateway, r.id, { resumed: true, by: w.by });
+    } catch (err) {
+      console.error("[market] unfinished refund not checked:", r.id, errorKind(err));
     }
   }
 }

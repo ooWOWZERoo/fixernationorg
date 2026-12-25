@@ -62,3 +62,35 @@ export function buildOrderShippedEmail(o: { orderId: string; simulated: boolean;
     footer: "You're getting this because you bought something on Fixer Market.",
   });
 }
+
+export function buildOrderCanceledEmail(o: { orderId: string; simulated: boolean; shopName: string; items: OrderItem[]; amountCents: number; url: string }) {
+  return build({
+    subject: subjectFor(o.simulated, "Your Fixer Market order was canceled"),
+    heading: "The seller canceled your order",
+    greeting: "Hi there,",
+    paragraphs: [
+      `${o.shopName} can't send your order, and we're sorry about that. These items won't ship:`,
+      ...o.items.map(itemText),
+      `We're refunding ${formatCents(o.amountCents)} to the card you paid with. Your bank may take a few days to show it.`,
+      "Order number: " + o.orderId,
+    ],
+    button: "See your order",
+    url: o.url,
+    footer: "You're getting this because you bought something on Fixer Market.",
+  });
+}
+
+export function buildRefundEmail(o: { orderId: string; simulated: boolean; amountCents: number; url: string }) {
+  return build({
+    subject: subjectFor(o.simulated, "Your Fixer Market refund"),
+    heading: "You've been refunded",
+    greeting: "Hi there,",
+    paragraphs: [
+      `We sent ${formatCents(o.amountCents)} back to the card you paid with. Your bank may take a few days to show it.`,
+      "Order number: " + o.orderId,
+    ],
+    button: "See your order",
+    url: o.url,
+    footer: "You're getting this because you bought something on Fixer Market.",
+  });
+}

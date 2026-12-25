@@ -42,8 +42,10 @@ function headline({ order, returned, checked, canSimulate }: Props): { title: st
       return { title: "This order ended", text: "It wasn't paid in time, so the items went back on sale. You haven't been charged." };
     case "CANCELED":
       return { title: "This order was canceled", text: "You haven't been charged." };
+    case "REFUNDED":
+      return { title: "This order was refunded", text: "We've sent your money back to the card you paid with. Your bank may take a few days to show it." };
     default:
-      return { title: "Your order", text: "Some or all of this order was refunded." };
+      return { title: "Part of this order was refunded", text: "We've sent that money back to the card you paid with. Your bank may take a few days to show it." };
   }
 }
 
@@ -131,6 +133,7 @@ const MarketOrderPage: NextPageWithLayout<Props> = (props) => {
               <dt className="font-bold">{order.status === "PENDING" && !order.checking ? "To pay, before tax" : "Total"}</dt>
               <dd className="font-display text-3xl tabular-nums">{fmtCents(order.totalCents)}</dd>
             </div>
+            {order.refundedCents > 0 && <div data-testid="refunded"><Row label="Refunded" cents={order.refundedCents} /></div>}
           </dl>
         </section>
       </div>

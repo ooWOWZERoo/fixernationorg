@@ -3,7 +3,7 @@ import type { GetServerSideProps } from "next";
 import { fmtCents, SimulatedBadge, When } from "@/components/admin/market/ui";
 import { StatusChip } from "@/components/dashboard/parts";
 import { SiteLayout } from "@/components/layout/SiteLayout";
-import { AcceptButton, TrackingForm } from "@/components/market/SellerOrderActions";
+import { AcceptButton, CancelOrder, TrackingForm } from "@/components/market/SellerOrderActions";
 import { SellerShell, sellerCard, withSeller } from "@/components/market/seller-ui";
 import { DELIVERED_BY_TEXT, HANDLING_TEXT, sellerPartStatusText } from "@/lib/market/order-text";
 import { loadSellerOrderPage, type SellerOrder } from "@/lib/market/seller-orders";
@@ -17,6 +17,7 @@ const SellerOrderPage: NextPageWithLayout<Props> = ({ order: o }) => {
   const status = sellerPartStatusText(o.status);
   const handling = o.handling === "due_soon" || o.handling === "late" ? HANDLING_TEXT[o.handling] : null;
   const toShip = o.status === "PAID" || o.status === "ACCEPTED";
+  const ended = o.status === "CANCELED" || o.status === "REFUNDED";
   return (
     <SellerShell title="Order" tab="Order" isTest={o.seller.isTest}>
       <p className="mt-2 text-sm"><Link href={withSeller("/account/seller/orders", o.seller.id)} className="font-semibold text-navy underline underline-offset-2">All orders</Link></p>
@@ -50,11 +51,12 @@ const SellerOrderPage: NextPageWithLayout<Props> = ({ order: o }) => {
                 </li>
               ))}
               <li className="flex justify-between gap-4 py-2 text-ink"><span>Shipping the buyer paid</span><span className="tabular-nums">{o.shippingCents === 0 ? "Free" : fmtCents(o.shippingCents)}</span></li>
+              {o.refundedCents > 0 && <li className="flex justify-between gap-4 py-2 font-semibold text-ink" data-testid="seller-refunded"><span>Refunded, before tax</span><span className="tabular-nums">{fmtCents(o.refundedCents)}</span></li>}
             </ul>
           </section>
 
           <section className={sellerCard} aria-labelledby="ship-title" data-testid="seller-order-actions">
-            <h2 id="ship-title" className="font-bold text-navy">{toShip ? "Ship this order" : o.status === "SHIPPED" ? "On its way" : "Delivery"}</h2>
+            <h2 id="ship-title" className="font-bold text-navy">{toShip ? "Ship this order" : o.status === "SHIPPED" ? "On its way" : ended ? "What happened" : "Delivery"}</h2>
             {toShip && o.canAct && (
               <div className="mt-4 space-y-6">
                 {o.status === "PAID" && <AcceptButton id={o.id} />}
@@ -62,6 +64,12 @@ const SellerOrderPage: NextPageWithLayout<Props> = ({ order: o }) => {
                   <p className="mb-3 text-sm text-ink-soft">Add the carrier and tracking number when you hand the order over. Every order needs both, and the buyer can see them.</p>
                   <TrackingForm id={o.id} mode="ship" initial={{ carrier: "USPS", otherCarrier: "", trackingNumber: "" }} />
                 </div>
+                {o.canCancel && (
+                  <div className="border-t border-navy/10 pt-5">
+                    <p className="mb-3 text-sm text-ink-soft">Can&apos;t send it? Cancel the order so the buyer gets their money back.</p>
+                    <CancelOrder id={o.id} carriesCardFee={o.carriesCardFee} />
+                  </div>
+                )}
               </div>
             )}
             {toShip && !o.canAct && <p className="mt-2 text-sm text-ink-soft">Not shipped yet.</p>}
@@ -79,6 +87,7 @@ const SellerOrderPage: NextPageWithLayout<Props> = ({ order: o }) => {
                 )}
               </>
             )}
+            {ended && <p className="mt-2 text-ink" data-testid="ended-details">{o.status === "CANCELED" ? <>You canceled this order on <When value={o.canceledAt} />. Don&apos;t send it.</> : <>We refunded the buyer in full.{!o.shippedAt && " Don't send it."}</>}</p>}
             {(o.status === "DELIVERED" || o.status === "COMPLETED") && (
               <div className="mt-2 text-ink" data-testid="delivered-details">
                 <p>Delivered <When value={o.deliveredAt} />. {o.deliveredBy && DELIVERED_BY_TEXT[o.deliveredBy]}</p>

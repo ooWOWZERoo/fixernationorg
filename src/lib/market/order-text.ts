@@ -4,6 +4,7 @@ import type { AccrualBlockReason } from "./commission";
 import type { HandlingState } from "./fulfilment-core";
 import type { PartResult, SweepReport } from "./payout";
 import type { WaitReason } from "./payout-views";
+import type { RefundResult } from "./refund";
 import { formatCents } from "./terms-form";
 
 export const buyerOrderPath = (orderId: string) => "/account/market-orders/" + encodeURIComponent(orderId);
@@ -92,13 +93,16 @@ export function paymentText(p: { status: string; processingFeeCents: number | nu
 export function journalText(journalId: string): string {
   if (journalId.startsWith("transfer:")) return "Payout to a seller";
   if (journalId.startsWith("offset:")) return "Debt taken from a payout";
+  if (journalId.startsWith("reversal:")) return "Taken back from a seller";
+  if (journalId.startsWith("refund:")) return journalId.endsWith(":waiver") ? "Card fee waived" : "Refund";
   if (journalId.includes(":processing:")) return "Processing fee";
+  if (journalId.includes(":commission:refund:")) return "Commission taken back";
   if (journalId.includes(":commission")) return "Commission";
   if (journalId.includes(":pay:")) return "Payment";
   return "Other";
 }
 
-const EMAIL: Record<string, string> = { BUYER_ORDER_PAID: "Order confirmation to the buyer", SELLER_NEW_ORDER: "New order email to a seller", BUYER_ORDER_SHIPPED: "Shipping email to the buyer" };
+const EMAIL: Record<string, string> = { BUYER_ORDER_PAID: "Order confirmation to the buyer", SELLER_NEW_ORDER: "New order email to a seller", BUYER_ORDER_SHIPPED: "Shipping email to the buyer", BUYER_ORDER_CANCELED: "Cancellation email to the buyer", BUYER_REFUNDED: "Refund email to the buyer" };
 export const emailText = (kind: string): string => EMAIL[kind] ?? kind;
 
 export const TRANSFER_TEXT: Record<"PENDING" | "SENT" | "FAILED", StatusText> = {
@@ -106,6 +110,21 @@ export const TRANSFER_TEXT: Record<"PENDING" | "SENT" | "FAILED", StatusText> = 
   SENT: { tone: "ok", text: "Sent" },
   FAILED: { tone: "action", text: "Failed" },
 };
+
+export function refundStatusText(r: { status: "PENDING" | "PROCESSING" | "SUCCEEDED" | "FAILED"; settledAt: unknown }): StatusText {
+  if (r.status === "FAILED") return { tone: "action", text: "Failed" };
+  if (r.status === "PENDING") return { tone: "watch", text: "Checking with Stripe" };
+  if (r.status === "PROCESSING") return { tone: "watch", text: "On its way to the bank" };
+  return r.settledAt ? { tone: "ok", text: "Refunded" } : { tone: "watch", text: "Refunded, still finishing" };
+}
+
+/** What an admin reads after sending a refund, or checking on one. */
+export function refundResultText(r: RefundResult): { ok: boolean; text: string } {
+  if (r.state === "done") return { ok: true, text: "The refund went through." };
+  if (r.state === "finishing") return { ok: true, text: "The buyer's refund went through. A few steps on our side are still waiting for Stripe, and the daily run finishes them." };
+  if (r.state === "waiting") return { ok: false, text: "Stripe hasn't given a clear answer yet. Don't send it again. Check with Stripe in a few minutes, or let the daily run do it." };
+  return { ok: false, text: "The refund didn't go through. " + (r.failure ?? "") };
+}
 
 export const PAYOUT_WAIT_TEXT: Record<WaitReason, StatusText> = {
   held: { tone: "action", text: "On hold" },

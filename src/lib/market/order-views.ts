@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { lineNetCents } from "./finalize-core";
 import { UNRECORDED_PAYMENT } from "./order-text";
+import { lineLeft, shippingLeft } from "./refund-core";
 
 export const ORDERS_PER_PAGE = 20;
 
@@ -46,7 +47,7 @@ export async function loadBuyerOrder(orderId: string, buyerId: string) {
   const o = await db.marketOrder.findFirst({
     where: { id: orderId, buyerId },
     select: {
-      id: true, status: true, simulated: true, createdAt: true, paidAt: true, expiresAt: true, taxCalculated: true, promoCode: true,
+      id: true, status: true, simulated: true, createdAt: true, paidAt: true, expiresAt: true, taxCalculated: true, promoCode: true, refunds: { where: { status: { in: ["PROCESSING", "SUCCEEDED"] } }, select: { amountCents: true } },
       subtotalCents: true, shippingCents: true, discountCents: true, taxCents: true, totalCents: true, reviewReason: true, payments: PAID_PAYMENTS,
       subOrders: {
         orderBy: { id: "asc" },
@@ -59,9 +60,10 @@ export async function loadBuyerOrder(orderId: string, buyerId: string) {
     },
   });
   if (!o) return null;
-  const { payments: _payments, reviewReason: _reason, subOrders, createdAt, paidAt, expiresAt, ...rest } = o;
+  const { payments: _payments, reviewReason: _reason, refunds, subOrders, createdAt, paidAt, expiresAt, ...rest } = o;
   return {
     ...rest,
+    refundedCents: refunds.reduce((n, r) => n + r.amountCents, 0),
     late: isLate(o),
     checking: isChecking(o),
     createdAt: createdAt.toISOString(),
@@ -116,6 +118,13 @@ export async function loadAdminOrder(orderId: string) {
     include: {
       buyer: { select: { name: true, email: true } },
       payments: { orderBy: [{ attempt: "asc" }, { id: "asc" }] },
+      refunds: {
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        select: {
+          id: true, status: true, amountCents: true, reason: true, failure: true, processingWaived: true, waiverReason: true, waivedCents: true, stripeRefundId: true, settledAt: true, createdAt: true, nonce: true,
+          reversals: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, status: true, amountCents: true, failure: true } },
+        },
+      },
       notifications: { where: { sentAt: null }, orderBy: { id: "asc" }, select: { id: true, kind: true, attempts: true } },
       subOrders: {
         orderBy: { id: "asc" },
@@ -132,11 +141,13 @@ export async function loadAdminOrder(orderId: string) {
   const { shippingAddress: _address, ...order } = o;
   return {
     ...order,
+    refunds: o.refunds.map(({ nonce, ...r }) => ({ ...r, bySeller: nonce.startsWith("cancel:") })),
+    refundedCents: o.payments.reduce((n, p) => n + p.refundedCents, 0),
     late: isLate({ status: o.status, payments: o.payments.filter((p) => p.status === "PAID") }),
     journals: journals.map((j) => j.journalId),
     subOrders: o.subOrders.map(({ lines, shippingProfileSnapshot: _snapshot, ...s }) => {
-      const rows = lines.map(({ termsSnapshot, ...l }) => ({ ...l, netCents: lineNetCents({ ...l, termsSnapshot }) }));
-      return { ...s, lines: rows, owedCents: 0 - (owed.find((x) => x.subOrderId === s.id)?._sum.amountCents ?? 0), shippingNetCents: s.sellerNetCents - rows.reduce((n, l) => n + l.netCents, 0) };
+      const rows = lines.map(({ termsSnapshot, ...l }) => ({ ...l, leftCents: lineLeft({ ...l, termsSnapshot }), netCents: lineNetCents({ ...l, termsSnapshot }) }));
+      return { ...s, lines: rows, shippingLeftCents: shippingLeft({ ...s, lines }), owedCents: 0 - (owed.find((x) => x.subOrderId === s.id)?._sum.amountCents ?? 0), shippingNetCents: s.sellerNetCents - rows.reduce((n, l) => n + l.netCents, 0) };
     }),
   };
 }

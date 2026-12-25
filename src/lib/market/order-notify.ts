@@ -4,11 +4,12 @@
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { sendTransactionalEmail } from "@/lib/email";
-import { buildNewOrderEmail, buildOrderPaidEmail, buildOrderShippedEmail } from "@/lib/emails/market-order";
+import { buildNewOrderEmail, buildOrderCanceledEmail, buildOrderPaidEmail, buildOrderShippedEmail, buildRefundEmail } from "@/lib/emails/market-order";
 import { siteOrigin } from "@/lib/site-origin";
 import { errorKind } from "./connect-errors";
 import { MarketError } from "./errors";
 import { adminOrderPath, buyerOrderPath, sellerOrderPath } from "./order-text";
+import { formatCents } from "./terms-form";
 
 type Tx = Prisma.TransactionClient;
 
@@ -76,8 +77,33 @@ export async function notifyFulfilment(tx: Tx, subOrderId: string, notice: Fulfi
   }
 }
 
+/** The buyer hears that a seller canceled, with what they get back, on the site and by email. */
+export async function notifyCanceled(tx: Tx, a: { subOrderId: string; amountCents: number }): Promise<void> {
+  const sub = await tx.marketSubOrder.findUniqueOrThrow({ where: { id: a.subOrderId }, select: { orderId: true, order: { select: { buyerId: true } }, seller: { select: { displayName: true } } } });
+  await tx.notification.create({
+    data: { userId: sub.order.buyerId, type: "MARKET_ORDER_CANCELED", title: "Your order was canceled", body: sub.seller.displayName + " can't send your order, so we're refunding " + formatCents(a.amountCents) + ".", link: buyerOrderPath(sub.orderId) },
+  });
+  await tx.marketNotification.createMany({ data: [{ kind: "BUYER_ORDER_CANCELED", ref: a.subOrderId, orderId: sub.orderId, subOrderId: a.subOrderId, nextAttemptAt: new Date() }], skipDuplicates: true });
+}
+
+/** A refund an admin made. The buyer also gets an email. Each seller it touches hears about it on the site. */
+export async function notifyRefunded(tx: Tx, a: { refundId: string; orderId: string; amountCents: number; subOrderIds: string[] }): Promise<void> {
+  const order = await tx.marketOrder.findUniqueOrThrow({
+    where: { id: a.orderId },
+    select: { buyerId: true, paidAt: true, subOrders: { where: { id: { in: a.subOrderIds } }, orderBy: { id: "asc" }, select: { id: true, seller: { select: { displayName: true, ownerUserId: true } } } } },
+  });
+  await tx.notification.createMany({
+    data: [
+      { userId: order.buyerId, type: "MARKET_ORDER_REFUNDED", title: "You've been refunded", body: "We sent " + formatCents(a.amountCents) + " back to your card. Your bank may take a few days to show it.", link: buyerOrderPath(a.orderId) },
+      // Sellers never saw an order that was paid too late.
+      ...(order.paidAt ? order.subOrders : []).map((s) => ({ userId: s.seller.ownerUserId, type: "MARKET_ORDER_REFUNDED", title: "An order was refunded", body: "We refunded a buyer for an order from " + s.seller.displayName + ". Your earnings on it have changed.", link: sellerOrderPath(s.id) })),
+    ],
+  });
+  await tx.marketNotification.createMany({ data: [{ kind: "BUYER_REFUNDED", ref: a.refundId, orderId: a.orderId, nextAttemptAt: new Date() }], skipDuplicates: true });
+}
+
 /** Written when it's sent, so it always goes to the current email address. */
-async function buildEmail(n: { kind: string; orderId: string; subOrderId: string | null }) {
+async function buildEmail(n: { kind: string; ref: string; orderId: string; subOrderId: string | null }) {
   const order = await db.marketOrder.findUniqueOrThrow({
     where: { id: n.orderId },
     select: {
@@ -93,7 +119,15 @@ async function buildEmail(n: { kind: string; orderId: string; subOrderId: string
   if (n.kind === "BUYER_ORDER_PAID") {
     return { to: order.buyer.email, ...buildOrderPaidEmail({ orderId: n.orderId, totalCents, simulated, sellers: parts, url: siteOrigin() + buyerOrderPath(n.orderId) }) };
   }
+  if (n.kind === "BUYER_REFUNDED") {
+    const { amountCents } = await db.marketRefund.findUniqueOrThrow({ where: { id: n.ref }, select: { amountCents: true } });
+    return { to: order.buyer.email, ...buildRefundEmail({ orderId: n.orderId, simulated, amountCents, url: siteOrigin() + buyerOrderPath(n.orderId) }) };
+  }
   const part = parts.find((p) => p.id === n.subOrderId);
+  if (n.kind === "BUYER_ORDER_CANCELED" && part) {
+    const { amountCents } = await db.marketRefund.findUniqueOrThrow({ where: { nonce: "cancel:" + part.id }, select: { amountCents: true } });
+    return { to: order.buyer.email, ...buildOrderCanceledEmail({ orderId: n.orderId, simulated, shopName: part.name, items: part.items, amountCents, url: siteOrigin() + buyerOrderPath(n.orderId) }) };
+  }
   if (n.kind === "BUYER_ORDER_SHIPPED" && part?.carrier && part.trackingNumber) {
     return { to: order.buyer.email, ...buildOrderShippedEmail({ orderId: n.orderId, simulated, shopName: part.name, items: part.items, carrier: part.carrier, trackingNumber: part.trackingNumber, url: siteOrigin() + buyerOrderPath(n.orderId) }) };
   }

@@ -8,6 +8,7 @@ import {
   ErrorState, MarketFlagBanner, MarketHeader, SimulatedBadge, apiRequest, cardCls, fmtCents, fmtDateTime, primaryBtn, quietBtn, tdCls, thCls, useApi,
 } from "@/components/admin/market/ui";
 import { FinishReview, PlaceHold, ReleaseHold } from "@/components/admin/market/HoldControls";
+import { RefundPanel } from "@/components/admin/market/RefundPanel";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { loadMarketAdminBase, type MarketAdminBase } from "@/lib/market/admin-page";
 import type { OrderCheck } from "@/lib/market/order-check";
@@ -30,7 +31,7 @@ const AdminOrderPage: NextPageWithLayout<MarketAdminBase> = ({ market, isSuper }
     <div>
       <Head><title>Marketplace order | Admin</title></Head>
       <MarketFlagBanner market={market} />
-      <MarketHeader current="/admin/market/orders" title="Order" intro="What was bought, what was paid and who is owed what. You can mark a shipped order as delivered here, and hold or release payouts." />
+      <MarketHeader current="/admin/market/orders" title="Order" intro="What was bought, what was paid and who is owed what. You can mark a shipped order as delivered here. Super Admins can also refund the buyer, and hold or release payouts." />
       {state.status === "loading" && <p className={mutedCls}>Loading...</p>}
       {state.status === "error" && <ErrorState message={state.error} onRetry={reload} />}
       {state.status === "ready" && url && (
@@ -39,6 +40,7 @@ const AdminOrderPage: NextPageWithLayout<MarketAdminBase> = ({ market, isSuper }
           {state.data.order.notifications.length > 0 && <UnsentEmails order={state.data.order} url={url} reload={reload} />}
           {state.data.canSimulate && <Simulate order={state.data.order} url={url} reload={reload} />}
           {state.data.order.subOrders.map((s) => <Part key={s.id} part={s} url={url} isSuper={isSuper} paid={state.data.order.payments.some((p) => p.status === "PAID")} reload={reload} />)}
+          <RefundPanel order={state.data.order} url={url} isSuper={isSuper} reload={reload} />
           <Payments order={state.data.order} />
           <Ledger journals={state.data.order.journals} />
         </div>
@@ -189,7 +191,7 @@ function Part({ part: s, url, isSuper, paid, reload }: { part: AdminOrder["subOr
         </table>
       </div>
       <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-        Commission comes out of our fee, so it doesn&apos;t change what the seller gets.{s.taxCents > 0 && " Sales tax on this part is " + fmtCents(s.taxCents) + ", and it isn't the seller's money."}
+        These are the amounts from the sale, before any refund. Commission comes out of our fee, so it doesn&apos;t change what the seller gets.{s.taxCents > 0 && " Sales tax on this part is " + fmtCents(s.taxCents) + ", and it isn't the seller's money."}
       </p>
       <Fulfilment part={s} url={url} reload={reload} />
       {paid && <SellerMoney part={s} />}

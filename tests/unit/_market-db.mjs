@@ -17,7 +17,8 @@ export let db, stubs, lib, stock, docs, quoteLib, terms;
 let createSimulatedGateway, turn;
 /** Every email that would have gone out. */
 export const mails = [];
-export const rnd = () => randomBytes(6).toString("hex");
+/** No e in it: "fee" is a word some tests make sure a buyer never sees. */
+export const rnd = () => randomBytes(6).toString("hex").replace(/e/g, "x");
 const BODY = "DRAFT, not counsel reviewed.\n\nTest terms.";
 const HASH = createHash("sha256").update(BODY).digest("hex");
 

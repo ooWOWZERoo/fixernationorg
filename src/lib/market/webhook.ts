@@ -13,6 +13,7 @@ import { holdWholeOrder } from "./holds";
 import { flagForReview, lockOrder } from "./order-changes";
 import { alertAdmins } from "./order-notify";
 import { settleProcessingFee } from "./processing-fee";
+import { ourRefund, outsideRefundCents, refundBounced, runRefund } from "./refund";
 
 export interface MarketEventReply {
   status: 200 | 409 | 500;
@@ -151,15 +152,17 @@ async function handle(event: EventLike, target: Target, gateway: StripeGateway):
       return;
     }
     case "charge.refunded": {
-      // SP-M3d must skip the refunds it starts itself. Until then every refund comes from the Stripe Dashboard.
       const charge = event.data.object as Stripe.Charge;
       const payment = await mustBeRecorded(gateway, target.paymentId);
-      const reason = "A refund was made in the Stripe Dashboard, " + dollars(charge.amount_refunded) + " in all so far. It isn't in our ledger, and nobody has decided which seller it belongs to.";
+      const outsideCents = await outsideRefundCents(gateway, payment, charge.amount_refunded);
+      // Every cent of it is a refund we started ourselves.
+      if (outsideCents <= 0) return;
+      const reason = "A refund was made in the Stripe Dashboard, " + dollars(outsideCents) + " in all so far. It isn't in our ledger, and nobody has decided which seller it belongs to.";
       await db.$transaction(async (tx) => {
         await lockOrder(tx, payment.orderId);
         const isNew = await flagForReview(tx, payment.orderId, reason);
         await holdWholeOrder(tx, { orderId: payment.orderId, reason: "SELLER_REVIEW", refId: payment.stripeChargeId ?? "", note: reason, by: "system", now: new Date() });
-        await marketAuditTx(tx, "market.refund.external", { actor: "system", resource: "MarketPayment", resourceId: payment.id, metadata: { orderId: payment.orderId, eventId: event.id, refundedCents: charge.amount_refunded, simulated: payment.simulated } });
+        await marketAuditTx(tx, "market.refund.external", { actor: "system", resource: "MarketPayment", resourceId: payment.id, metadata: { orderId: payment.orderId, eventId: event.id, refundedCents: outsideCents, simulated: payment.simulated } });
         if (isNew) await alertAdmins(tx, payment.orderId, "A marketplace refund needs sorting out", reason);
       });
       return;
@@ -167,6 +170,13 @@ async function handle(event: EventLike, target: Target, gateway: StripeGateway):
     case "refund.failed": {
       const refund = event.data.object as Stripe.Refund;
       const payment = await mustBeRecorded(gateway, target.paymentId);
+      const ours = await ourRefund(payment.id, refund);
+      if (ours) {
+        // One that isn't in the ledger yet is simply undone. Otherwise an admin has to decide what's next.
+        if (ours.status === "PENDING") await runRefund(gateway, ours.id, { resumed: true, by: "system" });
+        await refundBounced(ours.id, "system");
+        return;
+      }
       const reason = "A refund of " + dollars(refund.amount) + " didn't reach the buyer (" + refund.id + "). Check it in Stripe.";
       await db.$transaction(async (tx) => {
         await lockOrder(tx, payment.orderId);

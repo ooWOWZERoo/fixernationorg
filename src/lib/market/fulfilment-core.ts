@@ -8,15 +8,15 @@ export const addDays = (from: Date, days: number): Date => new Date(from.getTime
 
 /**
  * Forward only. Paying can go straight to shipping, and that counts as accepting.
- * Canceling and refunding are not here: they arrive with the refund work.
+ * A seller can cancel until it ships. A full refund can happen at any point after paying.
  */
 const NEXT: Record<SubStatus, SubStatus[]> = {
   PENDING: [],
-  PAID: ["ACCEPTED", "SHIPPED"],
-  ACCEPTED: ["SHIPPED"],
-  SHIPPED: ["DELIVERED"],
-  DELIVERED: ["COMPLETED"],
-  COMPLETED: [],
+  PAID: ["ACCEPTED", "SHIPPED", "CANCELED", "REFUNDED"],
+  ACCEPTED: ["SHIPPED", "CANCELED", "REFUNDED"],
+  SHIPPED: ["DELIVERED", "REFUNDED"],
+  DELIVERED: ["COMPLETED", "REFUNDED"],
+  COMPLETED: ["REFUNDED"],
   CANCELED: [],
   REFUNDED: [],
 };

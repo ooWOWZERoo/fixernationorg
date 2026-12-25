@@ -1,6 +1,6 @@
 import { useRouter } from "next/router";
 import { useState } from "react";
-import { apiRequest } from "@/components/admin/market/ui";
+import { ConfirmDialog, apiRequest } from "@/components/admin/market/ui";
 import { FormMessage } from "@/components/dashboard/parts";
 import { sellerInput, sellerLabel, sellerPrimaryBtn, sellerQuietBtn } from "@/components/market/seller-ui";
 import { CARRIERS, checkShipment, type CarrierChoice } from "@/lib/market/fulfilment-core";
@@ -31,6 +31,30 @@ export function AcceptButton({ id }: { id: string }) {
       <button type="button" className={sellerQuietBtn} disabled={busy} onClick={() => run("/accept")} data-testid="accept-order">{busy ? "Accepting..." : "Accept this order"}</button>
       <p className="mt-2 text-xs text-ink-soft">Accepting lets the buyer know you&apos;re getting it ready. You can skip it and go straight to shipping.</p>
       {error && <FormMessage ok={false}>{error}</FormMessage>}
+    </div>
+  );
+}
+
+/** Asks for a reason, then refunds the buyer. It can't be undone, so it says what will happen first. */
+export function CancelOrder({ id, carriesCardFee }: { id: string; carriesCardFee: boolean }) {
+  const { busy, error, setError, run } = useOrderCall(id);
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  return (
+    <div>
+      <button type="button" className={sellerQuietBtn} disabled={busy} onClick={() => { setError(null); setOpen(true); }} data-testid="cancel-order">Cancel this order</button>
+      <ConfirmDialog
+        open={open} title="Cancel this order?" confirmLabel="Cancel and refund" tone="danger" busy={busy} error={error} confirmDisabled={reason.trim().length < 5}
+        onConfirm={async () => { if (await run("/cancel", { reason })) setOpen(false); }} onCancel={() => setOpen(false)}
+      >
+        <p>The buyer gets back everything they paid you for this order, shipping included, and we&apos;ll email them. The items go back in stock. You can&apos;t undo this.</p>
+        {carriesCardFee && <p>Stripe keeps its card fee on a refund, so that comes out of your next payout.</p>}
+        <label className="block">
+          <span className={sellerLabel}>Why are you canceling?</span>
+          <textarea className={sellerInput} rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} disabled={busy} />
+          <span className="mt-1 block text-xs">Only our team sees this.</span>
+        </label>
+      </ConfirmDialog>
     </div>
   );
 }

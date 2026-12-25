@@ -17,11 +17,9 @@ test("an order only moves forward, and paying can go straight to shipping", () =
   for (const [from, to] of [["ACCEPTED", "PAID"], ["SHIPPED", "ACCEPTED"], ["SHIPPED", "PAID"], ["DELIVERED", "SHIPPED"], ["COMPLETED", "DELIVERED"], ["PAID", "DELIVERED"], ["ACCEPTED", "DELIVERED"], ["SHIPPED", "COMPLETED"], ["PAID", "COMPLETED"], ["PENDING", "SHIPPED"], ["SHIPPED", "SHIPPED"]]) {
     assert.equal(canMove(from, to), false, from + " to " + to);
   }
-  // Nothing in this sprint cancels or refunds.
-  for (const from of ["PENDING", "PAID", "ACCEPTED", "SHIPPED", "DELIVERED", "COMPLETED", "CANCELED", "REFUNDED"]) {
-    assert.equal(canMove(from, "CANCELED"), false);
-    assert.equal(canMove(from, "REFUNDED"), false);
-  }
+  // A seller can cancel until it ships. A full refund can come at any time after paying, and nothing comes back from either.
+  assert.deepEqual(movesInto("CANCELED").sort(), ["ACCEPTED", "PAID"]);
+  assert.deepEqual(movesInto("REFUNDED").sort(), ["ACCEPTED", "COMPLETED", "DELIVERED", "PAID", "SHIPPED"]);
   for (const done of ["COMPLETED", "CANCELED", "REFUNDED"]) for (const to of ["PAID", "ACCEPTED", "SHIPPED", "DELIVERED", "COMPLETED"]) assert.equal(canMove(done, to), false);
   assert.deepEqual(movesInto("SHIPPED").sort(), ["ACCEPTED", "PAID"]);
   assert.deepEqual(movesInto("ACCEPTED"), ["PAID"]);

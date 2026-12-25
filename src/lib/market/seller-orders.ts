@@ -6,7 +6,9 @@ import { getServerSession } from "next-auth";
 import type { Prisma, SellerStatus } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { SELLER_VISIBLE, TO_SHIP, addressLines, canCorrectTracking, carrierChoice, handlingState, type HandlingState, type SubStatus } from "./fulfilment-core";
+import { SELLER_VISIBLE, TO_SHIP, addressLines, canCorrectTracking, canMove, carrierChoice, handlingState, type HandlingState, type SubStatus } from "./fulfilment-core";
+import { lineTerms } from "./finalize-core";
+import { hasSellerRole } from "./seller-rules";
 
 export const SELLER_ORDERS_PER_PAGE = 20;
 export type OrdersView = "todo" | "all";
@@ -70,13 +72,14 @@ export async function loadSellerOrder(subOrderId: string, userId: string, now: D
     where: { id: subOrderId, ...paid, seller: { members: { some: { userId } } } },
     select: {
       id: true, status: true, itemsCents: true, shippingCents: true, handlingDays: true, acceptedAt: true, shippedAt: true, carrier: true, trackingNumber: true,
-      deliveredAt: true, deliveredBy: true, payoutEligibleAt: true,
-      seller: { select: { id: true, displayName: true, status: true, isTest: true } },
+      deliveredAt: true, deliveredBy: true, payoutEligibleAt: true, canceledAt: true, shippingRefundedCents: true,
+      seller: { select: { id: true, displayName: true, status: true, isTest: true, members: { where: { userId }, select: { role: true } } } },
       order: { select: { id: true, paidAt: true, simulated: true, shippingAddress: true } },
-      lines: { orderBy: { id: "asc" }, select: { id: true, titleSnapshot: true, skuSnapshot: true, quantity: true, grossCents: true } },
+      lines: { orderBy: { id: "asc" }, select: { id: true, titleSnapshot: true, skuSnapshot: true, quantity: true, grossCents: true, refundedCents: true, termsSnapshot: true } },
     },
   });
   if (!o) return null;
+  const { members, ...seller } = o.seller;
   const status = o.status as SubStatus;
   const active: SellerStatus[] = ["ACTIVE", "SUSPENDED"];
   return {
@@ -84,7 +87,7 @@ export async function loadSellerOrder(subOrderId: string, userId: string, now: D
     orderId: o.order.id,
     status,
     simulated: o.order.simulated,
-    seller: o.seller,
+    seller,
     suspended: o.seller.status === "SUSPENDED",
     /** A closed or unfinished seller account can look but not change anything. */
     canAct: active.includes(o.seller.status),
@@ -102,8 +105,15 @@ export async function loadSellerOrder(subOrderId: string, userId: string, now: D
     trackingNumber: o.trackingNumber,
     saved: carrierChoice(o.carrier),
     canCorrect: canCorrectTracking(status),
+    /** Only an owner or manager can cancel, because it moves money. */
+    canCancel: active.includes(seller.status) && canMove(status, "CANCELED") && hasSellerRole(members[0].role, "MANAGER"),
+    /** Stripe keeps its fee on a refund, and by these terms the seller pays it (R8). */
+    carriesCardFee: o.lines.some((l) => lineTerms(l).processingPaidBy === "SELLER"),
+    canceledAt: o.canceledAt?.toISOString() ?? null,
+    /** Before tax. */
+    refundedCents: o.lines.reduce((n, l) => n + l.refundedCents, o.shippingRefundedCents),
     address: addressLines(o.order.shippingAddress),
-    lines: o.lines,
+    lines: o.lines.map(({ termsSnapshot: _terms, refundedCents: _refunded, ...l }) => l),
   };
 }
 export type SellerOrder = NonNullable<Awaited<ReturnType<typeof loadSellerOrder>>>;
