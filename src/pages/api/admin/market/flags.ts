@@ -4,8 +4,9 @@ import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/analytics/admin-auth";
 import { auditBy } from "@/lib/market/admin-api";
 import { marketAuditTx } from "@/lib/market/audit-row";
+import { buyerTermsUsable, latestBuyerTerms } from "@/lib/market/documents";
 import { FLAG_KEYS, clearMarketFlagCache, marketEnv } from "@/lib/market/flags";
-import { refuseFlagChange } from "@/lib/market/flags-core";
+import { isProduction, refuseFlagChange } from "@/lib/market/flags-core";
 import { loadMarketOverview } from "@/lib/market/overview";
 
 const bodySchema = z.object({
@@ -34,6 +35,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const before = await loadMarketOverview({ fresh: true });
     const refusal = refuseFlagChange(key, value, before.flags, marketEnv());
     if (refusal) return res.status(400).json({ error: refusal });
+
+    if (key === "market.checkoutEnabled" && value === "1" && isProduction(marketEnv()) && !buyerTermsUsable(await latestBuyerTerms())) {
+      return res.status(400).json({ error: "Checkout can't be turned on in production until final buyer terms are published. Terms marked as a draft don't count." });
+    }
 
     // The audit row commits with the change, or neither does.
     const changed = await db.$transaction(async (tx) => {

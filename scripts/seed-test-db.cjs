@@ -250,6 +250,13 @@ async function main() {
         bodyHash: createHash("sha256").update(agreementBody, "utf8").digest("hex"),
         status: "PUBLISHED", publishedAt: now, createdBy: id("superadmin"),
       });
+      const buyerTermsBody = "DRAFT, not counsel reviewed.\n\nSynthetic test document for the Preview site. These are not real buyer terms and have no legal effect.";
+      await put(tx.marketDocument, { kind_version: { kind: "BUYER_TERMS", version: 1 } }, {
+        id: id("market-buyer-terms-1"), kind: "BUYER_TERMS", version: 1,
+        title: "Test Buyer Terms (DRAFT, not counsel reviewed)", body: buyerTermsBody,
+        bodyHash: createHash("sha256").update(buyerTermsBody, "utf8").digest("hex"),
+        status: "PUBLISHED", publishedAt: now, createdBy: id("superadmin"),
+      });
       // Skip when any GLOBAL row exists, so versions added by QA stay in force.
       if (!(await tx.commercialTerms.findFirst({ where: { scope: "GLOBAL" } }))) {
         await tx.commercialTerms.create({ data: {

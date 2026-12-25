@@ -2,9 +2,10 @@ import Image from "next/image";
 import Link from "next/link";
 import type { GetServerSideProps } from "next";
 import { SiteLayout } from "@/components/layout/SiteLayout";
+import { AddToCart } from "@/components/market/AddToCart";
 import { Breadcrumbs, FOCUS, MarketHead, SECTION, type MetaProps } from "@/components/market/Storefront";
 import { marketGate } from "@/lib/market/gate";
-import { buyAction, listingJsonLd, priceText, stockLabel, type PublicListing } from "@/lib/market/storefront-core";
+import { buyAction, listingJsonLd, priceText, stockLabel, type CartOption, type PublicListing } from "@/lib/market/storefront-core";
 import { formatCents } from "@/lib/market/terms-form";
 import { loadListing, pageMeta, showTestSellers } from "@/lib/market/storefront";
 import type { NextPageWithLayout } from "@/types/next";
@@ -14,6 +15,8 @@ interface Props {
   listing: PublicListing;
   checkoutOpen: boolean;
   bookingOpen: boolean;
+  /** Empty unless this can go in the cart. */
+  cartOptions: CartOption[];
   jsonLd: Record<string, unknown>;
 }
 
@@ -28,7 +31,7 @@ function Fact({ term, children }: { term: string; children: React.ReactNode }) {
   );
 }
 
-const ListingPage: NextPageWithLayout<Props> = ({ meta, listing: l, checkoutOpen, bookingOpen, jsonLd }) => {
+const ListingPage: NextPageWithLayout<Props> = ({ meta, listing: l, checkoutOpen, bookingOpen, cartOptions, jsonLd }) => {
   const buy = buyAction(l.type, { checkoutOpen, bookingOpen });
   const [main, ...rest] = l.images;
   const s = l.service;
@@ -92,18 +95,24 @@ const ListingPage: NextPageWithLayout<Props> = ({ meta, listing: l, checkoutOpen
           {s && <p className="mt-3 text-ink">{s.duration}. {s.deposit}.</p>}
 
           <div className="mt-6">
-            <button
-              type="button"
-              disabled
-              aria-disabled="true"
-              aria-describedby="buy-note"
-              className="w-full cursor-not-allowed rounded-lg bg-cream-panel px-5 py-3 text-base font-bold text-ink-soft sm:w-auto"
-            >
-              {buy.label}
-            </button>
-            <p id="buy-note" className="mt-2 text-sm text-ink-soft">
-              {l.type === "SERVICE" ? "You can browse now. Booking isn't open yet." : "You can browse now. Buying isn't open yet."}
-            </p>
+            {buy.available ? (
+              <AddToCart key={l.slug} label={buy.label} options={cartOptions} />
+            ) : (
+              <>
+                <button
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                  aria-describedby="buy-note"
+                  className="w-full cursor-not-allowed rounded-lg bg-cream-panel px-5 py-3 text-base font-bold text-ink-soft sm:w-auto"
+                >
+                  {buy.label}
+                </button>
+                <p id="buy-note" className="mt-2 text-sm text-ink-soft">
+                  {l.type === "SERVICE" ? "You can browse now. Booking isn't open yet." : "You can browse now. Buying isn't open yet."}
+                </p>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -203,7 +212,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
   const data = await loadListing(slug, includeTest);
   if (!data) return { notFound: true };
   const meta = await pageMeta(ctx.res, data.isTestSeller);
-  return { props: { meta, listing: data.listing, checkoutOpen: data.checkoutOpen, bookingOpen: data.bookingOpen, jsonLd: listingJsonLd(data.listing, meta.origin) } };
+  return { props: { meta, listing: data.listing, checkoutOpen: data.checkoutOpen, bookingOpen: data.bookingOpen, cartOptions: data.cartOptions, jsonLd: listingJsonLd(data.listing, meta.origin) } };
 };
 
 export default ListingPage;

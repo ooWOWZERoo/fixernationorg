@@ -81,3 +81,6 @@ export class MarketRuleError extends MarketError {
     this.status = status;
   }
 }
+
+/** A refusal whose message was written for the buyer. Anything else a checkout throws is logged and hidden. */
+export class BuyerError extends MarketRuleError {}

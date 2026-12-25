@@ -7,7 +7,7 @@ const core = await loadTs("src/lib/market/storefront-core.ts");
 const select = await loadTs("src/lib/market/storefront-select.ts");
 const {
   testSellersVisible, robotsContent, stockView, stockLabel, listingStock, toPublicListing, toPublicCard, safeJsonLd, listingJsonLd, centsToDecimal,
-  parseSearchParams, lenientSearchParams, buyAction, shippingNote, priceText, durationText, depositText, leadTimeText, freeCancelText, safeImageUrl, siteOrigin,
+  parseSearchParams, lenientSearchParams, buyAction, toCartOptions, shippingNote, priceText, durationText, depositText, leadTimeText, freeCancelText, safeImageUrl, siteOrigin,
   LOW_STOCK_THRESHOLD,
 } = core;
 
@@ -89,12 +89,22 @@ test("prices, shipping and service wording", () => {
   assert.equal(freeCancelText(null), null);
 });
 
-test("the buy button stays switched off with the right words", () => {
-  for (const flags of [{ checkoutOpen: false, bookingOpen: false }, { checkoutOpen: true, bookingOpen: true }]) {
-    assert.deepEqual(buyAction("GOODS_PHYSICAL", flags), { available: false, label: "Checkout opens soon" });
+test("only physical goods can be bought, and only once checkout is open", () => {
+  const off = { checkoutOpen: false, bookingOpen: false };
+  const on = { checkoutOpen: true, bookingOpen: true };
+  assert.deepEqual(buyAction("GOODS_PHYSICAL", on), { available: true, label: "Add to cart" });
+  assert.deepEqual(buyAction("GOODS_PHYSICAL", off), { available: false, label: "Checkout opens soon" });
+  for (const flags of [off, on]) {
     assert.deepEqual(buyAction("GOODS_DIGITAL", flags), { available: false, label: "Checkout opens soon" });
     assert.deepEqual(buyAction("SERVICE", flags), { available: false, label: "Booking opens soon" });
   }
+});
+
+test("cart options carry the option id and nothing private", () => {
+  assert.deepEqual(toCartOptions(dirtyRow()), [
+    { variantId: "v1", label: "Small", priceCents: 1800, stock: { state: "in", left: null } },
+    { variantId: "v2", label: "Large", priceCents: 2400, stock: { state: "low", left: 3 } },
+  ]);
 });
 
 // ---- the public data whitelist ----------------------------------------------

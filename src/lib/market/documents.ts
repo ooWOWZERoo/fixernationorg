@@ -1,9 +1,11 @@
 import { createHash } from "crypto";
-import type { MarketDocKind, MarketDocument, MarketDocumentAcceptance } from "@prisma/client";
+import type { MarketDocKind, MarketDocument, MarketDocumentAcceptance, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { marketAuditTx, type AuditBy } from "./audit-row";
 import { isDraftLabelled } from "./draft-label";
-import { MarketRuleError } from "./errors";
+import { BuyerError, MarketRuleError } from "./errors";
+import { marketEnv } from "./flags";
+import { isProduction } from "./flags-core";
 
 export function hashDocumentBody(body: string): string {
   return createHash("sha256").update(body, "utf8").digest("hex");
@@ -93,4 +95,47 @@ export async function acceptSellerAgreement(sig: AgreementSignature, by: AuditBy
     }
     return { document, acceptance, created: !existing };
   });
+}
+
+export function latestBuyerTerms(client: Pick<Prisma.TransactionClient, "marketDocument"> = db): Promise<MarketDocument | null> {
+  return client.marketDocument.findFirst({ where: { kind: "BUYER_TERMS", status: "PUBLISHED" }, orderBy: { version: "desc" } });
+}
+
+/** Terms marked as a draft are fine for trying things out, never on the production site. */
+export function buyerTermsUsable(doc: Pick<MarketDocument, "title" | "body"> | null): boolean {
+  return doc !== null && !(isProduction(marketEnv()) && (isDraftLabelled(doc.body) || isDraftLabelled(doc.title)));
+}
+
+export interface BuyerAcceptance {
+  documentId: string;
+  /** Hash of the text the buyer was shown. */
+  bodyHash: string;
+  userId: string;
+  orderId: string;
+  ip: string | null;
+  userAgent: string | null;
+}
+
+/**
+ * Records that the buyer agreed to the current terms for one order, and puts the
+ * version on that order. Runs in the transaction that creates the order. The
+ * shared lock lets buyers check out side by side while keeping a new version from
+ * being published halfway through.
+ */
+export async function acceptBuyerTerms(tx: Prisma.TransactionClient, a: BuyerAcceptance, by: AuditBy): Promise<MarketDocument> {
+  await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock_shared(hashtext(${lockKey("BUYER_TERMS")}))`;
+  const document = await latestBuyerTerms(tx);
+  if (!document || !buyerTermsUsable(document)) throw new BuyerError("terms_unavailable", "Checkout isn't open yet. The buyer terms aren't ready.", 503);
+  if (document.id !== a.documentId || document.bodyHash !== a.bodyHash || hashDocumentBody(document.body) !== a.bodyHash) {
+    throw new BuyerError("terms_changed", "The buyer terms changed while you had this page open. Reload it and read the current version.");
+  }
+  await tx.marketDocumentAcceptance.create({
+    data: { documentId: document.id, userId: a.userId, orderId: a.orderId, ip: a.ip, userAgent: a.userAgent, bodyHash: document.bodyHash },
+  });
+  await tx.marketOrder.update({ where: { id: a.orderId }, data: { buyerTermsVersion: document.version } });
+  await marketAuditTx(tx, "market.buyer_terms.accepted", {
+    ...by, resource: "MarketOrder", resourceId: a.orderId,
+    metadata: { documentId: document.id, version: document.version, bodyHash: document.bodyHash, draftText: isDraftLabelled(document.body) },
+  });
+  return document;
 }

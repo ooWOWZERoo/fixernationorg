@@ -122,11 +122,26 @@ export const TYPE_LABEL: Record<ListingTypeName, string> = {
 };
 
 /**
- * The buy button. Checkout (SP-M3a) and booking (SP-M4b) are not built, so the button stays
- * switched off even when their flags are on; those sprints change this one function.
+ * The buy button. Physical goods can go in the cart once checkout is open. Digital
+ * items have no checkout yet, and booking (SP-M4b) isn't built, so those stay off
+ * even when their flags are on.
  */
-export function buyAction(type: ListingTypeName, _flags: { checkoutOpen: boolean; bookingOpen: boolean }): { available: false; label: string } {
-  return { available: false, label: type === "SERVICE" ? "Booking opens soon" : "Checkout opens soon" };
+export function buyAction(type: ListingTypeName, flags: { checkoutOpen: boolean; bookingOpen: boolean }): { available: boolean; label: string } {
+  if (type === "SERVICE") return { available: false, label: "Booking opens soon" };
+  if (type === "GOODS_PHYSICAL" && flags.checkoutOpen) return { available: true, label: "Add to cart" };
+  return { available: false, label: "Checkout opens soon" };
+}
+
+/** One option a buyer can put in the cart. The id is the only one the public pages ever carry. */
+export interface CartOption {
+  variantId: string;
+  label: string;
+  priceCents: number;
+  stock: StockView;
+}
+
+export function toCartOptions(row: { priceCents: number; variants: { id: string; label: string; priceCents: number | null; stockQty: number | null; reservedQty: number }[] }): CartOption[] {
+  return row.variants.map((v) => ({ variantId: v.id, label: v.label, priceCents: v.priceCents ?? row.priceCents, stock: stockView(v.stockQty, v.reservedQty) }));
 }
 
 // ---- public shapes --------------------------------------------------------

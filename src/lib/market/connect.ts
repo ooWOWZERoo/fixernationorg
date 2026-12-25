@@ -2,8 +2,6 @@
 // asks (on return, from the seller page, or by an admin), not from webhooks.
 import { Prisma, type Seller } from "@prisma/client";
 import { db } from "@/lib/db";
-import { siteOrigin } from "@/lib/site-origin";
-import { approvedPreviewOrigin, isPreview } from "../../../scripts/preview-safety.cjs";
 import { marketAudit, type MarketActor } from "./audit";
 import { connectProblem, errorKind, type ConnectProblem } from "./connect-errors";
 import { MarketRuleError } from "./errors";
@@ -11,17 +9,15 @@ import { getGateway, type StripeGateway } from "./gateway";
 import { idempotencyKeyFor } from "./gateway/guards";
 import type { ConnectAccountInfo } from "./gateway/types";
 import { requirementList } from "./onboarding";
+import { stripeReturnOrigin } from "./return-origin";
 
 export interface ConnectActor {
   actor: MarketActor;
   ip: string | null;
 }
 
-/** Only this site's own https origin, and in Preview only this project's Preview host. */
 function connectUrls(sellerId: string): { returnUrl: string; refreshUrl: string } {
-  const configured = new URL(siteOrigin());
-  if (configured.protocol !== "https:") throw new Error("Stripe return links need an https site address.");
-  const origin = isPreview() ? approvedPreviewOrigin(configured.origin) : configured.origin;
+  const origin = stripeReturnOrigin();
   const query = "?sellerId=" + encodeURIComponent(sellerId);
   return { returnUrl: origin + "/account/seller/connect/return" + query, refreshUrl: origin + "/account/seller/connect/refresh" + query };
 }

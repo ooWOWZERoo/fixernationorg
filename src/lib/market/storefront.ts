@@ -11,7 +11,7 @@ import { searchListings } from "./listings";
 import { DETAIL_SELECT, SELLER_SELECT } from "./storefront-select";
 import {
   SEARCH_RATE_LIMIT, robotsContent, safeImageUrl, siteOrigin, testSellersVisible, toPublicCard, toPublicListing, totalPages,
-  type PublicCard, type PublicListing, type SearchParams,
+  buyAction, toCartOptions, type CartOption, type PublicCard, type PublicListing, type SearchParams,
 } from "./storefront-core";
 
 type Req = GetServerSidePropsContext["req"] | NextApiRequest;
@@ -110,11 +110,12 @@ export async function loadCategory(slug: string, params: SearchParams, includeTe
   };
 }
 
-export async function loadListing(slug: string, includeTestSellers: boolean): Promise<{ listing: PublicListing; isTestSeller: boolean; checkoutOpen: boolean; bookingOpen: boolean } | null> {
+export async function loadListing(slug: string, includeTestSellers: boolean): Promise<{ listing: PublicListing; isTestSeller: boolean; checkoutOpen: boolean; bookingOpen: boolean; cartOptions: CartOption[] } | null> {
   const row = await db.marketListing.findFirst({ where: { ...listingSearchWhere({ includeTestSellers }), slug }, select: DETAIL_SELECT });
   if (!row) return null;
   const [checkoutOpen, bookingOpen] = await Promise.all([isCheckoutEnabled(), isBookingEnabled()]);
-  return { listing: toPublicListing(row), isTestSeller: row.seller.isTest, checkoutOpen, bookingOpen };
+  const cartOptions = buyAction(row.type, { checkoutOpen, bookingOpen }).available ? toCartOptions(row) : [];
+  return { listing: toPublicListing(row), isTestSeller: row.seller.isTest, checkoutOpen, bookingOpen, cartOptions };
 }
 
 export async function loadSeller(slug: string, params: SearchParams, includeTestSellers: boolean) {

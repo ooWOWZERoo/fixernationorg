@@ -4,6 +4,7 @@ import type { GetServerSideProps } from "next";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { ReservationsPanel } from "@/components/admin/market/ReservationsPanel";
 import { RulesForm } from "@/components/admin/market/RulesForm";
 import { ConfirmDialog } from "@/components/admin/market/ui";
 import { StatusChip, type Tone } from "@/components/dashboard/parts";
@@ -188,6 +189,8 @@ const AdminMarketPage: NextPageWithLayout<Props> = ({ overview: initial, canEdit
       </ConfirmDialog>
 
       <RulesForm initial={rules} canEdit={canEdit} />
+
+      <ReservationsPanel />
 
       <section aria-labelledby="ready-title" className="mt-6 rounded-xl border border-navy/10 bg-white p-5 dark:border-slate-700 dark:bg-slate-800 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">

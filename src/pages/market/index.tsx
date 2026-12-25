@@ -2,7 +2,9 @@ import Link from "next/link";
 import type { GetServerSideProps } from "next";
 import { SiteLayout } from "@/components/layout/SiteLayout";
 import { PublicPageHero } from "@/components/layout/PublicPageHero";
+import { MarketCartLink } from "@/components/market/AddToCart";
 import { BrowseForm, EmptyResults, FOCUS, ListingGrid, MarketHead, Pager, ResultCount, SECTION, type MetaProps } from "@/components/market/Storefront";
+import { isCheckoutEnabled } from "@/lib/market/flags";
 import { marketGate } from "@/lib/market/gate";
 import { lenientSearchParams, resultCountText, type PublicCard } from "@/lib/market/storefront-core";
 import { loadHome, pageMeta, searchLimited, searchPublic, showTestSellers } from "@/lib/market/storefront";
@@ -10,6 +12,7 @@ import type { NextPageWithLayout } from "@/types/next";
 
 interface Props {
   meta: MetaProps;
+  checkoutOpen: boolean;
   q: string | null;
   type: string | null;
   searching: boolean;
@@ -21,7 +24,7 @@ interface Props {
   pages: number;
 }
 
-const MarketPage: NextPageWithLayout<Props> = ({ meta, q, type, searching, limited, categories, cards, total, page, pages }) => (
+const MarketPage: NextPageWithLayout<Props> = ({ meta, checkoutOpen, q, type, searching, limited, categories, cards, total, page, pages }) => (
   <>
     <MarketHead
       title="Fixer Market | Fixer Nation"
@@ -35,6 +38,7 @@ const MarketPage: NextPageWithLayout<Props> = ({ meta, q, type, searching, limit
       description="Goods and local services from people in our community. Our team reviews every listing before it goes up."
     />
     <div className={SECTION + " py-10"}>
+      {checkoutOpen && <p className="mb-4 text-right"><MarketCartLink /></p>}
       <BrowseForm basePath="/market" q={q ?? undefined} type={type ?? undefined} />
 
       {searching ? (
@@ -86,7 +90,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
   const includeTest = await showTestSellers(ctx.req, ctx.res);
   const meta = await pageMeta(ctx.res, includeTest);
   const searching = Boolean(params.q || params.type || params.page);
-  const base = { meta, q: params.q ?? null, type: params.type ?? null, searching, limited: false, categories: [], cards: [], total: 0, page: 1, pages: 1 };
+  const base = { meta, checkoutOpen: await isCheckoutEnabled(), q: params.q ?? null, type: params.type ?? null, searching, limited: false, categories: [], cards: [], total: 0, page: 1, pages: 1 };
 
   if (!searching) {
     const home = await loadHome(includeTest);

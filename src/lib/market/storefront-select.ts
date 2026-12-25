@@ -18,6 +18,7 @@ export const CARD_SELECT = {
 /**
  * Stock and reserved counts are read here only so the mapper can turn them into "In stock",
  * "Only 3 left" or "Sold out". Both are dropped before the page sees anything.
+ * An option's id is passed on only when it can go in the cart (toCartOptions).
  * seller.isTest is read for the robots tag only and is dropped too.
  */
 export const DETAIL_SELECT = {
@@ -32,7 +33,7 @@ export const DETAIL_SELECT = {
   seller: { select: { displayName: true, slug: true, bio: true, logoUrl: true, isTest: true } },
   media: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }], select: { kind: true, url: true } },
   shippingProfile: { select: { flatRateCents: true, freeOverCents: true, handlingDays: true } },
-  variants: { where: { active: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { label: true, priceCents: true, stockQty: true, reservedQty: true } },
+  variants: { where: { active: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, label: true, priceCents: true, stockQty: true, reservedQty: true } },
   serviceDetail: {
     select: { durationMinutes: true, depositBps: true, cancelFreeHours: true, cancelPolicyNote: true, leadTimeHours: true, licenseNote: true, insuranceNote: true, serviceAreaNote: true },
   },
