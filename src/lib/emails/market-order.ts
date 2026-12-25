@@ -44,3 +44,21 @@ export function buildNewOrderEmail(o: { orderId: string; simulated: boolean; sho
     footer: "You're getting this because you own this shop on Fixer Market.",
   });
 }
+
+export function buildOrderShippedEmail(o: { orderId: string; simulated: boolean; shopName: string; items: OrderItem[]; carrier: string; trackingNumber: string; url: string }) {
+  return build({
+    subject: subjectFor(o.simulated, "Your Fixer Market order has shipped"),
+    heading: "Your order is on its way",
+    greeting: "Hi there,",
+    paragraphs: [
+      `${o.shopName} sent your order:`,
+      ...o.items.map(itemText),
+      `Carrier: ${o.carrier}`,
+      `Tracking number: ${o.trackingNumber}`,
+      "Order number: " + o.orderId,
+    ],
+    button: "See your order",
+    url: o.url,
+    footer: "You're getting this because you bought something on Fixer Market.",
+  });
+}

@@ -1,8 +1,10 @@
 // Words for orders and payments. Pure, so pages and tests can both use it.
 import type { MarketOrderStatus, PayoutHoldReason, SubOrderStatus } from "@prisma/client";
 import type { AccrualBlockReason } from "./commission";
+import type { HandlingState } from "./fulfilment-core";
 
 export const buyerOrderPath = (orderId: string) => "/account/market-orders/" + encodeURIComponent(orderId);
+export const sellerOrderPath = (subOrderId: string) => "/account/seller/orders/" + encodeURIComponent(subOrderId);
 export const adminOrderPath = (orderId: string) => "/admin/market/orders/" + encodeURIComponent(orderId);
 
 export interface StatusText {
@@ -38,6 +40,30 @@ const PART: Record<SubOrderStatus, StatusText> = {
 };
 export const partStatusText = (status: SubOrderStatus): StatusText => PART[status];
 
+const SELLER_PART: Record<SubOrderStatus, StatusText> = {
+  PENDING: { tone: "watch", text: "Waiting for payment" },
+  PAID: { tone: "action", text: "Ready to ship" },
+  ACCEPTED: { tone: "watch", text: "Accepted" },
+  SHIPPED: { tone: "ok", text: "Shipped" },
+  DELIVERED: { tone: "ok", text: "Delivered" },
+  COMPLETED: { tone: "ok", text: "Complete" },
+  CANCELED: { tone: "neutral", text: "Canceled" },
+  REFUNDED: { tone: "neutral", text: "Refunded" },
+};
+/** What the seller sees. The buyer's words for the same status are in partStatusText. */
+export const sellerPartStatusText = (status: SubOrderStatus): StatusText => SELLER_PART[status];
+
+export const HANDLING_TEXT: Record<Exclude<HandlingState, "none" | "ok">, StatusText> = {
+  due_soon: { tone: "watch", text: "Ship soon" },
+  late: { tone: "action", text: "Past your handling time" },
+};
+
+export const DELIVERED_BY_TEXT = {
+  BUYER: "The buyer confirmed it arrived.",
+  AUTO: "It was marked delivered automatically after the usual wait since it shipped.",
+  ADMIN: "Our team marked it as delivered.",
+} as const;
+
 export const HOLD_TEXT: Record<PayoutHoldReason, string> = { MANUAL: "Held by an admin", CHARGEBACK: "Payment disputed", SELLER_REVIEW: "Needs a review" };
 
 const NO_COMMISSION: Record<AccrualBlockReason, string> = {
@@ -67,5 +93,5 @@ export function journalText(journalId: string): string {
   return "Other";
 }
 
-const EMAIL: Record<string, string> = { BUYER_ORDER_PAID: "Order confirmation to the buyer", SELLER_NEW_ORDER: "New order email to a seller" };
+const EMAIL: Record<string, string> = { BUYER_ORDER_PAID: "Order confirmation to the buyer", SELLER_NEW_ORDER: "New order email to a seller", BUYER_ORDER_SHIPPED: "Shipping email to the buyer" };
 export const emailText = (kind: string): string => EMAIL[kind] ?? kind;

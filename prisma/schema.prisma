@@ -3760,6 +3760,7 @@ model MarketSubOrder {
   @@unique([orderId, sellerId])
   @@index([sellerId, status])
   @@index([status, payoutEligibleAt])
+  @@index([status, shippedAt])
 }
 
 // What was sold, at what price and on which terms. The price, quantity, fee and

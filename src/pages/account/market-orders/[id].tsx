@@ -8,6 +8,7 @@ import { AccountNav } from "@/components/account/AccountNav";
 import { apiRequest, fmtCents, SimulatedBadge, When } from "@/components/admin/market/ui";
 import { FormMessage, StatusChip } from "@/components/dashboard/parts";
 import { SiteLayout } from "@/components/layout/SiteLayout";
+import { BuyerReceivedButton } from "@/components/market/BuyerReceivedButton";
 import { sellerCard, sellerPrimaryBtn, sellerQuietBtn } from "@/components/market/seller-ui";
 import { useMarketCart } from "@/components/market/useMarketCart";
 import { authOptions } from "@/lib/auth";
@@ -113,7 +114,7 @@ const MarketOrderPage: NextPageWithLayout<Props> = (props) => {
                     <span className="tabular-nums">{p.shippingCents === 0 ? "Free" : fmtCents(p.shippingCents)}</span>
                   </li>
                 </ul>
-                <Delivery part={p} />
+                <Delivery part={p} orderId={order.id} />
               </section>
             );
           })}
@@ -146,19 +147,22 @@ function Row({ label, cents }: { label: string; cents: number }) {
   );
 }
 
-function Delivery({ part: p }: { part: BuyerOrder["parts"][number] }) {
+function Delivery({ part: p, orderId }: { part: BuyerOrder["parts"][number]; orderId: string }) {
   if (p.shippedAt) {
     return (
-      <p className="mt-3 text-sm text-ink">
-        {p.deliveredAt ? "Delivered " : "Shipped "}<When value={p.deliveredAt ?? p.shippedAt} />
-        {p.trackingNumber && <> with {p.carrier}, tracking number <span className="break-all font-semibold">{p.trackingNumber}</span></>}
-      </p>
+      <div data-testid="delivery">
+        <p className="mt-3 text-sm text-ink">
+          {p.deliveredAt ? "Delivered " : "Shipped "}<When value={p.deliveredAt ?? p.shippedAt} />
+          {p.trackingNumber && <> with {p.carrier}, tracking number <span className="break-all font-semibold" data-testid="tracking-number">{p.trackingNumber}</span></>}
+        </p>
+        {p.status === "SHIPPED" && <BuyerReceivedButton orderId={orderId} subOrderId={p.id} />}
+      </div>
     );
   }
   if (p.status !== "PAID" && p.status !== "ACCEPTED") return null;
   return (
     <p className="mt-3 text-sm text-ink-soft">
-      {p.handlingDays ? "This seller usually ships within " + p.handlingDays + (p.handlingDays === 1 ? " day. " : " days. ") : ""}Tracking will show up here once it ships.
+      {p.status === "ACCEPTED" ? "The seller is getting this ready. " : ""}{p.handlingDays ? "This seller usually ships within " + p.handlingDays + (p.handlingDays === 1 ? " day. " : " days. ") : ""}Tracking will show up here once it ships.
     </p>
   );
 }

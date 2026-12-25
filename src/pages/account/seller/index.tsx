@@ -9,7 +9,9 @@ import { ConnectChip, SellerShell, StartConnectButton, sellerCard, sellerPrimary
 import { STEP_TITLES, isWaiting, nextStep, roleNote, stepAction, stepChip, stepText, type ChecklistStep } from "@/lib/market/checklist";
 import { loadChecklist } from "@/lib/market/checklist-data";
 import { isDraftLabelled } from "@/lib/market/draft-label";
+import { marketGate } from "@/lib/market/gate";
 import { connectView, type ConnectView } from "@/lib/market/onboarding";
+import { loadSalesSummary, type SalesSummary } from "@/lib/market/seller-orders";
 import { loadSellerPage, type SellerChoice } from "@/lib/market/seller-page";
 import type { SellerRoleName } from "@/lib/market/seller-rules";
 import type { NextPageWithLayout } from "@/types/next";
@@ -25,6 +27,7 @@ interface Home {
   draftAgreement: boolean;
   connect: ConnectView;
   simulatedMode: boolean;
+  sales: SalesSummary;
 }
 type Props = { choose: SellerChoice[] } | { home: Home };
 
@@ -76,11 +79,30 @@ function SellerHome({ home }: { home: Home }) {
       </ol>
 
       <h2 className="mt-8 font-display text-2xl font-normal text-navy">Sales</h2>
-      <div className={`${sellerCard} mt-4`}>
-        <p className="font-bold text-navy">No sales yet</p>
-        <p className="mt-1 text-sm text-ink-soft">Your orders and earnings will show up here once your shop opens.</p>
-      </div>
+      <Sales home={home} />
     </SellerShell>
+  );
+}
+
+function Sales({ home }: { home: Home }) {
+  const { sales } = home;
+  if (sales.total === 0) {
+    return (
+      <div className={`${sellerCard} mt-4`} data-testid="no-sales">
+        <p className="font-bold text-navy">No sales yet</p>
+        <p className="mt-1 text-sm text-ink-soft">Your orders will show up here once your shop opens and someone buys.</p>
+      </div>
+    );
+  }
+  return (
+    <div className={`${sellerCard} mt-4`} data-testid="sales">
+      <p className="font-bold text-navy">{sales.toShip > 0 ? (sales.toShip === 1 ? "1 order is waiting to ship" : sales.toShip + " orders are waiting to ship") : "Nothing is waiting to ship"}</p>
+      <p className="mt-1 text-sm text-ink-soft">
+        {sales.onTheWay === 1 ? "1 order is on its way. " : sales.onTheWay > 1 ? sales.onTheWay + " orders are on their way. " : ""}
+        {sales.total === 1 ? "You've had 1 order so far." : "You've had " + sales.total + " orders so far."}
+      </p>
+      <Link href={withSeller("/account/seller/orders", home.id)} className={`mt-4 ${sales.toShip > 0 ? sellerPrimaryBtn : sellerQuietBtn}`}>{sales.toShip > 0 ? "Ship your orders" : "See your orders"}</Link>
+    </div>
   );
 }
 
@@ -150,10 +172,19 @@ function StripeDetails({ home, label }: { home: Home; label: string | null }) {
 SellerPage.getLayout = (page) => <SiteLayout>{page}</SiteLayout>;
 
 export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
-  const r = await loadSellerPage(ctx);
+  // Sellers with orders keep this page when the marketplace is off, because the order emails link here.
+  const r = await loadSellerPage(ctx, { existingRecords: true });
   if ("stop" in r) return r.stop;
-  if ("choose" in r) return { props: { choose: r.choose } };
+  if ("choose" in r) {
+    const gate = await marketGate(ctx);
+    return gate ?? { props: { choose: r.choose } };
+  }
   const { seller } = r;
+  const sales = await loadSalesSummary(seller.id);
+  if (sales.total === 0) {
+    const gate = await marketGate(ctx);
+    if (gate) return gate;
+  }
   const { steps, agreement, simulatedMode } = await loadChecklist(seller);
   return {
     props: {
@@ -167,6 +198,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
         draftAgreement: agreement ? isDraftLabelled(agreement.body) : false,
         connect: connectView(seller),
         simulatedMode,
+        sales,
       },
     },
   };

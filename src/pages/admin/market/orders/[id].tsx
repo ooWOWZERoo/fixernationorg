@@ -10,7 +10,7 @@ import {
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { loadMarketAdminBase, type MarketAdminBase } from "@/lib/market/admin-page";
 import type { OrderCheck } from "@/lib/market/order-check";
-import { HOLD_TEXT, emailText, journalText, noCommissionText, orderStatusText, partStatusText, paymentText } from "@/lib/market/order-text";
+import { DELIVERED_BY_TEXT, HOLD_TEXT, emailText, journalText, noCommissionText, orderStatusText, partStatusText, paymentText } from "@/lib/market/order-text";
 import type { AdminOrder } from "@/lib/market/order-views";
 import type { NextPageWithLayout } from "@/types/next";
 
@@ -29,7 +29,7 @@ const AdminOrderPage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
     <div>
       <Head><title>Marketplace order | Admin</title></Head>
       <MarketFlagBanner market={market} />
-      <MarketHeader current="/admin/market/orders" title="Order" intro="What was bought, what was paid and who is owed what. This page is for reading. Refunds and payouts come later." />
+      <MarketHeader current="/admin/market/orders" title="Order" intro="What was bought, what was paid and who is owed what. You can mark a shipped order as delivered here. Refunds and payouts come later." />
       {state.status === "loading" && <p className={mutedCls}>Loading...</p>}
       {state.status === "error" && <ErrorState message={state.error} onRetry={reload} />}
       {state.status === "ready" && url && (
@@ -37,7 +37,7 @@ const AdminOrderPage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
           <Summary order={state.data.order} url={url} reload={reload} />
           {state.data.order.notifications.length > 0 && <UnsentEmails order={state.data.order} url={url} reload={reload} />}
           {state.data.canSimulate && <Simulate order={state.data.order} url={url} reload={reload} />}
-          {state.data.order.subOrders.map((s) => <Part key={s.id} part={s} />)}
+          {state.data.order.subOrders.map((s) => <Part key={s.id} part={s} url={url} reload={reload} />)}
           <Payments order={state.data.order} />
           <Ledger journals={state.data.order.journals} />
         </div>
@@ -131,7 +131,7 @@ function UnsentEmails({ order: o, url, reload }: { order: AdminOrder; url: strin
   );
 }
 
-function Part({ part: s }: { part: AdminOrder["subOrders"][number] }) {
+function Part({ part: s, url, reload }: { part: AdminOrder["subOrders"][number]; url: string; reload: () => void }) {
   const status = partStatusText(s.status);
   return (
     <section className={cardCls} aria-label={"From " + s.seller.displayName} data-testid="admin-order-part">
@@ -189,7 +189,7 @@ function Part({ part: s }: { part: AdminOrder["subOrders"][number] }) {
       <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
         Commission comes out of our fee, so it doesn&apos;t change what the seller gets.{s.taxCents > 0 && " Sales tax on this part is " + fmtCents(s.taxCents) + ", and it isn't the seller's money."}
       </p>
-      {s.trackingNumber && <p className={`${mutedCls} mt-2`}>Shipped {fmtDateTime(s.shippedAt)} with {s.carrier}, tracking number {s.trackingNumber}.</p>}
+      <Fulfilment part={s} url={url} reload={reload} />
       {s.holds.length > 0 && (
         <div className="mt-4">
           <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">Payout holds</h3>
@@ -204,6 +204,53 @@ function Part({ part: s }: { part: AdminOrder["subOrders"][number] }) {
         </div>
       )}
     </section>
+  );
+}
+
+function Fulfilment({ part: s, url, reload }: { part: AdminOrder["subOrders"][number]; url: string; reload: () => void }) {
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function markDelivered(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const r = await apiRequest(url + "/delivered", { method: "POST", body: { subOrderId: s.id, reason } });
+    if (!r.ok) setError(r.error);
+    else setReason("");
+    setBusy(false);
+    reload();
+  }
+
+  if (!["PAID", "ACCEPTED", "SHIPPED", "DELIVERED", "COMPLETED"].includes(s.status)) return null;
+  return (
+    <div className="mt-4" data-testid="admin-fulfilment">
+      <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">Shipping and delivery</h3>
+      <ul className={`${mutedCls} mt-2 space-y-1`}>
+        <li>{s.acceptedAt ? "Accepted " + fmtDateTime(s.acceptedAt) + "." : "Not accepted yet."}</li>
+        <li>{s.shippedAt ? "Shipped " + fmtDateTime(s.shippedAt) + " with " + s.carrier + ", tracking number " + s.trackingNumber + "." : "Not shipped yet."}</li>
+        {s.deliveredAt && <li data-testid="admin-delivered">Delivered {fmtDateTime(s.deliveredAt)}. {s.deliveredBy && DELIVERED_BY_TEXT[s.deliveredBy]}</li>}
+        {s.payoutEligibleAt && <li>Eligible for payout from {fmtDateTime(s.payoutEligibleAt)}.</li>}
+      </ul>
+      {s.status === "SHIPPED" && (
+        <form onSubmit={markDelivered} className="mt-3 max-w-xl" data-testid="mark-delivered">
+          <label htmlFor={"reason-" + s.id} className="block text-sm font-semibold text-slate-700 dark:text-slate-200">Mark as delivered</label>
+          <p className={`${mutedCls} mt-1`}>Use this when the buyer can&apos;t or won&apos;t press the button. The seller&apos;s payout wait starts today. Say why, so there&apos;s a record.</p>
+          <textarea
+            id={"reason-" + s.id}
+            className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-900"
+            rows={2}
+            maxLength={500}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            disabled={busy}
+          />
+          <button type="submit" className={`${quietBtn} mt-2`} disabled={busy || reason.trim().length < 5}>{busy ? "Saving..." : "Mark delivered"}</button>
+          {error && <div className="mt-2"><FormMessage ok={false}>{error}</FormMessage></div>}
+        </form>
+      )}
+    </div>
   );
 }
 

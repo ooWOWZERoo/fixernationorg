@@ -4,11 +4,11 @@
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { sendTransactionalEmail } from "@/lib/email";
-import { buildNewOrderEmail, buildOrderPaidEmail } from "@/lib/emails/market-order";
+import { buildNewOrderEmail, buildOrderPaidEmail, buildOrderShippedEmail } from "@/lib/emails/market-order";
 import { siteOrigin } from "@/lib/site-origin";
 import { errorKind } from "./connect-errors";
 import { MarketError } from "./errors";
-import { adminOrderPath, buyerOrderPath } from "./order-text";
+import { adminOrderPath, buyerOrderPath, sellerOrderPath } from "./order-text";
 
 type Tx = Prisma.TransactionClient;
 
@@ -48,6 +48,34 @@ export async function notifyLatePayment(tx: Tx, order: { id: string; buyerId: st
   await alertAdmins(tx, order.id, "Marketplace payment came in late", "A buyer paid after their checkout ended. The order needs a refund.");
 }
 
+export type FulfilmentNotice = "ACCEPTED" | "SHIPPED" | "TRACKING_CHANGED" | "DELIVERED";
+
+/**
+ * Tells the buyer where their part of the order is, on the site. Shipping also saves
+ * an email to send once the transaction commits. The delivery address is never in either.
+ */
+export async function notifyFulfilment(tx: Tx, subOrderId: string, notice: FulfilmentNotice, opts: { by?: "BUYER" | "AUTO" | "ADMIN" } = {}): Promise<void> {
+  const sub = await tx.marketSubOrder.findUniqueOrThrow({
+    where: { id: subOrderId },
+    select: { id: true, orderId: true, carrier: true, order: { select: { buyerId: true } }, seller: { select: { displayName: true, ownerUserId: true } } },
+  });
+  const shop = sub.seller.displayName;
+  const link = buyerOrderPath(sub.orderId);
+  const buyer = { userId: sub.order.buyerId, link };
+  if (notice === "ACCEPTED") {
+    await tx.notification.create({ data: { ...buyer, type: "MARKET_ORDER_ACCEPTED", title: "Your order is being prepared", body: shop + " has your order and is getting it ready." } });
+  } else if (notice === "SHIPPED") {
+    await tx.notification.create({ data: { ...buyer, type: "MARKET_ORDER_SHIPPED", title: "Your order has shipped", body: shop + " sent your order with " + (sub.carrier ?? "the carrier") + ". The tracking number is on your order page." } });
+    await tx.marketNotification.createMany({ data: [{ kind: "BUYER_ORDER_SHIPPED", ref: sub.id, orderId: sub.orderId, subOrderId: sub.id, nextAttemptAt: new Date() }], skipDuplicates: true });
+  } else if (notice === "TRACKING_CHANGED") {
+    await tx.notification.create({ data: { ...buyer, type: "MARKET_ORDER_TRACKING", title: "Tracking details changed", body: shop + " updated the tracking details for your order. Check your order page for the new ones." } });
+  } else {
+    // The buyer who pressed "I received it" already knows.
+    if (opts.by !== "BUYER") await tx.notification.create({ data: { ...buyer, type: "MARKET_ORDER_DELIVERED", title: "Your order is marked as delivered", body: "We've marked your order from " + shop + " as delivered." } });
+    await tx.notification.create({ data: { userId: sub.seller.ownerUserId, type: "MARKET_ORDER_DELIVERED", title: "An order was delivered", body: "An order from " + shop + " is marked as delivered. Your payout wait has started.", link: sellerOrderPath(sub.id) } });
+  }
+}
+
 /** Written when it's sent, so it always goes to the current email address. */
 async function buildEmail(n: { kind: string; orderId: string; subOrderId: string | null }) {
   const order = await db.marketOrder.findUniqueOrThrow({
@@ -56,7 +84,7 @@ async function buildEmail(n: { kind: string; orderId: string; subOrderId: string
       totalCents: true, simulated: true, buyer: { select: { email: true } },
       subOrders: {
         orderBy: { id: "asc" },
-        select: { id: true, sellerId: true, seller: { select: { displayName: true, owner: { select: { email: true } } } }, lines: { orderBy: { id: "asc" }, select: { titleSnapshot: true, quantity: true } } },
+        select: { id: true, sellerId: true, carrier: true, trackingNumber: true, seller: { select: { displayName: true, owner: { select: { email: true } } } }, lines: { orderBy: { id: "asc" }, select: { titleSnapshot: true, quantity: true } } },
       },
     },
   });
@@ -66,6 +94,9 @@ async function buildEmail(n: { kind: string; orderId: string; subOrderId: string
     return { to: order.buyer.email, ...buildOrderPaidEmail({ orderId: n.orderId, totalCents, simulated, sellers: parts, url: siteOrigin() + buyerOrderPath(n.orderId) }) };
   }
   const part = parts.find((p) => p.id === n.subOrderId);
+  if (n.kind === "BUYER_ORDER_SHIPPED" && part?.carrier && part.trackingNumber) {
+    return { to: order.buyer.email, ...buildOrderShippedEmail({ orderId: n.orderId, simulated, shopName: part.name, items: part.items, carrier: part.carrier, trackingNumber: part.trackingNumber, url: siteOrigin() + buyerOrderPath(n.orderId) }) };
+  }
   if (n.kind !== "SELLER_NEW_ORDER" || !part) throw new MarketError("notification_unknown", "There's no such order email.");
   return { to: part.seller.owner.email, ...buildNewOrderEmail({ orderId: n.orderId, simulated, shopName: part.name, items: part.items, url: siteOrigin() + sellerPath(part.sellerId) }) };
 }

@@ -33,7 +33,9 @@ const marketRoutes = ["/market", "/admin/market", "/api/admin/market/flags", "/a
   "/market/c/[slug]", "/market/l/[slug]", "/market/s/[slug]", "/api/market/search",
   "/market/cart", "/market/checkout", "/api/market/cart/quote", "/api/market/checkout/session", "/api/admin/market/reservations/release",
   "/account/market-orders", "/account/market-orders/[id]", "/api/market/orders/[id]/simulate-payment",
-  "/admin/market/orders", "/admin/market/orders/[id]", "/api/admin/market/orders", "/api/admin/market/orders/[id]", "/api/admin/market/orders/[id]/check", "/api/admin/market/orders/[id]/simulate", "/api/admin/market/orders/[id]/notifications"];
+  "/admin/market/orders", "/admin/market/orders/[id]", "/api/admin/market/orders", "/api/admin/market/orders/[id]", "/api/admin/market/orders/[id]/check", "/api/admin/market/orders/[id]/simulate", "/api/admin/market/orders/[id]/notifications",
+  "/account/seller/orders", "/account/seller/orders/[id]", "/api/market/seller/orders/[id]/accept", "/api/market/seller/orders/[id]/ship", "/api/market/seller/orders/[id]/tracking",
+  "/api/market/orders/[id]/received", "/api/admin/market/orders/[id]/delivered", "/api/admin/market/auto-delivery"];
 const old = counts([...baseline.routes,...cartRoutes,...insightsRoutes,...marketRoutes]), current = counts(actual);
 const missing = [...old].filter(([route,count]) => (current.get(route) || 0) < count).map(([route,count]) => ({route, expected:count, actual:current.get(route)||0}));
 const added = [...current].filter(([route,count]) => (old.get(route) || 0) < count).map(([route,count]) => ({route, expected:old.get(route)||0, actual:count}));
