@@ -219,10 +219,10 @@ function world(over = {}) {
       serviceDetail: null, territories: [], category: { id: "c1", name: "Candles" }, shippingProfile: { id: "sp1", name: "Flat" },
     }],
     terms: [],
-    auditLog: [], notifications: [], emails: [], locks: [],
+    auditLog: [], notifications: [], emails: [], locks: [], credentials: [],
     ...over,
   };
-  const tables = { marketListing: "listings", seller: "sellers", user: "users", marketCategory: "categories", commercialTerms: "terms" };
+  const tables = { marketListing: "listings", seller: "sellers", user: "users", marketCategory: "categories", commercialTerms: "terms", marketSellerCredential: "credentials" };
   const hydrate = (name, row) => {
     if (!row) return null;
     const out = clone(row);

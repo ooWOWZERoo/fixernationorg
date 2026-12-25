@@ -26,10 +26,11 @@ const fields = {
   parentId: ref.nullable(),
   active: z.boolean(),
   taxCode: z.string().trim().min(1).max(40).nullable(),
+  requiresCredential: z.array(z.enum(["LICENSE", "INSURANCE"])).max(2).nullable(),
 };
 
 export const createCategorySchema = z
-  .object({ name: fields.name, slug: fields.slug.optional(), parentId: fields.parentId.optional(), active: fields.active.optional(), taxCode: fields.taxCode.optional() })
+  .object({ name: fields.name, slug: fields.slug.optional(), parentId: fields.parentId.optional(), active: fields.active.optional(), taxCode: fields.taxCode.optional(), requiresCredential: fields.requiresCredential.optional() })
   .strict();
 
 export const updateCategorySchema = z

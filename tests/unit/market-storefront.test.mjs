@@ -312,6 +312,8 @@ function world() {
     setting: { findMany: async () => flags },
     marketListing: {
       findFirst: async ({ where }) => structuredClone(rows.find((r) => matches(r, where)) ?? null),
+      // Badges: a credential lookup that finds nothing, because credentials are closed in these tests.
+      findUnique: async ({ where }) => { const r = rows.find((x) => matches(x, where)); return r ? { type: r.type, seller: { id: r.seller.id, timezone: "America/New_York" }, territories: [] } : null; },
       count: async ({ where }) => { calls.count.push(where); return rows.filter((r) => matches(r, where)).length; },
       findMany: async (args) => { calls.findMany.push(args); return structuredClone(rows.filter((r) => matches(r, args.where)).slice(args.skip ?? 0, (args.skip ?? 0) + args.take)); },
     },

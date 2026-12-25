@@ -4,6 +4,7 @@
 import { Prisma, type MarketCategory } from "@prisma/client";
 import { db } from "@/lib/db";
 import { marketAuditTx, type AuditBy } from "./audit-row";
+import { requirementJson, type CredentialKind } from "./credential-rules";
 import { categoryNameProblem, deleteProblem, parentProblem, reorderProblem, taxCodeProblem } from "./category-rules";
 import { MarketRuleError } from "./errors";
 import { freeCategorySlug } from "./listings";
@@ -37,6 +38,8 @@ export interface CategoryInput {
   active?: boolean;
   /** Super Admin only. Null clears it. */
   taxCode?: string | null;
+  /** Super Admin only. The credentials a seller must show to list here; null or empty asks for none. */
+  requiresCredential?: CredentialKind[] | null;
 }
 
 async function nextSortOrder(tx: Prisma.TransactionClient, parentId: string | null): Promise<number> {
@@ -61,6 +64,10 @@ function checkTaxCode(code: string | null | undefined, isSuper: boolean): void {
   }
 }
 
+function checkRequirement(kinds: CredentialKind[] | null | undefined, isSuper: boolean): void {
+  if (kinds !== undefined && !isSuper) throw bad("credential_super_admin", "Only a Super Admin can change which credentials a category needs.", 403);
+}
+
 async function guardSlug<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
@@ -78,6 +85,7 @@ export async function createCategory(by: AuditBy, input: CategoryInput, isSuper:
     if (problem) throw bad("slug_invalid", problem);
   }
   checkTaxCode(input.taxCode, isSuper);
+  checkRequirement(input.requiresCredential, isSuper);
   const name = input.name.trim();
   const parentId = input.parentId ?? null;
   const created = await guardSlug(() =>
@@ -87,7 +95,7 @@ export async function createCategory(by: AuditBy, input: CategoryInput, isSuper:
       const row = await tx.marketCategory.create({
         data: {
           name, parentId, slug: input.slug ?? (await freeCategorySlug(name, tx)), active: input.active ?? true,
-          taxCode: input.taxCode ?? null, sortOrder: await nextSortOrder(tx, parentId),
+          taxCode: input.taxCode ?? null, requiresCredential: requirementJson(input.requiresCredential ?? []) ?? Prisma.DbNull, sortOrder: await nextSortOrder(tx, parentId),
         },
       });
       await marketAuditTx(tx, "market.category.created", { ...by, resource: RESOURCE, resourceId: row.id, metadata: { label: row.name, slug: row.slug, parentId, active: row.active, hasTaxCode: row.taxCode !== null } });
@@ -107,6 +115,7 @@ export async function updateCategory(by: AuditBy, id: string, patch: Partial<Cat
     if (problem) throw bad("slug_invalid", problem);
   }
   checkTaxCode(patch.taxCode, isSuper);
+  checkRequirement(patch.requiresCredential, isSuper);
   await guardSlug(() =>
     db.$transaction(async (tx) => {
       await lock(tx);
@@ -124,6 +133,11 @@ export async function updateCategory(by: AuditBy, id: string, patch: Partial<Cat
       set("slug", patch.slug);
       set("active", patch.active);
       set("taxCode", patch.taxCode);
+      const needs = patch.requiresCredential === undefined ? undefined : requirementJson(patch.requiresCredential ?? []);
+      if (needs !== undefined && JSON.stringify(needs) !== JSON.stringify(before.requiresCredential ?? null)) {
+        data.requiresCredential = needs ?? Prisma.DbNull;
+        fields.push("requiresCredential");
+      }
       if (patch.parentId !== undefined && patch.parentId !== before.parentId) {
         await checkParent(tx, id, patch.parentId);
         data.parentId = patch.parentId;
@@ -144,6 +158,10 @@ export async function updateCategory(by: AuditBy, id: string, patch: Partial<Cat
         metadata.parentTo = patch.parentId;
       }
       if (fields.includes("taxCode")) metadata.taxCodeChanged = true;
+      if (fields.includes("requiresCredential")) {
+        metadata.requiresFrom = (before.requiresCredential as { kinds?: string[] } | null)?.kinds ?? [];
+        metadata.requiresTo = requirementJson(patch.requiresCredential ?? [])?.kinds ?? [];
+      }
       await marketAuditTx(tx, "market.category.updated", { ...by, resource: RESOURCE, resourceId: id, metadata });
     }, TX),
   );

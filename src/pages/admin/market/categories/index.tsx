@@ -20,6 +20,7 @@ type Category = {
   sortOrder: number;
   active: boolean;
   taxCode: string | null;
+  requiresCredential: { kinds?: string[] } | null;
   listingCount: number;
   childCount: number;
 };
@@ -76,7 +77,10 @@ const AdminCategoriesPage: NextPageWithLayout<MarketAdminBase> = ({ market, isSu
           </th>
           <td className={tdCls}>{c.active ? <StatusChip tone="ok">Open</StatusChip> : <StatusChip tone="neutral">Off</StatusChip>}</td>
           <td className={`${tdCls} tabular-nums`}>{c.listingCount}</td>
-          <td className={tdCls}>{c.taxCode ?? <span className="text-slate-500 dark:text-slate-400">None</span>}</td>
+          <td className={tdCls}>
+            {c.taxCode ?? <span className="text-slate-500 dark:text-slate-400">None</span>}
+            {(c.requiresCredential?.kinds?.length ?? 0) > 0 && <span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">Needs {c.requiresCredential?.kinds?.map((k) => k.toLowerCase()).join(" and ")}</span>}
+          </td>
           <td className={tdCls}>
             <div className="flex flex-wrap gap-1.5">
               <button type="button" className={quietBtn} disabled={busy || index === 0} aria-label={`Move ${c.name} up`} onClick={() => void move(siblings, index, -1)}>Up</button>
@@ -228,7 +232,7 @@ const AdminCategoriesPage: NextPageWithLayout<MarketAdminBase> = ({ market, isSu
   );
 };
 
-type FormBody = { name: string; slug?: string; parentId: string | null; taxCode?: string | null };
+type FormBody = { name: string; slug?: string; parentId: string | null; taxCode?: string | null; requiresCredential?: ("LICENSE" | "INSURANCE")[] };
 
 function CategoryForm({
   initial, parents, canHaveParent, isSuper, busy, submitLabel, onSubmit, onCancel,
@@ -246,6 +250,7 @@ function CategoryForm({
   const [slug, setSlug] = useState(initial?.slug ?? "");
   const [parentId, setParentId] = useState(initial?.parentId ?? "");
   const [taxCode, setTaxCode] = useState(initial?.taxCode ?? "");
+  const [needs, setNeeds] = useState<("LICENSE" | "INSURANCE")[]>((initial?.requiresCredential?.kinds ?? []).filter((k): k is "LICENSE" | "INSURANCE" => k === "LICENSE" || k === "INSURANCE"));
   const uid = initial?.id ?? "new";
 
   return (
@@ -257,6 +262,8 @@ function CategoryForm({
         if (slug.trim() !== "") body.slug = slug.trim();
         // Only a Super Admin sends the tax code. The server refuses it from anyone else.
         if (isSuper && taxCode.trim() !== (initial?.taxCode ?? "")) body.taxCode = taxCode.trim() === "" ? null : taxCode.trim();
+        const before = (initial?.requiresCredential?.kinds ?? []).slice().sort().join();
+        if (isSuper && needs.slice().sort().join() !== before) body.requiresCredential = needs;
         void onSubmit(body);
       }}
     >
@@ -284,6 +291,20 @@ function CategoryForm({
           {isSuper ? "The Stripe Tax code listings in this category start with. Leave it empty in a subcategory to use the parent's code." : <SuperAdminNote isSuper={isSuper} what="change a tax code" />}
         </div>
       </div>
+      <fieldset className="sm:col-span-2" disabled={!isSuper}>
+        <legend className={labelCls}>Sellers need a checked credential to list here</legend>
+        <div className="flex flex-wrap gap-4">
+          {(["LICENSE", "INSURANCE"] as const).map((k) => (
+            <label key={k} className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={needs.includes(k)} onChange={(e) => setNeeds(e.target.checked ? [...needs, k] : needs.filter((x) => x !== k))} />
+              <span>{k === "LICENSE" ? "License" : "Insurance"}</span>
+            </label>
+          ))}
+        </div>
+        <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          {isSuper ? "Leave both off for no requirement. Live listings aren't hidden if a seller loses one; they show up under Credentials." : <SuperAdminNote isSuper={isSuper} what="change which credentials a category needs" />}
+        </div>
+      </fieldset>
       <div className="flex gap-2 sm:col-span-2">
         <button type="submit" disabled={busy || name.trim() === ""} className={primaryBtn}>{busy ? "Saving..." : submitLabel}</button>
         <button type="button" onClick={onCancel} disabled={busy} className={quietBtn}>Cancel</button>

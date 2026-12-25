@@ -84,6 +84,7 @@ const SELLER: NavGroupDef = {
     { href: "/account/seller/orders", label: "Orders", icon: "box" },
     { href: "/account/seller/listings", label: "My listings", icon: "list" },
     { href: "/account/seller/shipping", label: "Shipping", icon: "route" },
+    { href: "/account/seller/credentials", label: "Credentials", icon: "badge" },
   ],
 };
 
