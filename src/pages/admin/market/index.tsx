@@ -1,4 +1,5 @@
 import Head from "next/head";
+import Link from "next/link";
 import { useState } from "react";
 import type { GetServerSideProps } from "next";
 import { getServerSession } from "next-auth";
@@ -11,6 +12,7 @@ import { ConfirmDialog } from "@/components/admin/market/ui";
 import { StatusChip, type Tone } from "@/components/dashboard/parts";
 import { loadMarketOverview, type MarketOverview } from "@/lib/market/overview";
 import type { ProbeState } from "@/lib/market/readiness";
+import { loadPolicyStates } from "@/lib/market/policy";
 import { loadRuleStates } from "@/lib/market/rules";
 import type { RuleState } from "@/lib/market/rules-core";
 import type { NextPageWithLayout } from "@/types/next";
@@ -19,6 +21,7 @@ interface Props {
   overview: MarketOverview;
   canEdit: boolean;
   rules: RuleState[];
+  policyUnset: number;
 }
 
 type ToggleKey = "market.enabled" | "market.automaticTax" | "market.checkoutEnabled" | "market.bookingEnabled";
@@ -44,7 +47,7 @@ const KEY_MODE_TEXT: Record<MarketOverview["readiness"]["keyMode"], string> = {
   unrecognized: "Not recognised",
 };
 
-const AdminMarketPage: NextPageWithLayout<Props> = ({ overview: initial, canEdit, rules }) => {
+const AdminMarketPage: NextPageWithLayout<Props> = ({ overview: initial, canEdit, rules, policyUnset }) => {
   const [overview, setOverview] = useState(initial);
   const [saving, setSaving] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<{ key: string; value: string } | null>(null);
@@ -191,6 +194,15 @@ const AdminMarketPage: NextPageWithLayout<Props> = ({ overview: initial, canEdit
 
       <RulesForm initial={rules} canEdit={canEdit} />
 
+      <section aria-labelledby="policy-link-title" className="mt-6 rounded-xl border border-navy/10 bg-white p-5 dark:border-slate-700 dark:bg-slate-800 sm:p-6">
+        <h2 id="policy-link-title" className="font-display text-2xl font-normal text-navy dark:text-white">Trust and protection policy</h2>
+        <p className="mt-2 max-w-3xl text-sm text-ink-soft dark:text-slate-300">
+          Holds, returns, buyer protection, disputes, reviews and scorecards each wait for a value you set.{" "}
+          {policyUnset === 0 ? "Every one is set." : policyUnset + (policyUnset === 1 ? " isn't" : " aren't") + " set yet."}
+        </p>
+        <Link href="/admin/market/policy" className="mt-3 inline-block text-sm font-bold text-navy underline underline-offset-2 dark:text-sky-200">Open the policy page</Link>
+      </section>
+
       <ReservationsPanel />
 
       <AutoDeliveryPanel />
@@ -224,8 +236,8 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
   if (!session || !["ADMIN", "SUPER_ADMIN"].includes(session.user.adminRole)) {
     return { redirect: { destination: `/signin?callbackUrl=${encodeURIComponent(context.resolvedUrl)}`, permanent: false } };
   }
-  const [overview, rules] = await Promise.all([loadMarketOverview({ fresh: true }), loadRuleStates()]);
-  return { props: { overview, rules, canEdit: session.user.adminRole === "SUPER_ADMIN" } };
+  const [overview, rules, policies] = await Promise.all([loadMarketOverview({ fresh: true }), loadRuleStates(), loadPolicyStates()]);
+  return { props: { overview, rules, policyUnset: policies.filter((p) => !p.configured).length, canEdit: session.user.adminRole === "SUPER_ADMIN" } };
 };
 
 export default AdminMarketPage;

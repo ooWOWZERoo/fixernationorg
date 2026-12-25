@@ -134,7 +134,7 @@ export const ADMIN_WORKSPACES: AdminWorkspaceDefinition[] = [
   {
     key: "market",
     label: "Marketplace",
-    description: "Switches, orders, payouts, sellers, listing review, categories, agreements, commercial terms and the ledger for Fixer Market, the multi-seller marketplace.",
+    description: "Switches, orders, payouts, sellers, listing review, categories, agreements, commercial terms, trust policy and the ledger for Fixer Market, the multi-seller marketplace.",
     items: [
       { href: "/admin/market", label: "Overview" },
       { href: "/admin/market/orders", label: "Orders" },
@@ -144,6 +144,7 @@ export const ADMIN_WORKSPACES: AdminWorkspaceDefinition[] = [
       { href: "/admin/market/categories", label: "Categories" },
       { href: "/admin/market/documents", label: "Agreements" },
       { href: "/admin/market/terms", label: "Commercial terms" },
+      { href: "/admin/market/policy", label: "Policy" },
       { href: "/admin/market/ledger", label: "Ledger" },
     ],
   },

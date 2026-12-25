@@ -87,6 +87,7 @@ const SUBNAV = [
   { href: "/admin/market/categories", label: "Categories" },
   { href: "/admin/market/documents", label: "Agreements" },
   { href: "/admin/market/terms", label: "Commercial terms" },
+  { href: "/admin/market/policy", label: "Policy" },
   { href: "/admin/market/ledger", label: "Ledger" },
 ];
 

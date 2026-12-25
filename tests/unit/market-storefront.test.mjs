@@ -1,6 +1,7 @@
 // Public storefront (SP-M2d): visibility rules, what a visitor may be told, search input and the API.
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { loadServer, loadTs } from "./_market-load.mjs";
 
 const core = await loadTs("src/lib/market/storefront-core.ts");
@@ -8,7 +9,7 @@ const select = await loadTs("src/lib/market/storefront-select.ts");
 const {
   testSellersVisible, robotsContent, stockView, stockLabel, listingStock, toPublicListing, toPublicCard, safeJsonLd, listingJsonLd, centsToDecimal,
   parseSearchParams, lenientSearchParams, buyAction, toCartOptions, shippingNote, priceText, durationText, depositText, leadTimeText, freeCancelText, safeImageUrl, siteOrigin,
-  LOW_STOCK_THRESHOLD,
+  LOW_STOCK_THRESHOLD, SELLER_PROVIDED_LABEL,
 } = core;
 
 // ---- who sees what ---------------------------------------------------------
@@ -192,6 +193,19 @@ test("a service shows deposit, length, notes and its area, with no verified badg
   assert.deepEqual(l.stock, { state: "in", left: null });
   assert.equal(JSON.stringify(l).includes("private"), false);
   assert.equal(/verified/i.test(JSON.stringify(l)), false);
+});
+
+test("(U7) seller-written license and insurance text is labelled, and no verified badge can sit beside it", () => {
+  assert.equal(SELLER_PROVIDED_LABEL, "Provided by the seller, not checked");
+  const page = fs.readFileSync(new URL("../../src/pages/market/l/[slug].tsx", import.meta.url), "utf8");
+  assert.ok(page.includes("SELLER_PROVIDED_LABEL"));
+  // Both notes go through the one component that prints the label after the text.
+  assert.match(page, /licenseNote && <Fact term="License details"><SellerWritten text=\{s\.licenseNote\} \/><\/Fact>/);
+  assert.match(page, /insuranceNote && <Fact term="Insurance details"><SellerWritten text=\{s\.insuranceNote\} \/><\/Fact>/);
+  assert.match(page, /function SellerWritten[\s\S]*?\{text\}[\s\S]*?\{SELLER_PROVIDED_LABEL\}/);
+  // No other place prints a seller note, and the page has no verified badge to put near one.
+  assert.equal(page.match(/\bs\.(licenseNote|insuranceNote)\b/g).length, 4);
+  assert.equal(/verified|certified|checked by/i.test(page.replace(SELLER_PROVIDED_LABEL, "")), false);
 });
 
 test("the queries never ask for the private columns", () => {
