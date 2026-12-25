@@ -17,7 +17,7 @@ const cartRoutes = ["/cart", "/api/checkout/cart-quote", "/api/checkout/create-c
 const insightsRoutes = ["/admin/insights", "/admin/insights/realtime", "/admin/insights/settings", "/api/admin/insights/realtime", "/api/admin/insights/settings", "/api/analytics/collect", "/api/public/analytics-config",
   "/admin/insights/audience", "/admin/insights/acquisition", "/admin/insights/pages", "/admin/insights/funnels", "/admin/insights/campaigns", "/admin/insights/engagement", "/admin/insights/growth", "/api/admin/insights/report", "/api/admin/insights/export", "/api/admin/insights/visits"];
 // Explicit approved Fixer Market routes (docs/market/BUILD_SPEC.md); baseline remains unchanged. Each market sprint appends its own.
-const marketRoutes = ["/market", "/admin/market", "/api/admin/market/flags", "/api/admin/market/readiness",
+const marketRoutes = ["/market", "/admin/market", "/api/admin/market/flags", "/api/admin/market/rules", "/api/admin/market/readiness",
   "/api/admin/market/sellers", "/api/admin/market/sellers/[id]", "/api/admin/market/sellers/[id]/members", "/api/admin/market/documents", "/api/admin/market/documents/[id]/publish", "/api/admin/market/terms", "/api/admin/market/terms/resolve",
   "/admin/market/sellers", "/admin/market/sellers/[id]", "/api/admin/market/sellers/[id]/audit", "/admin/market/documents", "/admin/market/terms",
   "/account/seller", "/account/seller/agreement", "/account/seller/connect/return", "/account/seller/connect/refresh", "/api/account/seller-nav", "/api/market/seller/agreement", "/api/market/seller/connect/start", "/api/market/seller/connect/status", "/api/admin/market/sellers/[id]/connect-refresh",

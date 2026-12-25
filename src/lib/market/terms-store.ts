@@ -1,8 +1,9 @@
-import type { CommercialTerms, Prisma, SellerTier } from "@prisma/client";
+import type { CommercialTerms, MarketListing, Prisma, Seller, SellerTier } from "@prisma/client";
 import { db } from "@/lib/db";
 import { marketAuditTx, type AuditBy } from "./audit-row";
 import { MarketRuleError } from "./errors";
 import { assertTermsTarget } from "./terms-scope";
+import { buildLineTerms, type LineTerms } from "./terms-snapshot";
 import { TERMS_FIELDS, assertInheritedFeeRange, assertTermsInput, planSupersede, resolveTerms, type ResolvedTerms, type TermsFields, type TermsScopeName } from "./terms";
 
 export interface NewTermsInput extends TermsFields {
@@ -106,4 +107,39 @@ export async function resolveSellerTerms(
   const resolved = resolveTerms({ scopeChain: candidates, at });
   const used = new Set(resolved.sources.map((s) => s.id));
   return { ...resolved, rows: candidates.filter((r) => used.has(r.id)) };
+}
+
+/**
+ * The terms for selling one listing, from all five scopes, ready to save on an
+ * order line. Use this for a sale, never resolveSellerTerms(), which leaves out
+ * CATEGORY and PRODUCT terms. Throws TermsNotConfiguredError when no GLOBAL row
+ * is in effect, and MarketRuleError when the seller would fund the commission.
+ */
+export async function resolveLineTerms(
+  { seller, listing, at }: {
+    seller: Pick<Seller, "id" | "tier" | "agreementAcceptedVersion">;
+    listing: Pick<MarketListing, "id" | "sellerId" | "categoryId">;
+    at: Date;
+  },
+  client: Pick<Prisma.TransactionClient, "commercialTerms"> = db,
+): Promise<LineTerms> {
+  if (listing.sellerId !== seller.id) throw new RangeError("the listing belongs to another seller");
+  const candidates = await client.commercialTerms.findMany({
+    where: {
+      effectiveFrom: { lte: at },
+      AND: [
+        { OR: [{ effectiveTo: null }, { effectiveTo: { gt: at } }] },
+        {
+          OR: [
+            { scope: "GLOBAL" },
+            { scope: "CATEGORY", scopeRef: listing.categoryId },
+            { scope: "TIER", scopeRef: seller.tier },
+            { scope: "SELLER", scopeRef: seller.id },
+            { scope: "PRODUCT", scopeRef: listing.id },
+          ],
+        },
+      ],
+    },
+  });
+  return buildLineTerms(resolveTerms({ scopeChain: candidates, at }), seller.agreementAcceptedVersion);
 }

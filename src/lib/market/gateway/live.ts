@@ -2,8 +2,10 @@
 // refuses simulated ids and passes an idempotency key.
 import type Stripe from "stripe";
 import { getStripe } from "@/lib/stripe";
+import { FeesPendingError, MarketError } from "../errors";
+import { MAX_CHECKOUT_LINES, assertCheckoutInput } from "./checkout";
 import { assertIdempotencyKey, assertLiveIds, toConnectError } from "./guards";
-import type { ConnectAccountInfo, CreatedRange, StripeGateway, TransferInfo } from "./types";
+import type { CheckoutSessionInfo, ConnectAccountInfo, CreatedRange, StripeGateway, TransferInfo } from "./types";
 
 function accountInfo(a: Stripe.Account): ConnectAccountInfo {
   return {
@@ -29,6 +31,32 @@ function transferInfo(t: Stripe.Transfer): TransferInfo {
     destinationAccountId: idOf(t.destination) ?? "",
     sourceTransactionId: idOf(t.source_transaction),
     transferGroup: t.transfer_group ?? null,
+  };
+}
+
+function sessionInfo(s: Stripe.Checkout.Session): CheckoutSessionInfo {
+  const pi = typeof s.payment_intent === "object" && s.payment_intent ? s.payment_intent : null;
+  const ship = s.shipping_details;
+  const a = ship?.address;
+  return {
+    id: s.id,
+    paymentStatus: s.payment_status,
+    status: s.status,
+    amountTotalCents: s.amount_total,
+    paymentIntentId: idOf(s.payment_intent),
+    latestChargeId: pi ? idOf(pi.latest_charge) : null,
+    metadata: (s.metadata ?? {}) as Record<string, string>,
+    url: s.url,
+    mode: s.mode,
+    currency: s.currency,
+    amountTaxCents: s.total_details?.amount_tax ?? null,
+    amountDiscountCents: s.total_details?.amount_discount ?? null,
+    shipping: ship
+      ? {
+          name: ship.name ?? null,
+          address: a ? { line1: a.line1, line2: a.line2, city: a.city, state: a.state, postalCode: a.postal_code, country: a.country } : null,
+        }
+      : null,
   };
 }
 
@@ -130,17 +158,67 @@ export function createLiveGateway(stripe: Stripe = getStripe()): StripeGateway {
 
     async retrieveCheckoutSession(sessionId) {
       assertLiveIds([sessionId]);
-      const s = await stripe.checkout.sessions.retrieve(sessionId, { expand: ["payment_intent"] });
-      const pi = typeof s.payment_intent === "object" && s.payment_intent ? s.payment_intent : null;
-      return {
-        id: s.id,
-        paymentStatus: s.payment_status,
-        status: s.status,
-        amountTotalCents: s.amount_total,
-        paymentIntentId: idOf(s.payment_intent),
-        latestChargeId: pi ? idOf(pi.latest_charge) : null,
-        metadata: (s.metadata ?? {}) as Record<string, string>,
-      };
+      return sessionInfo(await stripe.checkout.sessions.retrieve(sessionId, { expand: ["payment_intent"] }));
+    },
+
+    async createCheckoutSession(input) {
+      assertIdempotencyKey(input.idempotencyKey);
+      assertCheckoutInput(input);
+      const s = await stripe.checkout.sessions.create(
+        {
+          mode: "payment",
+          // Cards only: a payment that can fail days later would leave sellers already paid.
+          payment_method_types: ["card"],
+          // Prices stay in US dollars, whatever the account's default.
+          adaptive_pricing: { enabled: false },
+          line_items: input.lines.map((l) => ({
+            quantity: l.quantity,
+            price_data: {
+              currency: "usd",
+              unit_amount: l.unitAmountCents,
+              tax_behavior: "exclusive" as const,
+              product_data: { name: l.name, metadata: l.metadata, ...(l.taxCode ? { tax_code: l.taxCode } : {}) },
+            },
+          })),
+          success_url: input.successUrl,
+          cancel_url: input.cancelUrl,
+          expires_at: input.expiresAt,
+          metadata: input.metadata,
+          payment_intent_data: { transfer_group: input.transferGroup },
+          ...(input.customerEmail ? { customer_email: input.customerEmail } : {}),
+          ...(input.collectShippingAddress ? { shipping_address_collection: { allowed_countries: ["US" as const] } } : {}),
+          ...(input.automaticTax ? { automatic_tax: { enabled: true } } : {}),
+          ...(input.discount ? { discounts: [{ coupon: input.discount.couponId }] } : {}),
+        },
+        { idempotencyKey: input.idempotencyKey },
+      );
+      return sessionInfo(s);
+    },
+
+    async expireCheckoutSession({ sessionId, idempotencyKey }) {
+      assertLiveIds([sessionId]);
+      assertIdempotencyKey(idempotencyKey);
+      return sessionInfo(await stripe.checkout.sessions.expire(sessionId, {}, { idempotencyKey }));
+    },
+
+    async listCheckoutLineItems(sessionId) {
+      assertLiveIds([sessionId]);
+      const list = await stripe.checkout.sessions.listLineItems(sessionId, { limit: MAX_CHECKOUT_LINES, expand: ["data.price.product"] });
+      // One page holds everything we can create. Never settle an order from part of it.
+      if (list.has_more) throw new MarketError("checkout_lines_incomplete", "This checkout has more lines than expected.");
+      return list.data.map((li) => {
+        const product = li.price?.product;
+        return {
+          id: li.id,
+          description: li.description,
+          quantity: li.quantity ?? 0,
+          amountSubtotalCents: li.amount_subtotal,
+          amountDiscountCents: li.amount_discount,
+          amountTaxCents: li.amount_tax,
+          amountTotalCents: li.amount_total,
+          metadata: product && typeof product === "object" && !product.deleted ? product.metadata : {},
+        };
+      });
     },
 
     async retrievePaymentIntentFees(paymentIntentId) {
@@ -148,7 +226,8 @@ export function createLiveGateway(stripe: Stripe = getStripe()): StripeGateway {
       const pi = await stripe.paymentIntents.retrieve(paymentIntentId, { expand: ["latest_charge.balance_transaction"] });
       const charge = typeof pi.latest_charge === "object" && pi.latest_charge ? pi.latest_charge : null;
       const bt = charge && typeof charge.balance_transaction === "object" && charge.balance_transaction ? charge.balance_transaction : null;
-      if (!charge || !bt) throw new Error("Stripe has not settled fees for this payment yet.");
+      if (!charge) throw new MarketError("payment_not_charged", "There's no charge on this payment yet.");
+      if (!bt) throw new FeesPendingError(paymentIntentId);
       return { paymentIntentId, chargeId: charge.id, feeCents: bt.fee, netCents: bt.net };
     },
 

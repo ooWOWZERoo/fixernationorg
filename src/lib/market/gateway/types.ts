@@ -40,6 +40,57 @@ export interface CheckoutSessionInfo {
   paymentIntentId: string | null;
   latestChargeId: string | null;
   metadata: Record<string, string>;
+  /** Where the buyer pays. Null once the session is no longer open. */
+  url: string | null;
+  mode: string;
+  currency: string | null;
+  /** Null when Stripe hasn't worked out the totals. */
+  amountTaxCents: number | null;
+  amountDiscountCents: number | null;
+  /** What the buyer typed at checkout. Personal details: never log or audit this. */
+  shipping: CheckoutShipping | null;
+}
+
+export interface CheckoutShipping {
+  name: string | null;
+  address: { line1: string | null; line2: string | null; city: string | null; state: string | null; postalCode: string | null; country: string | null } | null;
+}
+
+/** One order line, or one seller's shipping. Metadata comes back from listCheckoutLineItems, so put our id in it. */
+export interface CheckoutLineInput {
+  name: string;
+  unitAmountCents: number;
+  quantity: number;
+  taxCode?: string | null;
+  metadata: Record<string, string>;
+}
+
+export interface CreateCheckoutSessionInput {
+  lines: CheckoutLineInput[];
+  customerEmail?: string | null;
+  successUrl: string;
+  cancelUrl: string;
+  /** Unix seconds, from checkoutExpiresAt(). */
+  expiresAt: number;
+  transferGroup: string;
+  metadata: Record<string, string>;
+  collectShippingAddress: boolean;
+  automaticTax: boolean;
+  /** Stripe works out the real discount from the coupon. amountCents is what we expect, and is what the simulated gateway applies. */
+  discount?: { couponId: string; amountCents: number } | null;
+  idempotencyKey: string;
+}
+
+export interface CheckoutLineItemInfo {
+  id: string;
+  description: string | null;
+  quantity: number;
+  amountSubtotalCents: number;
+  amountDiscountCents: number;
+  amountTaxCents: number;
+  amountTotalCents: number;
+  /** As given in CheckoutLineInput. */
+  metadata: Record<string, string>;
 }
 
 export interface PaymentIntentFees {
@@ -79,6 +130,12 @@ export interface StripeGateway {
   createTransferReversal(input: { transferId: string; amountCents: number; metadata?: Record<string, string>; idempotencyKey: string }): Promise<TransferReversalInfo>;
   createRefund(input: { paymentIntentId: string; amountCents?: number; metadata?: Record<string, string>; idempotencyKey: string }): Promise<RefundInfo>;
   retrieveCheckoutSession(sessionId: string): Promise<CheckoutSessionInfo>;
+  createCheckoutSession(input: CreateCheckoutSessionInput): Promise<CheckoutSessionInfo>;
+  /** Only an open session can be closed. Throws when it has been paid or has already ended. */
+  expireCheckoutSession(input: { sessionId: string; idempotencyKey: string }): Promise<CheckoutSessionInfo>;
+  /** Every line of the session, in the order given. */
+  listCheckoutLineItems(sessionId: string): Promise<CheckoutLineItemInfo[]>;
+  /** Throws FeesPendingError while Stripe hasn't reported the fee. */
   retrievePaymentIntentFees(paymentIntentId: string): Promise<PaymentIntentFees>;
   /** createdFrom (included) and createdTo (not included) are Unix seconds. The simulated gateway keeps no dates and ignores them. */
   listBalanceTransactions(input?: { sourceId?: string; limit?: number; startingAfter?: string } & CreatedRange): Promise<{ data: BalanceTransactionInfo[]; hasMore: boolean }>;

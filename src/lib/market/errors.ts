@@ -50,6 +50,16 @@ export class SimulatedNotFoundError extends MarketError {
   }
 }
 
+/**
+ * The payment went through but Stripe hasn't worked out its fee yet, which can
+ * take up to an hour. Normal, not a failure: try again later.
+ */
+export class FeesPendingError extends MarketError {
+  constructor(paymentIntentId: string) {
+    super("fees_pending", "Stripe hasn't reported its fee for " + paymentIntentId + " yet.");
+  }
+}
+
 export class MarketDisabledError extends MarketError {
   constructor() {
     super("market_disabled", "The marketplace is not enabled.");

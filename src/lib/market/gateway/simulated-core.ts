@@ -4,10 +4,13 @@
 // second request or a second server instance sees the same objects.
 // Pure apart from node:crypto: no database or Stripe imports.
 import { createHash } from "crypto";
-import { MarketError, SimulatedNotFoundError } from "../errors";
+import { FeesPendingError, MarketError, SimulatedNotFoundError } from "../errors";
+import { allocateLargestRemainder } from "../money";
+import { MAX_SESSION_SECONDS, MIN_SESSION_SECONDS, assertCheckoutInput } from "./checkout";
 import { assertIdempotencyKey, assertSimIds } from "./guards";
 import type {
   BalanceTransactionInfo,
+  CheckoutLineItemInfo,
   CheckoutSessionInfo,
   ConnectAccountInfo,
   PaymentIntentFees,
@@ -35,7 +38,19 @@ interface StoredTransfer extends TransferInfo {
   reversedCents: number;
 }
 
-export function createSimulatedGateway(store: SimStore, audit: SimAudit): StripeGateway {
+/** What a simulated checkout keeps. Stored under its session id. */
+export interface StoredSession extends CheckoutSessionInfo {
+  /** Unix seconds. */
+  expiresAt: number;
+  lineItems: CheckoutLineItemInfo[];
+  /** The key that closed it, so a retry gets the same answer. */
+  expiredByKey?: string;
+}
+
+/** A null fee is one Stripe hasn't reported yet. */
+export type StoredFees = Omit<PaymentIntentFees, "feeCents" | "netCents"> & { feeCents: number | null; netCents: number | null; amountCents?: number };
+
+export function createSimulatedGateway(store: SimStore, audit: SimAudit, now: () => number = Date.now): StripeGateway {
   async function load<T>(id: string): Promise<T | null> {
     const raw = await store.get(SIM_KEY_PREFIX + id);
     return raw ? (JSON.parse(raw) as T) : null;
@@ -57,6 +72,15 @@ export function createSimulatedGateway(store: SimStore, audit: SimAudit): Stripe
     const id = simId("txn", idSeed);
     const entry: BalanceTransactionInfo = { id, type, amountCents, feeCents: 0, netCents: amountCents, sourceId };
     await save(id, entry);
+  }
+
+  /** Like Stripe, an open session ends by itself when its time is up. */
+  async function needSession(id: string): Promise<StoredSession> {
+    const s = await need<StoredSession>(id);
+    return s.status === "open" && now() / 1000 >= s.expiresAt ? { ...s, status: "expired", url: null } : s;
+  }
+  function sessionInfo({ expiresAt: _expiresAt, lineItems: _lineItems, expiredByKey: _expiredByKey, ...info }: StoredSession): CheckoutSessionInfo {
+    return info;
   }
 
   return {
@@ -145,7 +169,7 @@ export function createSimulatedGateway(store: SimStore, audit: SimAudit): Stripe
       const id = simId("re", idempotencyKey);
       const existing = await load<RefundInfo>(id);
       if (existing) return existing;
-      const fees = await load<PaymentIntentFees & { amountCents?: number }>(paymentIntentId);
+      const fees = await load<StoredFees>(paymentIntentId);
       const amount = amountCents ?? fees?.amountCents;
       if (amount === undefined) throw new MarketError("simulated_bad_amount", "A simulated refund needs an amount.");
       positive(amount, "Refund amount");
@@ -158,12 +182,76 @@ export function createSimulatedGateway(store: SimStore, audit: SimAudit): Stripe
 
     async retrieveCheckoutSession(sessionId) {
       assertSimIds([sessionId]);
-      return need<CheckoutSessionInfo>(sessionId);
+      return sessionInfo(await needSession(sessionId));
+    },
+
+    async createCheckoutSession(input) {
+      assertIdempotencyKey(input.idempotencyKey);
+      const totalCents = assertCheckoutInput(input);
+      const id = simId("cs", input.idempotencyKey);
+      if (await load<StoredSession>(id)) return sessionInfo(await needSession(id));
+      const seconds = input.expiresAt - now() / 1000;
+      if (seconds < MIN_SESSION_SECONDS || seconds > MAX_SESSION_SECONDS) {
+        throw new MarketError("simulated_bad_expiry", "A checkout has to end between 30 minutes and 24 hours from now.");
+      }
+      // Tax is never simulated. The discount is spread over every line, shipping included, as we expect Stripe to do.
+      const discountCents = input.discount?.amountCents ?? 0;
+      const subtotals = input.lines.map((l) => l.unitAmountCents * l.quantity);
+      const discounts = allocateLargestRemainder(discountCents, subtotals);
+      const session: StoredSession = {
+        id,
+        paymentStatus: "unpaid",
+        status: "open",
+        amountTotalCents: totalCents - discountCents,
+        paymentIntentId: null,
+        latestChargeId: null,
+        metadata: input.metadata,
+        // There is no hosted page to pay on, so the link goes straight to ours.
+        url: input.successUrl.replace("{CHECKOUT_SESSION_ID}", id),
+        mode: "payment",
+        currency: "usd",
+        amountTaxCents: 0,
+        amountDiscountCents: discountCents,
+        shipping: null,
+        expiresAt: input.expiresAt,
+        lineItems: input.lines.map((l, i) => ({
+          id: simId("li", input.idempotencyKey + ":" + i),
+          description: l.name,
+          quantity: l.quantity,
+          amountSubtotalCents: subtotals[i],
+          amountDiscountCents: discounts[i],
+          amountTaxCents: 0,
+          amountTotalCents: subtotals[i] - discounts[i],
+          metadata: l.metadata,
+        })),
+      };
+      await save(id, session);
+      await audit("market.simulated.checkout.created", { sessionId: id, amountCents: session.amountTotalCents, lineCount: input.lines.length });
+      return sessionInfo(session);
+    },
+
+    async expireCheckoutSession({ sessionId, idempotencyKey }) {
+      assertSimIds([sessionId]);
+      assertIdempotencyKey(idempotencyKey);
+      const session = await needSession(sessionId);
+      if (session.expiredByKey === idempotencyKey) return sessionInfo(session);
+      if (session.status !== "open") throw new MarketError("simulated_session_not_open", "Only an open checkout can be closed.");
+      const closed: StoredSession = { ...session, status: "expired", url: null, expiredByKey: idempotencyKey };
+      await save(sessionId, closed);
+      await audit("market.simulated.checkout.expired", { sessionId });
+      return sessionInfo(closed);
+    },
+
+    async listCheckoutLineItems(sessionId) {
+      assertSimIds([sessionId]);
+      return (await needSession(sessionId)).lineItems;
     },
 
     async retrievePaymentIntentFees(paymentIntentId) {
       assertSimIds([paymentIntentId]);
-      return need<PaymentIntentFees>(paymentIntentId);
+      const { chargeId, feeCents, netCents } = await need<StoredFees>(paymentIntentId);
+      if (feeCents === null || netCents === null) throw new FeesPendingError(paymentIntentId);
+      return { paymentIntentId, chargeId, feeCents, netCents };
     },
 
     async listBalanceTransactions({ sourceId, limit } = {}) {

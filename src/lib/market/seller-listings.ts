@@ -181,9 +181,9 @@ export async function saveListing(who: Who, id: string, input: ListingInput): Pr
     } else {
       const toRemove = before.variants.filter((v) => !keep.has(v.id));
       if (toRemove.length > 0) {
-        const removed = await tx.marketListingVariant.deleteMany({ where: { id: { in: toRemove.map((v) => v.id) }, listingId: id, reservedQty: 0 } });
+        const removed = await tx.marketListingVariant.deleteMany({ where: { id: { in: toRemove.map((v) => v.id) }, listingId: id, reservedQty: 0, orderLines: { none: {} } } });
         if (removed.count !== toRemove.length) {
-          throw new MarketRuleError("variant_reserved", "An option you removed has stock reserved for an order. Turn it off instead of removing it.", 409);
+          throw new MarketRuleError("variant_reserved", "An option you removed is part of an order. Turn it off instead of removing it.", 409);
         }
       }
       for (const v of withDefaultVariant(input.type, input.variants)) {

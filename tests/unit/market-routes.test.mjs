@@ -129,6 +129,21 @@ test("suspending and reinstating keep the reason in the audit log", async () => 
   assert.equal((await patch({ status: "SUSPENDED", suspendedReason: "x".repeat(501) })).statusCode, 400);
 });
 
+test("the first activation date is set once and kept", async () => {
+  const f = fakeDb({ seller: [{ ...SELLER, status: "DRAFT", activatedAt: null }] });
+  const { default: handler } = loadServer("src/pages/api/admin/market/sellers/[id]/index.ts", stubs(f.db, "ADMIN"));
+  const patch = (body) => call(handler, { method: "PATCH", query: { id: "s1" }, body });
+  await patch({ tier: "TRUSTED" });
+  assert.equal(f.state.seller[0].activatedAt, null);
+  await patch({ status: "ACTIVE" });
+  assert.ok(f.state.seller[0].activatedAt instanceof Date);
+  const first = new Date("2026-01-01T00:00:00Z");
+  f.state.seller[0].activatedAt = first;
+  await patch({ status: "SUSPENDED", suspendedReason: "Late orders" });
+  await patch({ status: "ACTIVE" });
+  assert.deepEqual(f.state.seller[0].activatedAt, first);
+});
+
 test("a seller change is undone when its audit entry fails", async () => {
   for (const [body, before] of [
     [{ status: "SUSPENDED", suspendedReason: "Late orders" }, SELLER],

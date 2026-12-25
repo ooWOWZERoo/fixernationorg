@@ -4,15 +4,19 @@ import type { GetServerSideProps } from "next";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { RulesForm } from "@/components/admin/market/RulesForm";
 import { ConfirmDialog } from "@/components/admin/market/ui";
 import { StatusChip, type Tone } from "@/components/dashboard/parts";
 import { loadMarketOverview, type MarketOverview } from "@/lib/market/overview";
 import type { ProbeState } from "@/lib/market/readiness";
+import { loadRuleStates } from "@/lib/market/rules";
+import type { RuleState } from "@/lib/market/rules-core";
 import type { NextPageWithLayout } from "@/types/next";
 
 interface Props {
   overview: MarketOverview;
   canEdit: boolean;
+  rules: RuleState[];
 }
 
 type ToggleKey = "market.enabled" | "market.automaticTax" | "market.checkoutEnabled" | "market.bookingEnabled";
@@ -38,7 +42,7 @@ const KEY_MODE_TEXT: Record<MarketOverview["readiness"]["keyMode"], string> = {
   unrecognized: "Not recognised",
 };
 
-const AdminMarketPage: NextPageWithLayout<Props> = ({ overview: initial, canEdit }) => {
+const AdminMarketPage: NextPageWithLayout<Props> = ({ overview: initial, canEdit, rules }) => {
   const [overview, setOverview] = useState(initial);
   const [saving, setSaving] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<{ key: string; value: string } | null>(null);
@@ -183,6 +187,8 @@ const AdminMarketPage: NextPageWithLayout<Props> = ({ overview: initial, canEdit
         <p>{confirmText}</p>
       </ConfirmDialog>
 
+      <RulesForm initial={rules} canEdit={canEdit} />
+
       <section aria-labelledby="ready-title" className="mt-6 rounded-xl border border-navy/10 bg-white p-5 dark:border-slate-700 dark:bg-slate-800 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="ready-title" className="font-display text-2xl font-normal text-navy dark:text-white">Stripe readiness</h2>
@@ -212,8 +218,8 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
   if (!session || !["ADMIN", "SUPER_ADMIN"].includes(session.user.adminRole)) {
     return { redirect: { destination: `/signin?callbackUrl=${encodeURIComponent(context.resolvedUrl)}`, permanent: false } };
   }
-  const overview = await loadMarketOverview({ fresh: true });
-  return { props: { overview, canEdit: session.user.adminRole === "SUPER_ADMIN" } };
+  const [overview, rules] = await Promise.all([loadMarketOverview({ fresh: true }), loadRuleStates()]);
+  return { props: { overview, rules, canEdit: session.user.adminRole === "SUPER_ADMIN" } };
 };
 
 export default AdminMarketPage;

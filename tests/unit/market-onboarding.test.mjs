@@ -1,29 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { loadTs } from "./_market-load.mjs";
+import { loadServer, loadTs } from "./_market-load.mjs";
 
 const o = await loadTs("src/lib/market/onboarding.ts");
 const errors = await loadTs("src/lib/market/errors.ts");
 const { connectProblem, errorKind } = await loadTs("src/lib/market/connect-errors.ts");
 const { idempotencyKeyFor, assertIdempotencyKey } = await loadTs("src/lib/market/gateway/guards.ts");
-const { createLiveGateway } = await loadLive();
+const { createLiveGateway } = loadServer("src/lib/market/gateway/live.ts", { "@/lib/stripe": { getStripe() { throw new Error("no client"); } } });
 const { describeAudit } = await loadTs("src/lib/market/audit-text.ts");
-
-// live.ts imports "@/lib/stripe" for its default client, which the loader can't follow, so stub that one import.
-async function loadLive() {
-  const fs = await import("node:fs");
-  const os = await import("node:os");
-  const path = await import("node:path");
-  const ts = (await import("typescript")).default;
-  const src = fs.readFileSync(new URL("../../src/lib/market/gateway/live.ts", import.meta.url), "utf8")
-    .replace(/import \{ getStripe \} from "@\/lib\/stripe";/, "const getStripe = () => { throw new Error('no client'); };")
-    .replace(/import \{ assertIdempotencyKey, assertLiveIds, toConnectError \} from "\.\/guards";/, "const { assertIdempotencyKey, assertLiveIds, toConnectError } = globalThis.__marketGuards;");
-  globalThis.__marketGuards = await loadTs("src/lib/market/gateway/guards.ts");
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "market-live-"));
-  const file = path.join(dir, "live.mjs");
-  fs.writeFileSync(file, ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 } }).outputText);
-  try { return await import("file://" + file); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
-}
 
 const base = { stripeAccountId: "acct_1", stripeDetailsSubmitted: true, stripeTransfersActive: true, stripeRequirementsDue: [], stripeSyncedAt: null, stripeSimulated: false };
 

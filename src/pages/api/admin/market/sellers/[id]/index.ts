@@ -60,6 +60,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       data.status = status;
       if (status === "SUSPENDED") Object.assign(data, { suspendedAt: new Date(), suspendedReason });
       if (status === "ACTIVE") Object.assign(data, { suspendedAt: null, suspendedReason: null });
+      // Set once: reinstating a seller doesn't make them new again.
+      if (status === "ACTIVE" && !before.activatedAt) data.activatedAt = new Date();
     }
     const changed = (Object.keys(profile) as (keyof typeof profile)[]).filter((k) => profile[k] !== before[k]);
     // Reinstating clears the reason from the seller, so the audit log is where it lives on.

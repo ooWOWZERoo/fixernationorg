@@ -231,7 +231,7 @@ async function main() {
       for (const [key, name] of [["seller1", "Preview Seller One"], ["seller2", "Preview Seller Two"]]) {
         const seller = await put(tx.seller, { ownerUserId: id(key) }, {
           id: id("market-" + key), ownerUserId: id(key), displayName: name, slug: "preview-" + key,
-          status: "ACTIVE", bio: "Synthetic seller for Preview testing only.", createdByAdminId: id("superadmin"),
+          status: "ACTIVE", activatedAt: now, bio: "Synthetic seller for Preview testing only.", createdByAdminId: id("superadmin"),
         });
         await put(tx.sellerMember, { sellerId_userId: { sellerId: seller.id, userId: id(key) } }, {
           id: id("market-member-" + key), sellerId: seller.id, userId: id(key), role: "OWNER",
