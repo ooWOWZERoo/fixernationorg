@@ -47,7 +47,9 @@ const marketRoutes = ["/market", "/admin/market", "/api/admin/market/flags", "/a
   "/market/protection", "/account/market-cases", "/account/market-cases/new", "/account/market-cases/[id]", "/account/seller/cases", "/account/seller/cases/[id]",
   "/api/market/cases", "/api/market/cases/[id]", "/api/market/cases/[id]/messages", "/api/market/cases/[id]/actions", "/api/market/seller/cases", "/api/market/seller/cases/[id]/respond", "/api/admin/market/cases/sweep",
   // SP-M5c
-  "/admin/market/cases","/admin/market/cases/[id]","/api/admin/market/cases","/api/admin/market/cases/[id]","/api/admin/market/cases/[id]/recommend","/api/admin/market/cases/[id]/approve","/api/admin/market/cases/[id]/notes"];
+  "/admin/market/cases","/admin/market/cases/[id]","/api/admin/market/cases","/api/admin/market/cases/[id]","/api/admin/market/cases/[id]/recommend","/api/admin/market/cases/[id]/approve","/api/admin/market/cases/[id]/notes",
+  // SP-M5d
+  "/admin/market/chargebacks","/admin/market/chargebacks/[id]","/account/seller/chargebacks","/account/seller/chargebacks/[id]","/api/admin/market/chargebacks","/api/admin/market/chargebacks/sync","/api/admin/market/chargebacks/[id]","/api/admin/market/chargebacks/[id]/allocate","/api/admin/market/chargebacks/[id]/evidence","/api/admin/market/chargebacks/[id]/submit","/api/admin/market/chargebacks/[id]/accept","/api/admin/market/chargebacks/[id]/simulate","/api/admin/market/fraud-warnings/[id]","/api/market/seller/chargebacks/[id]/evidence"];
 const old = counts([...baseline.routes,...cartRoutes,...insightsRoutes,...marketRoutes]), current = counts(actual);
 const missing = [...old].filter(([route,count]) => (current.get(route) || 0) < count).map(([route,count]) => ({route, expected:count, actual:current.get(route)||0}));
 const added = [...current].filter(([route,count]) => (old.get(route) || 0) < count).map(([route,count]) => ({route, expected:old.get(route)||0, actual:count}));

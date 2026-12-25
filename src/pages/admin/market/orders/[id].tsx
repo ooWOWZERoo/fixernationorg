@@ -11,6 +11,7 @@ import { FinishReview, PlaceHold, ReleaseHold } from "@/components/admin/market/
 import { RefundPanel } from "@/components/admin/market/RefundPanel";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { loadMarketAdminBase, type MarketAdminBase } from "@/lib/market/admin-page";
+import { adminChargebackPath, chargebackStatusText, reasonText } from "@/lib/market/chargeback-text";
 import type { OrderCheck } from "@/lib/market/order-check";
 import { DELIVERED_BY_TEXT, HOLD_TEXT, TRANSFER_TEXT, emailText, holdRefText, journalText, noCommissionText, orderStatusText, partStatusText, paymentText } from "@/lib/market/order-text";
 import type { AdminOrder } from "@/lib/market/order-views";
@@ -37,6 +38,7 @@ const AdminOrderPage: NextPageWithLayout<MarketAdminBase> = ({ market, isSuper }
       {state.status === "ready" && url && (
         <div className="space-y-6">
           <Summary order={state.data.order} url={url} isSuper={isSuper} reload={reload} />
+          {state.data.order.chargebacks.length > 0 && <Disputes order={state.data.order} />}
           {state.data.order.notifications.length > 0 && <UnsentEmails order={state.data.order} url={url} reload={reload} />}
           {state.data.canSimulate && <Simulate order={state.data.order} url={url} reload={reload} />}
           {state.data.order.subOrders.map((s) => <Part key={s.id} part={s} url={url} isSuper={isSuper} paid={state.data.order.payments.some((p) => p.status === "PAID")} reload={reload} />)}
@@ -48,6 +50,25 @@ const AdminOrderPage: NextPageWithLayout<MarketAdminBase> = ({ market, isSuper }
     </div>
   );
 };
+
+function Disputes({ order: o }: { order: AdminOrder }) {
+  return (
+    <section className={cardCls} aria-labelledby="disputes-title" data-testid="order-disputes">
+      <h2 id="disputes-title" className={h2Cls}>Bank disputes</h2>
+      <ul className="mt-3 space-y-2 text-sm">
+        {o.chargebacks.map((c) => {
+          const s = chargebackStatusText(c);
+          return (
+            <li key={c.id} className="flex flex-wrap items-center gap-2">
+              <StatusChip tone={s.tone}>{s.text}</StatusChip>
+              <Link href={adminChargebackPath(c.id)} className="font-semibold text-navy underline underline-offset-2 dark:text-sky-200">{fmtCents(c.amountCents)}, {reasonText(c.reason)}</Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
 
 function checkResult(r: OrderCheck): string {
   if (r.payment === "nothing_to_check") return "This order never got a Stripe checkout, so there's nothing to check.";
@@ -351,7 +372,7 @@ function Ledger({ journals }: { journals: string[] }) {
   );
 }
 
-type SimAction = "pay" | "pay_fee_pending" | "report_fee" | "dispute" | "refund";
+type SimAction = "pay" | "pay_fee_pending" | "report_fee" | "dispute" | "inquiry" | "fraud_warning" | "refund";
 
 function Simulate({ order: o, url, reload }: { order: AdminOrder; url: string; reload: () => void }) {
   const [busy, setBusy] = useState(false);
@@ -361,7 +382,7 @@ function Simulate({ order: o, url, reload }: { order: AdminOrder; url: string; r
     ? [{ key: "pay", label: "Simulate payment" }, { key: "pay_fee_pending", label: "Simulate payment, fee pending" }]
     : [
         ...(latest.processingFeeCents === null ? [{ key: "report_fee" as const, label: "Report the Stripe fee" }] : []),
-        { key: "dispute", label: "Simulate a dispute" }, { key: "refund", label: "Simulate a refund made in Stripe" },
+        { key: "dispute", label: "Simulate a dispute" }, { key: "inquiry", label: "Simulate a question from the bank" }, { key: "fraud_warning", label: "Simulate a fraud warning" }, { key: "refund", label: "Simulate a refund made in Stripe" },
       ];
 
   async function run(action: SimAction) {

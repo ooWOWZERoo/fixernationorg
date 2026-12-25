@@ -52,6 +52,7 @@ const SECTIONS: Record<string, Section> = {
   "/admin/market": { label: "Marketplace", one: "marketplace record" },
   "/admin/market/orders": { label: "Marketplace orders", one: "marketplace order" },
   "/admin/market/cases": { label: "Buyer cases", one: "buyer case" },
+  "/admin/market/chargebacks": { label: "Bank disputes", one: "bank dispute" },
   "/admin/market/payouts": { label: "Payouts", one: "payout" },
   "/admin/market/sellers": { label: "Sellers", one: "seller" },
   "/admin/market/moderation": { label: "Listing review", one: "listing" },

@@ -165,7 +165,7 @@ function Money({ money: m }: { money: SellerOrder["money"] }) {
         {m.owedCents < 0 && (
           <div>
             <dt className="text-sm text-ink-soft">You owe us</dt>
-            <dd><p className="font-bold tabular-nums text-ink">{fmtCents(-m.owedCents)}</p><p className={quiet}>This comes from a refund on this order. We take it out of your next payout.</p></dd>
+            <dd><p className="font-bold tabular-nums text-ink">{fmtCents(-m.owedCents)}</p><p className={quiet}>This comes from a refund or a lost bank dispute on this order. We take it out of your next payout.</p></dd>
           </div>
         )}
       </dl>

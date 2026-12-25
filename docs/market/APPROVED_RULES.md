@@ -153,10 +153,27 @@ All of these are **owner to confirm**. Admins can decide cases with the marketpl
 - **Fixer Nation never covers more than the Super Admin saw** when approving. If Stripe takes back less than expected, the rest stays a debt of the seller and admins are told.
 - **A return** never uses Fixer Nation's money. What the seller can't cover stays their debt (R9). A restocking fee is only suggested in the form, and the admin decides.
 - **A case reaches only the seller it's about.** With `order_amount_paid`, a claim can cover that seller's items and shipping, and nothing from another seller on the same order.
-- **While a bank dispute is open**, no refund can be approved. Inquiries count as disputes until SP-M5d can tell them apart (`chargeback-check.ts`).
+- **While a bank dispute is open**, no refund can be approved. A bank's inquiry is the exception since SP-M5d: the whole order can still be refunded in full, and nothing less.
 - **"Replace it" lifts the payout hold right away.** Nothing checks yet that the replacement was sent.
-- **A refund that bounces at the bank after the case is settled** puts the order under review, as any refund does. It doesn't reopen the case.
+- **A refund that bounces at the bank after the case is settled** puts the order under review, as any refund does. Since SP-M5d it also opens the case again, with its payout hold, and admins get a link to it.
 - **The buyer and the seller see the outcome and the reason**, but not who decided. Emails say there's a decision and link to the case. They never quote the reason.
+
+### Bank disputes: choices made while building (SP-M5d)
+
+All of these are **owner to confirm**. Disputes work with the marketplace switched off, because they're about orders that already happened.
+
+- **The seller's share is what the buyer paid for their part, tax included**, capped at what's left after refunds and earlier lost disputes. Our platform fee isn't given back, so a seller can end up owing more than they earned on the order. Affiliate commission on the lost amount is taken back, as for a refund. The sales tax we owe doesn't change (S9).
+- **Fraud losses are ours automatically** when the bank's reason is `fraudulent` and the policy is the recommended one. No other reason counts as fraud.
+- **An order with several sellers** waits for a Super Admin to divide the amount. Until then every seller on it has a payout hold, and a loss isn't booked.
+- **Each policy is copied when the dispute opens.** One that wasn't set then is filled in once, with the first value it's given. A lost dispute with no policy waits, with its hold, and shows up as "Needs a look".
+- **After a lost dispute the order can't be refunded at all**, not even for a different item, because the bank has already paid the buyer. While an inquiry is open, only a full refund of the whole order works.
+- **`at_open`** takes back only what isn't with us anyway. The loss is still booked only once it's final, and a win sends the money out again.
+- **A dispute won after we had lost it** gets a second journal that undoes the loss. The commission goes back to "pending". When the affiliate's side was paid or changed in between, nothing is moved and an admin is told.
+- **A Super Admin submits, accepts, divides and syncs.** Any admin can write the evidence draft. An admin who bought the order or is on the seller's team can do none of it. A Super Admin can still lift a dispute's payout hold by hand on the order page.
+- **Evidence needs both OD12 numbers.** Accepting a loss needs OD10 and OD11.
+- **Sellers with the Staff role can read a dispute but not answer it.** The buyer's name isn't shown to them on it.
+- **A fraud warning is closed by a Super Admin with a note**, which lifts its hold. Refunding is a separate step on the order page.
+- **A case that opened again after a bounced refund can't be refunded a second time from the console.** Our totals still count the first refund (B12). The buyer has to be paid another way until the owner decides how to record that.
 
 ### How the owner confirms M5 policies
 

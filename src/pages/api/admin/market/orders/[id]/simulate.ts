@@ -4,7 +4,7 @@ import { auditBy, badInput, requireMarketAdmin, sendRuleError } from "@/lib/mark
 import { idParam } from "@/lib/market/seller-api";
 import { loadSimulatedGateway, simulateEvent, simulateFeeReport, simulatePayment } from "@/lib/market/simulate-payment";
 
-const bodySchema = z.object({ action: z.enum(["pay", "pay_fee_pending", "report_fee", "dispute", "refund"]) }).strict();
+const bodySchema = z.object({ action: z.enum(["pay", "pay_fee_pending", "report_fee", "dispute", "inquiry", "fraud_warning", "refund"]) }).strict();
 
 // POST: try out what Stripe can do to a test order. A 404 unless this site runs the simulated Stripe. Any admin. Always audited.
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -24,7 +24,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const by = auditBy(req, actor);
   try {
     if (action === "report_fee") await simulateFeeReport(gateway, { orderId, by });
-    else if (action === "dispute" || action === "refund") await simulateEvent(gateway, { orderId, kind: action, by });
+    else if (action !== "pay" && action !== "pay_fee_pending") await simulateEvent(gateway, { orderId, kind: action, by });
     else await simulatePayment(gateway, { orderId, feePending: action === "pay_fee_pending", late: true, by });
     return res.status(200).json({ done: true });
   } catch (err) {

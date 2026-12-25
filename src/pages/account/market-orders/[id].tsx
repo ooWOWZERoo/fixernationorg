@@ -14,6 +14,7 @@ import { useMarketCart } from "@/components/market/useMarketCart";
 import { authOptions } from "@/lib/auth";
 import { buyerCasePath, caseStatusText } from "@/lib/market/case-text";
 import { loadOrderCases, type OrderCases } from "@/lib/market/case-views";
+import { BUYER_BANK_TEXT } from "@/lib/market/chargeback-text";
 import { isMarketEnabled } from "@/lib/market/flags";
 import { finishOnView } from "@/lib/market/order-check";
 import { orderStatusText, partStatusText } from "@/lib/market/order-text";
@@ -91,6 +92,7 @@ const MarketOrderPage: NextPageWithLayout<Props> = (props) => {
         </p>
         <h1 className="mt-2 font-display text-3xl font-normal text-navy">{title}</h1>
         <p className="mt-2 text-ink">{text}</p>
+        {order.withBank && <p role="note" className="mt-3 rounded-xl border border-navy/10 bg-cream-panel px-4 py-3 font-semibold text-ink" data-testid="with-bank">{BUYER_BANK_TEXT}</p>}
         <p className="mt-2 break-all text-sm text-ink-soft">Order {order.id}, placed <When value={order.createdAt} /></p>
         {order.status === "PENDING" && !canSimulate && (
           <button type="button" className={sellerPrimaryBtn + " mt-4"} onClick={() => router.replace(router.asPath)}>Check again</button>
