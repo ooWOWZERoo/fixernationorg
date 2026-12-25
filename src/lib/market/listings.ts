@@ -1,23 +1,10 @@
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { listingSearchPage, listingSearchWhere, type ListingSearch } from "./listing-search-core";
-import { firstFreeSlug, slugFromTitle, slugSearchPrefix } from "./slug";
-
-// Public fields only: no seller email, Stripe ids, terms, stock or reserved counts.
-const CARD_SELECT = {
-  id: true,
-  type: true,
-  title: true,
-  slug: true,
-  priceCents: true,
-  currency: true,
-  publishedAt: true,
-  category: { select: { id: true, name: true, slug: true } },
-  seller: { select: { id: true, displayName: true, slug: true } },
-  media: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }], take: 1, select: { kind: true, url: true } },
-} satisfies Prisma.MarketListingSelect;
+import { CARD_SELECT } from "./storefront-select";
 
 export type ListingCard = Prisma.MarketListingGetPayload<{ select: typeof CARD_SELECT }>;
+import { listingSearchPage, listingSearchWhere, type ListingSearch } from "./listing-search-core";
+import { firstFreeSlug, slugFromTitle, slugSearchPrefix } from "./slug";
 
 /** Public search. Newest first. */
 export async function searchListings(search: ListingSearch): Promise<{ listings: ListingCard[]; total: number; page: number; pageSize: number }> {

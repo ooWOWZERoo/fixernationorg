@@ -10,10 +10,14 @@ const MAX_WORDS = 8;
 export interface ListingSearch {
   q?: string | null;
   categoryId?: string | null;
+  /** A category and its open subcategories. Wins over categoryId when both are given. */
+  categoryIds?: string[] | null;
   type?: ListingTypeName | null;
   sellerId?: string | null;
   page?: number;
   pageSize?: number;
+  /** Test sellers stay out unless the caller says otherwise (see testSellersVisible). */
+  includeTestSellers?: boolean;
 }
 
 /** Prisma passes % and _ through to LIKE as wildcards, so a search for "50%" would match too much. */
@@ -30,9 +34,9 @@ export function listingSearchWhere(s: ListingSearch): Prisma.MarketListingWhereI
   const words = (s.q ?? "").slice(0, MAX_QUERY_LENGTH).trim().split(/\s+/).filter(Boolean).slice(0, MAX_WORDS);
   return {
     status: "APPROVED",
-    seller: { status: "ACTIVE" },
+    seller: s.includeTestSellers ? { status: "ACTIVE" } : { status: "ACTIVE", isTest: false },
     category: { active: true, OR: [{ parentId: null }, { parent: { active: true } }] },
-    ...(s.categoryId ? { categoryId: s.categoryId } : {}),
+    ...(s.categoryIds ? { categoryId: { in: s.categoryIds } } : s.categoryId ? { categoryId: s.categoryId } : {}),
     ...(s.type ? { type: s.type } : {}),
     ...(s.sellerId ? { sellerId: s.sellerId } : {}),
     ...(words.length > 0

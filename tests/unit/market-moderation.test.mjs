@@ -144,7 +144,8 @@ function matchesWhere(row, where) {
 }
 const listing = (id, over = {}) => ({
   id, status: "APPROVED", title: "Candle " + id, description: "Wax",
-  seller: { status: "ACTIVE" }, category: { active: true, parentId: null, parent: null }, ...over,
+  category: { active: true, parentId: null, parent: null }, ...over,
+  seller: { status: "ACTIVE", isTest: false, ...(over.seller ?? {}) },
 });
 
 test("search hides suspended sellers' listings and closed categories without touching the rows", () => {

@@ -157,10 +157,12 @@ test("service area: each territory is read by its own scope", () => {
 });
 
 test("search only ever sees approved listings from active sellers", () => {
-  assert.deepEqual(listingSearchWhere({}), { status: "APPROVED", seller: { status: "ACTIVE" }, category: { active: true, OR: [{ parentId: null }, { parent: { active: true } }] } });
+  assert.deepEqual(listingSearchWhere({}), { status: "APPROVED", seller: { status: "ACTIVE", isTest: false }, category: { active: true, OR: [{ parentId: null }, { parent: { active: true } }] } });
   const where = listingSearchWhere({ q: "  bees  50%_ ", categoryId: "c", type: "SERVICE", sellerId: "s" });
   assert.equal(where.status, "APPROVED");
-  assert.deepEqual(where.seller, { status: "ACTIVE" });
+  assert.deepEqual(where.seller, { status: "ACTIVE", isTest: false });
+  assert.deepEqual(listingSearchWhere({ includeTestSellers: true }).seller, { status: "ACTIVE" });
+  assert.deepEqual(listingSearchWhere({ categoryIds: ["a", "b"], categoryId: "c" }).categoryId, { in: ["a", "b"] });
   assert.deepEqual([where.categoryId, where.type, where.sellerId], ["c", "SERVICE", "s"]);
   assert.deepEqual(where.AND.map((a) => a.OR[0].title.contains), ["bees", "50\\%\\_"]);
   assert.equal(where.AND[0].OR[1].description.mode, "insensitive");
