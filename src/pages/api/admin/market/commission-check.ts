@@ -53,7 +53,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     feeCents: sample?.feeCents ?? 0,
     terms: { commissionCapBps: sample?.commissionCapBps ?? null },
   });
-  // The same test checkout uses: switched on, not expired and not used up.
+  // The same test checkout uses: switched on, started, not expired and not used up.
   const codeUsable = (await validatePromoCode(promo.code)) !== null;
   const reason = codeCheckReason(decision ? decision.blockedReason : "AFFILIATE_NOT_ACTIVE", codeUsable);
   const allowed = reason === null;

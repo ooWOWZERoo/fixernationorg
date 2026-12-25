@@ -24,6 +24,7 @@ export async function validatePromoCode(code: string): Promise<ValidatedPromoCod
     found &&
     couponId &&
     found.status === "ACTIVE" &&
+    found.validFrom <= now &&
     (!found.validUntil || found.validUntil > now) &&
     (found.maxUses === null || found.usedCount < found.maxUses);
 

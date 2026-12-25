@@ -84,6 +84,11 @@ export function priceRefusalMessage(refusal: PriceRefusal, sellerName: (sellerId
   return "These items from " + sellerName(refusal.sellerId) + " can't be checked out right now. Remove them to go on.";
 }
 
+/** The listing's own tax code, then its category's, then the parent category's. */
+export function taxCodeFor(listing: { taxCode: string | null; category: { taxCode: string | null; parent: { taxCode: string | null } | null } }): string | null {
+  return listing.taxCode ?? listing.category.taxCode ?? listing.category.parent?.taxCode ?? null;
+}
+
 // ---- discounts -------------------------------------------------------------
 
 export interface Discount {

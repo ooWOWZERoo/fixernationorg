@@ -14,7 +14,7 @@ import {
   CLEARED_UNPUBLISH, MAX_LISTINGS_PER_SELLER, changedMaterialFields, nextListingStatus, statusAfterEdit, stockProblem, tracksStock, unpublishRecord, withDefaultVariant,
   type ListingContent, type ListingTypeName,
 } from "./listing-rules";
-import { setVariantStock } from "./listing-stock";
+import { lockListingVariants, setVariantStock } from "./listing-stock";
 import { agreementState, connectView } from "./onboarding";
 import type { SellerContext } from "./seller-access";
 import { firstFreeSlug, slugFromTitle, slugSearchPrefix } from "./slug";
@@ -176,6 +176,7 @@ export async function saveListing(who: Who, id: string, input: ListingInput): Pr
     if (moved.count !== 1) throw new MarketRuleError("listing_changed", "This listing changed while you were editing. Reload it and try again.", 409);
 
     const stockFor = { sellerId: ctx.seller.id, listingId: id };
+    await lockListingVariants(tx, id);
     if (keepAll) {
       if (!tracksStock(input.type)) for (const v of before.variants) await setVariantStock(tx, { ...stockFor, variantId: v.id }, null);
     } else {

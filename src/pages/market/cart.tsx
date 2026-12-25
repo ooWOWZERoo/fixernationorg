@@ -40,7 +40,7 @@ const MarketCartPage: NextPageWithLayout<Props> = ({ automaticTax }) => {
 
       {query.checkout === "canceled" && (
         <p role="status" className="mt-5 rounded-xl bg-cream-panel p-4 text-ink">
-          You left before paying, so you haven&apos;t been charged. We&apos;re still holding those items for that checkout, so the last ones may show as sold out here for a while.
+          You left before paying, so you haven&apos;t been charged. Your items are still in your cart.
         </p>
       )}
       {error && (

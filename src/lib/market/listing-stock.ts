@@ -39,6 +39,14 @@ export interface StockLine {
 }
 
 /**
+ * Locks a listing's options in id order, the order checkout uses. Take this
+ * before changing more than one, or a save and a checkout can lock each other out.
+ */
+export function lockListingVariants(client: { $queryRaw(query: TemplateStringsArray, ...values: unknown[]): Promise<unknown> }, listingId: string): Promise<unknown> {
+  return client.$queryRaw`SELECT "id" FROM "MarketListingVariant" WHERE "listingId" = ${listingId} ORDER BY "id" COLLATE "C" FOR UPDATE`;
+}
+
+/**
  * Runs one statement per option, always in option id order, so two orders with
  * the same items can't lock each other out. Stops at the first option it can't
  * change and returns its id, or null when all went through. On an id, the caller

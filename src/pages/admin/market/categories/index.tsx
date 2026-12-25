@@ -281,7 +281,7 @@ function CategoryForm({
         <label htmlFor={`cat-tax-${uid}`} className={labelCls}>Tax code</label>
         <input id={`cat-tax-${uid}`} value={taxCode} disabled={!isSuper} onChange={(e) => setTaxCode(e.target.value)} placeholder="txcd_10000000" aria-describedby={`cat-tax-help-${uid}`} className={`${inputCls} disabled:opacity-60`} />
         <div id={`cat-tax-help-${uid}`} className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {isSuper ? "The Stripe Tax code listings in this category start with." : <SuperAdminNote isSuper={isSuper} what="change a tax code" />}
+          {isSuper ? "The Stripe Tax code listings in this category start with. Leave it empty in a subcategory to use the parent's code." : <SuperAdminNote isSuper={isSuper} what="change a tax code" />}
         </div>
       </div>
       <div className="flex gap-2 sm:col-span-2">

@@ -29,7 +29,7 @@ async function call(handler, req) {
 
 const SESSION = "src/pages/api/market/checkout/session.ts";
 const user = { id: "u1", email: "buyer@example.test" };
-const body = { items: [{ variantId: "v1", quantity: 1 }], termsDocumentId: "d1", termsBodyHash: "a".repeat(64), agreed: true };
+const body = { items: [{ variantId: "v1", quantity: 1 }], expectedTotalCents: 6000, termsDocumentId: "d1", termsBodyHash: "a".repeat(64), agreed: true };
 
 test("checkout: a 404 while it's off, then sign-in, the limit and the terms box", async () => {
   for (const settings of [{}, { "market.enabled": "1" }, { "market.checkoutEnabled": "1" }]) {
@@ -39,13 +39,13 @@ test("checkout: a 404 while it's off, then sign-in, the limit and the terms box"
   assert.equal((await call(load(SESSION), { body })).statusCode, 401);
   assert.equal((await call(load(SESSION, { user, hits: 21 }), { body })).statusCode, 429);
   const started = [];
-  for (const bad of [{ ...body, agreed: false }, { ...body, agreed: undefined }, { ...body, items: [] }, { ...body, termsBodyHash: "x" }, { ...body, buyerId: "someone-else" }]) {
+  for (const bad of [{ ...body, agreed: false }, { ...body, agreed: undefined }, { ...body, items: [] }, { ...body, expectedTotalCents: undefined }, { ...body, expectedTotalCents: "6000" }, { ...body, expectedTotalCents: 60.5 }, { ...body, termsBodyHash: "x" }, { ...body, buyerId: "someone-else" }]) {
     assert.equal((await call(load(SESSION, { user, started }), { body: bad })).statusCode, 400, JSON.stringify(bad));
   }
   assert.equal(started.length, 0);
   const ok = await call(load(SESSION, { user, started }), { body });
   assert.deepEqual([ok.statusCode, ok.body, ok.headers["Cache-Control"]], [201, { url: "https://pay.test/x", orderId: "o1" }, "no-store"]);
-  assert.deepEqual([started[0][0].buyer.id, started[0][1].automaticTax], ["u1", false]);
+  assert.deepEqual([started[0][0].buyer.id, started[0][0].expectedTotalCents, started[0][1].automaticTax], ["u1", 6000, false]);
 });
 
 test("buyers see messages written for them, and nothing else", async () => {

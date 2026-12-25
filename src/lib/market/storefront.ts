@@ -7,7 +7,9 @@ import { db } from "@/lib/db";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { isBookingEnabled, isCheckoutEnabled, isMarketEnabled, marketEnv } from "./flags";
 import { listingSearchWhere, type ListingSearch } from "./listing-search-core";
+import { getGateway } from "./gateway";
 import { searchListings } from "./listings";
+import { freeHeldStock } from "./reservations";
 import { DETAIL_SELECT, SELLER_SELECT } from "./storefront-select";
 import {
   SEARCH_RATE_LIMIT, robotsContent, safeImageUrl, siteOrigin, testSellersVisible, toPublicCard, toPublicListing, totalPages,
@@ -111,10 +113,19 @@ export async function loadCategory(slug: string, params: SearchParams, includeTe
 }
 
 export async function loadListing(slug: string, includeTestSellers: boolean): Promise<{ listing: PublicListing; isTestSeller: boolean; checkoutOpen: boolean; bookingOpen: boolean; cartOptions: CartOption[] } | null> {
-  const row = await db.marketListing.findFirst({ where: { ...listingSearchWhere({ includeTestSellers }), slug }, select: DETAIL_SELECT });
+  const load = () => db.marketListing.findFirst({ where: { ...listingSearchWhere({ includeTestSellers }), slug }, select: DETAIL_SELECT });
+  let row = await load();
   if (!row) return null;
   const [checkoutOpen, bookingOpen] = await Promise.all([isCheckoutEnabled(), isBookingEnabled()]);
-  const cartOptions = buyAction(row.type, { checkoutOpen, bookingOpen }).available ? toCartOptions(row) : [];
+  const inCart = buyAction(row.type, { checkoutOpen, bookingOpen }).available;
+  let cartOptions = inCart ? toCartOptions(row) : [];
+  // A sold out item can't be put in a cart, so this page has to notice stock that an abandoned checkout still holds.
+  const out = cartOptions.filter((o) => o.stock.state === "out").map((o) => o.variantId);
+  if (out.length > 0 && (await freeHeldStock({ variantIds: out, buyerId: null, loadGateway: getGateway }))) {
+    row = await load();
+    if (!row) return null;
+    cartOptions = toCartOptions(row);
+  }
   return { listing: toPublicListing(row), isTestSeller: row.seller.isTest, checkoutOpen, bookingOpen, cartOptions };
 }
 

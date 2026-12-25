@@ -3,7 +3,9 @@
 import { randomBytes } from "crypto";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { PROMO_CODE_INVALID_MESSAGE } from "@/lib/promo-codes";
 import { marketAuditTx, type AuditBy } from "./audit-row";
+import { taxCodeFor } from "./checkout-core";
 import { loadCommissionContext } from "./commission";
 import { evaluateCommission } from "./commission-guard";
 import { errorKind } from "./connect-errors";
@@ -15,7 +17,7 @@ import type { CheckoutLineInput, StripeGateway } from "./gateway/types";
 import { reserveVariantStock } from "./listing-stock";
 import { sellerOwedCents } from "./pricing";
 import { loadPromo, quoteMarketCart, sellerPaysForDiscount, shippingDiscountFor, type Promo, type SellableCart } from "./quote";
-import { closeOpenPayment, releaseExpiredReservations } from "./reservations";
+import { closeBuyerCheckouts, closeOpenPayment, releaseExpiredReservations } from "./reservations";
 import { stripeReturnOrigin } from "./return-origin";
 import { getMarketRules } from "./rules";
 
@@ -23,10 +25,14 @@ import { getMarketRules } from "./rules";
 const SHIPPING_TAX_CODE = "txcd_92010001";
 /** How many overdue checkouts a buyer waits for us to clear before their own starts. */
 const LAZY_RELEASE_LIMIT = 5;
+/** Starting a checkout closes the buyer's earlier ones. This is for when Stripe won't let us. */
+const MAX_OPEN_CHECKOUTS = 3;
 
 export interface StartCheckoutInput {
   items: unknown;
   promoCode: string | null;
+  /** The total the buyer was looking at. Only compared with ours, never charged. */
+  expectedTotalCents: number;
   terms: { documentId: string; bodyHash: string };
   buyer: { id: string; email: string | null };
   by: AuditBy;
@@ -106,10 +112,33 @@ async function subOrderData(tx: Prisma.TransactionClient, s: SellableCart, selle
 
 const ORDER_INCLUDE = { subOrders: { include: { lines: true, seller: { select: { displayName: true } } } }, payments: true } satisfies Prisma.MarketOrderInclude;
 
+/** Checkouts by one buyer take turns, so the count can't be raced. */
+async function checkOpenCheckouts(tx: Prisma.TransactionClient, buyerId: string): Promise<void> {
+  await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${"market-buyer:" + buyerId}))`;
+  const open = await tx.marketPayment.count({ where: { status: "OPEN", order: { buyerId } } });
+  if (open >= MAX_OPEN_CHECKOUTS) {
+    throw new BuyerError("too_many_checkouts", "You already have " + open + " unpaid checkouts open, and we couldn't close them. Finish paying for one, or wait about half an hour and try again.");
+  }
+}
+
+/**
+ * An unpaid checkout holds one use of its code until it's paid or closed. The
+ * row lock makes checkouts with the same code take turns. Run it after the
+ * stock is reserved and before the order is saved: SP-M3b locks in that order too.
+ */
+async function checkPromoUses(tx: Prisma.TransactionClient, code: string, now: Date): Promise<void> {
+  const [row] = await tx.$queryRaw<{ maxUses: number | null; usedCount: number }[]>`SELECT "maxUses", "usedCount" FROM "PromoCode" WHERE "code" = ${code} FOR NO KEY UPDATE`;
+  if (!row) throw new BuyerError("promo_invalid", PROMO_CODE_INVALID_MESSAGE, 400);
+  if (row.maxUses === null) return;
+  const held = await tx.marketPayment.count({ where: { status: "OPEN", expiresAt: { gt: now }, order: { promoCode: code } } });
+  if (row.usedCount + held >= row.maxUses) throw new BuyerError("promo_used_up", "That code has been used up. Remove it to go on.");
+}
+
 /** Everything the order needs, saved together or not at all. */
 async function createOrder(input: StartCheckoutInput, deps: StartCheckoutDeps, promo: Promo | null, now: Date, expiresAt: Date) {
   const simulated = deps.gateway.kind === "simulated";
   return db.$transaction(async (tx) => {
+    await checkOpenCheckouts(tx, input.buyer.id);
     const quote = await quoteMarketCart(input.items, { buyerId: input.buyer.id, simulated, promo, now, client: tx });
     if (quote.promoProblem) throw new BuyerError("promo_unusable", quote.promoProblem);
     const s = quote.sellable;
@@ -117,9 +146,19 @@ async function createOrder(input: StartCheckoutInput, deps: StartCheckoutDeps, p
       const first = quote.lines.find((l) => l.problem);
       throw new BuyerError("cart_changed", quote.problem ?? (first?.item && first.problem?.code !== "UNAVAILABLE" ? first.item.title + ": " : "") + (first?.problem?.message ?? "Your cart changed."));
     }
+    const { totalCents } = s.discounted;
+    if (totalCents !== input.expectedTotalCents) {
+      throw new BuyerError("price_changed", "Prices changed since you opened this page. Review your cart and the new total, then try again.");
+    }
+    // Reserved before the order lines exist, because saving a line also locks its option.
+    const short = await reserveVariantStock(tx, s.lines.map((l) => ({ variantId: l.variant.id, quantity: l.quantity })));
+    if (short) {
+      const title = s.lines.find((l) => l.variant.id === short)?.item.title ?? "An item";
+      throw new BuyerError("out_of_stock", title + " just sold out, or there aren't enough left. Check your cart and try again.");
+    }
+    if (promo) await checkPromoUses(tx, promo.code, now);
     const subOrders = [];
     for (const o of s.cart.subOrders) subOrders.push(await subOrderData(tx, s, o.sellerId, promo, input.buyer.id));
-    const { totalCents } = s.discounted;
     const order = await tx.marketOrder.create({
       data: {
         buyerId: input.buyer.id,
@@ -138,11 +177,6 @@ async function createOrder(input: StartCheckoutInput, deps: StartCheckoutDeps, p
       include: ORDER_INCLUDE,
     });
     await acceptBuyerTerms(tx, { ...input.terms, userId: input.buyer.id, orderId: order.id, ip: input.by.ip, userAgent: input.userAgent }, input.by);
-    const short = await reserveVariantStock(tx, s.lines.map((l) => ({ variantId: l.variant.id, quantity: l.quantity })));
-    if (short) {
-      const title = s.lines.find((l) => l.variant.id === short)?.item.title ?? "An item";
-      throw new BuyerError("out_of_stock", title + " just sold out, or there aren't enough left. Check your cart and try again.");
-    }
     await marketAuditTx(tx, "market.checkout.created", {
       ...input.by, resource: "MarketOrder", resourceId: order.id,
       metadata: {
@@ -164,7 +198,7 @@ export function stripeLines({ order, sellable: s }: CreatedOrder): CheckoutLineI
     const row = saved.get(l.variant.id)!;
     return {
       name: row.titleSnapshot, unitAmountCents: row.unitPriceCents, quantity: row.quantity,
-      taxCode: l.variant.listing.taxCode ?? l.variant.listing.category.taxCode,
+      taxCode: taxCodeFor(l.variant.listing),
       metadata: { marketLineId: row.id },
     };
   });
@@ -178,12 +212,21 @@ export function stripeLines({ order, sellable: s }: CreatedOrder): CheckoutLineI
   return [...goods, ...shipping];
 }
 
-/** Undoes a checkout the buyer never got to pay for. If even this fails, the overdue sweep picks it up. */
+/**
+ * Undoes a checkout the buyer never got to pay for. If Stripe won't close the
+ * session, the order keeps its stock and the session id, and a later sweep closes both.
+ */
 async function abandon(gateway: StripeGateway, created: CreatedOrder, sessionId: string | null): Promise<void> {
   const { payment, order } = created;
   if (sessionId) {
-    await gateway.expireCheckoutSession({ sessionId, idempotencyKey: idempotencyKeyFor("expire", payment.id) })
-      .catch((err) => console.error("[market] could not close an unused checkout:", order.id, errorKind(err)));
+    try {
+      await gateway.expireCheckoutSession({ sessionId, idempotencyKey: idempotencyKeyFor("expire", payment.id) });
+    } catch (err) {
+      console.error("[market] could not close an unused checkout, its stock stays held:", order.id, errorKind(err));
+      await db.marketPayment.updateMany({ where: { id: payment.id, status: "OPEN" }, data: { stripeCheckoutSessionId: sessionId } })
+        .catch((e) => console.error("[market] could not save the session of an unused checkout:", order.id, errorKind(e)));
+      return;
+    }
   }
   await db.$transaction((tx) => closeOpenPayment(tx, { paymentId: payment.id, outcome: "CANCELED", reason: "stripe_failed", by: "system", now: new Date() }))
     .catch((err) => console.error("[market] could not cancel a failed checkout, the sweep will:", order.id, errorKind(err)));
@@ -194,11 +237,16 @@ export async function startMarketCheckout(input: StartCheckoutInput, deps: Start
   // Fails here, before anything is written, when the rule is missing.
   const { reservationMinutes } = await getMarketRules(["reservationMinutes"]);
   const origin = stripeReturnOrigin();
+  const promo = await loadPromo(input.promoCode);
+  // One checkout at a time, so nobody pays twice or is told their own held item is sold out.
+  const earlier = await closeBuyerCheckouts(input.buyer.id, { loadGateway: async () => gateway, by: input.by, now: deps.now });
+  if (earlier.paid > 0 || earlier.left.some((l) => l.reason === "paid_not_finished")) {
+    throw new BuyerError("earlier_order_paid", "You already paid for an earlier order, and we're still finishing it. Give it a few minutes before you order again.");
+  }
   // Stock held by abandoned checkouts may be exactly what this buyer needs. A problem here never stops them.
   await releaseExpiredReservations({ loadGateway: async () => gateway, limit: LAZY_RELEASE_LIMIT, now: deps.now })
     .catch((err) => console.error("[market] overdue checkouts weren't cleared:", errorKind(err)));
 
-  const promo = await loadPromo(input.promoCode);
   const now = deps.now ?? new Date();
   const expiresAt = checkoutExpiresAt(now, reservationMinutes);
   const created = await createOrder(input, deps, promo, now, new Date(expiresAt * 1000));

@@ -208,7 +208,7 @@ test("terms: seller-funded commission gets a 400, and a version without its audi
 });
 
 test("the commission check never says allowed for a code buyers can't use", async () => {
-  const promo = { code: "SAVE", status: "ACTIVE", affiliateId: "a1", stripeCouponId: "co_1", maxUses: null, usedCount: 0, validUntil: null, affiliate: { user: { name: "Pat" } } };
+  const promo = { code: "SAVE", status: "ACTIVE", affiliateId: "a1", stripeCouponId: "co_1", maxUses: null, usedCount: 0, validFrom: new Date("2020-01-01"), validUntil: null, affiliate: { user: { name: "Pat" } } };
   const run = async (over, assignment = {}) => {
     const f = fakeDb({
       promoCode: [{ ...promo, ...over }],
@@ -222,7 +222,7 @@ test("the commission check never says allowed for a code buyers can't use", asyn
   };
   const good = await run({});
   assert.deepEqual([good.allowed, good.reason, good.audited], [true, null, ["allowed"]]);
-  for (const over of [{ status: "INACTIVE" }, { status: "EXPIRED" }, { validUntil: new Date("2020-01-01") }, { maxUses: 5, usedCount: 5 }, { stripeCouponId: null }]) {
+  for (const over of [{ status: "INACTIVE" }, { status: "EXPIRED" }, { validUntil: new Date("2020-01-01") }, { maxUses: 5, usedCount: 5 }, { validFrom: new Date("2999-01-01") }, { stripeCouponId: null }]) {
     const r = await run(over);
     assert.deepEqual([r.allowed, r.reason, r.codeUsable, r.audited], [false, "CODE_NOT_USABLE", false, ["blocked"]], JSON.stringify(over));
   }

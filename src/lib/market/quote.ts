@@ -22,7 +22,7 @@ const VARIANT_SELECT = {
       id: true, sellerId: true, categoryId: true, type: true, status: true, title: true, slug: true, priceCents: true, currency: true, taxCode: true, handlingDays: true,
       _count: { select: { variants: { where: { active: true } } } },
       media: { where: { kind: "IMAGE" }, orderBy: [{ sortOrder: "asc" }, { id: "asc" }], take: 1, select: { url: true } },
-      category: { select: { active: true, taxCode: true, parent: { select: { active: true } } } },
+      category: { select: { active: true, taxCode: true, parent: { select: { active: true, taxCode: true } } } },
       shippingProfile: { select: { id: true, sellerId: true, name: true, flatRateCents: true, freeOverCents: true, handlingDays: true, shipFromZip: true } },
       seller: {
         select: {
@@ -165,6 +165,11 @@ export async function quoteMarketCart(input: unknown, ctx: QuoteContext): Promis
   const withPromo: SellableCart = { ...full, discounted: discountCart(priced, ctx.promo.discount) };
   const promoProblem = discountProblem(withPromo);
   return promoProblem ? blocked({ sellable: full, promoProblem }) : blocked({ sellable: withPromo, promo: ctx.promo });
+}
+
+/** The options that have too little free stock. Some of it may be held by a checkout that's over. */
+export function shortVariantIds(q: MarketQuote): string[] {
+  return q.lines.filter((l) => l.problem?.code === "SOLD_OUT" || l.problem?.code === "NOT_ENOUGH").map((l) => l.variantId);
 }
 
 /** A code can't make the order free, because sellers are paid out of the charge, and it can't leave a seller owing money. */

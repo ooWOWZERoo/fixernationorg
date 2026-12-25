@@ -14,7 +14,7 @@ const url = process.env.MARKET_TEST_PG_URL;
 const skip = url ? false : "MARKET_TEST_PG_URL isn't set";
 if (url && !["127.0.0.1", "localhost"].includes(new URL(url).hostname)) throw new Error("MARKET_TEST_PG_URL must be a local database");
 
-let db, lib, stock, docs, quoteLib, createSimulatedGateway;
+let db, stubs, lib, stock, docs, quoteLib, createSimulatedGateway;
 const rnd = () => randomBytes(6).toString("hex");
 const BODY = "DRAFT, not counsel reviewed.\n\nTest terms.";
 const HASH = createHash("sha256").update(BODY).digest("hex");
@@ -23,8 +23,8 @@ let terms;
 before(async () => {
   if (skip) return;
   const { PrismaClient } = await import("@prisma/client");
-  db = new PrismaClient({ datasourceUrl: url });
-  const stubs = { "@/lib/db": { db } };
+  db = new PrismaClient({ datasourceUrl: url + "?connection_limit=40" });
+  stubs = { "@/lib/db": { db } };
   lib = { ...loadServer("src/lib/market/checkout.ts", stubs), ...loadServer("src/lib/market/reservations.ts", stubs) };
   stock = await loadTs("src/lib/market/listing-stock.ts");
   docs = loadServer("src/lib/market/documents.ts", stubs);
@@ -36,6 +36,8 @@ before(async () => {
   }
   const doc = (await docs.latestBuyerTerms()) ?? (await db.marketDocument.create({ data: { kind: "BUYER_TERMS", version: 1, title: "Terms", body: BODY, bodyHash: HASH, status: "PUBLISHED", publishedAt: new Date(), createdBy: "test" } }));
   terms = { documentId: doc.id, bodyHash: doc.bodyHash };
+  // Checkouts left by an earlier run belong to a gateway that's gone. Keep the sweeps off them.
+  await db.marketPayment.updateMany({ where: { status: "OPEN" }, data: { expiresAt: new Date(Date.now() + 9e9) } });
 });
 after(() => db?.$disconnect());
 
@@ -75,15 +77,27 @@ async function promo(discountType, discountValue) {
   return code;
 }
 
+const toItems = (pairs) => pairs.map(([variantId, quantity]) => ({ variantId, quantity }));
+
 async function quiet(fn) {
   const real = console.error;
   console.error = () => {};
   try { return await fn(); } finally { console.error = real; }
 }
 
-const start = (buyer, items, gw, over = {}) =>
-  quiet(() => lib.startMarketCheckout(
-    { items: items.map(([variantId, quantity]) => ({ variantId, quantity })), promoCode: null, terms, buyer: { id: buyer.id, email: buyer.email }, by: { actor: { id: buyer.id, email: buyer.email }, ip: "1.2.3.4" }, userAgent: "test", ...over },
+/** What the checkout page would show if nothing were sold out. 0 when there's no total to show. */
+async function shownTotal(items, buyerId, promoCode) {
+  const plenty = { findMany: async (a) => (await db.marketListingVariant.findMany(a)).map((v) => ({ ...v, stockQty: null })) };
+  const client = new Proxy({}, { get: (_t, k) => (k === "marketListingVariant" ? plenty : db[k]) });
+  try {
+    const promo = await quoteLib.loadPromo(promoCode);
+    return (await quoteLib.quoteMarketCart(items, { buyerId, simulated: true, promo, now: new Date(), client })).sellable?.discounted.totalCents ?? 0;
+  } catch { return 0; }
+}
+
+const start = (buyer, pairs, gw, over = {}) =>
+  quiet(async () => lib.startMarketCheckout(
+    { items: toItems(pairs), promoCode: null, expectedTotalCents: await shownTotal(toItems(pairs), buyer.id, over.promoCode), terms, buyer: { id: buyer.id, email: buyer.email }, by: { actor: { id: buyer.id, email: buyer.email }, ip: "1.2.3.4" }, userAgent: "test", ...over },
     { gateway: gw, automaticTax: false },
   ));
 const variant = (id) => db.marketListingVariant.findUniqueOrThrow({ where: { id } });
@@ -248,4 +262,296 @@ test("what the browser gets has no fees, earnings, terms or stock counts", { ski
   const bad = quoteLib.publicQuote(await quoteLib.quoteMarketCart([{ variantId: good, quantity: 1 }, { variantId: sold, quantity: 1 }, { variantId: "nope", quantity: 1 }], ctx));
   assert.equal(bad.totals, null);
   assert.deepEqual(bad.lines.map((l) => l.problem === null), [true, false, false]);
+});
+
+// ---- the fix pass after review ----
+
+const ago = (ms) => new Date(Date.now() - ms);
+/** Makes an order's hold overdue, and long enough untouched that a page view will ask about it. */
+const makeOverdue = (orderId) => db.marketPayment.updateMany({ where: { orderId }, data: { expiresAt: ago(3_600_000), updatedAt: ago(3_600_000) } });
+/** Counts every question to Stripe. `down` makes them all fail. */
+function watched(gw, { down = false } = {}) {
+  const calls = [];
+  const wrap = (name) => async (...a) => { calls.push(name); if (down) throw new Error("down"); return gw[name](...a); };
+  return { calls, gw: { ...gw, retrieveCheckoutSession: wrap("retrieveCheckoutSession"), expireCheckoutSession: wrap("expireCheckoutSession") } };
+}
+/** The real quote route, against the real database. */
+async function quoteRoute(gw, pairs, buyer = null) {
+  const handler = loadServer("src/pages/api/market/cart/quote.ts", {
+    ...stubs, "@/lib/auth": { authOptions: {} }, "next-auth": { getServerSession: async () => buyer && { user: buyer } },
+    "@/lib/market/gateway": { getGateway: async () => gw }, "@/lib/market/gate": { requireCheckoutApi: async () => true },
+    "@/lib/rate-limit": { checkRateLimit: async () => ({ allowed: true }), getClientIp: () => "1.2.3.4" },
+  }).default;
+  const res = { setHeader() {}, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } };
+  await quiet(() => handler({ method: "POST", headers: {}, body: { items: toItems(pairs) } }, res));
+  assert.equal(res.code, 200);
+  return res.body;
+}
+
+test("tax code: the listing's own, then the subcategory's, then the parent's", { skip }, async () => {
+  const [s, g] = [await shop(), gateway()];
+  const v = await s.listing();
+  const { listingId, listing } = await db.marketListingVariant.findUniqueOrThrow({ where: { id: v }, include: { listing: true } });
+  const child = await db.marketCategory.create({ data: { slug: "c-" + rnd(), name: "Sub", parentId: listing.categoryId } });
+  await db.marketListing.update({ where: { id: listingId }, data: { categoryId: child.id } });
+  await start(await user(), [[v, 1]], g.gw);
+  await db.marketCategory.update({ where: { id: child.id }, data: { taxCode: "txcd_11111111" } });
+  await start(await user(), [[v, 1]], g.gw);
+  await db.marketListing.update({ where: { id: listingId }, data: { taxCode: "txcd_22222222" } });
+  await start(await user(), [[v, 1]], g.gw);
+  assert.deepEqual(g.sent.map((i) => i.lines[0].taxCode), ["txcd_99999999", "txcd_11111111", "txcd_22222222"]);
+});
+
+test("a promo code can't be used before it starts", { skip }, async () => {
+  const [s, buyer, g] = [await shop(), await user(), gateway()];
+  const [v, code] = [await s.listing(), await promo("PERCENTAGE", "10")];
+  await db.promoCode.update({ where: { code }, data: { validFrom: new Date(Date.now() + 60_000) } });
+  await assert.rejects(start(buyer, [[v, 1]], g.gw, { promoCode: code }), (e) => e.code === "promo_invalid" && /invalid or has expired/.test(e.message));
+  await db.promoCode.update({ where: { code }, data: { validFrom: ago(1000) } });
+  await start(buyer, [[v, 1]], g.gw, { promoCode: code });
+});
+
+test("quote: an overdue hold stops an item looking sold out, but only once Stripe confirms it's closed", { skip }, async () => {
+  const s = await shop();
+  for (const down of [false, true]) {
+    const [v, g] = [await s.listing({ stockQty: 1 }), gateway()];
+    const { orderId } = await start(await user(), [[v, 1]], g.gw);
+    const w = watched(g.gw, { down });
+    // Somebody else's hold that still has time left: sold out, and Stripe isn't asked.
+    assert.match((await quoteRoute(w.gw, [[v, 1]], await user())).lines[0].problem, /Sold out/);
+    assert.equal(w.calls.length, 0);
+    await makeOverdue(orderId);
+    const q = await quoteRoute(w.gw, [[v, 1]]);
+    assert.deepEqual([q.totals?.totalCents ?? null, (await order(orderId)).status, (await variant(v)).reservedQty], down ? [null, "PENDING", 1] : [6000, "EXPIRED", 0]);
+    if (down) {
+      assert.match(q.lines[0].problem, /Sold out/);
+      // A second look within the minute doesn't ask Stripe again.
+      const asked = w.calls.length;
+      await quoteRoute(w.gw, [[v, 1]]);
+      assert.equal(w.calls.length, asked);
+      await db.marketPayment.updateMany({ where: { orderId }, data: { expiresAt: new Date(Date.now() + 9e9) } });
+    }
+  }
+});
+
+test("quote: one page view looks at three checkouts at most", { skip }, async () => {
+  const [s, g] = [await shop(), gateway()];
+  const v = await s.listing({ stockQty: 5 });
+  for (let i = 0; i < 5; i++) await start(await user(), [[v, 1]], g.gw);
+  await db.marketPayment.updateMany({ where: { status: "OPEN", order: { subOrders: { some: { sellerId: s.seller.id } } } }, data: { expiresAt: ago(3_600_000), updatedAt: ago(3_600_000) } });
+  const w = watched(g.gw);
+  assert.ok((await quoteRoute(w.gw, [[v, 1]])).totals);
+  assert.deepEqual([w.calls.filter((c) => c === "retrieveCheckoutSession").length, (await variant(v)).reservedQty], [3, 2]);
+});
+
+test("quote: a buyer who came back from the payment page isn't told their own item is sold out", { skip }, async () => {
+  const [s, g, buyer] = [await shop(), gateway(), await user()];
+  const v = await s.listing({ stockQty: 1 });
+  const { orderId } = await start(buyer, [[v, 1]], g.gw);
+  assert.equal((await quoteRoute(g.gw, [[v, 1]], buyer)).totals.totalCents, 6000);
+  const o = await order(orderId);
+  assert.equal((await g.gw.retrieveCheckoutSession(o.payments[0].stripeCheckoutSessionId)).status, "expired");
+  assert.deepEqual([o.status, (await variant(v)).reservedQty], ["CANCELED", 0]);
+});
+
+test("the listing page frees an overdue hold too, because a sold out item can't be put in a cart", { skip }, async () => {
+  const [s, g] = [await shop(), gateway()];
+  const v = await s.listing({ stockQty: 1 });
+  const { listing } = await db.marketListingVariant.findUniqueOrThrow({ where: { id: v }, include: { listing: true } });
+  const { orderId } = await start(await user(), [[v, 1]], g.gw);
+  const store = loadServer("src/lib/market/storefront.ts", {
+    ...stubs, "@/lib/auth": { authOptions: {} }, "next-auth": {}, "@/lib/rate-limit": {}, "@/lib/market/gateway": { getGateway: async () => g.gw },
+    "@/lib/market/flags": { isCheckoutEnabled: async () => true, isBookingEnabled: async () => false, isMarketEnabled: async () => true, marketEnv: () => ({}) },
+  });
+  const state = async () => { const r = await store.loadListing(listing.slug, true); return [r.listing.stock.state, r.cartOptions[0].stock.state]; };
+  assert.deepEqual(await state(), ["out", "out"]);
+  await makeOverdue(orderId);
+  const after = await state();
+  assert.ok(after.every((x) => x !== "out"), after.join());
+});
+
+test("one buyer has one open checkout: starting another closes the one before", { skip }, async () => {
+  const [s, g, buyer] = [await shop(), gateway(), await user()];
+  const [v, last] = [await s.listing({ stockQty: 200 }), await s.listing({ stockQty: 1 })];
+  for (let i = 0; i < 6; i++) await start(buyer, [[v, 20], [last, 1]], g.gw);
+  assert.deepEqual([(await variant(v)).reservedQty, (await variant(last)).reservedQty], [20, 1]);
+  const orders = await db.marketOrder.findMany({ where: { buyerId: buyer.id }, include: { payments: true }, orderBy: { createdAt: "asc" } });
+  assert.deepEqual(orders.map((o) => o.status), [...Array(5).fill("CANCELED"), "PENDING"]);
+  const sessions = await Promise.all(orders.map(async (o) => (await g.gw.retrieveCheckoutSession(o.payments[0].stripeCheckoutSessionId)).status));
+  assert.deepEqual(sessions, [...Array(5).fill("expired"), "open"]);
+});
+
+test("an earlier checkout that turns out to be paid is left alone, and nothing new is started", { skip }, async () => {
+  const [s, g, buyer] = [await shop(), gateway(), await user()];
+  const v = await s.listing();
+  const { orderId } = await start(buyer, [[v, 1]], g.gw);
+  const gw = { ...g.gw, retrieveCheckoutSession: async (id) => ({ ...(await g.gw.retrieveCheckoutSession(id)), status: "complete", paymentStatus: "paid" }), expireCheckoutSession: async () => assert.fail("never close a paid one") };
+  await assert.rejects(start(buyer, [[v, 1]], gw), (e) => e.code === "earlier_order_paid" && e.status === 409);
+  const o = await order(orderId);
+  assert.deepEqual([o.status, o.payments[0].status, (await variant(v)).reservedQty, await db.marketOrder.count({ where: { buyerId: buyer.id } })], ["PENDING", "OPEN", 1, 1]);
+});
+
+test("when Stripe won't close them, a buyer still can't have more than three open checkouts, even all at once", { skip }, async () => {
+  const [s, g] = [await shop(), gateway()];
+  const v = await s.listing({ stockQty: 50 });
+  const { gw } = watched(g.gw, { down: true });
+  const one = await user();
+  for (let i = 0; i < 3; i++) await start(one, [[v, 1]], gw);
+  await assert.rejects(start(one, [[v, 1]], gw), (e) => e.code === "too_many_checkouts" && e.status === 409);
+  const two = await user();
+  await Promise.allSettled(Array.from({ length: 8 }, () => start(two, [[v, 1]], gw)));
+  const open = await db.marketPayment.count({ where: { status: "OPEN", order: { buyerId: two.id } } });
+  assert.ok(open <= 3, String(open));
+  assert.equal((await variant(v)).reservedQty, 3 + open);
+});
+
+test("Stripe won't close a session we couldn't use: the stock stays held until the sweep closes it", { skip }, async () => {
+  const [s, g, buyer] = [await shop(), gateway(), await user()];
+  const v = await s.listing({ stockQty: 1 });
+  const gw = { ...g.gw, createCheckoutSession: async (i) => ({ ...(await g.gw.createCheckoutSession(i)), url: null }), expireCheckoutSession: async () => { throw new Error("down"); } };
+  await assert.rejects(start(buyer, [[v, 1]], gw), refused("stripe_failed"));
+  const { id } = await db.marketOrder.findFirstOrThrow({ where: { buyerId: buyer.id } });
+  const o = await order(id);
+  assert.deepEqual([o.status, o.payments[0].status, (await variant(v)).reservedQty], ["PENDING", "OPEN", 1]);
+  assert.equal((await g.gw.retrieveCheckoutSession(o.payments[0].stripeCheckoutSessionId)).status, "open");
+  await makeOverdue(id);
+  await quiet(() => lib.releaseExpiredReservations({ loadGateway: async () => g.gw, limit: 500 }));
+  assert.deepEqual([(await order(id)).status, (await variant(v)).reservedQty], ["EXPIRED", 0]);
+  assert.equal((await g.gw.retrieveCheckoutSession(o.payments[0].stripeCheckoutSessionId)).status, "expired");
+});
+
+test("a seller saving a listing and buyers checking out never deadlock", { skip }, async () => {
+  const s = await shop();
+  const v = await s.listing({ stockQty: 500 });
+  const { listing: l } = await db.marketListingVariant.findUniqueOrThrow({ where: { id: v }, include: { listing: true } });
+  const extra = [];
+  for (const label of ["B", "C"]) extra.push((await db.marketListingVariant.create({ data: { listingId: l.id, label, stockQty: 500 } })).id);
+  const { saveListing } = loadServer("src/lib/market/seller-listings.ts", stubs);
+  const who = { ctx: { seller: { id: s.seller.id, isTest: false }, userId: s.owner.id, email: "x@example.test" }, ip: null };
+  // Backwards, and every third save also tries to remove the first option.
+  const ids = [v, ...extra].sort().reverse();
+  const save = (n) => saveListing(who, l.id, {
+    type: l.type, title: l.title, description: l.description, categoryId: l.categoryId, priceCents: l.priceCents, handlingDays: l.handlingDays, shippingProfileId: l.shippingProfileId, media: [], service: null, taxCode: null,
+    variants: (n % 3 === 2 ? ids.slice(0, 2) : ids).map((id, i) => ({ id, label: "L" + i, sku: null, priceCents: null, stockQty: 500, active: true })),
+  });
+  // One order that stays, so the removals above are always refused.
+  await start(await user(), ids.map((id) => [id, 1]), gateway().gw);
+  const buyers = await Promise.all(Array.from({ length: 30 }, user));
+  const results = await Promise.allSettled([
+    ...buyers.map((b, i) => start(b, (i % 2 ? ids : [...ids].reverse()).map((id) => [id, 1]), gateway().gw)),
+    ...Array.from({ length: 18 }, (_, n) => save(n)),
+  ]);
+  const bad = results.filter((r) => r.status === "rejected" && r.reason.code !== "variant_reserved");
+  assert.deepEqual(bad.map((r) => r.reason.message), []);
+  assert.deepEqual(await Promise.all(ids.map(async (id) => (await variant(id)).reservedQty)), [31, 31, 31]);
+});
+
+test("a total that isn't what the buyer saw stops the checkout with nothing saved", { skip }, async () => {
+  const [s, g, buyer] = [await shop(), gateway(), await user()];
+  const v = await s.listing({ priceCents: 1000 });
+  const shown = await shownTotal(toItems([[v, 1]]), buyer.id);
+  await db.marketListing.update({ where: { id: (await variant(v)).listingId }, data: { priceCents: 9000 } });
+  await assert.rejects(start(buyer, [[v, 1]], g.gw, { expectedTotalCents: shown }), (e) => e.code === "price_changed" && e.status === 409);
+  assert.deepEqual([await db.marketOrder.count({ where: { buyerId: buyer.id } }), (await variant(v)).reservedQty, g.sent.length], [0, 0, 0]);
+  assert.equal((await order((await start(buyer, [[v, 1]], g.gw, { expectedTotalCents: 10000 })).orderId)).totalCents, 10000);
+});
+
+test("a one-use code: three checkouts at once, one gets it, and it's free again once that one closes", { skip }, async () => {
+  const [s, g] = [await shop(), gateway()];
+  const [v, code] = [await s.listing(), await promo("PERCENTAGE", "10")];
+  await db.promoCode.update({ where: { code }, data: { maxUses: 1 } });
+  // Different items, so only the code itself can make them take turns.
+  const items = [v, await s.listing(), await s.listing()];
+  const tries = await Promise.allSettled((await Promise.all([user(), user(), user()])).map((b, i) => start(b, [[items[i], 1]], g.gw, { promoCode: code })));
+  const won = tries.filter((r) => r.status === "fulfilled");
+  assert.equal(won.length, 1);
+  for (const r of tries) if (r.status === "rejected") assert.deepEqual([r.reason.code, r.reason.status, r.reason.message], ["promo_used_up", 409, "That code has been used up. Remove it to go on."]);
+  assert.equal((await Promise.all(items.map(variant))).reduce((n, x) => n + x.reservedQty, 0), 1);
+
+  const { orderId } = won[0].value;
+  await makeOverdue(orderId);
+  await quiet(() => lib.releaseExpiredReservations({ loadGateway: async () => g.gw, limit: 500 }));
+  assert.equal((await order(orderId)).status, "EXPIRED");
+  // The buyer who gets it next can start over with it, because their own earlier checkout is closed first.
+  const next = await user();
+  await start(next, [[v, 1]], g.gw, { promoCode: code });
+  await start(next, [[v, 1]], g.gw, { promoCode: code });
+  await assert.rejects(start(await user(), [[v, 1]], g.gw, { promoCode: code }), refused("promo_used_up"));
+  // Paid uses and open ones are added up.
+  await db.promoCode.update({ where: { code }, data: { maxUses: 3, usedCount: 1 } });
+  await start(await user(), [[v, 1]], g.gw, { promoCode: code });
+  await assert.rejects(start(await user(), [[v, 1]], g.gw, { promoCode: code }), refused("promo_used_up"));
+});
+
+test("forty mixed carts at once: nothing is oversold and what's held matches the orders", { skip }, async () => {
+  const [a, b] = [await shop(), await shop()];
+  const vs = [await a.listing({ stockQty: 7 }), await a.listing({ stockQty: 11 }), await b.listing({ stockQty: 9 }), await b.listing({ stockQty: null })];
+  const buyers = await Promise.all(Array.from({ length: 40 }, user));
+  const results = await Promise.allSettled(buyers.map((u, i) => start(u, [...vs.slice(i % 4), ...vs.slice(0, i % 4)].slice(0, 2 + (i % 3)).map((v, j) => [v, 1 + ((i + j) % 2)]), gateway().gw)));
+  assert.ok(results.some((r) => r.status === "fulfilled"));
+  for (const r of results) if (r.status === "rejected") assert.ok(["out_of_stock", "cart_changed"].includes(r.reason.code), r.reason.message);
+  for (const id of vs) {
+    const { stockQty, reservedQty } = await variant(id);
+    const held = (await db.marketOrderLine.aggregate({ _sum: { quantity: true }, where: { variantId: id, subOrder: { order: { status: "PENDING" } } } }))._sum.quantity ?? 0;
+    assert.equal(reservedQty, held);
+    if (stockQty !== null) assert.ok(reservedQty <= stockQty);
+  }
+});
+
+test("four sweeps at once give each hold back once", { skip }, async () => {
+  const [s, g] = [await shop(), gateway()];
+  const v = await s.listing({ stockQty: 10 });
+  const ids = [];
+  for (let i = 0; i < 5; i++) ids.push((await start(await user(), [[v, 2]], g.gw)).orderId);
+  for (const id of ids) await makeOverdue(id);
+  await quiet(() => Promise.all(Array.from({ length: 4 }, () => lib.releaseExpiredReservations({ loadGateway: async () => g.gw, limit: 500 }))));
+  assert.equal((await variant(v)).reservedQty, 0);
+  assert.equal(await db.auditLog.count({ where: { action: "market.reservation.released", resourceId: { in: ids } } }), 5);
+});
+
+test("production: draft terms, test sellers and simulated sellers can't be bought from", { skip }, async () => {
+  const [s, buyer] = [await shop(), await user()];
+  const v = await s.listing();
+  const saved = process.env.VERCEL_ENV;
+  process.env.VERCEL_ENV = "production";
+  try {
+    await assert.rejects(start(buyer, [[v, 1]], gateway().gw), refused("terms_unavailable"));
+    await db.seller.update({ where: { id: s.seller.id }, data: { isTest: true } });
+    await assert.rejects(start(buyer, [[v, 1]], gateway().gw), refused("cart_changed"));
+  } finally {
+    if (saved === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = saved;
+  }
+  await db.seller.update({ where: { id: s.seller.id }, data: { isTest: false } });
+  await assert.rejects(start(buyer, [[v, 1]], { ...gateway().gw, kind: "live" }), refused("cart_changed"));
+  assert.equal(await db.marketOrder.count({ where: { buyerId: buyer.id } }), 0);
+});
+
+test("terms: the product's rate wins, and a seller who funds discounts pays for them", { skip }, async () => {
+  const [s, g] = [await shop(), gateway()];
+  const v = await s.listing();
+  const { listing: l } = await db.marketListingVariant.findUniqueOrThrow({ where: { id: v }, include: { listing: true } });
+  const term = (data) => db.commercialTerms.create({ data: { version: 1, effectiveFrom: new Date("2026-01-01"), createdBy: "test", ...data } });
+  await term({ scope: "CATEGORY", scopeRef: l.categoryId, takeRateBps: 1000 });
+  await term({ scope: "SELLER", scopeRef: s.seller.id, takeRateBps: 2000, memberDiscountFundedBy: "SELLER", fixedFeeCents: 30 });
+  await term({ scope: "PRODUCT", scopeRef: l.id, takeRateBps: 500 });
+  const [sub] = (await order((await start(await user(), [[v, 1]], g.gw, { promoCode: await promo("FLAT", "5.00") })).orderId)).subOrders;
+  assert.deepEqual([sub.platformFeeCents, sub.fixedFeeCents, sub.sellerNetCents], [250, 30, 6000 - 250 - 30 - 500]);
+});
+
+test("the database refuses to change what was sold, and still lets the rest move", { skip }, async (t) => {
+  if ((await db.$queryRaw`SELECT 1 AS x FROM pg_trigger WHERE tgname = 'MarketOrderLine_immutable'`).length === 0) return t.skip("the market triggers aren't in this database");
+  const s = await shop();
+  const [v, other] = [await s.listing(), await variant(await s.listing())];
+  const { orderId } = await start(await user(), [[v, 1]], gateway().gw);
+  const [sub] = (await order(orderId)).subOrders;
+  const change = (data) => db.marketOrderLine.update({ where: { id: sub.lines[0].id }, data });
+  const locked = {
+    termsSnapshot: { a: 1 }, termsHash: "x", unitPriceCents: 1, grossCents: 1, platformFeeCents: 1, fixedFeeShareCents: 1, quantity: 2,
+    listingId: other.listingId, variantId: other.id, titleSnapshot: "Something else", skuSnapshot: "SKU", type: "SERVICE",
+  };
+  for (const [key, value] of Object.entries(locked)) await assert.rejects(change({ [key]: value }), /cannot change/, key);
+  await change({ taxCents: 5, processingFeeCents: 3, discountCents: 2, refundedCents: 1, commissionCents: 1 });
+  await assert.rejects(db.marketSubOrder.update({ where: { id: sub.id }, data: { shippingProfileSnapshot: [] } }), /cannot change/);
+  await db.marketSubOrder.update({ where: { id: sub.id }, data: { taxCents: 5 } });
+  await assert.rejects(db.marketPayment.create({ data: { orderId, kind: "FULL", attempt: 2, amountCents: 1, totalCents: 1, expiresAt: new Date() } }), /Unique/);
 });

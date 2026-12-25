@@ -6,9 +6,11 @@ import { sendBuyerError } from "@/lib/market/checkout-api";
 import { BuyerError } from "@/lib/market/errors";
 import { requireCheckoutApi } from "@/lib/market/gate";
 import { getGateway } from "@/lib/market/gateway";
-import { loadPromo, publicQuote, quoteMarketCart, type Promo } from "@/lib/market/quote";
+import { loadPromo, publicQuote, quoteMarketCart, shortVariantIds, type Promo } from "@/lib/market/quote";
+import { freeHeldStock } from "@/lib/market/reservations";
 
-// POST: today's prices and problems for a cart. Works signed out. Changes nothing.
+// POST: today's prices and problems for a cart. Works signed out. The only thing it can change is
+// stock held by checkouts that are over, or the buyer's own unfinished ones, when an item looks sold out.
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader("Cache-Control", "no-store");
   if (!(await requireCheckoutApi(req, res))) return;
@@ -36,8 +38,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       if (!(err instanceof BuyerError)) throw err;
       promoProblem = err.message;
     }
-    const simulated = (await getGateway()).kind === "simulated";
-    const quote = await quoteMarketCart(items, { buyerId, simulated, promo, now: new Date() });
+    const gateway = await getGateway();
+    const run = () => quoteMarketCart(items, { buyerId, simulated: gateway.kind === "simulated", promo, now: new Date() });
+    let quote = await run();
+    const short = shortVariantIds(quote);
+    if (short.length > 0 && (await freeHeldStock({ variantIds: short, buyerId, loadGateway: async () => gateway }))) quote = await run();
     return res.status(200).json({ ...publicQuote(quote), ...(promoProblem ? { promoProblem } : {}) });
   } catch (err) {
     return sendBuyerError(res, "cart quote", err);

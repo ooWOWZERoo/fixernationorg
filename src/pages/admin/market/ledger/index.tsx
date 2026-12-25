@@ -387,7 +387,7 @@ const REASON_TEXT: Record<CheckReason, string> = {
   NO_RULE: "The code's owner has no Marketplace commission rule. Other rules, including catch-all ones, don't count here.",
   RULE_NOT_PERCENTAGE: "The Marketplace rule is a flat amount. It has to be a percentage.",
   AFFILIATE_NOT_ACTIVE: "The code's owner isn't an active affiliate.",
-  CODE_NOT_USABLE: "Buyers can't use this code right now. It's switched off, expired, used up or missing its Stripe coupon.",
+  CODE_NOT_USABLE: "Buyers can't use this code right now. It's switched off, not started yet, expired, used up or missing its Stripe coupon.",
 };
 
 function CommissionCheck() {

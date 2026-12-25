@@ -46,12 +46,12 @@ const MarketCheckoutPage: NextPageWithLayout<Props> = ({ automaticTax, simulated
   }
 
   async function pay() {
-    if (!terms || !canPay) return;
+    if (!terms || !quote?.totals || !canPay) return;
     setPaying(true);
     setPayError(null);
     const res = await apiRequest<{ url: string }>("/api/market/checkout/session", {
       method: "POST",
-      body: { items: cart.items, ...(code ? { promoCode: code } : {}), termsDocumentId: terms.id, termsBodyHash: terms.bodyHash, agreed },
+      body: { items: cart.items, ...(code ? { promoCode: code } : {}), expectedTotalCents: quote.totals.totalCents, termsDocumentId: terms.id, termsBodyHash: terms.bodyHash, agreed },
     });
     if (res.ok) {
       window.location.assign(res.data.url);
