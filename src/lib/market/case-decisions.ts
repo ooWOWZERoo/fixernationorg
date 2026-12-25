@@ -12,7 +12,7 @@ import {
 } from "./case-decision-core";
 import { notifyCase } from "./case-notify";
 import { DECIDED_STEP, decidedText } from "./case-text";
-import { addMessage, caseAmounts, checkedText, loadCaseLines, paymentsLeft, sendEmails } from "./cases";
+import { addMessage, beforeTaxLeft, caseAmounts, checkedText, loadCaseLines, paymentsLeft, sendEmails } from "./cases";
 import { chargebackRefusal, findOpenChargeback } from "./chargeback-check";
 import { errorKind } from "./connect-errors";
 import { MarketRuleError } from "./errors";
@@ -50,7 +50,7 @@ async function load(tx: Tx, caseId: string) {
   const leftOn = (s: (typeof all)[number]) => shippingLeft(s) + s.lines.reduce((n, l) => n + lineLeft(l), 0);
   const { claimCap } = c.policySnapshot as unknown as CaseSnapshot;
   // Never more than this seller sold them. Somebody else's part of the order isn't what the case is about.
-  const most = isProtected(c.kind) && claimCap === "order_amount_paid" ? Math.min(leftOn(part), paymentsLeft(line)) : caseAmounts(line, c.kind, c.quantity, null).usual;
+  const most = isProtected(c.kind) && claimCap === "order_amount_paid" ? Math.min(leftOn(part), beforeTaxLeft(line)) : caseAmounts(line, c.kind, c.quantity, null).usual;
   return { c, line, part, orderLeftCents: all.reduce((n, s) => n + leftOn(s), 0), fullCents: Math.max(0, Math.min(c.requestedCents, most)) };
 }
 type Loaded = Awaited<ReturnType<typeof load>>;

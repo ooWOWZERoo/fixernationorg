@@ -138,7 +138,10 @@ All of these are **owner to confirm**.
 - **A buyer can ask us to step in** once the seller has answered or their time is up. There is no time limit yet for sending an item back.
 - **A buyer can withdraw a case** unless the item is already on its way back. The payout hold stays until an admin releases it, and admins are told. A new case on the same item is allowed while there's still time.
 - **While a bank dispute is open on the order**, a buyer can't open a case on it.
-- **Amounts are before tax.** A claim can ask for no more than is left of what the buyer paid for that item. If `protection.claimCap` is `order_amount_paid`, a protection claim can ask for up to what's left of the whole order. A return never can.
+- **Amounts are before tax.** A claim can ask for no more than is left of what the buyer paid for that item. If `protection.claimCap` is `order_amount_paid`, a protection claim can ask for up to what's left of that seller's part of the order (their items plus their shipping, less refunds already made). It never reaches another seller's items. A return stops at the item. A seller's offer has the same limit, worked out again when they answer.
+- **Admins are told** when a case goes to them, a seller agrees to a refund or offers part of one, a returned item is back, or a buyer withdraws. If a returned item is still waiting after as many hours as the seller had to answer, admins get one reminder. There is no policy value for how fast an admin should decide.
+- **Five cases a day** counts the cases a buyer really opened in the last 24 hours, withdrawn ones included.
+- **Dates in refusals are in UTC and say so**, because we don't know the buyer's time zone there.
 - **Only the shop's owner gets the notices**, and at most one email an hour per case about messages, to keep mail volume down.
 
 ### Deciding buyer cases: choices made while building (SP-M5c)

@@ -83,6 +83,40 @@ export function decidedText(outcome: CaseOutcome, cents: number | null): string 
 export const DECIDED_STEP: Record<CaseOutcome, CaseNoticeStep> = { REFUND_FULL: "DECIDED_REFUND", REFUND_PARTIAL: "DECIDED_REFUND", REPLACEMENT: "DECIDED_REPLACEMENT", NO_REFUND: "DECIDED_NO_REFUND" };
 export const OUTCOME_TEXT: Record<CaseOutcome, string> = { REFUND_FULL: "Full refund", REFUND_PARTIAL: "Partial refund", REPLACEMENT: "Replace it or redo the work", NO_REFUND: "No refund" };
 
+/** Where the seller's money for this part of the order is. `free` means it hasn't been sent and no case is holding it. */
+export type CasePayout = "held" | "sent" | "free";
+
+export const SELLER_PAYOUT_TEXT: Record<CasePayout, string> = {
+  held: "Your payout for this order is on hold until our team lifts it.",
+  sent: "You've already been paid for this order. If the buyer gets a refund, it comes out of your next payouts or your reserve.",
+  free: "No case is holding up your payout for this order. The order page shows what you're owed.",
+};
+const ADMIN_PAYOUT_TEXT: Record<CasePayout, string> = {
+  held: "The payout for this part of the order is on hold.",
+  sent: "The seller has already been paid for this part of the order, so a refund would come out of their next payouts or reserve.",
+  free: "No case is holding the payout for this part of the order.",
+};
+const WITHDRAWN_PAYOUT_TEXT: Record<CasePayout, string> = {
+  held: "The payout for this part of the order is still on hold, and an admin has to release it.",
+  sent: "The seller has already been paid for this part of the order. If the case left a payout hold, an admin has to release it.",
+  free: ADMIN_PAYOUT_TEXT.free,
+};
+
+/** For the steps somebody on our side has to act on. Null for the rest. Never what either side wrote, and never an address. */
+export function adminNotice(step: CaseAction | "RETURN_WAITING", payout: CasePayout): NoticeText | null {
+  const about = (title: string, what: string): NoticeText => ({ title, body: what + " " + ADMIN_PAYOUT_TEXT[payout] });
+  switch (step) {
+    case "ESCALATE": return about("A marketplace case needs a decision", "The buyer asked us to step in.");
+    case "TIME_OUT": return about("A marketplace case needs a decision", "The seller didn't answer in time.");
+    case "ACCEPT_REFUND": return about("A seller agreed to refund a case", "Nothing has been refunded yet.");
+    case "OFFER_PARTIAL": return about("A seller offered part of a refund", "Nothing has been refunded yet. The buyer can still ask us to step in.");
+    case "RETURN_RECEIVED": return about("A returned item is back with the seller", "The case needs a decision now. Nothing has been refunded yet.");
+    case "RETURN_WAITING": return about("A returned item is still waiting for a decision", "The seller has had it back for a while, and nobody has settled the case.");
+    case "WITHDRAW": return { title: "A buyer withdrew their case", body: WITHDRAWN_PAYOUT_TEXT[payout] };
+    default: return null;
+  }
+}
+
 export type CaseNoticeStep = CaseAction | "OPENED" | "MESSAGE" | "DECIDED_REFUND" | "DECIDED_REPLACEMENT" | "DECIDED_NO_REFUND";
 export interface NoticeText { title: string; body: string }
 

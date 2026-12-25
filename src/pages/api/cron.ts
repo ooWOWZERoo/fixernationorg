@@ -865,7 +865,7 @@ async function runMarketCases(): Promise<{ message: string }> {
   const d = await resumeDecisions();
   const r = await sweepCases();
   const settled = `${d.settled} settled, ${d.failed} couldn't be finished`;
-  return { message: r.off ? `Cases: ${settled}. The marketplace is off, so nothing else was looked at` : `Cases: ${settled}, ${r.escalated} sent to an admin, ${r.failed} failed${r.more ? ", more to do" : ""}` };
+  return { message: r.off ? `Cases: ${settled}. The marketplace is off, so nothing else was looked at` : `Cases: ${settled}, ${r.escalated} sent to an admin, ${r.reminded} returns waiting, ${r.failed} failed${r.more ? ", more to do" : ""}` };
 }
 
 const JOBS: Record<string, JobHandler> = {

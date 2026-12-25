@@ -128,7 +128,7 @@ export const POLICY_DEFS = {
       type: "enum",
       options: [
         { value: "line_amount_paid", label: "What the buyer paid for that item or service" },
-        { value: "order_amount_paid", label: "What the buyer paid for the whole order" },
+        { value: "order_amount_paid", label: "What the buyer paid that seller for everything on the order" },
       ],
     },
     recommended: "line_amount_paid",
