@@ -100,6 +100,7 @@ model User {
   sellerMemberships        SellerMember[]
   marketDocAcceptances     MarketDocumentAcceptance[]
   marketOrders             MarketOrder[]
+  marketBookings           Booking[]
 
   @@index([email])
   @@index([stripeCustomerId])
@@ -3279,6 +3280,10 @@ model Seller {
   payoutHolds      MarketPayoutHold[]
   transfers        MarketTransfer[]
 
+  availabilityRules      AvailabilityRule[]
+  availabilityExceptions AvailabilityException[]
+  bookings               Booking[]
+
   @@index([status])
   @@index([ownerUserId])
   @@index([isTest])
@@ -3549,6 +3554,7 @@ model MarketListing {
   serviceDetail   ServiceListingDetail?
   territories     MarketListingTerritory[]
   orderLines      MarketOrderLine[]
+  bookings        Booking[]
 
   @@index([status, categoryId])
   @@index([sellerId, status])
@@ -3800,6 +3806,7 @@ model MarketOrderLine {
   listing  MarketListing         @relation(fields: [listingId], references: [id], onDelete: Restrict)
   variant  MarketListingVariant? @relation(fields: [variantId], references: [id], onDelete: Restrict)
   ledger   MarketLedgerEntry[]
+  booking  Booking?
 
   @@index([subOrderId])
   @@index([listingId])
@@ -3976,4 +3983,87 @@ model MarketRefund {
   @@index([subOrderId])
   @@index([status])
   @@index([settledAt])
+}
+
+enum BookingStatus {
+  PENDING_PAYMENT // a hold on the time while the buyer pays the deposit
+  CONFIRMED
+  AWAITING_BALANCE
+  UNPAID_BALANCE
+  COMPLETED
+  CANCELED_BY_BUYER
+  CANCELED_BY_SELLER
+  NO_SHOW
+  EXPIRED
+}
+
+// Weekly hours in the seller's own time zone (Seller.timezone). Minutes count from midnight on the clock, so
+// they mean the same thing on both sides of a clock change. A CHECK keeps them in range.
+model AvailabilityRule {
+  id          String   @id @default(cuid())
+  sellerId    String
+  weekday     Int // 0 is Sunday, 6 is Saturday
+  startMinute Int
+  endMinute   Int // 1440 is midnight at the end of the day
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  seller Seller @relation(fields: [sellerId], references: [id], onDelete: Restrict)
+
+  @@index([sellerId, weekday])
+}
+
+// One day that doesn't follow the weekly hours: closed, or open for different hours (a CHECK allows nothing else).
+model AvailabilityException {
+  id          String   @id @default(cuid())
+  sellerId    String
+  date        DateTime @db.Date // the date on the seller's calendar
+  closed      Boolean
+  startMinute Int?
+  endMinute   Int?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  seller Seller @relation(fields: [sellerId], references: [id], onDelete: Restrict)
+
+  @@unique([sellerId, date])
+}
+
+// One service visit. A seller has one at a time: the exclusion constraint Booking_one_at_a_time refuses overlapping
+// PENDING_PAYMENT, CONFIRMED and AWAITING_BALANCE rows. Prisma can't express it, so it's in the migration only.
+// Payments for the deposit and the balance are MarketPayment rows.
+model Booking {
+  id                 String        @id @default(cuid())
+  orderLineId        String        @unique
+  listingId          String
+  sellerId           String
+  buyerId            String
+  status             BookingStatus @default(PENDING_PAYMENT)
+  startAt            DateTime
+  endAt              DateTime
+  timezone           String // Seller.timezone when it was booked
+  serviceAddress     Json
+  priceCents         Int // depositCents + balanceCents
+  depositCents       Int
+  balanceCents       Int
+  cancelFreeHours    Int // the cutoff when it was booked
+  holdExpiresAt      DateTime? // always set while PENDING_PAYMENT
+  balanceDueAt       DateTime?
+  completedAt        DateTime?
+  confirmedByBuyerAt DateTime?
+  autoReleaseAt      DateTime?
+  cancelReason       String?       @db.Text
+  conversationId     String?
+  rescheduleCount    Int           @default(0)
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  orderLine MarketOrderLine @relation(fields: [orderLineId], references: [id], onDelete: Restrict)
+  listing   MarketListing   @relation(fields: [listingId], references: [id], onDelete: Restrict)
+  seller    Seller          @relation(fields: [sellerId], references: [id], onDelete: Restrict)
+  buyer     User            @relation(fields: [buyerId], references: [id], onDelete: Restrict)
+
+  @@index([sellerId, startAt])
+  @@index([buyerId])
 }

@@ -1,5 +1,5 @@
 import type { GetServerSidePropsContext, NextApiRequest, NextApiResponse } from "next";
-import { isCheckoutEnabled, isMarketEnabled } from "./flags";
+import { isBookingEnabled, isCheckoutEnabled, isMarketEnabled } from "./flags";
 
 /** For getServerSideProps: `const gate = await marketGate(ctx); if (gate) return gate;` */
 export async function marketGate(_ctx?: GetServerSidePropsContext): Promise<{ notFound: true } | null> {
@@ -20,6 +20,13 @@ export async function checkoutGate(): Promise<{ notFound: true } | null> {
 
 export async function requireCheckoutApi(_req: NextApiRequest, res: NextApiResponse): Promise<boolean> {
   if (await isCheckoutEnabled()) return true;
+  res.status(404).json({ error: "Not found" });
+  return false;
+}
+
+/** Booking has its own switch, on top of the marketplace one. */
+export async function requireBookingApi(_req: NextApiRequest, res: NextApiResponse): Promise<boolean> {
+  if (await isBookingEnabled()) return true;
   res.status(404).json({ error: "Not found" });
   return false;
 }
