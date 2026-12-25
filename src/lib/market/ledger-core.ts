@@ -4,12 +4,14 @@
 // Sign convention: debits are positive, credits are negative, and a journal
 // adds up to zero. Money owed to a seller is therefore a negative
 // SELLER_PAYABLE amount. Entries on PLATFORM_CASH, PAYOUT_CLEARING and
-// REFUND_CLEARING that carry a stripeRef describe money moving in FNO's Stripe
-// balance; per stripeRef they should add up to Stripe's net (see reconcile-core.ts).
+// REFUND_CLEARING describe money moving in FNO's Stripe balance, so they always name
+// the Stripe object. Per stripeRef they should add up to Stripe's net (see
+// reconcile-core.ts). Money paid outside Stripe goes on EXTERNAL_PAYMENTS instead.
 import type { LedgerAccount, LedgerEntryType, Prisma } from "@prisma/client";
 import { marketAuditTx, type MarketAuditOptions } from "./audit-row";
-import { MarketRuleError } from "./errors";
+import { MarketError, MarketRuleError } from "./errors";
 import { assertCents } from "./money";
+import { isSettlement } from "./reconcile-core";
 
 export interface JournalEntryInput {
   account: LedgerAccount;
@@ -77,6 +79,13 @@ export function assertBalanced(entries: Pick<JournalEntryInput, "amountCents">[]
   return debit;
 }
 
+/** Without its Stripe id an entry could never be checked against Stripe. Simulated money has nothing to be checked against. */
+export function assertStripeRefs(input: Pick<JournalInput, "journalId" | "simulated" | "entries">): void {
+  if (input.simulated) return;
+  const bad = input.entries.find((e) => isSettlement(e.account) && !e.stripeRef?.trim());
+  if (bad) throw new MarketError("stripe_ref_missing", "Journal " + input.journalId + " has a " + bad.account + " entry without its Stripe id, so it wasn't posted.");
+}
+
 function toRows(input: JournalInput): StoredEntry[] {
   const key = input.idempotencyKey ?? input.journalId;
   for (const k of [input.journalId, key]) if (!KEY.test(k)) throw new RangeError("bad journal id or idempotency key");
@@ -115,6 +124,7 @@ function sameJournal(wanted: StoredEntry[], stored: StoredEntry[]): boolean {
  */
 export async function postJournalWith(store: LedgerStore, input: JournalInput): Promise<PostedJournal> {
   const debitCents = assertBalanced(input.entries);
+  assertStripeRefs(input);
   const rows = toRows(input);
   await store.lock(input.journalId);
   const stored = await store.find(input.journalId, rows[0].idempotencyKey);

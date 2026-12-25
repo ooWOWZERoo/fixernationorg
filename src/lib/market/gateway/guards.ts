@@ -48,6 +48,9 @@ export function selectGatewayKind(env: GatewayEnv): GatewayKind {
   return "simulated";
 }
 
+/** Every order's transfer group starts with this, so a charge or transfer on the shared Stripe account can be recognised as ours. */
+export const OUR_TRANSFER_GROUP = "mkt_";
+
 const SIM_ID = /^[a-z]{2,4}_sim_[A-Za-z0-9]+$/;
 
 export function isSimId(id: string): boolean {

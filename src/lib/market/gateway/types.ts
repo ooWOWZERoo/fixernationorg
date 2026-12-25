@@ -118,7 +118,12 @@ export interface BalanceTransactionInfo {
   amountCents: number;
   feeCents: number;
   netCents: number;
+  /** The charge, refund, transfer or reversal behind it. */
   sourceId: string | null;
+  /** What the source says it belongs to: a charge or transfer has a group, a refund or dispute a payment, a reversal a transfer. */
+  transferGroup: string | null;
+  paymentIntentId: string | null;
+  transferId: string | null;
 }
 
 export interface CreatedRange {

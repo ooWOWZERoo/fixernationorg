@@ -69,9 +69,9 @@ export function createSimulatedGateway(store: SimStore, audit: SimAudit, now: ()
       throw new MarketError("simulated_bad_amount", name + " must be a whole number of cents above zero.");
     }
   }
-  async function balanceEntry(idSeed: string, type: string, amountCents: number, sourceId: string): Promise<void> {
+  async function balanceEntry(idSeed: string, type: string, amountCents: number, sourceId: string, about: Partial<BalanceTransactionInfo>): Promise<void> {
     const id = simId("txn", idSeed);
-    const entry: BalanceTransactionInfo = { id, type, amountCents, feeCents: 0, netCents: amountCents, sourceId };
+    const entry: BalanceTransactionInfo = { id, type, amountCents, feeCents: 0, netCents: amountCents, sourceId, transferGroup: null, paymentIntentId: null, transferId: null, ...about };
     await save(id, entry);
   }
 
@@ -149,7 +149,7 @@ export function createSimulatedGateway(store: SimStore, audit: SimAudit, now: ()
         reversedCents: 0,
       };
       await save(id, transfer);
-      await balanceEntry("transfer:" + id, "transfer", -amountCents, id);
+      await balanceEntry("transfer:" + id, "transfer", -amountCents, id, { transferGroup: transfer.transferGroup });
       await audit("market.simulated.transfer.created", { transferId: id, amountCents, accountId: destinationAccountId });
       return transfer;
     },
@@ -168,7 +168,7 @@ export function createSimulatedGateway(store: SimStore, audit: SimAudit, now: ()
       await save(transferId, { ...transfer, reversedCents: transfer.reversedCents + amountCents });
       const reversal: TransferReversalInfo = { id, transferId, amountCents, metadata: metadata ?? {} };
       await save(id, reversal);
-      await balanceEntry("reversal:" + id, "transfer_refund", amountCents, id);
+      await balanceEntry("reversal:" + id, "transfer_refund", amountCents, id, { transferId });
       await audit("market.simulated.reversal.created", { reversalId: id, transferId, amountCents });
       return reversal;
     },
@@ -189,7 +189,7 @@ export function createSimulatedGateway(store: SimStore, audit: SimAudit, now: ()
       }
       const refund: RefundInfo = { id, paymentIntentId, amountCents: amount, status: "succeeded", metadata: metadata ?? {} };
       await save(id, refund);
-      await balanceEntry("refund:" + id, "refund", -amount, id);
+      await balanceEntry("refund:" + id, "refund", -amount, id, { paymentIntentId });
       await audit("market.simulated.refund.created", { refundId: id, paymentIntentId, amountCents: amount });
       return refund;
     },

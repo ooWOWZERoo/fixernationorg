@@ -15,11 +15,15 @@ type Tx = Prisma.TransactionClient;
 
 const sellerPath = (sellerId: string) => "/account/seller?sellerId=" + encodeURIComponent(sellerId);
 
-/** Shows up in every admin's notifications, with a link to the order. */
-export async function alertAdmins(tx: Tx, orderId: string, title: string, body: string): Promise<void> {
+/** Shows up in every admin's notifications. */
+export async function notifyAdmins(tx: Tx, notice: { type: string; title: string; body: string; link: string }): Promise<void> {
   const admins = await tx.user.findMany({ where: { adminRole: { in: ["ADMIN", "SUPER_ADMIN"] } }, select: { id: true } });
-  await tx.notification.createMany({ data: admins.map((a) => ({ userId: a.id, type: "MARKET_ORDER_REVIEW", title, body, link: adminOrderPath(orderId) })) });
+  await tx.notification.createMany({ data: admins.map((a) => ({ userId: a.id, ...notice })) });
 }
+
+/** The same, with a link to the order. */
+export const alertAdmins = (tx: Tx, orderId: string, title: string, body: string): Promise<void> =>
+  notifyAdmins(tx, { type: "MARKET_ORDER_REVIEW", title, body, link: adminOrderPath(orderId) });
 
 /** For the buyer and every seller. Call it once, where the payment is recorded. */
 export async function notifyPaidOrder(tx: Tx, orderId: string, paymentId: string): Promise<void> {

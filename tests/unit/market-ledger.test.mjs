@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { loadTs } from "./_market-load.mjs";
 
-const { assertBalanced, postJournalWith } = await loadTs("src/lib/market/ledger-core.ts");
+const { assertBalanced, assertStripeRefs, postJournalWith } = await loadTs("src/lib/market/ledger-core.ts");
 const { claimDecision, claimEventWith, eventStore, STALE_AFTER_MS } = await loadTs("src/lib/market/event-log-core.ts");
 const { compareLedger, unbalancedJournals } = await loadTs("src/lib/market/reconcile-core.ts");
 const { createSimulatedGateway } = await loadTs("src/lib/market/gateway/simulated-core.ts");
@@ -180,6 +180,28 @@ test("reconcile: each kind of difference is reported by journal, and differences
   );
   assert.equal(r.totalVarianceCents, 1370);
   assert.deepEqual(r.otherStripe, { count: 1, netCents: 900 });
+});
+
+test("reconcile: a reversal the ledger doesn't know is missing from it, and a refund that came back is nothing", () => {
+  const r = compareLedger({
+    entries: [], transfers: [], ours: new Set(["re_ours", "re_bounced"]),
+    transactions: [
+      { id: "t1", type: "transfer_refund", netCents: 400, sourceId: "trr_1" }, { id: "t2", type: "refund", netCents: -300, sourceId: "re_ours" }, { id: "t3", type: "refund", netCents: -900, sourceId: "re_book" },
+      { id: "t4", type: "refund", netCents: -200, sourceId: "re_bounced" }, { id: "t5", type: "refund_failure", netCents: 200, sourceId: "re_bounced" },
+    ],
+  });
+  assert.deepEqual(r.variances.map((v) => [v.stripeRef, v.status, v.varianceCents]), [["trr_1", "missing_in_ledger", -400], ["re_ours", "missing_in_ledger", 300]]);
+  assert.deepEqual(r.otherStripe, { count: 1, netCents: -900 });
+});
+
+test("an entry on Stripe's money needs a Stripe id unless it's simulated", () => {
+  const journal = (account, stripeRef, simulated = false) => () => assertStripeRefs({ journalId: "j1", simulated, entries: [{ account, stripeRef, amountCents: 1, type: "ADJUSTMENT" }] });
+  for (const account of ["PLATFORM_CASH", "PAYOUT_CLEARING", "REFUND_CLEARING"]) {
+    for (const ref of [undefined, null, "", " "]) assert.throws(journal(account, ref), { code: "stripe_ref_missing" });
+    assert.doesNotThrow(journal(account, "ch_1"));
+    assert.doesNotThrow(journal(account, null, true));
+  }
+  assert.doesNotThrow(journal("EXTERNAL_PAYMENTS", null));
 });
 
 test("reconcile: simulated entries are left out and counted", () => {

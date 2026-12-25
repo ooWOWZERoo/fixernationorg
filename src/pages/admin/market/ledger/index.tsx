@@ -6,14 +6,15 @@ import type { GetServerSideProps } from "next";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { StatusChip, type Tone } from "@/components/dashboard/parts";
 import {
-  EmptyState, ErrorState, MarketFlagBanner, MarketHeader, SellerPicker, SimulatedBadge, SkeletonRows, SuperAdminNote, apiRequest, cardCls,
+  EmptyState, ErrorState, MarketFlagBanner, MarketHeader, SellerPicker, SimulatedBadge, SkeletonRows, SuperAdminNote, TestBadge, apiRequest, cardCls,
   fmtCents, fmtDateTime, inputCls, labelCls, primaryBtn, quietBtn, tdCls, thCls, useApi,
 } from "@/components/admin/market/ui";
 import { loadMarketAdminBase, type MarketAdminBase } from "@/lib/market/admin-page";
 import type { AccrualBlockReason } from "@/lib/market/commission";
 import type { CommissionGroup, CommissionPayable } from "@/lib/market/commission-views";
-import type { LedgerReconciliation } from "@/lib/market/reconcile";
+import type { LedgerReconciliation, ReconcileSection } from "@/lib/market/reconcile";
 import type { ReconcileStatus } from "@/lib/market/reconcile-core";
+import { adminOrderPath } from "@/lib/market/order-text";
 import type { NextPageWithLayout } from "@/types/next";
 
 interface Entry {
@@ -104,7 +105,7 @@ const AdminLedgerPage: NextPageWithLayout<MarketAdminBase> = ({ market, isSuper 
           go={go}
         />
       )}
-      {tab === "reconcile" && <Reconcile isSuper={isSuper} onJournal={(journal) => go({ journal })} />}
+      {tab === "reconcile" && <Reconcile key={one(router.query.from) + one(router.query.to)} isSuper={isSuper} from={one(router.query.from)} to={one(router.query.to)} onJournal={(journal) => go({ journal })} />}
       {tab === "commission" && <CommissionOwed />}
       {tab === "check" && <CommissionCheck />}
     </div>
@@ -249,39 +250,46 @@ const VARIANCE_TEXT: Record<Exclude<ReconcileStatus, "matched">, { tone: Tone; t
   no_stripe_ref: { tone: "watch", text: "No Stripe id" },
 };
 
-const dayString = (d: Date) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
-const plusDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+// Days are UTC days here and in the daily check, so both look at the same hours.
+const DAY_MS = 86_400_000;
+const dayString = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+const dayOr = (v: string, fallback: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? v : fallback);
 
-function Reconcile({ isSuper, onJournal }: { isSuper: boolean; onJournal: (id: string) => void }) {
+function lastRunText(m: Record<string, unknown> | null): string {
+  if (m?.failed) return "It didn't finish, so there's no result.";
+  const problems = ["varianceCount", "unbalancedCount", "unconfirmedCount"].reduce((n, k) => n + Number(m?.[k] ?? 0), 0);
+  return `${Number(m?.matched ?? 0)} matched, ${problems} ${problems === 1 ? "problem" : "problems"}.${m?.incomplete ? " It couldn't check everything." : ""}`;
+}
+
+function Reconcile({ isSuper, from: startDay, to: endDay, onJournal }: { isSuper: boolean; from: string; to: string; onJournal: (id: string) => void }) {
   const last = useApi<ListResponse>("/api/admin/market/ledger");
   const lastRun = last.state.status === "ready" ? last.state.data.lastRun : null;
-  const [from, setFrom] = useState(() => dayString(plusDays(new Date(), -6)));
-  const [to, setTo] = useState(() => dayString(new Date()));
+  const [from, setFrom] = useState(() => dayOr(startDay, dayString(Date.now() - 6 * DAY_MS)));
+  const [to, setTo] = useState(() => dayOr(endDay, dayString(Date.now())));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<LedgerReconciliation | null>(null);
 
   async function run(e: React.FormEvent) {
     e.preventDefault();
-    const start = new Date(from + "T00:00");
-    const end = plusDays(new Date(to + "T00:00"), 1); // the end day counts too
-    if (!(end.getTime() > start.getTime())) return setError("The end date is before the start date.");
+    const start = Date.parse(from);
+    const end = Date.parse(to) + DAY_MS; // the end day counts too
+    if (!(end > start)) return setError("The end date is before the start date.");
     setBusy(true);
     setError(null);
     setReport(null);
-    const res = await apiRequest<{ report: LedgerReconciliation }>("/api/admin/market/ledger/reconcile", { method: "POST", body: { from: start.toISOString(), to: end.toISOString() } });
+    const res = await apiRequest<{ report: LedgerReconciliation }>("/api/admin/market/ledger/reconcile", { method: "POST", body: { from: new Date(start).toISOString(), to: new Date(end).toISOString() } });
     setBusy(false);
     if (!res.ok) return setError(res.error);
     setReport(res.data.report);
     last.reload();
   }
 
-  const clean = report !== null && report.variances.length === 0 && report.unbalanced.length === 0;
   return (
     <div className="space-y-6">
       <form onSubmit={run} className={`${cardCls} mx-auto max-w-3xl`} aria-label="Compare the ledger with Stripe">
         <h2 className="font-display text-xl font-normal text-slate-900 dark:text-slate-100">Does the ledger match Stripe?</h2>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">This reads both sides and lists any differences. It doesn&apos;t change either one. Simulated entries are left out and counted.</p>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">This reads both sides and lists any differences. It doesn&apos;t change either one. Simulated entries are left out and counted. Yesterday is checked automatically every day, and admins get a notification if something doesn&apos;t match.</p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="r-from" className={labelCls}>From</label>
@@ -292,81 +300,126 @@ function Reconcile({ isSuper, onJournal }: { isSuper: boolean; onJournal: (id: s
             <input id="r-to" type="date" required value={to} onChange={(e) => setTo(e.target.value)} disabled={!isSuper} className={inputCls} />
           </div>
         </div>
-        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Up to 31 days at a time.</p>
+        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Up to 31 days at a time. Days start and end at midnight UTC.</p>
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <button type="submit" className={primaryBtn} disabled={!isSuper || busy}>{busy ? "Comparing..." : "Compare"}</button>
           <SuperAdminNote isSuper={isSuper} what="run this" />
         </div>
         {error && <p role="alert" className="mt-3 text-sm font-semibold text-red-700 dark:text-red-300">{error}</p>}
         {lastRun && (
-          <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-300">
-            Last run {fmtDateTime(lastRun.createdAt)}: {Number(lastRun.metadata?.matched ?? 0)} matched, {Number(lastRun.metadata?.varianceCount ?? 0)} different.
+          <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-300" data-testid="last-run">
+            {lastRun.metadata?.automatic ? "Last run, by the daily check, " : "Last run "}{fmtDateTime(lastRun.createdAt)}: {lastRunText(lastRun.metadata)}
           </p>
         )}
       </form>
+      {report && <Report report={report} onJournal={onJournal} />}
+    </div>
+  );
+}
 
-      {report && (
-        <section aria-labelledby="report-title" aria-live="polite" data-testid="reconcile-report">
-          <div className="mb-4 rounded-2xl bg-navy p-6 text-white dark:bg-navy-dark dark:ring-1 dark:ring-white/10">
-            <p className="text-xs font-extrabold uppercase tracking-wider text-amber">Result</p>
-            <h2 id="report-title" className="mt-1 font-display text-2xl font-normal">
-              {!clean ? `${fmtCents(report.totalVarianceCents)} in differences` : report.incomplete ? "No differences in the part we checked" : report.matched === 0 ? "Nothing to compare in these dates" : "Everything matches"}
-            </h2>
-            <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-2 text-sm">
-              <div><dt className="text-white/70">Matched</dt><dd className="text-lg font-bold tabular-nums">{report.matched}</dd></div>
-              <div><dt className="text-white/70">Different</dt><dd className="text-lg font-bold tabular-nums">{report.variances.length}</dd></div>
-              <div><dt className="text-white/70">Simulated, left out</dt><dd className="text-lg font-bold tabular-nums">{report.simulatedSkipped}</dd></div>
-            </dl>
-          </div>
-          {report.incomplete && <p role="alert" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">There was too much activity to check all of it. Pick fewer days and run it again.</p>}
-          {report.unbalanced.length > 0 && (
-            <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100">
-              <p className="font-semibold">Some journals don&apos;t add up to zero. That should never happen, so look into these first.</p>
-              <ul className="mt-1 list-disc pl-5">{report.unbalanced.map((u) => <li key={u.journalId}><button type="button" className="break-all font-mono text-xs underline" onClick={() => onJournal(u.journalId)}>{u.journalId}</button> is off by {fmtCents(u.offByCents)}</li>)}</ul>
-            </div>
-          )}
-          {report.variances.length > 0 && (
-            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
-              <table className="w-full min-w-[52rem] text-sm">
-                <caption className="sr-only">Differences between the ledger and Stripe</caption>
-                <thead className="bg-slate-50 dark:bg-slate-900">
-                  <tr>
-                    <th scope="col" className={thCls}>Problem</th>
-                    <th scope="col" className={thCls}>Journal</th>
-                    <th scope="col" className={thCls}>Stripe id</th>
-                    <th scope="col" className={`${thCls} text-right`}>Ledger</th>
-                    <th scope="col" className={`${thCls} text-right`}>Stripe</th>
-                    <th scope="col" className={`${thCls} text-right`}>Difference</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
-                  {report.variances.map((v) => {
-                    const t = VARIANCE_TEXT[v.status as Exclude<ReconcileStatus, "matched">];
-                    return (
-                      <tr key={(v.stripeRef ?? "") + v.journalIds.join()}>
-                        <td className={tdCls}><StatusChip tone={t.tone}>{t.text}</StatusChip></td>
-                        <td className={tdCls}>
-                          {v.journalIds.length === 0 ? "None" : v.journalIds.map((j) => <button key={j} type="button" className="block break-all text-left font-mono text-xs underline-offset-2 hover:underline" onClick={() => onJournal(j)}>{j}</button>)}
-                        </td>
-                        <td className={`${tdCls} break-all font-mono text-xs`}>{v.stripeRef ?? "None"}{v.transferGroup && <span className="block text-slate-500 dark:text-slate-400">{v.transferGroup}</span>}</td>
-                        <td className={`${tdCls} text-right tabular-nums`}>{fmtCents(v.ledgerCents)}</td>
-                        <td className={`${tdCls} text-right tabular-nums`}>{fmtCents(v.stripeCents)}</td>
-                        <td className={`${tdCls} text-right font-semibold tabular-nums`}>{fmtCents(v.varianceCents)}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-          {report.otherStripe.count > 0 && (
-            <p className="mt-3 text-sm text-slate-500 dark:text-slate-300">
-              Stripe also has {report.otherStripe.count} other {report.otherStripe.count === 1 ? "transaction" : "transactions"} in these dates that the ledger doesn&apos;t mention. Memberships and book sales go through the same account, so that&apos;s usually fine.
-            </p>
-          )}
+const sectionProblems = (s: ReconcileSection) => s.variances.length + s.unbalanced.length + s.unconfirmed.length;
+
+function Report({ report, onJournal }: { report: LedgerReconciliation; onJournal: (id: string) => void }) {
+  const problems = sectionProblems(report);
+  const { test } = report;
+  const missing = report.variances.filter((v) => v.status === "missing_in_ledger").length;
+  const headline =
+    report.totalVarianceCents > 0 ? `${fmtCents(report.totalVarianceCents)} in differences`
+    : problems > 0 ? `${problems} ${problems === 1 ? "thing" : "things"} to look into`
+    : report.incomplete ? "No differences in the part we checked"
+    : report.matched === 0 ? "Nothing to compare in these dates" : "Everything matches";
+  const facts = [["Matched", report.matched], ["Different", report.variances.length - missing], ["Not in the ledger", missing], ["Not checked", report.unchecked], ["Simulated, left out", report.simulatedSkipped]] as const;
+  return (
+    <section aria-labelledby="report-title" aria-live="polite" data-testid="reconcile-report">
+      <div className="mb-4 rounded-2xl bg-navy p-6 text-white dark:bg-navy-dark dark:ring-1 dark:ring-white/10">
+        <p className="text-xs font-extrabold uppercase tracking-wider text-amber">Result</p>
+        <h2 id="report-title" className="mt-1 font-display text-2xl font-normal">{headline}</h2>
+        <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+          {facts.map(([label, n]) => <div key={label}><dt className="text-white/70">{label}</dt><dd className="text-lg font-bold tabular-nums">{n}</dd></div>)}
+        </dl>
+      </div>
+      {report.incomplete && (
+        <p role="alert" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+          There was too much activity to check all of it. Pick fewer days and run it again.
+          {report.unchecked > 0 && ` ${report.unchecked} ${report.unchecked === 1 ? "item" : "items"} didn't match at first and still ${report.unchecked === 1 ? "needs" : "need"} a closer look.`}
+        </p>
+      )}
+      <Problems section={report} onJournal={onJournal} />
+      {report.otherStripe.count > 0 && (
+        <p className="mt-3 text-sm text-slate-500 dark:text-slate-300">
+          Stripe also has {report.otherStripe.count} other {report.otherStripe.count === 1 ? "transaction" : "transactions"} in these dates that the ledger doesn&apos;t mention. Memberships and book sales go through the same account, so that&apos;s usually fine.
+        </p>
+      )}
+      {(test.matched > 0 || sectionProblems(test) > 0) && (
+        <section aria-labelledby="test-report-title" data-testid="reconcile-test-sellers" className="mt-8 border-t border-slate-200 pt-6 dark:border-slate-700">
+          <h2 id="test-report-title" className="flex flex-wrap items-center gap-2 font-display text-xl font-normal text-slate-900 dark:text-slate-100">Test sellers <TestBadge /></h2>
+          <p className="mb-3 mt-1 text-sm text-slate-500 dark:text-slate-300">
+            {test.matched} matched, {test.variances.length} didn&apos;t{test.totalVarianceCents > 0 && ` (${fmtCents(test.totalVarianceCents)})`}. None of this is in the figures above.
+          </p>
+          <Problems section={test} onJournal={onJournal} />
         </section>
       )}
-    </div>
+    </section>
+  );
+}
+
+const orderLinkCls = "font-semibold text-navy underline-offset-2 hover:underline dark:text-sky-200";
+
+function Problems({ section, onJournal }: { section: ReconcileSection; onJournal: (id: string) => void }) {
+  return (
+    <>
+      {section.unbalanced.length > 0 && (
+        <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100">
+          <p className="font-semibold">Some journals don&apos;t add up to zero. That should never happen, so look into these first.</p>
+          <ul className="mt-1 list-disc pl-5">{section.unbalanced.map((u) => <li key={u.journalId}><button type="button" className="break-all font-mono text-xs underline" onClick={() => onJournal(u.journalId)}>{u.journalId}</button> is off by {fmtCents(u.offByCents)}</li>)}</ul>
+        </div>
+      )}
+      {section.unconfirmed.length > 0 && (
+        <div data-testid="unconfirmed-reversals" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+          <p className="font-semibold">A refund failed, and we don&apos;t know if Stripe had already taken the money back from the seller.</p>
+          <p className="mt-1">The daily run keeps asking Stripe. If one stays here for more than a day, look up the transfer in Stripe.</p>
+          <ul className="mt-2 list-disc pl-5">
+            {section.unconfirmed.map((u) => <li key={u.reversalId}>{fmtCents(u.amountCents)} on <Link href={adminOrderPath(u.orderId)} className="underline">this order</Link>, transfer <span className="break-all font-mono text-xs">{u.stripeTransferId}</span></li>)}
+          </ul>
+        </div>
+      )}
+      {section.variances.length > 0 && (
+        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+          <table className="w-full min-w-[52rem] text-sm">
+            <caption className="sr-only">Differences between the ledger and Stripe</caption>
+            <thead className="bg-slate-50 dark:bg-slate-900">
+              <tr>
+                <th scope="col" className={thCls}>Problem</th>
+                <th scope="col" className={thCls}>Journal</th>
+                <th scope="col" className={thCls}>Stripe id</th>
+                <th scope="col" className={thCls}>Order</th>
+                <th scope="col" className={`${thCls} text-right`}>Ledger</th>
+                <th scope="col" className={`${thCls} text-right`}>Stripe</th>
+                <th scope="col" className={`${thCls} text-right`}>Difference</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+              {section.variances.map((v) => {
+                const t = VARIANCE_TEXT[v.status as Exclude<ReconcileStatus, "matched">];
+                return (
+                  <tr key={(v.stripeRef ?? "") + v.journalIds.join()}>
+                    <td className={tdCls}><StatusChip tone={t.tone}>{t.text}</StatusChip></td>
+                    <td className={tdCls}>
+                      {v.journalIds.length === 0 ? "None" : v.journalIds.map((j) => <button key={j} type="button" className="block break-all text-left font-mono text-xs underline-offset-2 hover:underline" onClick={() => onJournal(j)}>{j}</button>)}
+                    </td>
+                    <td className={`${tdCls} break-all font-mono text-xs`}>{v.stripeRef ?? "None"}{v.transferGroup && <span className="block text-slate-500 dark:text-slate-400">{v.transferGroup}</span>}</td>
+                    <td className={tdCls}>{v.orderId ? <Link href={adminOrderPath(v.orderId)} className={orderLinkCls}>Open</Link> : "Unknown"}</td>
+                    <td className={`${tdCls} text-right tabular-nums`}>{fmtCents(v.ledgerCents)}</td>
+                    <td className={`${tdCls} text-right tabular-nums`}>{fmtCents(v.stripeCents)}</td>
+                    <td className={`${tdCls} text-right font-semibold tabular-nums`}>{fmtCents(v.varianceCents)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
   );
 }
 

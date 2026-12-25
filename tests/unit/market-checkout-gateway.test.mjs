@@ -146,3 +146,20 @@ test("live fees: pending only when there is a charge without a balance transacti
   await assert.rejects(fees(null), code("payment_not_charged"));
   assert.deepEqual(await fees({ id: "ch_1", balance_transaction: { fee: 190, net: 5310 } }), { paymentIntentId: "pi_1", chargeId: "ch_1", feeCents: 190, netCents: 5310 });
 });
+
+test("live balance transactions say which order, payment or transfer they belong to", async () => {
+  let asked;
+  const row = (id, source) => ({ id, type: "x", amount: 10, fee: 1, net: 9, source });
+  const gw = createLiveGateway({ balanceTransactions: { list: async (params) => {
+    asked = params;
+    return { has_more: false, data: [
+      row("txn_1", { id: "ch_1", object: "charge", transfer_group: "mkt_1", payment_intent: "pi_1" }), row("txn_2", { id: "trr_1", object: "transfer_reversal", transfer: "tr_1" }),
+      row("txn_3", { id: "re_1", object: "refund", payment_intent: { id: "pi_2" } }), row("txn_4", "tr_9"), row("txn_5", null),
+    ] };
+  } } });
+  const { data } = await gw.listBalanceTransactions({ createdFrom: 5, createdTo: 9, limit: 100 });
+  assert.deepEqual([asked.expand, asked.created], [["data.source"], { gte: 5, lt: 9 }]);
+  assert.deepEqual(data.map((t) => [t.sourceId, t.transferGroup, t.paymentIntentId, t.transferId]), [
+    ["ch_1", "mkt_1", "pi_1", null], ["trr_1", null, null, "tr_1"], ["re_1", null, "pi_2", null], ["tr_9", null, null, null], [null, null, null, null],
+  ]);
+});

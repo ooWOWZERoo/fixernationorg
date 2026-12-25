@@ -14,6 +14,7 @@ import { clearConfigCache, loadConfig as loadAnalyticsConfig, purgeExpired } fro
 import { runWeeklySummary } from "@/lib/analytics/weekly-summary";
 import { siteOrigin } from "@/lib/site-origin";
 import { runPayoutSweep } from "@/lib/market/payout";
+import { reconcileYesterday } from "@/lib/market/reconcile-daily";
 import { runRollup } from "@/lib/analytics/rollup";
 import { sendCampaignNow, continueCampaignSend, utcDayWindow } from "@/lib/send-campaign";
 import { continueProviderCampaignSend, findPausedProviderCampaigns } from "@/lib/send-provider-campaign";
@@ -838,10 +839,13 @@ async function runAnalyticsWeeklySummary(): Promise<{ message: string }> {
 
 // Daily. Marks shipped marketplace orders as delivered and finishes anything left open, then pays sellers when the
 // weekly payout day has come. It doesn't look at the marketplace switches. With no orders it never calls Stripe.
+// Last, it checks yesterday's ledger against Stripe in whatever time is left. That only reports, and can't fail the job.
 async function runMarketSweep(): Promise<{ message: string }> {
+  const startedAt = Date.now();
   const r = await runPayoutSweep();
+  const check = await reconcileYesterday({ budgetMs: Math.max(5_000, 52_000 - (Date.now() - startedAt)) });
   const payouts = r.payoutsRan ? `${r.paid} paid, ${r.failed} failed, ${r.waiting} waiting${r.more ? ", more to do" : ""}` : "not a payout day";
-  return { message: `Marketplace: ${r.delivery.delivered} delivered; payouts: ${payouts}` };
+  return { message: `Marketplace: ${r.delivery.delivered} delivered; payouts: ${payouts}; ledger check: ${check.state.replace(/_/g, " ")}${check.problems > 0 ? ` (${check.problems})` : ""}` };
 }
 
 const JOBS: Record<string, JobHandler> = {

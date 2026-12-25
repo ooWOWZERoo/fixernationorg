@@ -2,12 +2,14 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
 import { auditAs, badInput, requireMarketAdmin } from "@/lib/market/admin-api";
 import { MarketError, MarketRuleError } from "@/lib/market/errors";
-import { reconcileLedger } from "@/lib/market/reconcile";
+import { reconcileAudit, reconcileLedger } from "@/lib/market/reconcile";
 
 const when = z.string().datetime({ offset: true, message: "Enter a valid date." }).transform((v) => new Date(v));
 const bodySchema = z.object({ from: when, to: when }).strict();
 
 export const config = { maxDuration: 60 };
+/** Leaves time to answer with what was checked by then. */
+const BUDGET_MS = 40_000;
 
 // POST { from, to }: compares the ledger with Stripe. Super Admin only. Changes nothing except the audit log.
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -23,21 +25,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   let report;
   try {
-    report = await reconcileLedger(parsed.data);
+    report = await reconcileLedger({ ...parsed.data, stopAt: Date.now() + BUDGET_MS });
   } catch (err) {
     if (err instanceof MarketError) return res.status(err instanceof MarketRuleError ? err.status : 409).json({ error: err.message, code: err.code });
     console.error("[market/reconcile] failed:", err instanceof Error ? err.name : "unknown");
     return res.status(502).json({ error: "The check couldn't finish, so there's no result. Try again in a minute." });
   }
-  await auditAs(req, actor, "market.ledger.reconciled", "MarketLedgerEntry", report.from + "/" + report.to, {
-    from: report.from,
-    to: report.to,
-    matched: report.matched,
-    varianceCount: report.variances.length,
-    totalVarianceCents: report.totalVarianceCents,
-    unbalancedCount: report.unbalanced.length,
-    simulatedSkipped: report.simulatedSkipped,
-    incomplete: report.incomplete,
-  });
+  await auditAs(req, actor, "market.ledger.reconciled", "MarketLedgerEntry", report.from + "/" + report.to, reconcileAudit(report));
   return res.status(200).json({ report });
 }

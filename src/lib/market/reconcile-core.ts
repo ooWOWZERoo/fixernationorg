@@ -16,6 +16,8 @@ export interface ReconcileEntry {
 
 export interface ReconcileTransaction {
   id: string;
+  /** Stripe's name for it, such as charge, transfer or transfer_refund. */
+  type?: string;
   netCents: number;
   sourceId: string | null;
 }
@@ -37,25 +39,43 @@ export interface ReconcileRow {
   /** Ledger minus Stripe. */
   varianceCents: number;
   status: ReconcileStatus;
+  /** Filled in by reconcile.ts when it's known. */
+  orderId?: string | null;
 }
 
-export interface ReconcileReport {
+export interface ReconcileInput {
+  entries: ReconcileEntry[];
+  transactions: ReconcileTransaction[];
+  transfers: ReconcileTransfer[];
+  /** Stripe objects that belong to one of our orders, for the ones their type doesn't give away. */
+  ours?: ReadonlySet<string>;
+}
+
+export interface ReconcileSummary {
   matched: number;
   /** Everything that didn't match, largest difference first. */
   variances: ReconcileRow[];
   /** Differences added up without their signs, so they can't cancel out. */
   totalVarianceCents: number;
+}
+
+export interface ReconcileCounts {
   /** Simulated ledger entries that were left out. */
   simulatedSkipped: number;
-  /** Stripe activity with no ledger entry that isn't a transfer. Memberships and book sales use the same Stripe account, so this isn't an error by itself. */
+  /** Stripe activity with no ledger entry that isn't ours. Memberships and book sales use the same Stripe account, so this isn't an error by itself. */
   otherStripe: { count: number; netCents: number };
 }
+
+export type ReconcileReport = ReconcileSummary & ReconcileCounts;
 
 export function isSettlement(account: string): boolean {
   return (SETTLEMENT_ACCOUNTS as readonly string[]).includes(account);
 }
 
-export function compareLedger(input: { entries: ReconcileEntry[]; transactions: ReconcileTransaction[]; transfers: ReconcileTransfer[] }): ReconcileReport {
+/** Only the marketplace makes transfers, so everything about one is ours: transfer, transfer_refund (a reversal) and so on. */
+export const isTransferType = (type: string | undefined): boolean => type !== undefined && type.startsWith("transfer");
+
+export function compareRows(input: ReconcileInput): { rows: ReconcileRow[] } & ReconcileCounts {
   const real = input.entries.filter((e) => !e.simulated);
   const byRef = new Map<string, { cents: number; journals: Set<string> }>();
   const noRef = new Map<string, number>();
@@ -73,16 +93,17 @@ export function compareLedger(input: { entries: ReconcileEntry[]; transactions: 
 
   const stripe = new Map<string, number>();
   const seen = new Set<string>();
-  const other = { count: 0, netCents: 0 };
+  const otherStripe = { count: 0, netCents: 0 };
   const transfers = new Map(input.transfers.map((t) => [t.id, t]));
   for (const t of input.transactions) {
     if (seen.has(t.id)) continue;
     seen.add(t.id);
-    if (t.sourceId && (byRef.has(t.sourceId) || transfers.has(t.sourceId))) {
-      stripe.set(t.sourceId, (stripe.get(t.sourceId) ?? 0) + t.netCents);
+    const ref = t.sourceId ?? t.id;
+    if (byRef.has(ref) || transfers.has(ref) || input.ours?.has(ref) || isTransferType(t.type)) {
+      stripe.set(ref, (stripe.get(ref) ?? 0) + t.netCents);
     } else {
-      other.count += 1;
-      other.netCents += t.netCents;
+      otherStripe.count += 1;
+      otherStripe.netCents += t.netCents;
     }
   }
 
@@ -95,22 +116,23 @@ export function compareLedger(input: { entries: ReconcileEntry[]; transactions: 
     const status = found === undefined ? "missing_in_stripe" : found === group.cents ? "matched" : "amount_differs";
     row(ref, [...group.journals].sort(), group.cents, found ?? 0, status);
   }
-  // Only the marketplace makes transfers, so one the ledger doesn't know about is a real problem.
-  for (const t of transfers.values()) {
-    if (!byRef.has(t.id)) row(t.id, [], 0, stripe.get(t.id) ?? -t.amountCents, "missing_in_ledger");
-  }
+  for (const t of transfers.values()) if (!byRef.has(t.id)) row(t.id, [], 0, stripe.get(t.id) ?? -t.amountCents, "missing_in_ledger");
+  // One that came and went, such as a refund that failed, moved nothing.
+  for (const [ref, cents] of stripe) if (cents !== 0 && !byRef.has(ref) && !transfers.has(ref)) row(ref, [], 0, cents, "missing_in_ledger");
   for (const [journalId, cents] of noRef) if (cents !== 0) row(null, [journalId], cents, 0, "no_stripe_ref");
+  return { rows, simulatedSkipped: input.entries.length - real.length, otherStripe };
+}
 
-  const variances = rows
-    .filter((r) => r.status !== "matched")
-    .sort((a, b) => Math.abs(b.varianceCents) - Math.abs(a.varianceCents) || String(a.stripeRef).localeCompare(String(b.stripeRef)));
-  return {
-    matched: rows.length - variances.length,
-    variances,
-    totalVarianceCents: variances.reduce((sum, r) => sum + Math.abs(r.varianceCents), 0),
-    simulatedSkipped: input.entries.length - real.length,
-    otherStripe: other,
-  };
+const bySize = (a: ReconcileRow, b: ReconcileRow) => Math.abs(b.varianceCents) - Math.abs(a.varianceCents) || String(a.stripeRef).localeCompare(String(b.stripeRef));
+
+export function summarize(rows: ReconcileRow[]): ReconcileSummary {
+  const variances = rows.filter((r) => r.status !== "matched").sort(bySize);
+  return { matched: rows.length - variances.length, variances, totalVarianceCents: variances.reduce((sum, r) => sum + Math.abs(r.varianceCents), 0) };
+}
+
+export function compareLedger(input: ReconcileInput): ReconcileReport {
+  const { rows, ...counts } = compareRows(input);
+  return { ...summarize(rows), ...counts };
 }
 
 /** Journals that don't add up to zero. postJournal() makes this impossible, so any result needs a look. */

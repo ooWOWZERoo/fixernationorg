@@ -9,6 +9,7 @@ import { GatewayIdMismatchError, MarketError, SimulatedNotFoundError } from "./e
 import { claimEvent, completeEvent, failEvent } from "./event-log";
 import { finalizeMarketPayment, findSessionPayment } from "./finalize";
 import { getGateway, type StripeGateway } from "./gateway";
+import { OUR_TRANSFER_GROUP } from "./gateway/guards";
 import { holdForReview, holdWholeOrder } from "./holds";
 import { lockOrder } from "./order-changes";
 import { alertAdmins } from "./order-notify";
@@ -26,7 +27,6 @@ type EventLike = Pick<Stripe.Event, "id" | "type"> & { data: { object: unknown }
 /** Which of our payments an event is about. The payment is null when the mark is ours but there's no such order here. */
 type Target = { kind: "session"; sessionId: string } | { kind: "payment"; paymentId: string | null };
 
-const OUR_GROUP = "mkt_";
 const refId = (v: string | { id: string } | null | undefined): string | null => (!v ? null : typeof v === "string" ? v : v.id);
 
 async function paymentForGroup(transferGroup: string): Promise<Target> {
@@ -67,7 +67,7 @@ async function groupOfCharge(chargeId: string, loadGateway: LoadGateway): Promis
   const gateway = await loadGateway();
   try {
     const { transferGroup } = await gateway.retrieveCharge(chargeId);
-    return transferGroup?.startsWith(OUR_GROUP) ? transferGroup : null;
+    return transferGroup?.startsWith(OUR_TRANSFER_GROUP) ? transferGroup : null;
   } catch (err) {
     // A real charge while Stripe is simulated, or the other way round.
     if (err instanceof GatewayIdMismatchError || err instanceof SimulatedNotFoundError) return null;
@@ -88,7 +88,7 @@ async function findTarget(event: EventLike, loadGateway: LoadGateway): Promise<T
     case "charge.refunded": {
       const c = event.data.object as Stripe.Charge;
       const known = await paymentForCharge(c.id, refId(c.payment_intent));
-      return known ?? (c.transfer_group?.startsWith(OUR_GROUP) ? paymentForGroup(c.transfer_group) : null);
+      return known ?? (c.transfer_group?.startsWith(OUR_TRANSFER_GROUP) ? paymentForGroup(c.transfer_group) : null);
     }
     case "refund.failed":
     case "charge.dispute.created": {

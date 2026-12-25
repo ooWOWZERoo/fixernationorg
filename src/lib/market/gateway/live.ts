@@ -5,7 +5,7 @@ import { getStripe } from "@/lib/stripe";
 import { FeesPendingError, MarketError } from "../errors";
 import { MAX_CHECKOUT_LINES, assertCheckoutInput } from "./checkout";
 import { assertIdempotencyKey, assertLiveIds, toConnectError } from "./guards";
-import type { CheckoutSessionInfo, ConnectAccountInfo, CreatedRange, StripeGateway, TransferInfo } from "./types";
+import type { BalanceTransactionInfo, CheckoutSessionInfo, ConnectAccountInfo, CreatedRange, StripeGateway, TransferInfo } from "./types";
 
 function accountInfo(a: Stripe.Account): ConnectAccountInfo {
   return {
@@ -58,6 +58,17 @@ function sessionInfo(s: Stripe.Checkout.Session): CheckoutSessionInfo {
           address: a ? { line1: a.line1, line2: a.line2, city: a.city, state: a.state, postalCode: a.postal_code, country: a.country } : null,
         }
       : null,
+  };
+}
+
+/** The source comes back whole, so nothing has to be looked up to know which order it belongs to. */
+function balanceInfo(b: Stripe.BalanceTransaction): BalanceTransactionInfo {
+  const src = (b.source && typeof b.source === "object" ? b.source : {}) as { object?: string; transfer_group?: string | null; payment_intent?: string | { id: string } | null; transfer?: string | { id: string } | null };
+  return {
+    id: b.id, type: b.type, amountCents: b.amount, feeCents: b.fee, netCents: b.net, sourceId: idOf(b.source),
+    transferGroup: src.transfer_group ?? null,
+    paymentIntentId: idOf(src.payment_intent),
+    transferId: src.object === "transfer_reversal" ? idOf(src.transfer) : null,
   };
 }
 
@@ -239,11 +250,9 @@ export function createLiveGateway(stripe: Stripe = getStripe()): StripeGateway {
         ...(sourceId ? { source: sourceId } : {}),
         ...(startingAfter ? { starting_after: startingAfter } : {}),
         ...createdFilter(range),
+        expand: ["data.source"],
       });
-      return {
-        data: list.data.map((b) => ({ id: b.id, type: b.type, amountCents: b.amount, feeCents: b.fee, netCents: b.net, sourceId: idOf(b.source) })),
-        hasMore: list.has_more,
-      };
+      return { data: list.data.map(balanceInfo), hasMore: list.has_more };
     },
 
     async listTransfers({ transferGroup, limit, startingAfter, ...range } = {}) {
