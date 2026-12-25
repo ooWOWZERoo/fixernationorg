@@ -5,6 +5,7 @@
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { marketAuditTx, type AuditBy } from "./audit-row";
+import { collectedCents, collectedPart } from "./booking-core";
 import { reverseLineCommission } from "./commission";
 import { errorKind, isRefusal, refusalText } from "./connect-errors";
 import { MarketRuleError } from "./errors";
@@ -15,7 +16,7 @@ import type { RefundInfo } from "./gateway/types";
 import { holdForReview, releasePayoutHold, requireNote } from "./holds";
 import { postJournal } from "./ledger";
 import { restoreVariantStock } from "./listing-stock";
-import { lockOrder } from "./order-changes";
+import { GOODS_PART, lockOrder } from "./order-changes";
 import { alertAdmins, notifyCanceled, notifyRefunded, sendPendingMarketNotifications } from "./order-notify";
 import { settleProcessingFee } from "./processing-fee";
 import { cardFeeShare, everythingLeft, planRefund, planReversals, refundEntries, refundsAll, shippingLeft, lineLeft, waiverEntries, type PartShare, type RefundPlan, type RefundRequest } from "./refund-core";
@@ -26,7 +27,13 @@ import { STALE_MS, TX_OPTIONS, actorOf, assertSameMode, audited, findInPages, ne
 type Tx = Prisma.TransactionClient;
 type LoadGateway = () => Promise<StripeGateway>;
 
-const loadParts = (tx: Tx, orderId: string) => tx.marketSubOrder.findMany({ where: { orderId }, orderBy: { id: "asc" }, include: { seller: { select: { displayName: true } }, lines: { orderBy: { id: "asc" } } } });
+/** A booking counts as what was paid of it, so a deposit is refunded with the share of our fee that it earned. */
+async function loadParts(tx: Tx, orderId: string) {
+  const parts = await tx.marketSubOrder.findMany({ where: { orderId }, orderBy: { id: "asc" }, include: { seller: { select: { displayName: true } }, lines: { orderBy: { id: "asc" } } } });
+  if (!parts.some((p) => p.lines.some((l) => l.type === "SERVICE"))) return parts;
+  const paid = collectedCents(await tx.marketPayment.findMany({ where: { orderId }, select: { status: true, amountCents: true } }));
+  return parts.map((p) => collectedPart(p, paid));
+}
 type Part = Awaited<ReturnType<typeof loadParts>>[number];
 
 /** The one payment to refund from, or a refusal that says why there can't be a refund now. Call lockOrder() first when it matters. */
@@ -208,7 +215,7 @@ export async function cancelSubOrder(a: { subOrderId: string; sellerId: string; 
   const nonce = "cancel:" + a.subOrderId;
   const gateway = await loadGateway();
   const saved = await db.$transaction(async (tx) => {
-    const head = await tx.marketSubOrder.findFirst({ where: { id: a.subOrderId, sellerId: a.sellerId, order: { paidAt: { not: null } } }, select: { orderId: true, order: { select: { simulated: true } } } });
+    const head = await tx.marketSubOrder.findFirst({ where: { id: a.subOrderId, sellerId: a.sellerId, order: { paidAt: { not: null } }, ...GOODS_PART }, select: { orderId: true, order: { select: { simulated: true } } } });
     if (!head) throw new MarketRuleError("not_found", "That order doesn't exist.", 404);
     assertSameMode(gateway, head.order.simulated);
     const { orderId } = head;

@@ -4,6 +4,8 @@
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { marketAuditTx } from "./audit-row";
+import { collectedPart } from "./booking-core";
+import { confirmBooking } from "./bookings";
 import { accrueLineCommission } from "./commission";
 import { errorKind } from "./connect-errors";
 import { MarketError } from "./errors";
@@ -18,6 +20,8 @@ import { needsReview, reviewNotCharged, reviewUnrecordedPayment } from "./paymen
 import { settleProcessingFee } from "./processing-fee";
 
 export const LATE_PAYMENT_REASON = "The buyer paid after this checkout had ended. Nothing ships and no stock was taken. It needs a refund.";
+
+export const LATE_BOOKING_REASON = "The buyer paid the deposit after this checkout had ended. The time was already given back, so nothing is booked. It needs a refund.";
 
 const DISCOUNT_GAP_REASON = "Stripe took off a different discount from the one we showed the buyer. Check the promo code's coupon.";
 
@@ -124,12 +128,17 @@ async function record(tx: Tx, paymentId: string, orderId: string, session: PaidS
   const late = row.status !== "OPEN";
   const order = await tx.marketOrder.findUniqueOrThrow({
     where: { id: orderId },
-    include: { subOrders: { include: { lines: { orderBy: { id: "asc" } } }, orderBy: { id: "asc" } }, payments: { where: { id: paymentId } } },
+    include: { subOrders: { include: { lines: { orderBy: { id: "asc" }, include: { booking: { select: { id: true, depositCents: true } } } } }, orderBy: { id: "asc" } }, payments: { where: { id: paymentId } } },
   });
   const [payment] = order.payments;
-  if (payment.kind !== "FULL") throw new MarketError("payment_kind_unsupported", "Only full payments can be recorded.");
-  const paid = matchPaidSession(order.subOrders, session, items);
-  const settled = applyStripeAmounts(order.subOrders, paid);
+  const bookings = order.subOrders.flatMap((s) => s.lines.flatMap((l) => (l.booking ? [l.booking] : [])));
+  const isDeposit = payment.kind === "DEPOSIT" && bookings.length === 1 && order.subOrders.length === 1 && bookings[0].depositCents === payment.amountCents;
+  // The balance is SP-M4c. A booking never goes through as a full payment, or the other way round.
+  if (!isDeposit && (payment.kind !== "FULL" || bookings.length > 0)) throw new MarketError("payment_kind_unsupported", "This kind of payment can't be recorded for this order.");
+  // A deposit is matched, earned and owed as the part of the price it covers. The saved lines keep the full price.
+  const parts = isDeposit ? order.subOrders.map((s) => collectedPart(s, payment.amountCents)) : order.subOrders;
+  const paid = matchPaidSession(parts, session, items);
+  const settled = applyStripeAmounts(parts, paid);
 
   const flipped = await tx.marketPayment.updateMany({
     where: { id: paymentId, status: late ? { in: ["EXPIRED", "CANCELED"] } : "OPEN" },
@@ -160,6 +169,7 @@ async function record(tx: Tx, paymentId: string, orderId: string, session: PaidS
 
   // Checkout locks the options before the code, so this does too.
   if (!late) {
+    for (const b of bookings) await confirmBooking(tx, { bookingId: b.id, paymentId, by: "system" });
     const stuck = await consumeVariantStock(tx, order.subOrders.flatMap((s) => s.lines.flatMap((l) => (l.variantId ? [{ variantId: l.variantId, quantity: l.quantity }] : []))));
     if (stuck) throw new MarketError("stock_mismatch", "The stock held for option " + stuck + " doesn't match this order.");
   }
@@ -178,9 +188,11 @@ async function record(tx: Tx, paymentId: string, orderId: string, session: PaidS
     await alertAdmins(tx, orderId, "A marketplace discount doesn't match", "Stripe took off a different discount from the one the buyer saw. Payouts for this order are on hold until someone checks it.");
   }
   if (late) {
-    await flagForReview(tx, orderId, LATE_PAYMENT_REASON);
-    await holdWholeOrder(tx, { orderId, reason: "SELLER_REVIEW", refId: "paid-late", note: LATE_PAYMENT_REASON, by: "system", now });
-    await notifyLatePayment(tx, order);
+    const reason = isDeposit ? LATE_BOOKING_REASON : LATE_PAYMENT_REASON;
+    await flagForReview(tx, orderId, reason);
+    await holdWholeOrder(tx, { orderId, reason: "SELLER_REVIEW", refId: "paid-late", note: reason, by: "system", now });
+    for (const b of bookings) await marketAuditTx(tx, "market.booking.paid_late", { actor: "system", resource: "Booking", resourceId: b.id, metadata: { orderId, paymentId, depositCents: b.depositCents } });
+    await notifyLatePayment(tx, { ...order, isBooking: isDeposit });
   } else {
     await notifyPaidOrder(tx, orderId, paymentId);
   }
@@ -191,15 +203,27 @@ async function record(tx: Tx, paymentId: string, orderId: string, session: PaidS
   return late ? "late" : "paid";
 }
 
+interface AccrualOrder {
+  id: string;
+  buyerId: string;
+  simulated: boolean;
+  promoCode: string | null;
+  promoAffiliateId: string | null;
+  /** As saved, with full prices. */
+  subOrders: { lines: { id: string; grossCents: number; platformFeeCents: number }[] }[];
+}
+
 /** Once per line, and only here: accrueLineCommission() isn't a full replay guard by itself. */
-async function accrue(tx: Tx, order: { id: string; buyerId: string; simulated: boolean; promoCode: string | null; promoAffiliateId: string | null }, subOrders: SettledSubOrder[], now: Date): Promise<void> {
+async function accrue(tx: Tx, order: AccrualOrder, subOrders: SettledSubOrder[], now: Date): Promise<void> {
   if (!order.promoCode || !order.promoAffiliateId) return;
+  const saved = new Map(order.subOrders.flatMap((s) => s.lines.map((l) => [l.id, l] as const)));
   for (const s of subOrders) {
     let commissionCents = 0;
     for (const l of s.lines) {
+      const full = saved.get(l.id)!;
       const r = await accrueLineCommission(tx, {
         orderId: order.id, subOrderId: s.id, lineId: l.id, sellerId: s.sellerId, affiliateId: order.promoAffiliateId, promoCode: order.promoCode,
-        buyerUserId: order.buyerId, listCents: l.grossCents, feeCents: l.platformFeeCents, commissionCapBps: lineTerms(l).commissionCapBps, simulated: order.simulated,
+        buyerUserId: order.buyerId, listCents: full.grossCents, feeCents: full.platformFeeCents, collectedCents: l.grossCents, commissionCapBps: lineTerms(l).commissionCapBps, simulated: order.simulated,
       }, now);
       const cents = "commissionCents" in r ? r.commissionCents : 0;
       await tx.marketOrderLine.update({ where: { id: l.id }, data: { commissionCents: cents, commissionBlockedReason: r.status === "blocked" ? r.reason : null } });

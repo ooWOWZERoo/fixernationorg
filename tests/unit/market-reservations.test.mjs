@@ -18,6 +18,7 @@ function setup({ sessionId = "cs_1", simulated = false, stockOk = true } = {}) {
     marketOrder: { updateMany: async ({ data }) => { s.order = data.status; return { count: 1 }; } },
     marketSubOrder: { updateMany: async ({ data }) => { s.sub = data.status; } },
     marketOrderLine: { findMany: async () => [{ variantId: "v1", quantity: 2 }] },
+    booking: { findFirst: async () => null },
     auditLog: { create: async ({ data }) => void s.audits.push(data) },
     $executeRaw: async () => { if (!stockOk) return 0; s.released += 1; return 1; },
   };

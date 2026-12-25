@@ -2,6 +2,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { hasBuyerBookings } from "@/lib/market/booking-views";
 import { isMarketEnabled } from "@/lib/market/flags";
 import { hasBuyerOrders } from "@/lib/market/order-views";
 
@@ -15,10 +16,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
   const session = await getServerSession(req, res, authOptions);
   const userId = session?.user?.id;
-  if (!userId) return res.status(200).json({ show: false, orders: false });
-  const [membership, orders] = await Promise.all([
+  if (!userId) return res.status(200).json({ show: false, orders: false, bookings: false });
+  const [membership, orders, bookings] = await Promise.all([
     isMarketEnabled().then((on) => (on ? db.sellerMember.findFirst({ where: { userId }, select: { id: true } }) : null)),
     hasBuyerOrders(userId),
+    hasBuyerBookings(userId),
   ]);
-  return res.status(200).json({ show: membership !== null, orders });
+  return res.status(200).json({ show: membership !== null, orders, bookings });
 }

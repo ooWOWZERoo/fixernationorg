@@ -14,8 +14,10 @@ import { clearConfigCache, loadConfig as loadAnalyticsConfig, purgeExpired } fro
 import { runWeeklySummary } from "@/lib/analytics/weekly-summary";
 import { siteOrigin } from "@/lib/site-origin";
 import { runCredentialSweep } from "@/lib/market/credentials";
+import { getGateway } from "@/lib/market/gateway";
 import { runPayoutSweep } from "@/lib/market/payout";
 import { reconcileYesterday } from "@/lib/market/reconcile-daily";
+import { releaseOverdueHolds } from "@/lib/market/reservations";
 import { runRollup } from "@/lib/analytics/rollup";
 import { sendCampaignNow, continueCampaignSend, utcDayWindow } from "@/lib/send-campaign";
 import { continueProviderCampaignSend, findPausedProviderCampaigns } from "@/lib/send-provider-campaign";
@@ -838,15 +840,17 @@ async function runAnalyticsWeeklySummary(): Promise<{ message: string }> {
   return { message: r.message };
 }
 
-// Daily. Marks shipped marketplace orders as delivered and finishes anything left open, then pays sellers when the
+// Daily. First gives back stock and booked times held by checkouts nobody paid for, asking Stripe about each. Then it
+// marks shipped marketplace orders as delivered and finishes anything left open, then pays sellers when the
 // weekly payout day has come. It doesn't look at the marketplace switches. With no orders it never calls Stripe.
 // Last, it checks yesterday's ledger against Stripe in whatever time is left. That only reports, and can't fail the job.
 async function runMarketSweep(): Promise<{ message: string }> {
   const startedAt = Date.now();
+  const held = await releaseOverdueHolds(getGateway);
   const r = await runPayoutSweep();
   const check = await reconcileYesterday({ budgetMs: Math.max(5_000, 52_000 - (Date.now() - startedAt)) });
   const payouts = r.payoutsRan ? `${r.paid} paid, ${r.failed} failed, ${r.waiting} waiting${r.more ? ", more to do" : ""}` : "not a payout day";
-  return { message: `Marketplace: ${r.delivery.delivered} delivered; payouts: ${payouts}; ledger check: ${check.state.replace(/_/g, " ")}${check.problems > 0 ? ` (${check.problems})` : ""}` };
+  return { message: `Marketplace: ${held ? `${held.released} holds released` : "holds not checked"}; ${r.delivery.delivered} delivered; payouts: ${payouts}; ledger check: ${check.state.replace(/_/g, " ")}${check.problems > 0 ? ` (${check.problems})` : ""}` };
 }
 
 // Daily. Marks seller licenses and insurance past their day as expired, and sends the 30 and 7 day reminders. Badges are

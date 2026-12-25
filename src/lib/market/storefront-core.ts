@@ -126,11 +126,11 @@ export const TYPE_LABEL: Record<ListingTypeName, string> = {
 
 /**
  * The buy button. Physical goods can go in the cart once checkout is open. Digital
- * items have no checkout yet, and booking (SP-M4b) isn't built, so those stay off
- * even when their flags are on.
+ * items have no checkout yet, so they stay off even when the flags are on. A booking
+ * is paid for at checkout, so it needs both.
  */
 export function buyAction(type: ListingTypeName, flags: { checkoutOpen: boolean; bookingOpen: boolean }): { available: boolean; label: string } {
-  if (type === "SERVICE") return { available: false, label: "Booking opens soon" };
+  if (type === "SERVICE") return flags.checkoutOpen && flags.bookingOpen ? { available: true, label: "Book" } : { available: false, label: "Booking opens soon" };
   if (type === "GOODS_PHYSICAL" && flags.checkoutOpen) return { available: true, label: "Add to cart" };
   return { available: false, label: "Checkout opens soon" };
 }

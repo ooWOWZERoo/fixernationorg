@@ -4,6 +4,9 @@ import type { Prisma } from "@prisma/client";
 
 type Tx = Prisma.TransactionClient;
 
+/** Parts that are shipped. A booking has its own pages, and nothing about it is accepted, sent or tracked. */
+export const GOODS_PART = { lines: { none: { type: "SERVICE" } } } satisfies Prisma.MarketSubOrderWhereInput;
+
 /** Payments, fees, holds and reviews on one order take turns until the transaction ends. */
 export async function lockOrder(tx: Pick<Tx, "$queryRaw">, orderId: string): Promise<void> {
   await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${orderId}))`;

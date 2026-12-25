@@ -3,7 +3,7 @@ import { z } from "zod";
 import { loadSlots } from "@/lib/market/bookings";
 import { requireBookingApi } from "@/lib/market/gate";
 import { idParam } from "@/lib/market/seller-api";
-import { MAX_SLOT_DAYS, addDays, parseDay } from "@/lib/market/slots-core";
+import { MAX_DAYS_AHEAD, MAX_SLOT_DAYS, addDays, localDay, parseDay } from "@/lib/market/slots-core";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const day = z.string().refine((v) => parseDay(v) !== null).optional();
@@ -28,6 +28,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const parsed = querySchema.safeParse({ from: req.query.from, to: req.query.to });
   if (!parsed.success) return res.status(400).json({ error: "Pick a start and end date no more than " + MAX_SLOT_DAYS + " days apart." });
+  // A day of slack for time zones ahead of UTC. Also keeps the dates worked out from it inside the calendar.
+  if (parsed.data.from && parsed.data.from > addDays(localDay("UTC", new Date()), MAX_DAYS_AHEAD + 1)) {
+    return res.status(400).json({ error: "Pick a start date within the next year." });
+  }
   const id = idParam(req);
   const list = id ? await loadSlots(id, parsed.data) : null;
   if (!list) return res.status(404).json({ error: "Not found" });

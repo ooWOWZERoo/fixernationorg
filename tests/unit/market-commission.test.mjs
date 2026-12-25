@@ -151,6 +151,7 @@ function commissionTx({ status = "PENDING", refunded = 0, members = [], accrued 
     },
     commissionLedger: {
       findUnique: async () => ({ ...row }),
+      findFirst: async () => null,
       updateMany: async ({ where, data }) => (where.id === row.id && where.status.in.includes(row.status) ? (Object.assign(row, data), { count: 1 }) : { count: 0 }),
     },
     marketLedgerEntry: {

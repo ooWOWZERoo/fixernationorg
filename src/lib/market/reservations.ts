@@ -1,9 +1,9 @@
-// Gives back stock held by checkouts that ran out of time. Stripe is asked first,
+// Gives back stock and booked times held by checkouts that ran out of time. Stripe is asked first,
 // because a buyer can pay at the last second and that sale must not be lost.
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import type { AuditBy } from "./audit-row";
-import { closeOpenPayment } from "./close-payment";
+import { REPLACED_BY_BUYER, closeOpenPayment } from "./close-payment";
 import { errorKind } from "./connect-errors";
 import type { CheckoutSessionInfo, StripeGateway } from "./gateway/types";
 import { idempotencyKeyFor } from "./gateway/guards";
@@ -35,8 +35,12 @@ interface SweepOptions {
   onPaid?: PaidSessionHook;
   /** Only checkouts holding one of these options. */
   variantIds?: string[];
+  /** Only checkouts holding a time with this seller. */
+  bookingSellerId?: string;
   /** For runs a visitor waits on: how long Stripe gets per checkout. The first one it doesn't answer for ends the run. */
   stripeTimeoutMs?: number;
+  /** Start no more after this time (ms). */
+  stopAt?: number;
 }
 
 export interface ReleaseOptions extends SweepOptions {
@@ -75,11 +79,12 @@ type SweptPayment = Prisma.MarketPaymentGetPayload<{ select: typeof PAYMENT_SELE
 
 /** Asks Stripe about each payment, then closes the ones that can't be paid any more. One that can't be settled keeps its stock. */
 async function settlePayments(due: SweptPayment[], opts: SweepOptions, ending: (p: SweptPayment) => { outcome: "EXPIRED" | "CANCELED"; reason: string }): Promise<Omit<ReleaseReport, "checked" | "more">> {
-  const { loadGateway, by = "system", now = new Date(), onPaid = onPaidSession, stripeTimeoutMs } = opts;
+  const { loadGateway, by = "system", now = new Date(), onPaid = onPaidSession, stripeTimeoutMs, stopAt } = opts;
   const report: Omit<ReleaseReport, "checked" | "more"> = { released: 0, paid: 0, left: [] };
   let gateway: StripeGateway | null = null;
 
   for (const payment of due) {
+    if (stopAt !== undefined && Date.now() > stopAt) break;
     const leave = async (reason: LeftReason, err?: unknown) => {
       report.left.push({ orderId: payment.orderId, reason });
       console.error("[market] reservation kept:", payment.orderId, reason, err === undefined ? "" : errorKind(err));
@@ -126,8 +131,10 @@ async function settlePayments(due: SweptPayment[], opts: SweepOptions, ending: (
   return report;
 }
 
-const holding = (variantIds: string[] | undefined): Prisma.MarketPaymentWhereInput =>
-  variantIds ? { order: { subOrders: { some: { lines: { some: { variantId: { in: variantIds } } } } } } } : {};
+const holding = ({ variantIds, bookingSellerId }: Pick<SweepOptions, "variantIds" | "bookingSellerId">): Prisma.MarketPaymentWhereInput => {
+  const line = variantIds ? { variantId: { in: variantIds } } : bookingSellerId ? { booking: { sellerId: bookingSellerId } } : null;
+  return line ? { order: { subOrders: { some: { lines: { some: line } } } } } : {};
+};
 
 /** How many unsent order emails one sweep tries, and how long it waits for them. */
 const SWEEP_EMAILS = 10;
@@ -143,7 +150,7 @@ export async function releaseExpiredReservations(opts: ReleaseOptions): Promise<
         { stripeCheckoutSessionId: { not: null }, expiresAt: { lte: now } },
         { stripeCheckoutSessionId: null, expiresAt: { lte: new Date(now.getTime() - NO_SESSION_GRACE_MS) } },
       ],
-      ...holding(opts.variantIds),
+      ...holding(opts),
       ...(retryAfterMs === undefined ? {} : { updatedAt: { lte: new Date(now.getTime() - retryAfterMs) } }),
     },
     // Ones that couldn't be released are touched above and go to the back, so they never block the rest.
@@ -168,12 +175,25 @@ export async function releaseExpiredReservations(opts: ReleaseOptions): Promise<
 export async function closeBuyerCheckouts(buyerId: string, opts: SweepOptions & { startedOnly?: boolean }): Promise<Omit<ReleaseReport, "checked" | "more">> {
   const { now = new Date(), limit = 10 } = opts;
   const open = await db.marketPayment.findMany({
-    where: { status: "OPEN", order: { buyerId }, AND: [holding(opts.variantIds)], ...(opts.startedOnly ? { stripeCheckoutSessionId: { not: null } } : {}) },
+    where: { status: "OPEN", order: { buyerId }, AND: [holding(opts)], ...(opts.startedOnly ? { stripeCheckoutSessionId: { not: null } } : {}) },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     take: limit,
     select: PAYMENT_SELECT,
   });
-  return settlePayments(open, { ...opts, now }, (p) => (p.expiresAt <= now ? { outcome: "EXPIRED", reason: "session_expired" } : { outcome: "CANCELED", reason: "replaced_by_buyer" }));
+  return settlePayments(open, { ...opts, now }, (p) => (p.expiresAt <= now ? { outcome: "EXPIRED", reason: "session_expired" } : { outcome: "CANCELED", reason: REPLACED_BY_BUYER }));
+}
+
+/**
+ * The daily job's turn, and part of the admin "Run now" on payouts: frees stock and booked times nobody paid for.
+ * It stops after a while and never throws, so sellers still get paid. Whatever is left is tried by the next run.
+ */
+export async function releaseOverdueHolds(loadGateway: SweepOptions["loadGateway"], by: SweepOptions["by"] = "system"): Promise<ReleaseReport | null> {
+  try {
+    return await releaseExpiredReservations({ loadGateway, by, limit: 25, stripeTimeoutMs: 5_000, stopAt: Date.now() + 8_000 });
+  } catch (err) {
+    console.error("[market] overdue holds weren't released:", errorKind(err));
+    return null;
+  }
 }
 
 /** How many checkouts one page view may ask Stripe about, how long it waits for each, and how soon a kept one is asked about again. */
@@ -181,24 +201,32 @@ const VIEW_LIMIT = 3;
 const VIEW_STRIPE_TIMEOUT_MS = 4_000;
 const VIEW_RETRY_MS = 60_000;
 
+type FreeHeld = { buyerId: string | null; loadGateway: () => Promise<StripeGateway>; now?: Date };
+
+async function freeHeld(a: FreeHeld & Pick<SweepOptions, "variantIds" | "bookingSellerId">): Promise<boolean> {
+  const { buyerId, ...held } = a;
+  const bounds = { ...held, stripeTimeoutMs: VIEW_STRIPE_TIMEOUT_MS };
+  let freed = 0;
+  try {
+    const overdue = await releaseExpiredReservations({ ...bounds, limit: VIEW_LIMIT, retryAfterMs: VIEW_RETRY_MS });
+    freed = overdue.released;
+    const spare = VIEW_LIMIT - overdue.checked;
+    if (buyerId && spare > 0 && !overdue.left.some((l) => l.reason === "stripe_unreachable")) {
+      freed += (await closeBuyerCheckouts(buyerId, { ...bounds, limit: spare, startedOnly: true })).released;
+    }
+  } catch (err) {
+    console.error("[market] held stock or times weren't checked:", errorKind(err));
+  }
+  return freed > 0;
+}
+
 /**
  * For items that look sold out: gives back stock held by overdue checkouts, and
  * by this buyer's own unfinished ones. Stripe has to confirm each is closed
  * first. True when something was freed. Never throws: if it can't, the item
  * just stays sold out.
  */
-export async function freeHeldStock(a: { variantIds: string[]; buyerId: string | null; loadGateway: () => Promise<StripeGateway>; now?: Date }): Promise<boolean> {
-  const bounds = { loadGateway: a.loadGateway, variantIds: a.variantIds, now: a.now, stripeTimeoutMs: VIEW_STRIPE_TIMEOUT_MS };
-  let freed = 0;
-  try {
-    const overdue = await releaseExpiredReservations({ ...bounds, limit: VIEW_LIMIT, retryAfterMs: VIEW_RETRY_MS });
-    freed = overdue.released;
-    const spare = VIEW_LIMIT - overdue.checked;
-    if (a.buyerId && spare > 0 && !overdue.left.some((l) => l.reason === "stripe_unreachable")) {
-      freed += (await closeBuyerCheckouts(a.buyerId, { ...bounds, limit: spare, startedOnly: true })).released;
-    }
-  } catch (err) {
-    console.error("[market] held stock wasn't checked:", errorKind(err));
-  }
-  return freed > 0;
-}
+export const freeHeldStock = (a: FreeHeld & { variantIds: string[] }): Promise<boolean> => freeHeld(a);
+
+/** The same for a seller's times. Pass the buyer only when they came back from the payment page without paying. */
+export const freeHeldTimes = (a: FreeHeld & { bookingSellerId: string }): Promise<boolean> => freeHeld(a);

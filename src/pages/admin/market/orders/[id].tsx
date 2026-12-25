@@ -11,6 +11,7 @@ import { FinishReview, PlaceHold, ReleaseHold } from "@/components/admin/market/
 import { RefundPanel } from "@/components/admin/market/RefundPanel";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { loadMarketAdminBase, type MarketAdminBase } from "@/lib/market/admin-page";
+import { bookingDay, bookingStatusText, bookingTime } from "@/lib/market/booking-text";
 import type { OrderCheck } from "@/lib/market/order-check";
 import { DELIVERED_BY_TEXT, HOLD_TEXT, TRANSFER_TEXT, emailText, holdRefText, journalText, noCommissionText, orderStatusText, partStatusText, paymentText } from "@/lib/market/order-text";
 import type { AdminOrder } from "@/lib/market/order-views";
@@ -62,6 +63,7 @@ function Summary({ order: o, url, isSuper, reload }: { order: AdminOrder; url: s
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const status = orderStatusText(o.status, o.late);
+  const isBooking = o.subOrders.some((s) => s.booking);
   const latest = o.payments[o.payments.length - 1];
   const label = !latest ? null : latest.status === "PAID" ? (latest.processingFeeCents === null ? "Settle fee" : null) : "Check with Stripe";
 
@@ -91,7 +93,7 @@ function Summary({ order: o, url, isSuper, reload }: { order: AdminOrder; url: s
         <div className="text-right">
           <p className="font-display text-4xl tabular-nums text-slate-900 dark:text-white">{fmtCents(o.totalCents)}</p>
           <p className={mutedCls}>
-            {fmtCents(o.subtotalCents)} items, {fmtCents(o.shippingCents)} shipping{o.discountCents > 0 && ", " + fmtCents(o.discountCents) + " off" + (o.promoCode ? " with " + o.promoCode : "")}{o.taxCents > 0 && ", " + fmtCents(o.taxCents) + " tax"}
+            {fmtCents(o.subtotalCents)} {isBooking ? "full price" : "items"}{!isBooking && ", " + fmtCents(o.shippingCents) + " shipping"}{o.discountCents > 0 && ", " + fmtCents(o.discountCents) + " off" + (o.promoCode ? " with " + o.promoCode : "")}{o.taxCents > 0 && ", " + fmtCents(o.taxCents) + " tax"}
           </p>
         </div>
       </div>
@@ -168,13 +170,13 @@ function Part({ part: s, url, isSuper, paid, reload }: { part: AdminOrder["subOr
                 <td className={numCls}>{fmtCents(l.netCents)}</td>
               </tr>
             ))}
-            <tr>
+            {!s.booking && <tr>
               <td className={tdCls}>Shipping</td>
               <td className={numCls}>{fmtCents(s.shippingCents)}</td>
               <td className={numCls}>{fmtCents(s.shippingDiscountCents)}</td>
               <td colSpan={4} />
               <td className={numCls}>{fmtCents(s.shippingNetCents)}</td>
-            </tr>
+            </tr>}
           </tbody>
           <tfoot className="border-t-2 border-slate-200 font-bold dark:border-slate-600">
             <tr>
@@ -193,7 +195,7 @@ function Part({ part: s, url, isSuper, paid, reload }: { part: AdminOrder["subOr
       <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
         These are the amounts from the sale, before any refund. Commission comes out of our fee, so it doesn&apos;t change what the seller gets.{s.taxCents > 0 && " Sales tax on this part is " + fmtCents(s.taxCents) + ", and it isn't the seller's money."}
       </p>
-      <Fulfilment part={s} url={url} reload={reload} />
+      {s.booking ? <BookingFacts booking={s.booking} /> : <Fulfilment part={s} url={url} reload={reload} />}
       {paid && <SellerMoney part={s} />}
       {s.holds.length > 0 && (
         <div className="mt-4">
@@ -211,6 +213,23 @@ function Part({ part: s, url, isSuper, paid, reload }: { part: AdminOrder["subOr
       )}
       {isSuper && paid && !s.holds.some((h) => h.reason === "MANUAL" && !h.releasedAt) && <div className="mt-4"><PlaceHold subOrderId={s.id} shop={s.seller.displayName} onDone={reload} /></div>}
     </section>
+  );
+}
+
+/** The address of the visit isn't here: only the buyer and the seller need it. */
+function BookingFacts({ booking: b }: { booking: NonNullable<AdminOrder["subOrders"][number]["booking"]> }) {
+  const status = bookingStatusText(b);
+  return (
+    <div className="mt-4" data-testid="admin-booking">
+      <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">Booking</h3>
+      <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+        <StatusChip tone={status.tone}>{status.text}</StatusChip>
+        {bookingDay(b.startAt, b.timezone)} at {bookingTime(b.startAt, b.timezone)}, seller&apos;s time.
+      </p>
+      <p className={`${mutedCls} mt-1`}>
+        The full price is {fmtCents(b.priceCents)}: a {fmtCents(b.depositCents)} deposit and {fmtCents(b.balanceCents)} later. The table above covers what has been paid so far. The deposit isn&apos;t paid out until the work is done.
+      </p>
+    </div>
   );
 }
 

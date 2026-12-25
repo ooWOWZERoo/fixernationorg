@@ -65,8 +65,9 @@ export function MemberWorkspace({ children }: { children: ReactNode }) {
   }
   if (member) groups.push(DAILY, GROW);
   if (member) groups.push({label:"Explore Fixer Nation",links:[{href:"/books",label:"Books",icon:"▤"},{href:"/blog",label:"Insights",icon:"▤"},{href:"/resources",label:"Member library",icon:"▤"},{href:"/events",label:"Events",icon:"↗"},{href:"/ask-the-fixer",label:"Ask The Fixer",icon:"?"}]});
-  if (market.seller || market.orders) groups.push({label:"Fixer Market",links:[
+  if (market.seller || market.orders || market.bookings) groups.push({label:"Fixer Market",links:[
     ...(market.orders ? [{href:"/account/market-orders",label:"Market orders",icon:"▤"}] : []),
+    ...(market.bookings ? [{href:"/account/bookings",label:"Bookings",icon:"▤"}] : []),
     ...(market.seller ? [{href:"/account/seller",label:"Seller",icon:"▤"}] : []),
   ]});
   groups.push(ACCOUNT);

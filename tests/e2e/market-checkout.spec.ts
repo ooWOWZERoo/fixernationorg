@@ -81,7 +81,7 @@ test.describe("checkout on", () => {
   test("an admin can release overdue stock", async ({ page }) => {
     await signInAsTestAdmin(page);
     await page.goto("/admin/market");
-    await page.getByRole("button", { name: "Release overdue stock" }).click();
+    await page.getByRole("button", { name: "Release overdue holds" }).click();
     await expect(page.getByText(/Nothing is overdue|stock is back|on hold\./)).toBeVisible();
   });
 

@@ -7,13 +7,14 @@ import type { Prisma, SellerStatus } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { SELLER_VISIBLE, TO_SHIP, addressLines, canCorrectTracking, canMove, carrierChoice, handlingState, type HandlingState, type SubStatus } from "./fulfilment-core";
+import { GOODS_PART } from "./order-changes";
 import { lineTerms } from "./finalize-core";
 import { hasSellerRole } from "./seller-rules";
 
 export const SELLER_ORDERS_PER_PAGE = 20;
 export type OrdersView = "todo" | "all";
 
-const paid: Prisma.MarketSubOrderWhereInput = { order: { paidAt: { not: null } } };
+const paid: Prisma.MarketSubOrderWhereInput = { order: { paidAt: { not: null } }, ...GOODS_PART };
 const mine = (sellerId: string): Prisma.MarketSubOrderWhereInput => ({ sellerId, status: { in: SELLER_VISIBLE }, ...paid });
 
 export interface SalesSummary {
