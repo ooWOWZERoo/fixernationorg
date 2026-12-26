@@ -48,12 +48,6 @@ export interface LedgerReconciliation extends ReconcileSection, ReconcileCounts 
 
 export const problemCount = (s: ReconcileSection): number => s.variances.length + s.unbalanced.length + s.unconfirmed.length;
 
-/** What the audit log keeps about a run. */
-export const reconcileAudit = (r: LedgerReconciliation) => ({
-  from: r.from, to: r.to, matched: r.matched, varianceCount: r.variances.length, totalVarianceCents: r.totalVarianceCents, unbalancedCount: r.unbalanced.length, unconfirmedCount: r.unconfirmed.length,
-  testProblemCount: problemCount(r.test), simulatedSkipped: r.simulatedSkipped, unchecked: r.unchecked, incomplete: r.incomplete,
-});
-
 type Page<T> = { data: T[]; hasMore: boolean };
 
 /** Reads every page, up to the limit or until time is up. */

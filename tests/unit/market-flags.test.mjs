@@ -73,7 +73,7 @@ test("flag changes are validated and production refusals apply", () => {
   const noTax = parseFlagRows([], prod);
   assert.match(refuseFlagChange("market.checkoutEnabled", "1", noTax, prod), /automatic tax/);
   assert.equal(refuseFlagChange("market.checkoutEnabled", "0", noTax, prod), null);
-  assert.equal(refuseFlagChange("market.checkoutEnabled", "1", parseFlagRows([row("market.automaticTax", "1")], prod), prod), null);
+  assert.equal(refuseFlagChange("market.checkoutEnabled", "1", parseFlagRows([row("market.automaticTax", "1")], prod), prod, []), null);
   assert.match(refuseFlagChange("market.stripeMode", "simulated", noTax, prod), /production/);
   assert.equal(refuseFlagChange("market.stripeMode", "simulated", noTax, { vercelEnv: "preview" }), null);
   assert.ok(refuseFlagChange("market.stripeMode", "live", noTax, prod));

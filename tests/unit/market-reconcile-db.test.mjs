@@ -254,9 +254,17 @@ test("the admin run: Super Admin only, and it's on record", { skip }, async () =
     assert.equal((await go(plainAdmin)).code, 403);
     const r = await go(superAdmin);
     assert.deepEqual([r.code, r.body.report.matched, r.body.report.variances], [200, 1, []]);
-    const [row, ...more] = await db.auditLog.findMany({ where: { action: "market.ledger.reconciled", resourceId: body.from + "/" + body.to } });
+    const saved = () => db.marketReconcileRun.findMany({ where: { from: new Date(body.from), to: new Date(body.to) }, orderBy: { seq: "asc" } });
+    const [row, ...more] = await saved();
     assert.equal(more.length, 0);
-    assert.deepEqual([row.actorId, row.metadata.matched, row.metadata.incomplete], [superAdmin.id, 1, false]);
+    // Part of a day is never saved as that day's check.
+    assert.deepEqual([row.ranBy, row.matched, row.incomplete, row.failed, row.automatic, row.day, row.environment], [superAdmin.id, 1, false, false, false, null, "local"]);
+    const audit = await db.auditLog.findFirstOrThrow({ where: { action: "market.reconcile.run", resourceId: row.id } });
+    assert.deepEqual([audit.actorId, audit.metadata.matched], [superAdmin.id, 1]);
+    // A comparison that breaks off is kept too, as failed.
+    site.gw = { ...s.gw, listBalanceTransactions: async () => { throw timeout(); } };
+    assert.notEqual((await quiet(() => go(superAdmin))).code, 200);
+    assert.deepEqual((await saved()).map((r) => [r.failed, r.incomplete, r.report === null]), [[false, false, false], [true, true, true]]);
   } finally { site.gw = null; }
 });
 
@@ -268,7 +276,7 @@ test("the daily check: tells admins once, and a Stripe that's down doesn't stop 
   const day = new Date(dayMs).toISOString().slice(0, 10);
   const s = live();
   const check = (more = {}) => quiet(() => daily.reconcileYesterday({ now, budgetMs: 5_000, loadGateway: async () => s.gw, ...more }));
-  const runs = () => db.auditLog.findMany({ where: { action: "market.ledger.reconciled", resourceId: new Date(dayMs).toISOString() + "/" + new Date(dayMs + 86_400_000).toISOString() }, orderBy: { createdAt: "asc" } });
+  const runs = () => db.marketReconcileRun.findMany({ where: { day }, orderBy: { seq: "asc" } });
   const told = () => db.notification.count({ where: { userId: superAdmin.id, link: "/admin/market/ledger?tab=reconcile&from=" + day + "&to=" + day } });
 
   assert.deepEqual(await check(), { state: "matched", problems: 0 });
@@ -285,7 +293,7 @@ test("the daily check: tells admins once, and a Stripe that's down doesn't stop 
   for (let i = 0; i < 2; i++) assert.deepEqual(await check(), { state: "differences", problems: 1 });
   assert.equal(await told(), 1);
   const saved = await runs();
-  assert.deepEqual(saved.map((r) => [r.metadata.automatic, r.metadata.incomplete, r.metadata.failed ?? false, r.metadata.alerted ?? false]), [
+  assert.deepEqual(saved.map((r) => [r.automatic, r.incomplete, r.failed, r.alerted]), [
     [true, false, false, false], [true, true, true, false], [true, true, true, false], [true, false, false, true], [true, false, false, false],
   ]);
   assert.equal(await db.marketLedgerEntry.count({ where: { stripeRef: ref } }), 1);
@@ -329,7 +337,7 @@ const iso = (ms) => new Date(ms).toISOString();
 const dayOf = (ms) => iso(ms).slice(0, 10);
 const farDay = () => Date.UTC(2100, 0, 1) + Math.floor(Math.random() * 300_000) * 86_400_000;
 const checkAt = (dayMs, loadGateway) => quiet(() => daily.reconcileYesterday({ now: new Date(dayMs + 86_400_000 + 5_000), budgetMs: 20_000, loadGateway }));
-const runsOf = (dayMs) => db.auditLog.findMany({ where: { action: "market.ledger.reconciled", resourceId: iso(dayMs) + "/" + iso(dayMs + 86_400_000) }, orderBy: { createdAt: "asc" } });
+const runsOf = (dayMs) => db.marketReconcileRun.findMany({ where: { day: dayOf(dayMs) }, orderBy: { seq: "asc" } });
 const alertsOf = (dayMs) => db.notification.findMany({ where: { userId: superAdmin.id, link: "/admin/market/ledger?tab=reconcile&from=" + dayOf(dayMs) + "&to=" + dayOf(dayMs) }, orderBy: { createdAt: "asc" } });
 /** A ledger entry that day which Stripe doesn't have. */
 async function problem(dayMs) {
@@ -373,7 +381,7 @@ test("a day that was only partly checked is reported and tried again, even after
   assert.equal((await checkAt(d, async () => cut)).state, "incomplete");
   assert.deepEqual([(await alertsOf(d)).length, (await runsOf(d)).length], [1, 2]);
   assert.equal((await checkAt(d + DAY, async () => s.gw)).state, "matched");
-  assert.equal((await runsOf(d)).at(-1).metadata.incomplete, false);
+  assert.equal((await runsOf(d)).at(-1).incomplete, false);
   assert.equal((await alertsOf(d)).length, 1);
 });
 
@@ -411,15 +419,16 @@ test("the ledger page lists days that are still open, whatever the last run said
   const oldest = await db.marketPayment.findFirstOrThrow({ where: { simulated: false }, orderBy: { createdAt: "asc" } });
   await db.marketPayment.update({ where: { id: oldest.id }, data: { createdAt: new Date(today - 4 * DAY + 5_000) } });
   const made = [];
-  // Each one a little later than the last, even when they are saved in the same millisecond.
-  const record = async (from, to, metadata, createdAt = new Date(Date.now() + made.length)) => made.push((await db.auditLog.create({ data: { action: "market.ledger.reconciled", resource: "MarketLedgerEntry", resourceId: iso(from) + "/" + iso(to), createdAt, metadata: { from: iso(from), to: iso(to), ...metadata } } })).id);
+  const record = async (from, to, facts, ranAt = new Date()) => made.push((await db.marketReconcileRun.create({
+    data: { environment: "local", from: new Date(from), to: new Date(to), day: to - from === DAY && to <= ranAt.getTime() ? dayOf(from) : null, automatic: false, failed: false, stripeSimulated: false, alerted: false, alertedIncomplete: false, ranBy: "test", ranAt, ...facts },
+  })).id);
   const page = async () => (await api("admin/market/ledger/index", { as: plainAdmin, method: "GET" })).body;
   try {
     for (const n of [4, 2]) await record(today - n * DAY, today - (n - 1) * DAY, { automatic: true, incomplete: false });
     await record(today - 3 * DAY, today - 2 * DAY, { automatic: true, incomplete: true, failed: true });
     await record(today - 2 * DAY, today - DAY, { automatic: true, incomplete: false, matched: 5 });
     const p = await page();
-    assert.deepEqual([p.lastRun.metadata.matched, p.openDays], [5, [dayOf(today - 3 * DAY)]]);
+    assert.deepEqual([p.lastRun.matched, p.openDays], [5, [dayOf(today - 3 * DAY)]]);
     // Yesterday joins the list only once it was tried and not finished.
     await record(today - DAY, today, { automatic: true, incomplete: true });
     assert.deepEqual((await page()).openDays, [dayOf(today - 3 * DAY), dayOf(today - DAY)]);
@@ -429,7 +438,7 @@ test("the ledger page lists days that are still open, whatever the last run said
     await record(today - 4 * DAY, today, { incomplete: false });
     assert.deepEqual((await page()).openDays, []);
   } finally {
-    await db.auditLog.deleteMany({ where: { id: { in: made } } });
+    await db.marketReconcileRun.deleteMany({ where: { id: { in: made } } });
     await db.marketPayment.update({ where: { id: oldest.id }, data: { createdAt: oldest.createdAt } });
   }
 });

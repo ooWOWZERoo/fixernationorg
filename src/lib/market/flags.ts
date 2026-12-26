@@ -5,6 +5,7 @@ import {
   createCachedLoader,
   isBookingEnabledFor,
   isCheckoutEnabledFor,
+  isHeaderLinkFor,
   isMarketEnabledFor,
   isProductionUnlocked,
   parseFlagRows,
@@ -50,6 +51,11 @@ export async function isCheckoutEnabled(): Promise<boolean> {
 
 export async function isBookingEnabled(): Promise<boolean> {
   return isBookingEnabledFor(await getMarketFlags(), marketEnv());
+}
+
+/** Whether the site may point visitors and search engines at the marketplace. Off by default. */
+export async function isMarketLinkShown(): Promise<boolean> {
+  return isHeaderLinkFor(await getMarketFlags(), marketEnv());
 }
 
 export { isProductionUnlocked };

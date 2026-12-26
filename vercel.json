@@ -49,6 +49,10 @@
       "schedule": "0 13 * * *"
     },
     {
+      "path": "/api/cron?job=market-reconcile",
+      "schedule": "30 2 * * *"
+    },
+    {
       "path": "/api/cron?job=market-credentials",
       "schedule": "30 13 * * *"
     },

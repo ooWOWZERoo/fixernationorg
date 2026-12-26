@@ -22,7 +22,8 @@ import { runCredentialSweep } from "@/lib/market/credentials";
 import { runScorecards } from "@/lib/market/scorecard";
 import { runOverdueSweep } from "@/lib/market/scorecard-sweep";
 import { getGateway } from "@/lib/market/gateway";
-import { runDailyMoneyJob } from "@/lib/market/money-job";
+import { runMoneyJob } from "@/lib/market/money-job";
+import { reconcileYesterday } from "@/lib/market/reconcile-daily";
 import { runRollup } from "@/lib/analytics/rollup";
 import { sendCampaignNow, continueCampaignSend, utcDayWindow } from "@/lib/send-campaign";
 import { continueProviderCampaignSend, findPausedProviderCampaigns } from "@/lib/send-provider-campaign";
@@ -848,12 +849,20 @@ async function runAnalyticsWeeklySummary(): Promise<{ message: string }> {
 // Daily. First gives back stock and booked times held by checkouts nobody paid for, asking Stripe about each. Then it
 // marks shipped marketplace orders as delivered and finishes anything left open, then pays sellers when the
 // weekly payout day has come, unless payouts are paused. It doesn't look at the marketplace switches. With no orders it never calls Stripe.
-// Last, it checks yesterday's ledger against Stripe in whatever time is left. That only reports, and can't fail the job.
 async function runMarketSweep(): Promise<{ message: string }> {
-  const { held, bookings, overdue, sweep: r, check } = await runDailyMoneyJob();
+  const { held, bookings, overdue, sweep: r } = await runMoneyJob();
   const reserves = r.reservesReleased > 0 ? `${r.reservesReleased} reserves released; ` : "";
   const payouts = r.paused ? "paused" : r.payoutsRan ? `${r.paid} paid, ${r.failed} failed, ${r.waiting} waiting${r.more ? ", more to do" : ""}` : "not a payout day";
-  return { message: `Marketplace: ${held ? `${held.released} holds released` : "holds not checked"}; ${bookings ? `${bookings.unpaid} balances not paid${bookings.left > 0 ? `, ${bookings.left} not settled` : ""}` : "bookings not checked"}; ${overdue ? `${overdue.alerted} bookings with no outcome reported` : "overdue bookings not checked"}; ${r.delivery.delivered} delivered; ${reserves}payouts: ${payouts}; ledger check: ${check ? check.state.replace(/_/g, " ") + (check.problems > 0 ? ` (${check.problems})` : "") : "no time left, the next run does it"}` };
+  return { message: `Marketplace: ${held ? `${held.released} holds released` : "holds not checked"}; ${bookings ? `${bookings.unpaid} balances not paid${bookings.left > 0 ? `, ${bookings.left} not settled` : ""}` : "bookings not checked"}; ${overdue ? `${overdue.alerted} bookings with no outcome reported` : "overdue bookings not checked"}; ${r.delivery.delivered} delivered; ${reserves}payouts: ${payouts}` };
+}
+
+// Nightly, also while the marketplace is off. Compares yesterday (UTC) in the ledger with Stripe, then any earlier day that was never fully
+// checked. It only reports, and every try is saved. The job fails when a check couldn't finish, so somebody sees it here as well.
+async function runMarketReconcile(): Promise<{ message: string }> {
+  const { state, problems } = await reconcileYesterday();
+  const message = `Ledger check: ${state.replace(/_/g, " ")}${problems > 0 ? ` (${problems})` : ""}`;
+  if (state === "incomplete") throw new Error(message);
+  return { message };
 }
 
 // Daily. Marks seller licenses and insurance past their day as expired, and sends the 30 and 7 day reminders. Badges are
@@ -960,6 +969,7 @@ const JOBS: Record<string, JobHandler> = {
   "analytics-rollup": runAnalyticsRollup,
   "analytics-weekly-summary": runAnalyticsWeeklySummary,
   "market-sweep": runMarketSweep,
+  "market-reconcile": runMarketReconcile,
   "market-credentials": runMarketCredentials,
   "market-cases": runMarketCases,
   "market-chargebacks": runMarketChargebacks,

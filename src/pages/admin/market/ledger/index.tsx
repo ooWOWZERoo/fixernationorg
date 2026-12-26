@@ -17,6 +17,26 @@ import type { ReconcileStatus } from "@/lib/market/reconcile-core";
 import { ACCOUNT_TEXT, adminOrderPath } from "@/lib/market/order-text";
 import type { NextPageWithLayout } from "@/types/next";
 
+/** One saved try at comparing the ledger with Stripe. */
+interface RunRow {
+  id: string;
+  day: string | null;
+  from: string;
+  to: string;
+  automatic: boolean;
+  failed: boolean;
+  incomplete: boolean;
+  stripeSimulated: boolean;
+  matched: number;
+  varianceCount: number;
+  totalVarianceCents: number;
+  unbalancedCount: number;
+  unconfirmedCount: number;
+  testProblemCount: number;
+  ranByName?: string | null;
+  ranAt: string;
+}
+
 interface Entry {
   id: string;
   journalId: string;
@@ -36,7 +56,7 @@ interface ListResponse {
   entries: Entry[];
   total: number;
   simulatedCount: number;
-  lastRun: { createdAt: string; metadata: Record<string, unknown> | null } | null;
+  lastRun: RunRow | null;
   /** Days (UTC) nobody has fully checked yet. The last run can be fine while one of these isn't. */
   openDays: string[];
   page: number;
@@ -245,10 +265,12 @@ const DAY_MS = 86_400_000;
 const dayString = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const dayOr = (v: string, fallback: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? v : fallback);
 
-function lastRunText(m: Record<string, unknown> | null): string {
-  if (m?.failed) return "It didn't finish, so there's no result.";
-  const problems = ["varianceCount", "unbalancedCount", "unconfirmedCount"].reduce((n, k) => n + Number(m?.[k] ?? 0), 0);
-  return `${Number(m?.matched ?? 0)} matched, ${problems} ${problems === 1 ? "problem" : "problems"}.${m?.incomplete ? " It couldn't check everything." : ""}`;
+const runProblems = (r: RunRow) => r.varianceCount + r.unbalancedCount + r.unconfirmedCount;
+
+function lastRunText(r: RunRow): string {
+  if (r.failed) return "It didn't finish, so there's no result.";
+  const problems = runProblems(r);
+  return `${r.matched} matched, ${problems} ${problems === 1 ? "problem" : "problems"}.${r.incomplete ? " It couldn't check everything." : ""}`;
 }
 
 function Reconcile({ isSuper, from: startDay, to: endDay, onJournal }: { isSuper: boolean; from: string; to: string; onJournal: (id: string) => void }) {
@@ -260,6 +282,7 @@ function Reconcile({ isSuper, from: startDay, to: endDay, onJournal }: { isSuper
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<LedgerReconciliation | null>(null);
+  const [version, setVersion] = useState(0);
 
   async function run(e: React.FormEvent) {
     e.preventDefault();
@@ -271,16 +294,17 @@ function Reconcile({ isSuper, from: startDay, to: endDay, onJournal }: { isSuper
     setReport(null);
     const res = await apiRequest<{ report: LedgerReconciliation }>("/api/admin/market/ledger/reconcile", { method: "POST", body: { from: new Date(start).toISOString(), to: new Date(end).toISOString() } });
     setBusy(false);
+    setVersion((v) => v + 1);
+    last.reload();
     if (!res.ok) return setError(res.error);
     setReport(res.data.report);
-    last.reload();
   }
 
   return (
     <div className="space-y-6">
       <form onSubmit={run} className={`${cardCls} mx-auto max-w-3xl`} aria-label="Compare the ledger with Stripe">
         <h2 className="font-display text-xl font-normal text-slate-900 dark:text-slate-100">Does the ledger match Stripe?</h2>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">This reads both sides and lists any differences. It doesn&apos;t change either one. Simulated entries are left out and counted. Yesterday is checked automatically every day, and admins get a notification if something doesn&apos;t match or the check can&apos;t finish.</p>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">This reads both sides and lists any differences. It doesn&apos;t change either one. Simulated entries are left out and counted. Yesterday is checked automatically every night, and admins get a notification if something doesn&apos;t match or the check can&apos;t finish.</p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="r-from" className={labelCls}>From</label>
@@ -299,7 +323,7 @@ function Reconcile({ isSuper, from: startDay, to: endDay, onJournal }: { isSuper
         {error && <p role="alert" className="mt-3 text-sm font-semibold text-red-700 dark:text-red-300">{error}</p>}
         {lastRun && (
           <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-300" data-testid="last-run">
-            {lastRun.metadata?.automatic ? "Last run, by the daily check, " : "Last run "}{fmtDateTime(lastRun.createdAt)}: {lastRunText(lastRun.metadata)}
+            {lastRun.automatic ? "Last run, by the daily check, " : "Last run "}{fmtDateTime(lastRun.ranAt)}: {lastRunText(lastRun)}
           </p>
         )}
         {openDays.length > 0 && (
@@ -309,7 +333,111 @@ function Reconcile({ isSuper, from: startDay, to: endDay, onJournal }: { isSuper
         )}
       </form>
       {report && <Report report={report} onJournal={onJournal} />}
+      <CheckHistory isSuper={isSuper} version={version} onRun={(r) => { setError(null); setReport(r); last.reload(); }} />
     </div>
+  );
+}
+
+const utcDay = (iso: string) => iso.slice(0, 10);
+/** `to` isn't part of the range, so the last day is the one before it. */
+const rangeText = (r: RunRow) => r.day ?? utcDay(r.from) + " to " + utcDay(new Date(Date.parse(r.to) - 1).toISOString());
+
+function RunChip({ run }: { run: RunRow }) {
+  if (run.failed) return <StatusChip tone="action">Failed</StatusChip>;
+  if (runProblems(run) + run.testProblemCount > 0) return <StatusChip tone="action">Has problems</StatusChip>;
+  if (run.incomplete) return <StatusChip tone="watch">Not finished</StatusChip>;
+  if (run.stripeSimulated) return <StatusChip tone="neutral">Simulated</StatusChip>;
+  return <StatusChip tone="ok">Clean</StatusChip>;
+}
+
+function CheckHistory({ isSuper, version, onRun }: { isSuper: boolean; version: number; onRun: (report: LedgerReconciliation | null) => void }) {
+  const [page, setPage] = useState(1);
+  const { state, reload } = useApi<{ runs: RunRow[]; total: number; page: number; pageSize: number }>("/api/admin/market/reconcile-runs?page=" + page + "&v=" + version);
+  const [day, setDay] = useState(() => dayString(Date.now() - DAY_MS));
+  const [busy, setBusy] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function runDay(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy("run");
+    setMessage(null);
+    const res = await apiRequest<{ failed: boolean; report: LedgerReconciliation | null }>("/api/admin/market/reconcile-runs", { method: "POST", body: { day } });
+    setBusy(null);
+    if (!res.ok) return setMessage({ ok: false, text: res.error });
+    setMessage(res.data.failed ? { ok: false, text: "The check for " + day + " failed, so there's no result. It's saved as failed. Try again in a minute." } : { ok: true, text: "Checked " + day + ". The result is above." });
+    onRun(res.data.report);
+    setPage(1);
+    reload();
+  }
+
+  async function show(run: RunRow) {
+    setBusy(run.id);
+    setMessage(null);
+    const res = await apiRequest<{ run: { report: LedgerReconciliation | null } }>("/api/admin/market/reconcile-runs?id=" + encodeURIComponent(run.id));
+    setBusy(null);
+    if (!res.ok) return setMessage({ ok: false, text: res.error });
+    setMessage({ ok: true, text: "The saved result for " + rangeText(run) + " is above. Long lists are cut to the first 100." });
+    onRun(res.data.run.report);
+  }
+
+  return (
+    <section aria-labelledby="history-title" data-testid="check-history" className={cardCls}>
+      <h2 id="history-title" className="font-display text-xl font-normal text-slate-900 dark:text-slate-100">Check history</h2>
+      <p className="mt-1 max-w-3xl text-sm text-slate-500 dark:text-slate-300">
+        Every check is kept, also the ones that failed. The <Link href="/admin/market/launch-gate" className="underline">launch gate</Link> counts clean days in a row, using the latest check of each day.
+      </p>
+      <form onSubmit={runDay} className="mt-4 flex flex-wrap items-end gap-3" aria-label="Run the daily check for one day">
+        <div>
+          <label htmlFor="run-day" className={labelCls}>Day (UTC)</label>
+          <input id="run-day" type="date" required value={day} max={dayString(Date.now() - DAY_MS)} onChange={(e) => setDay(e.target.value)} disabled={!isSuper} className={inputCls} />
+        </div>
+        <button type="submit" className={quietBtn} disabled={!isSuper || busy !== null}>{busy === "run" ? "Checking..." : "Run for a day"}</button>
+        <SuperAdminNote isSuper={isSuper} what="run a check" />
+      </form>
+      <div role="status">{message && <p className={`mt-3 text-sm font-semibold ${message.ok ? "text-forest dark:text-green-300" : "text-red-700 dark:text-red-300"}`}>{message.text}</p>}</div>
+      {state.status === "error" && <div className="mt-4"><ErrorState message={state.error} onRetry={reload} /></div>}
+      {state.status === "ready" && state.data.runs.length === 0 && <div className="mt-4"><EmptyState title="No checks yet.">The first one shows up here after the first real payment, or when a Super Admin runs one.</EmptyState></div>}
+      {(state.status === "loading" || (state.status === "ready" && state.data.runs.length > 0)) && (
+        <div className="mt-4 overflow-x-auto" aria-busy={state.status === "loading"}>
+          <table className="w-full min-w-[44rem] text-sm">
+            <caption className="sr-only">Checks of the ledger against Stripe, newest first</caption>
+            <thead className="bg-slate-50 dark:bg-slate-900">
+              <tr>
+                <th scope="col" className={thCls}>Day (UTC)</th>
+                <th scope="col" className={thCls}>Result</th>
+                <th scope="col" className={`${thCls} text-right`}>Matched</th>
+                <th scope="col" className={`${thCls} text-right`}>Problems</th>
+                <th scope="col" className={`${thCls} text-right`}>Differences</th>
+                <th scope="col" className={thCls}>Run</th>
+                <th scope="col" className={thCls}><span className="sr-only">Report</span></th>
+              </tr>
+            </thead>
+            {state.status !== "ready" ? <SkeletonRows rows={5} cols={7} /> : (
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                {state.data.runs.map((r) => (
+                  <tr key={r.id}>
+                    <td className={`${tdCls} whitespace-nowrap tabular-nums`}>{rangeText(r)}</td>
+                    <td className={tdCls}><RunChip run={r} /></td>
+                    <td className={`${tdCls} text-right tabular-nums`}>{r.failed ? "None" : r.matched}</td>
+                    <td className={`${tdCls} text-right tabular-nums`}>{r.failed ? "Unknown" : runProblems(r)}{r.testProblemCount > 0 && <span className="block text-xs text-slate-500 dark:text-slate-400">{r.testProblemCount} for test sellers</span>}</td>
+                    <td className={`${tdCls} text-right tabular-nums`}>{r.failed ? "Unknown" : fmtCents(r.totalVarianceCents)}</td>
+                    <td className={tdCls}>{fmtDateTime(r.ranAt)}<span className="block text-xs text-slate-500 dark:text-slate-400">{r.automatic ? "Nightly check" : r.ranByName ?? "An admin"}</span></td>
+                    <td className={tdCls}>{!r.failed && <button type="button" className={quietBtn} disabled={busy !== null} onClick={() => show(r)}>Show<span className="sr-only"> the result for {rangeText(r)}</span></button>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            )}
+          </table>
+        </div>
+      )}
+      {state.status === "ready" && state.data.total > state.data.pageSize && (
+        <div className="mt-4 flex items-center gap-2 text-sm text-slate-500 dark:text-slate-300">
+          <button type="button" className={quietBtn} disabled={page <= 1} onClick={() => setPage(page - 1)}>Newer</button>
+          <span>Page {page} of {Math.ceil(state.data.total / state.data.pageSize)}</span>
+          <button type="button" className={quietBtn} disabled={page * state.data.pageSize >= state.data.total} onClick={() => setPage(page + 1)}>Older</button>
+        </div>
+      )}
+    </section>
   );
 }
 

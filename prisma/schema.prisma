@@ -4590,3 +4590,84 @@ model MarketOverdueWarning {
 
   @@index([cancelAfter])
 }
+
+// ---------------------------------------------------------------------------
+// Fixer Market M5h: ledger check history, launch drills and launch gate sign-offs.
+// Every row says which site (VERCEL_ENV) it was made on, so a Preview row can never
+// count on production, even in a copied database.
+// ---------------------------------------------------------------------------
+
+// One try at comparing the ledger with Stripe, whoever started it. A day can have several, and its latest one counts.
+model MarketReconcileRun {
+  id                 String   @id @default(cuid())
+  seq                Int      @unique @default(autoincrement())
+  environment        String
+  day                String? // YYYY-MM-DD, only for one whole UTC day that was over
+  from               DateTime
+  to                 DateTime
+  automatic          Boolean  @default(false)
+  failed             Boolean  @default(false) // it gave no result at all
+  failure            String?
+  incomplete         Boolean // also true when it failed
+  stripeSimulated    Boolean  @default(false) // compared with the simulated Stripe, so it proves nothing
+  matched            Int      @default(0)
+  varianceCount      Int      @default(0)
+  totalVarianceCents Int      @default(0)
+  unbalancedCount    Int      @default(0)
+  unconfirmedCount   Int      @default(0)
+  testProblemCount   Int      @default(0) // the same three, for test sellers
+  unchecked          Int      @default(0)
+  simulatedSkipped   Int      @default(0)
+  report             Json?
+  alerted            Boolean  @default(false)
+  alertedIncomplete  Boolean  @default(false)
+  ranBy              String // a user id, or "system"
+  ranAt              DateTime @default(now())
+
+  @@index([environment, day, seq])
+  @@index([ranAt])
+}
+
+enum MarketDrillResult {
+  PASS
+  FAIL
+}
+
+// Append-only, see the migration.
+model MarketDrillRun {
+  id          String            @id @default(cuid())
+  seq         Int               @unique @default(autoincrement())
+  drill       String // D1 to D12, see drills-core.ts
+  environment String
+  stripeMode  String
+  simulated   Boolean // simulated mode or a simulated order. Never counts for the gate
+  result      MarketDrillResult
+  orderRef    String?
+  notes       String            @db.Text
+  ranBy       String
+  ranAt       DateTime          @default(now())
+
+  @@index([environment, drill, seq])
+}
+
+enum MarketGateStatus {
+  SIGNED
+  WITHDRAWN
+}
+
+// Append-only, see the migration. The latest row per item and site counts.
+model MarketGateSignoff {
+  id             String           @id @default(cuid())
+  seq            Int              @unique @default(autoincrement())
+  item           Int // 1 to 6
+  environment    String
+  status         MarketGateStatus
+  evidence       String           @db.Text
+  reference      String? // where the Preview evidence is, typed on production
+  rollbackTarget String? // item 5
+  autoCheck      Json // what the automatic checks said at that moment
+  signedBy       String
+  signedAt       DateTime         @default(now())
+
+  @@index([environment, item, seq])
+}

@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/analytics/admin-auth";
 import { badInput } from "@/lib/market/admin-api";
 import { openCheckDays } from "@/lib/market/reconcile-daily";
+import { lastRun as loadLastRun } from "@/lib/market/reconcile-runs";
 
 const PAGE_SIZE = 50;
 const id = z.string().min(1).max(200);
@@ -45,11 +46,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       take: PAGE_SIZE,
     }),
     db.marketLedgerEntry.count({ where: { ...filters, simulated: true } }),
-    db.auditLog.findFirst({
-      where: { action: "market.ledger.reconciled" },
-      orderBy: { createdAt: "desc" },
-      select: { createdAt: true, metadata: true },
-    }),
+    loadLastRun(),
     openCheckDays(),
   ]);
   return res.status(200).json({ entries, total, simulatedCount, lastRun, openDays, page, pageSize: PAGE_SIZE });

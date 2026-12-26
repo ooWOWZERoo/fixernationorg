@@ -1,7 +1,9 @@
 // Marketplace flag rules. Pure: no imports. flags.ts adds the database read.
 
-export const FLAG_KEYS = ["market.enabled", "market.stripeMode", "market.automaticTax", "market.checkoutEnabled", "market.bookingEnabled", "market.payoutsPaused"] as const;
+export const FLAG_KEYS = ["market.enabled", "market.stripeMode", "market.automaticTax", "market.checkoutEnabled", "market.bookingEnabled", "market.payoutsPaused", "market.headerLink"] as const;
 export type MarketFlagKey = (typeof FLAG_KEYS)[number];
+/** On production these can only be turned on once all six launch gate items are signed there. */
+export const GATED_FLAGS: readonly MarketFlagKey[] = ["market.checkoutEnabled", "market.bookingEnabled", "market.headerLink"];
 export type StripeMode = "simulated" | "test" | "live";
 /** Stops payouts and reserve releases. Changed on the Payouts page only, because it needs a reason. */
 export const PAYOUTS_PAUSED_KEY = "market.payoutsPaused" satisfies MarketFlagKey;
@@ -29,9 +31,13 @@ export interface MarketFlags {
   bookingEnabled: boolean;
   /** For display. Anything that moves money asks arePayoutsPaused(), which isn't cached. */
   payoutsPaused: boolean;
+  headerLink: boolean;
 }
 
 export const FLAG_CACHE_TTL_MS = 30_000;
+
+/** The name evidence is filed under. A row from one site never counts on another. */
+export const environmentName = (env: MarketEnv): string => env.vercelEnv || "local";
 
 export function isProduction(env: MarketEnv): boolean {
   return env.vercelEnv === "production";
@@ -50,6 +56,7 @@ export function parseFlagRows(rows: { key: string; value: string }[], env: Marke
     checkoutEnabled: on("market.checkoutEnabled"),
     bookingEnabled: on("market.bookingEnabled"),
     payoutsPaused: isPausedValue(map.get(PAYOUTS_PAUSED_KEY)),
+    headerLink: on("market.headerLink"),
   };
 }
 
@@ -77,8 +84,21 @@ export function isBookingEnabledFor(flags: MarketFlags, env: MarketEnv): boolean
   return isMarketEnabledFor(flags, env) && flags.bookingEnabled;
 }
 
-/** Returns an error message if the change must be refused, otherwise null. */
-export function refuseFlagChange(key: MarketFlagKey, value: string, current: MarketFlags, env: MarketEnv): string | null {
+/** The link in the site header, the sitemap entries and letting search engines in all follow this. */
+export function isHeaderLinkFor(flags: MarketFlags, env: MarketEnv): boolean {
+  return isMarketEnabledFor(flags, env) && flags.headerLink;
+}
+
+/** True when this change needs the launch gate. Turning something off never does. */
+export function needsLaunchGate(key: MarketFlagKey, value: string, env: MarketEnv): boolean {
+  return isProduction(env) && value !== "0" && GATED_FLAGS.includes(key);
+}
+
+/**
+ * Returns an error message if the change must be refused, otherwise null. `unsigned` is the launch
+ * gate items not signed on this site. Leaving it out counts as nothing signed.
+ */
+export function refuseFlagChange(key: MarketFlagKey, value: string, current: MarketFlags, env: MarketEnv, unsigned?: readonly number[]): string | null {
   if (key === "market.stripeMode") {
     if (!STRIPE_MODES.includes(value)) return "Stripe mode must be simulated, test or live.";
     if (value === "live" && !isLiveModeAllowed(env)) return "Live mode only works on the production site, and only once the marketplace has been unlocked there.";
@@ -89,6 +109,9 @@ export function refuseFlagChange(key: MarketFlagKey, value: string, current: Mar
   if (value !== "0" && value !== "1") return "That setting must be on or off.";
   if (key === "market.checkoutEnabled" && value === "1" && isProduction(env) && !current.automaticTax) {
     return "Checkout cannot be turned on in production until automatic tax is on.";
+  }
+  if (needsLaunchGate(key, value, env) && (unsigned === undefined || unsigned.length > 0)) {
+    return "This can't be turned on in production until all six launch gate items are signed here." + (unsigned?.length ? " Still missing: " + unsigned.join(", ") + "." : "");
   }
   return null;
 }

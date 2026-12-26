@@ -19,41 +19,38 @@ function job(takes = {}) {
     "@/lib/market/booking-lifecycle": { trySweepBookings: step("bookings", "bookings") },
     "@/lib/market/booking-overdue": { tryAlertOverdueBookings: step("overdue", "overdue") },
     "@/lib/market/payout": { runPayoutSweep: step("payouts", "sweep") },
-    "@/lib/market/reconcile-daily": { reconcileYesterday: step("check", "checked") },
   });
   return { m, told, clock: () => now, budgets: () => Object.fromEntries(told.map(([n, b]) => [n, b])) };
 }
 
-test("with time to spare every step gets its own maximum, and the check gets the rest", async () => {
+test("with time to spare every step gets its own maximum", async () => {
   const j = job();
-  const r = await j.m.runDailyMoneyJob({ clock: j.clock });
-  assert.deepEqual(j.told.map(([n]) => n), ["holds", "bookings", "overdue", "payouts", "check"]);
-  assert.deepEqual(j.budgets(), { holds: undefined, bookings: 10_000, overdue: 5_000, payouts: 40_000, check: 52_000 });
-  assert.deepEqual(r, { held: "held", bookings: "bookings", overdue: "overdue", sweep: "sweep", check: "checked" });
-  assert.ok(j.told.slice(0, 4).every(([, , force, by]) => !force && (by === "system" || by === undefined)));
+  const r = await j.m.runMoneyJob({ clock: j.clock });
+  assert.deepEqual(j.told.map(([n]) => n), ["holds", "bookings", "overdue", "payouts"]);
+  assert.deepEqual(j.budgets(), { holds: undefined, bookings: 10_000, overdue: 5_000, payouts: 40_000 });
+  assert.deepEqual(r, { held: "held", bookings: "bookings", overdue: "overdue", sweep: "sweep" });
+  assert.ok(j.told.every(([, , force, by]) => !force && (by === "system" || by === undefined)));
 });
 
 test("slow steps leave less for the ones after them, so the whole job stays under a minute", async () => {
   const j = job({ holds: 13_000, bookings: 15_000, overdue: 1_000, payouts: 18_000 });
-  await j.m.runDailyMoneyJob({ clock: j.clock });
-  assert.deepEqual(j.budgets(), { holds: undefined, bookings: 10_000, overdue: 5_000, payouts: 52_000 - 29_000 - 5_000, check: 5_000 });
+  await j.m.runMoneyJob({ clock: j.clock });
+  assert.deepEqual(j.budgets(), { holds: undefined, bookings: 10_000, overdue: 5_000, payouts: 52_000 - 29_000 });
   const late = job({ holds: 45_000 });
-  await late.m.runDailyMoneyJob({ clock: late.clock });
-  assert.deepEqual([late.budgets().bookings, late.budgets().payouts], [2_000, 2_000]);
+  await late.m.runMoneyJob({ clock: late.clock });
+  assert.deepEqual([late.budgets().bookings, late.budgets().payouts], [7_000, 7_000]);
 });
 
-test("out of time: no step gets less than nothing, and the check waits for the next run", async () => {
+test("out of time: no step gets less than nothing", async () => {
   const j = job({ holds: 60_000 });
-  const r = await j.m.runDailyMoneyJob({ clock: j.clock });
+  await j.m.runMoneyJob({ clock: j.clock });
   assert.deepEqual(j.budgets(), { holds: undefined, bookings: 0, overdue: 0, payouts: 0 });
-  assert.equal(r.check, null);
 });
 
-test("Run now has no check to keep time for, and says who pressed it", async () => {
+test("Run now has the same time, and says who pressed it", async () => {
   const j = job({ holds: 8_000, bookings: 10_000 }), by = { actor: { id: "boss" } };
-  const r = await j.m.runMoneyJob({ force: true, by, clock: j.clock });
+  await j.m.runMoneyJob({ force: true, by, clock: j.clock });
   assert.deepEqual(j.budgets(), { holds: undefined, bookings: 10_000, overdue: 5_000, payouts: 34_000 });
   assert.deepEqual(j.told.at(-1), ["payouts", 34_000, true, by]);
   assert.equal(j.told[0][3], by);
-  assert.equal("check" in r, false);
 });
