@@ -388,7 +388,7 @@ Where: B20.
 **68. How long can shop staff see a buyer's address?**
 Recommended: Hide it some number of days after delivery (you choose). Today nothing hides it. Sellers only see the address on their own paid orders.
 If you say nothing: It stays visible with no end date.
-Where: B21.
+Where: B21. `/privacy` says sellers may use the address only for the order, and gives no number of days.
 
 **69. Who can change a seller's tier?**
 Recommended: Only a Super Admin who isn't part of the shop, recorded in the audit log. Any admin can still choose the tier when they create or invite a seller.
@@ -419,6 +419,8 @@ Where: SP-M5e.
 Recommended: Nothing is built. A buyer with any order can't be deleted, because orders keep their buyer. Handle requests by hand and keep orders and the ledger as records.
 If you say nothing: Same. Build assumption.
 Where: SP-M5e.
+Status 2026-12-26: **implemented in text.** `/privacy` now says what a seller sees, what can be deleted on request, what stays and why, and how to ask. The 30-day promise now covers only what we don't have a reason to keep. Counsel has not reviewed it. Requests are still handled by hand.
+**Still open:** how long we keep orders, payments, tax records, cases, disputes and accepted terms after an account is deleted. The page gives no number because none is decided (B30).
 
 ### G. Wording and legal text only the owner can approve
 
@@ -503,6 +505,23 @@ Recommended: 70 weekly opening-hour rules and 200 day exceptions per seller. A s
 If you say nothing: Same.
 Where: `availability-core.ts`, `slots-core.ts`. Not in B22. Build assumption.
 
+### I. From the gap fixes of 2026-12-26 (not covered by the answer in 1a)
+
+**90. Is a closed shop still paid for finished orders?**
+Recommended: Yes, if it wasn't suspended when it closed. The usual wait and any hold still apply, and it takes no new orders. Say what should happen to money owed to a shop that was suspended when it closed. Today it stays with us.
+If you say nothing: Same.
+Where: B27; `payout-core.ts`.
+
+**91. How old can a payout hold get before someone looks at it again, and is there a maximum?**
+Recommended: Pick a number of days and save it as "Old payout holds" on `/admin/market`. Nobody has suggested one, so none is written here. There is no maximum.
+If you say nothing: No list, and holds stay until an admin releases them.
+Where: B28; `market.rules.holdReviewDays`.
+
+**92. Are the choices behind sellers' own return terms right?**
+Recommended: Every item needs them before review, and a change to them doesn't need a new review. They apply even when the platform's return policy isn't set. A restocking fee can be up to 50%, and an admin decides if it's taken.
+If you say nothing: Same.
+Where: B29; `return-terms.ts`.
+
 ## 4. Owner-only setup steps before launch
 
 Do these in order. Preview and production have separate databases, so the Policy, Rules, Terms, Agreements and Categories steps are done twice: once on Preview for the drills and again on production. Stripe steps are done in test mode first and again in live mode.
@@ -517,7 +536,7 @@ Do these in order. Preview and production have separate databases, so the Policy
    - `radar.early_fraud_warning.created` (early fraud warnings)
    Without the secret, Preview can only use the "Check with Stripe" button on an order and "Sync from Stripe" on `/admin/market/chargebacks`.
 4. **Stripe Dashboard settings, test and later live.** Keep Stripe **Workflows** OFF and **Smart Disputes auto-respond** OFF, or they could reverse transfers or answer disputes behind the ledger's back. Check the dispute fee amounts on FNO's account. Check the loss-liability setting (who covers negative balances on Express accounts). The code sets `debit_negative_balances` when it creates a seller's account, but that is not confirmed for Express accounts.
-5. **Save the rules on `/admin/market`.** Nine rules are saved by the migration with the approved values (automatic delivery 14 days, payout wait 7, payout day Monday, New seller wait 14, New seller period 90, checkout hold 30 minutes, balance due 7 days, service payout wait 7, free cancellation 48 hours). The other two use 3 days (`market.rules.bookingOverdueDays`) and 24 hours (`market.rules.bookingReminderHours`) until you save them. Check all eleven, and save the two to confirm them.
+5. **Save the rules on `/admin/market`.** Nine rules are saved by the migration with the approved values (automatic delivery 14 days, payout wait 7, payout day Monday, New seller wait 14, New seller period 90, checkout hold 30 minutes, balance due 7 days, service payout wait 7, free cancellation 48 hours). The other two use 3 days (`market.rules.bookingOverdueDays`) and 24 hours (`market.rules.bookingReminderHours`) until you save them. Check all eleven, and save the two to confirm them. A twelfth, "Old payout holds" (`market.rules.holdReviewDays`), is empty until you pick a number, and works that way (decision 91).
 6. **Save the policy values on `/admin/market/policy`** (Super Admin). Press "Use the recommended value" on each row you approved, or "Fill the empty fields with the recommended values", then Save. Every row starts "Not set". Clearing a value switches its feature off again. The 29 keys:
 
 | Policy key | Recommended | Stays off until it is set |

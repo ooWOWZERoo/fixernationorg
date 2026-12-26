@@ -20,7 +20,7 @@ Each file has notes for you above and below the "PUBLISHED TEXT" lines. Only the
 
 ## Placeholders to fill (22)
 
-- **Seller agreement (12):** 1.1 legal name, 4.6 Prohibited Items Policy, 11.5 days a shop may keep addresses, 14.5 notice to end the agreement, 14.7 longest hold after closing and how the rest is paid, 16.3 liability cap, 17.2 dispute process, 17.3 governing law, 17.4 venue, 18.1 notice of changes, 18.4 legal notice address, 19 effective date
+- **Seller agreement (12):** 1.1 legal name, 4.6 Prohibited Items Policy, 11.5 days a shop may keep addresses, 14.5 notice to end the agreement, 14.7 longest hold, and money owed to a shop that was suspended when it closed, 16.3 liability cap, 17.2 dispute process, 17.3 governing law, 17.4 venue, 18.1 notice of changes, 18.4 legal notice address, 19 effective date
 - **Buyer terms (8):** 1.1 legal name, 12.3 Prohibited Items Policy, 15.4 liability cap, 16.2 dispute process, 16.3 governing law, 16.4 venue, 17.3 legal notice address, 18 effective date
 - **Buyer protection (2):** 3.1 Prohibited Items Policy, 12 effective date
 
@@ -29,7 +29,8 @@ Each file has notes for you above and below the "PUBLISHED TEXT" lines. Only the
 - Governing law and venue. The site's own terms already say New York.
 - Courts or arbitration, and whether to add a class action waiver. Sample wording is in the notes, switched off.
 - The liability cap. The site's own terms use what the person paid in the last 12 months.
-- The longest time to hold money after a shop closes. Today the system can't pay a closed shop at all, so this needs a manual process or a code change.
+- The longest time a hold can last. There is no limit today. Set "Old payout holds" on the Marketplace page to get a list of the ones to look at again.
+- What happens to money owed to a shop that was suspended when it closed. It stays with us until you decide. A shop that closes while it isn't suspended gets its last payouts as usual.
 
 ## Risk
 
@@ -41,6 +42,6 @@ These drafts follow common marketplace practice and what our code does today. Th
 - indemnity and liability limits
 - arbitration, if you turn it on
 - licensing of service providers
-- privacy law, including what `/privacy` says about sharing data with sellers
+- privacy law. `/privacy` now covers Fixer Market, but no lawyer has read it, and how long we keep order records isn't decided (decision 74)
 
 Even one hour with an attorney on those sections is the cheapest way to lower the risk.
