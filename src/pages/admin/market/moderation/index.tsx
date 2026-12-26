@@ -12,6 +12,7 @@ import {
 import { SlideOut } from "@/components/admin/market/SlideOut";
 import { loadMarketAdminBase, type MarketAdminBase } from "@/lib/market/admin-page";
 import { MODERATION_STATUSES, REASON_MAX, REVIEW_CHECKLIST, composeRejectionReason, reasonProblem, type ModerationStatus } from "@/lib/market/moderation-rules";
+import type { DepositAttention } from "@/lib/market/moderation";
 import type { NextPageWithLayout } from "@/types/next";
 
 type Row = {
@@ -26,7 +27,7 @@ type Row = {
   seller: { id: string; displayName: string; status: string; isTest: boolean };
   _count: { media: number };
 };
-type ListResponse = { listings: Row[]; total: number; page: number; pageSize: number; counts: Record<string, number> };
+type ListResponse = { listings: Row[]; total: number; page: number; pageSize: number; counts: Record<string, number>; depositAttention: DepositAttention[] };
 
 type Detail = {
   listing: {
@@ -136,6 +137,8 @@ const ModerationPage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
         </p>
       )}
 
+      {list.state.status === "ready" && <DepositAttentionList rows={list.state.data.depositAttention} onOpen={(id) => go({ id })} />}
+
       <div className="mb-4 max-w-md">
         <label htmlFor="mod-search" className={labelCls}>Search</label>
         <input id="mod-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Listing title or shop name" className={inputCls} />
@@ -227,6 +230,32 @@ const ModerationPage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
     </div>
   );
 };
+
+export function DepositAttentionList({ rows, onOpen }: { rows: DepositAttention[]; onOpen: (id: string) => void }) {
+  if (rows.length === 0) return null;
+  return (
+    <section aria-labelledby="mod-deposits" data-testid="mod-deposits" className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+      <h2 id="mod-deposits" className="font-bold">Live services nobody can book ({rows.length})</h2>
+      <p className="mt-1 max-w-3xl">Their deposit can't be charged. They're still on the shop, and bookings already made aren't affected. Ask the seller to change the deposit or the price.</p>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full min-w-[40rem]">
+          <caption className="sr-only">Live services whose deposit can't be charged</caption>
+          <thead><tr>{["Listing", "Shop", "Price", "What's wrong"].map((h) => <th key={h} scope="col" className="py-1 pr-4 text-left text-xs font-bold">{h}</th>)}</tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.listingId} className="align-top">
+                <td className="py-1.5 pr-4"><button type="button" onClick={() => onOpen(r.listingId)} className="text-left font-semibold underline underline-offset-2">{r.title}</button></td>
+                <td className="py-1.5 pr-4">{r.sellerName}</td>
+                <td className="py-1.5 pr-4 tabular-nums">{fmtCents(r.priceCents)}</td>
+                <td className="py-1.5">{r.problem}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
 
 type Mode = "reject" | "unpublish" | null;
 

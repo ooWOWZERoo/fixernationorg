@@ -1,4 +1,5 @@
-// Turns what people type into cents and basis points, and back. Pure: no imports.
+// Turns what people type into cents and basis points, and back. Pure: no database.
+import { depositMessage } from "./listing-gate";
 
 /** "12.50", "$12.5" or "12" as cents. Null for anything else, including more than two decimals. */
 export function parseDollars(text: string): number | null {
@@ -33,6 +34,12 @@ export function bpsToInput(bps: number): string {
   const whole = Math.floor(bps / 100);
   const frac = bps % 100;
   return frac === 0 ? String(whole) : whole + "." + String(frac).padStart(2, "0").replace(/0$/, "");
+}
+
+/** What's wrong with a service's deposit, while it's being typed. Null when it's fine, or not filled in yet. */
+export function depositHint(price: string, depositPercent: string): string | null {
+  const [cents, bps] = [parseDollars(price), parsePercentToBps(depositPercent)];
+  return cents === null || bps === null ? null : depositMessage(cents, bps);
 }
 
 /** Whole number from a text box, or null when empty. NaN when it isn't a whole number. */

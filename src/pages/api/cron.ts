@@ -13,6 +13,7 @@ import { ensureContactForUser, setConsent } from "@/lib/contacts";
 import { clearConfigCache, loadConfig as loadAnalyticsConfig, purgeExpired } from "@/lib/analytics/store";
 import { runWeeklySummary } from "@/lib/analytics/weekly-summary";
 import { siteOrigin } from "@/lib/site-origin";
+import { tryRemindAboutBookings, type ReminderReport } from "@/lib/market/booking-reminders";
 import { resumeDecisions } from "@/lib/market/case-decisions";
 import { sweepCases } from "@/lib/market/cases";
 import { alertChargebackDeadlines, syncAllChargebacks } from "@/lib/market/chargebacks";
@@ -863,12 +864,24 @@ async function runMarketCredentials(): Promise<{ message: string }> {
 // sends cases the seller didn't answer in time to our team. It never decides on a refund. It can
 // complete one a Super Admin approved, if it was saved before it was cut off: it looks for it in Stripe before sending it.
 // It also warns admins about bank disputes whose deadline is close, because once a day would be too late for that.
+// Then it sends booking reminders, unless the marketplace or bookings are off. Those go out even if the cases failed, and never fail the job.
 async function runMarketCases(): Promise<{ message: string }> {
+  let reminders: ReminderReport | null = null;
+  let cases: string;
+  try {
+    cases = await sweepMarketCases();
+  } finally {
+    reminders = await tryRemindAboutBookings();
+  }
+  return { message: `${cases}; bookings: ${!reminders ? "reminders not checked" : reminders.off ? "off, no reminders sent" : `${reminders.reminded} reminded, ${reminders.asked} sellers asked how it went, ${reminders.failed} failed${reminders.more ? ", more to do" : ""}`}` };
+}
+
+async function sweepMarketCases(): Promise<string> {
   const alerts = await alertChargebackDeadlines();
   const d = await resumeDecisions();
   const r = await sweepCases();
   const settled = `${d.settled} settled, ${d.failed} couldn't be finished${alerts > 0 ? `, ${alerts} dispute deadlines close` : ""}`;
-  return { message: r.off ? `Cases: ${settled}. The marketplace is off, so nothing else was looked at` : `Cases: ${settled}, ${r.escalated} sent to an admin, ${r.reminded} returns waiting, ${r.failed} failed${r.more ? ", more to do" : ""}` };
+  return r.off ? `Cases: ${settled}. The marketplace is off, so nothing else was looked at` : `Cases: ${settled}, ${r.escalated} sent to an admin, ${r.reminded} returns waiting, ${r.failed} failed${r.more ? ", more to do" : ""}`;
 }
 
 // Daily, also while the marketplace is off. Reads every marketplace dispute from Stripe again, in case an event never came, and

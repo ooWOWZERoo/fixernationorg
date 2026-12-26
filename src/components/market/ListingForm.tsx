@@ -3,7 +3,7 @@ import { useRouter } from "next/router";
 import { useId, useMemo, useState } from "react";
 import { apiRequest } from "@/components/admin/market/ui";
 import { FormMessage } from "@/components/dashboard/parts";
-import { buildListingPayload, emptyDraft, emptyService, type DraftType, type FormDraft, type VariantDraft } from "@/lib/market/listing-form";
+import { buildListingPayload, depositHint, emptyDraft, emptyService, type DraftType, type FormDraft, type VariantDraft } from "@/lib/market/listing-form";
 import {
   ALLOWED_MEDIA_HOSTS, MAX_LISTING_TITLE, MAX_MEDIA_PER_LISTING, MAX_VARIANTS_PER_LISTING, changedMaterialFields, statusAfterEdit,
   type ListingContent, type ListingStatusName, type MaterialField,
@@ -55,6 +55,7 @@ export function ListingForm({ sellerId, listingId, status, initial, categories, 
 
   const physical = d.type === "GOODS_PHYSICAL";
   const service = d.type === "SERVICE";
+  const depositWarning = service ? depositHint(d.price, d.service.depositPercent) : null;
   const editable = canEdit && status !== "PENDING_REVIEW";
 
   // What this save would do to the listing's review status, shown before they press Save.
@@ -225,7 +226,8 @@ export function ListingForm({ sellerId, listingId, status, initial, categories, 
             <div>
               <label htmlFor={id("dep")} className={sellerLabel}>Deposit (percent)</label>
               <input id={id("dep")} inputMode="decimal" value={d.service.depositPercent} onChange={(e) => setService({ depositPercent: e.target.value })} placeholder="25" className={sellerInput} aria-describedby={id("dep-help")} />
-              <p id={id("dep-help")} className={sellerHelp}>The share of the price a customer pays when they book. Use 0 for none and 100 for all of it.</p>
+              <p id={id("dep-help")} className={sellerHelp}>The share of the price a customer pays when they book. It has to come to at least 50 cents. Use 100 to ask for the full price up front.</p>
+              <p role="status" className="text-sm font-semibold text-red-700" data-testid="deposit-warning">{depositWarning}</p>
             </div>
             <div>
               <label htmlFor={id("lead")} className={sellerLabel}>Notice you need (hours)</label>

@@ -18,11 +18,11 @@ test("the migration inserts every approved rule, and never over an existing valu
 });
 
 test("only the notice about bookings with no outcome has a default, and a saved value beats it", () => {
-  assert.deepEqual(RULE_DEFAULTS, { bookingOverdueDays: "3" });
+  assert.deepEqual(RULE_DEFAULTS, { bookingOverdueDays: "3", bookingReminderHours: "24" });
   assert.deepEqual(requireRules([], ["bookingOverdueDays"]), { bookingOverdueDays: 3 });
   assert.deepEqual(requireRules([{ key: ruleKey("bookingOverdueDays"), value: "5" }], ["bookingOverdueDays"]), { bookingOverdueDays: 5 });
   assert.throws(() => requireRules([{ key: ruleKey("bookingOverdueDays"), value: "0" }], ["bookingOverdueDays"]), (e) => e.code === "rules_not_configured");
-  assert.deepEqual(ruleStates([]).filter((r) => !r.problem), [{ name: "bookingOverdueDays", value: "3", problem: null }]);
+  assert.deepEqual(ruleStates([]).filter((r) => !r.problem), [{ name: "bookingOverdueDays", value: "3", problem: null }, { name: "bookingReminderHours", value: "24", problem: null }]);
 });
 
 test("values are checked strictly", () => {

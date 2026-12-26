@@ -56,7 +56,7 @@ test("each event tells the right side the right thing, in plain words", () => {
   const facts = { title: "Boiler check", shop: "Heat Co", when: "Monday at 10", due: "Friday at 5", depositCents: 2500, balanceCents: 7500, balancePaidCents: 7950, refundCents: 2650, sellerPaysCardFee: true };
   for (const event of notice.BOOKING_EVENTS) for (const side of ["BUYER", "SELLER"]) {
     const n = notice.bookingNotice(event, side, facts);
-    if (event === "BUYER_CONFIRMED" && side === "BUYER") { assert.equal(n, null); continue; }
+    if (["BUYER_CONFIRMED", "OUTCOME_NEEDED"].includes(event) && side === "BUYER") { assert.equal(n, null); continue; }
     const words = n.title + " " + n.lines.join(" ");
     assert.doesNotMatch(words, /escrow|\u2014|undefined|null|NaN/i, event);
     assert.ok(words.includes("Boiler check"), event);

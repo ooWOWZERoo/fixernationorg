@@ -32,10 +32,15 @@ test("the go-live gate lists everything missing, and passes when nothing is", ()
   assert.equal(goLiveProblems({ ...ready, sellerStatus: "DRAFT", agreement: "to_sign", connect: "not_started" }).length, 3);
 });
 
-test("a service also needs a deposit from 0 to 100% and at least one place", () => {
+test("a service also needs a deposit that can be charged and at least one place", () => {
   const svc = { sellerStatus: "ACTIVE", agreement: "signed", connect: "ready", accountUnusable: false, categoryActive: true, type: "SERVICE", priceCents: 4000, depositBps: 2500, territoryCount: 1, imageCount: 0, hasShippingProfile: false };
   assert.deepEqual(goLiveProblems(svc), []);
-  assert.deepEqual(goLiveProblems({ ...svc, depositBps: 0 }), []);
+  const small50 = ["Set a deposit of at least 50 cents, or ask for the full price up front."];
+  assert.deepEqual(goLiveProblems({ ...svc, depositBps: 0 }), small50);
+  assert.deepEqual(goLiveProblems({ ...svc, priceCents: 197 }), small50, "25% is 49 cents");
+  assert.deepEqual(goLiveProblems({ ...svc, priceCents: 198 }), [], "49.5 cents rounds up to 50");
+  assert.deepEqual(goLiveProblems({ ...svc, priceCents: 49, depositBps: 10_000 }), ["Card payments start at $0.50, so set a price of at least that much."]);
+  assert.deepEqual(goLiveProblems({ ...svc, priceCents: 50, depositBps: 10_000 }), []);
   assert.deepEqual(goLiveProblems({ ...svc, depositBps: 10000 }), []);
   const [small, ...more] = goLiveProblems({ ...svc, depositBps: 9900 });
   assert.match(small, /leaves \$0\.40 to pay later/);
