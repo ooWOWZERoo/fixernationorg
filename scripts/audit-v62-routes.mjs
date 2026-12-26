@@ -54,7 +54,7 @@ const marketRoutes = ["/market", "/admin/market", "/api/admin/market/flags", "/a
   // SP-M5d
   "/admin/market/chargebacks","/admin/market/chargebacks/[id]","/account/seller/chargebacks","/account/seller/chargebacks/[id]","/api/admin/market/chargebacks","/api/admin/market/chargebacks/sync","/api/admin/market/chargebacks/[id]","/api/admin/market/chargebacks/[id]/allocate","/api/admin/market/chargebacks/[id]/evidence","/api/admin/market/chargebacks/[id]/submit","/api/admin/market/chargebacks/[id]/accept","/api/admin/market/chargebacks/[id]/simulate","/api/admin/market/fraud-warnings/[id]","/api/market/seller/chargebacks/[id]/evidence",
   // SP-M5g
-  "/admin/market/scorecards","/admin/market/scorecards/[sellerId]","/admin/market/overdue","/account/seller/performance","/api/admin/market/scorecards","/api/admin/market/scorecards/run","/api/admin/market/overdue",
+  "/admin/market/scorecards","/admin/market/scorecards/[sellerId]","/admin/market/overdue","/account/seller/performance","/account/seller/fees","/api/admin/market/scorecards","/api/admin/market/scorecards/run","/api/admin/market/overdue",
   // SP-M5h
   "/admin/market/launch-gate","/admin/market/drills","/api/admin/market/launch-gate","/api/admin/market/launch-gate/sign","/api/admin/market/drills","/api/admin/market/reconcile-runs",
   // SP-M4b, SP-M4c
