@@ -355,13 +355,15 @@ export interface QueueItem {
   reportNote: string | null;
   /** The admin owns or works for this shop, or wrote this review, so another admin has to decide. */
   blocked: boolean;
+  /** For a review: when it last changed. Sent back with approve or turn down, so text the admin hasn't read can't be decided on. */
+  version: string | null;
 }
 
 export async function loadAdminQueue(adminId: string): Promise<{ items: QueueItem[]; rates: StarRate[]; policy: ReviewPolicy | null }> {
   const [reviews, replies, reports, rates, policy] = await Promise.all([
     db.marketReview.findMany({
       where: { status: "PENDING" }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], take: 200,
-      select: { id: true, title: true, body: true, authorLabel: true, authorUserId: true, createdAt: true, editedAt: true, simulated: true, listing: { select: { title: true } }, seller: { select: { id: true, displayName: true } } },
+      select: { id: true, title: true, body: true, authorLabel: true, authorUserId: true, createdAt: true, editedAt: true, updatedAt: true, simulated: true, listing: { select: { title: true } }, seller: { select: { id: true, displayName: true } } },
     }),
     db.marketReviewReply.findMany({
       where: { status: "PENDING" }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], take: 200,
@@ -381,15 +383,15 @@ export async function loadAdminQueue(adminId: string): Promise<{ items: QueueIte
   const items: QueueItem[] = [
     ...reviews.map((r): QueueItem => ({
       kind: "review", id: r.id, title: r.title, body: r.body, author: r.authorLabel, listing: r.listing.title, seller: r.seller, createdAt: r.createdAt.toISOString(), simulated: r.simulated, edited: r.editedAt !== null,
-      reportReason: null, reportNote: null, blocked: own.has(r.seller.id) || r.authorUserId === adminId,
+      reportReason: null, reportNote: null, blocked: own.has(r.seller.id) || r.authorUserId === adminId, version: r.updatedAt.toISOString(),
     })),
     ...replies.map((r): QueueItem => ({
       kind: "reply", id: r.id, title: null, body: r.body, author: r.seller.displayName, listing: r.review.listing.title, seller: r.seller, createdAt: r.createdAt.toISOString(), simulated: r.review.simulated, edited: false,
-      reportReason: null, reportNote: null, blocked: own.has(r.seller.id),
+      reportReason: null, reportNote: null, blocked: own.has(r.seller.id), version: null,
     })),
     ...reports.map((r): QueueItem => ({
       kind: "report", id: r.id, title: r.review.title, body: r.review.body, author: r.review.authorLabel, listing: r.review.listing.title, seller: r.review.seller, createdAt: r.createdAt.toISOString(), simulated: r.review.simulated, edited: r.review.editedAt !== null,
-      reportReason: CODE_LABEL[r.reason], reportNote: r.note, blocked: own.has(r.review.seller.id) || own.has(r.seller.id) || r.review.authorUserId === adminId,
+      reportReason: CODE_LABEL[r.reason], reportNote: r.note, blocked: own.has(r.review.seller.id) || own.has(r.seller.id) || r.review.authorUserId === adminId, version: null,
     })),
   ];
   // By when it arrived, nothing else.
@@ -414,6 +416,7 @@ export async function reviewsNeedingAdmin(): Promise<number> {
 type Tx = Prisma.TransactionClient;
 const changed = () => new MarketRuleError("review_changed", "Someone else already decided this, or it changed. Reload the page.", 409);
 const ownShop = () => new MarketRuleError("review_own_shop", "This is about a shop you own or work for, or a review you wrote. Ask another admin to decide.", 403);
+const editedSince = () => new MarketRuleError("review_changed", "The writer changed this review after you opened the page. The new text is showing now. Read it again, then decide.", 409);
 const REASON_NOTE = (code: ReviewCode) => " " + CODE_BUYER_TEXT[code];
 
 async function takeDown(tx: Tx, by: AuditBy, adminId: string, reviewId: string, code: ReviewCode, note: string | null, now: Date, how: "removed" | "actioned"): Promise<{ authorUserId: string | null; title: string }> {
@@ -442,11 +445,17 @@ export async function moderate(by: AuditBy, adminId: string, id: string, input: 
         return { status: "REMOVED" };
       }
       const to = input.action === "approve" ? "PUBLISHED" : "REJECTED";
+      // The buyer can edit a waiting review, so the decision only counts for the version the admin read.
+      const seen = input.version ? new Date(input.version) : null;
+      if (!seen || Number.isNaN(seen.getTime())) throw editedSince();
       const { count } = await tx.marketReview.updateMany({
-        where: { id, status: "PENDING" },
+        where: { id, status: "PENDING", updatedAt: seen },
         data: { status: to, moderationCode: input.code, moderationNote: input.note, moderatedBy: adminId, moderatedAt: now },
       });
-      if (count === 0) throw changed();
+      if (count === 0) {
+        const now_ = await tx.marketReview.findUnique({ where: { id }, select: { status: true } });
+        throw now_?.status === "PENDING" ? editedSince() : changed();
+      }
       const full = await tx.marketReview.findUniqueOrThrow({ where: { id }, select: { authorUserId: true, listing: { select: { title: true } } } });
       await marketAuditTx(tx, input.action === "approve" ? "market.review.approved" : "market.review.rejected", { ...by, resource: RESOURCE, resourceId: id, metadata: { code: input.code } });
       if (full.authorUserId) {

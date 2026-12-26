@@ -25,6 +25,14 @@ before(async () => {
     "@/lib/market/flags": { getMarketFlags: async () => ({ enabled: flags.on }), isMarketEnabled: async () => flags.on, marketEnv: () => ({ vercelEnv: flags.env }), isBookingEnabled: async () => true },
   };
   reviews = loadServer("src/lib/market/reviews.ts", base);
+  // The page always sends the version it showed. Most tests don't care about it, so it is filled in with the current one, unless the test passes its own.
+  const decide = reviews.moderate;
+  reviews.moderate = async (by_, adminId, id, input) => {
+    if (input.target !== "review" || !["approve", "reject"].includes(input.action) || input.version !== undefined) return decide(by_, adminId, id, input);
+    const row = await db.marketReview.findUnique({ where: { id }, select: { updatedAt: true } });
+    return decide(by_, adminId, id, { ...input, version: row ? row.updatedAt.toISOString() : null });
+  };
+  reviews.moderateAsSent = decide;
   requests = loadServer("src/lib/market/review-requests.ts", base);
   notify = loadServer("src/lib/market/review-notify.ts", base);
   core = await loadTs("src/lib/market/review-core.ts");
@@ -808,6 +816,14 @@ test("a review request email goes out only while it's still true", { skip }, asy
   const open = await sale({ deliveredAt: new Date(Date.now() - 2 * DAY) });
   await db.marketReviewRequest.create({ data: { orderLineId: open.lineId, windowDays: 3 } });
   assert.equal((await notify.reviewRequestEmail({ kind: "BUYER_REVIEW_REQUEST", ref: open.lineId })).to, open.buyer.email);
+  // Once reviews are switched off (no window set), a request still waiting to go out is closed without an email.
+  await setPolicy({ ...POLICY, windowDays: null });
+  assert.equal(await notify.reviewRequestEmail({ kind: "BUYER_REVIEW_REQUEST", ref: open.lineId }), "not_needed");
+  await setPolicy();
+  flags.on = false;
+  assert.equal(await notify.reviewRequestEmail({ kind: "BUYER_REVIEW_REQUEST", ref: open.lineId }), "not_needed");
+  flags.on = true;
+  assert.equal((await notify.reviewRequestEmail({ kind: "BUYER_REVIEW_REQUEST", ref: open.lineId })).to, open.buyer.email, "and it goes out again when they are back on");
 });
 
 test("the hourly job asks for reviews even when the cases sweep fails, and never fails itself", { skip }, async () => {
@@ -819,6 +835,56 @@ test("the hourly job asks for reviews even when the cases sweep fails, and never
   await setPolicy({ ...POLICY, windowDays: null });
   assert.deepEqual(Object.keys(await quiet(() => requests.tryRequestReviews())).sort(), ["asked", "failed", "more", "off"]);
   await setPolicy();
+});
+
+test("an admin decides on the text they read: a review edited since the queue loaded can't be approved or turned down", { skip }, async () => {
+  await setPolicy();
+  await drain();
+  const edit = (a, id, body) => reviews.editReview({ id: a.buyer.id, email: a.buyer.email }, id, { rating: 1, body }, { ip: null });
+  for (const action of ["approve", "reject"]) {
+    const a = await sale();
+    const r = await submit(a.buyer, a.lineId, { body: "A perfectly nice review of the item." });
+    const seen = (await reviews.loadAdminQueue(admin.id)).items.find((i) => i.id === r.id);
+    assert.equal(seen.body, "A perfectly nice review of the item.");
+    assert.equal(typeof seen.version, "string");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await edit(a, r.id, "Call this seller on 555 123 4567 he is a total idiot.");
+    const input = { target: "review", action, code: action === "reject" ? "UNRELATED" : null, note: null, version: seen.version };
+    await rejects(reviews.moderateAsSent(by(admin), admin.id, r.id, input), "review_changed");
+    const row = await reviewOf(a.lineId);
+    assert.equal(row.status, "PENDING", action + " did not go through");
+    assert.equal(row.moderatedBy, null);
+    assert.equal(await audits(action === "approve" ? "market.review.approved" : "market.review.rejected", r.id), 0);
+    assert.equal(await db.notification.count({ where: { userId: a.buyer.id, type: "MARKET_REVIEW_DECIDED" } }), 0);
+    // Reloading shows the new text and a new version, and that version works.
+    const again = (await reviews.loadAdminQueue(admin.id)).items.find((i) => i.id === r.id);
+    assert.match(again.body, /idiot/);
+    assert.notEqual(again.version, seen.version);
+    assert.equal((await reviews.moderateAsSent(by(admin), admin.id, r.id, { ...input, version: again.version })).status, action === "approve" ? "PUBLISHED" : "REJECTED");
+  }
+  // No version at all counts as not having read it.
+  const b = await sale();
+  const w = await submit(b.buyer, b.lineId);
+  for (const version of [undefined, null, "", "not a date"]) await rejects(reviews.moderateAsSent(by(admin), admin.id, w.id, { target: "review", action: "approve", code: null, note: null, version }), "review_changed");
+  assert.equal((await reviewOf(b.lineId)).status, "PENDING");
+});
+
+test("an admin can't dismiss or action a shop's report about a review they wrote", { skip }, async () => {
+  await setPolicy();
+  await drain();
+  const sold = await sale({ who: admin2 });
+  const mine = await submit(admin2, sold.lineId);
+  await publish(mine.id);
+  await reviews.reportReview({ userId: sold.sh.owner.id, email: null, sellerId: sold.sh.seller.id, ip: null }, mine.id, { reason: "UNRELATED" });
+  const report = await db.marketReviewReport.findFirstOrThrow({ where: { reviewId: mine.id } });
+  assert.equal((await reviews.loadAdminQueue(admin2.id)).items.find((i) => i.id === report.id).blocked, true);
+  assert.equal((await reviews.loadAdminQueue(admin.id)).items.find((i) => i.id === report.id).blocked, false);
+  await rejects(reviews.moderate(by(admin2), admin2.id, report.id, { target: "report", action: "dismiss", code: null, note: "Looks fine to me" }), "review_own_shop");
+  await rejects(reviews.moderate(by(admin2), admin2.id, report.id, { target: "report", action: "remove", code: "UNRELATED", note: null }), "review_own_shop");
+  assert.equal((await db.marketReviewReport.findUniqueOrThrow({ where: { id: report.id } })).status, "OPEN");
+  assert.equal((await reviewOf(sold.lineId)).status, "PUBLISHED");
+  // Another admin can.
+  assert.equal((await reviews.moderate(by(admin), admin.id, report.id, { target: "report", action: "dismiss", code: null, note: "Looks fine" })).status, "DISMISSED");
 });
 
 test("the sidebar count adds up what is waiting", { skip }, async () => {
