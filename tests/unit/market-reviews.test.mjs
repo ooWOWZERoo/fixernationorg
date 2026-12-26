@@ -29,23 +29,33 @@ test("a review can only be turned down for one of six reasons, and none of them 
 
 test("turning something down or taking it down needs a code from the list; approving and dismissing take none", () => {
   const ok = (o) => R.parseModeration(o).ok;
-  assert.equal(ok({ target: "review", action: "approve" }), true);
-  assert.equal(ok({ target: "review", action: "reject", code: "SUSPECTED_FAKE" }), true);
+  const v = { version: "2027-01-22T10:00:00.000Z" };
+  assert.equal(ok({ target: "review", action: "approve", ...v }), true);
+  assert.equal(ok({ target: "review", action: "reject", code: "SUSPECTED_FAKE", ...v }), true);
   assert.equal(ok({ target: "review", action: "remove", code: "UNRELATED", note: "Not about this item" }), true);
   assert.equal(ok({ target: "reply", action: "reject", code: "ABUSIVE_OR_OBSCENE" }), true);
   for (const bad of [{}, { code: null }, { code: "" }, { code: "NEGATIVE" }, { code: "UNHAPPY_BUYER" }, { code: "LOW_RATING" }, { code: "unrelated" }]) {
-    assert.equal(ok({ target: "review", action: "reject", ...bad }), false, JSON.stringify(bad));
+    assert.equal(ok({ target: "review", action: "reject", ...v, ...bad }), false, JSON.stringify(bad));
     assert.equal(ok({ target: "review", action: "remove", ...bad }), false, JSON.stringify(bad));
   }
-  assert.equal(ok({ target: "review", action: "approve", code: "UNRELATED" }), false, "a reason only goes with turning something down");
+  assert.equal(ok({ target: "review", action: "approve", code: "UNRELATED", ...v }), false, "a reason only goes with turning something down");
+  // Approving or turning down a review says which version of the text was read, so a later edit can't slip through.
+  for (const action of ["approve", "reject"]) {
+    const extra = action === "reject" ? { code: "UNRELATED" } : {};
+    assert.equal(ok({ target: "review", action, ...extra }), false, action + " without a version");
+    assert.equal(ok({ target: "review", action, ...extra, version: "not a date" }), false, action + " with a junk version");
+    assert.equal(ok({ target: "review", action, ...extra, version: 5 }), false);
+  }
+  assert.equal(ok({ target: "reply", action: "approve", ...v }), false, "a version only goes with a review");
+  assert.equal(ok({ target: "review", action: "remove", code: "UNRELATED", ...v }), false);
   assert.equal(ok({ target: "report", action: "dismiss" }), false, "a dismissal says why");
   assert.equal(ok({ target: "report", action: "dismiss", note: "It follows the rules" }), true);
   assert.equal(ok({ target: "report", action: "remove" }), false);
   assert.equal(ok({ target: "report", action: "remove", code: "DISCRIMINATORY" }), true);
   assert.equal(ok({ target: "report", action: "approve" }), false);
   assert.equal(ok({ target: "review", action: "dismiss" }), false);
-  assert.equal(ok({ target: "review", action: "approve", rating: 1 }), false, "no rating field is accepted at all");
-  assert.equal(ok({ target: "review", action: "reject", code: "UNRELATED", sortBy: "rating" }), false);
+  assert.equal(ok({ target: "review", action: "approve", rating: 1, ...v }), false, "no rating field is accepted at all");
+  assert.equal(ok({ target: "review", action: "reject", code: "UNRELATED", sortBy: "rating", ...v }), false);
 });
 
 test("the admin queue API takes no filter or sort, and the queue items carry no rating", () => {
@@ -98,6 +108,24 @@ test("a review is plain words: links, web addresses, tags and hidden characters 
   assert.equal(body("short").ok, false);
   assert.equal(body("x".repeat(R.BODY.max + 1)).ok, false);
   assert.equal(body("x".repeat(R.BODY.max)).ok, true);
+});
+
+test("web addresses are refused however they are written, including the short and spelled-out ones", () => {
+  const body = (b) => R.parseReviewInput({ rating: 5, body: b });
+  for (const bad of [
+    "example.co", "evil.ru", "t.me/abc", "wa.me/123", "bit.do/x", "fb.me/x", "youtu.be/x", "evil.fr", "x.tk", "evil.co.nz", "192.168.0.1", "//evil.example.test", "evil[.]com", "evil(dot)com", "hxxp://evil", "evil .com",
+    "evil\u200b.com", "ev\u200bil.c\u200bom", "evil\uff0ecom", "\uff45\uff56\uff49\uff4c\uff0e\uff43\uff4f\uff4d", "evil\u3002com", "evil{.}org", "evil [dot] com", "hxxps://evil", "shop.example.test", "Evil.COM", "Evil.Com/x", "EVIL.IO", "go to evil.me",
+    "call 10.0.0.1 now", "evil.ru:8080", "evil.net?x=1", "evil.xyz#top",
+  ]) {
+    const r = body("Nice product, thanks. " + bad);
+    assert.equal(r.ok, false, JSON.stringify(bad));
+    assert.match(r.message, /link|web address/i, bad);
+  }
+  // Honest writing with the space after a full stop missing is not a link.
+  for (const fine of [
+    "Great product.Info was clear", "Loved it.Top quality", "Arrived early.Shop packed it", "Works well.Live support", "Good price.Store was easy to use", "Fast delivery.Online ordering was simple", "Nice.So happy with it",
+    "Loved it.It was great", "Works fine.Page two was clear", "Shipping took 3.5 days, fine", "I paid 20.00 and it was worth it", "Mr.Smith fixed it, thanks", "Good value.Fast shipping and kind seller", "It was ok.thanks again",
+  ]) assert.equal(body(fine + " overall, happy.").ok, true, fine);
 });
 
 test("a review needs a whole rating from one to five, an optional short title, and nothing else", () => {

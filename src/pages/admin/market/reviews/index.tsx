@@ -29,10 +29,15 @@ const AdminReviewsPage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
   async function decide(item: QueueItem, action: "approve" | "reject" | "remove" | "dismiss", withCode: ReviewCode | null, withNote: string) {
     setBusy(true);
     setError(null);
-    const res = await apiRequest<{ status: string }>("/api/admin/market/reviews/" + encodeURIComponent(item.id) + "/moderate", { method: "POST", body: { target: item.kind, action, ...(withCode ? { code: withCode } : {}), ...(withNote.trim() ? { note: withNote.trim() } : {}) } });
+    setNotice(null);
+    const res = await apiRequest<{ status: string }>("/api/admin/market/reviews/" + encodeURIComponent(item.id) + "/moderate", { method: "POST", body: { target: item.kind, action, ...(withCode ? { code: withCode } : {}), ...(withNote.trim() ? { note: withNote.trim() } : {}), ...(item.kind === "review" && (action === "approve" || action === "reject") && item.version ? { version: item.version } : {}) } });
     setBusy(false);
     if (!res.ok) {
       setError(res.error);
+      if (res.code === "review_changed") {
+        setPending(null);
+        reload();
+      }
       return false;
     }
     setNotice(action === "approve" ? "Published." : action === "dismiss" ? "Report closed." : action === "reject" ? "Turned down. The writer has been told why." : "Taken down. The writer has been told why.");
@@ -67,6 +72,7 @@ const AdminReviewsPage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
       />
 
       <div aria-live="polite">{notice && <p className="mb-4 rounded-lg bg-green-50 px-4 py-2 text-sm font-semibold text-green-900 dark:bg-green-950 dark:text-green-100" data-testid="review-notice">{notice}</p>}</div>
+      <div aria-live="assertive">{error && pending === null && <p role="alert" className="mb-4 rounded-lg bg-red-50 px-4 py-2 text-sm font-semibold text-red-900 dark:bg-red-950 dark:text-red-100" data-testid="review-error">{error}</p>}</div>
 
       {state.status === "ready" && state.data.policy === null && (
         <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100" data-testid="reviews-off">
@@ -151,7 +157,10 @@ const AdminReviewsPage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
         busy={busy}
         error={error}
         confirmDisabled={needsCode ? code === "" : note.trim().length < 3}
-        onCancel={() => setPending(null)}
+        onCancel={() => {
+          setPending(null);
+          setError(null);
+        }}
         onConfirm={() => void confirm()}
       >
         {needsCode ? (

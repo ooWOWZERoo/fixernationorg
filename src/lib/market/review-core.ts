@@ -55,17 +55,66 @@ export const REVIEW_REQUEST_TYPE = "MARKET_REVIEW_REQUEST";
 const SCHEME = /\b(?:https?|ftps?|sftp|file)\s*:/i;
 const ODD_SCHEME = /\b(?:mailto|javascript|data|vbscript)\s*:\S/i;
 const WWW = /\bwww\s*\./i;
-const TLDS = "com|net|org|edu|gov|info|biz|io|app|dev|shop|store|online|site|xyz|link|ly|gl|top|club|live|page|blog|uk|ca";
-const DOMAIN = new RegExp("\\b[a-z0-9][a-z0-9-]*(?:\\.[a-z0-9-]+)*\\.(?:" + TLDS + ")\\b", "i");
-const SPELLED_OUT = /\b(?:dot|d0t)\s*(?:com|net|org|io|co)\b/i;
+const SPELLED_OUT = /\b(?:dot|d0t)\s*(?:com|net|org|io|co|info|biz|me|xyz|app|shop|ru|uk|ca)\b/i;
+const SLASHES = /\/\/\S/;
+const IPV4 = /(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\d])/;
+
+// Words that are also a top-level domain. Written "Shop" or "Live" straight after a full stop, they are a sentence with the space missing.
+const WORD_TLDS = new Set(("info shop store online site link top club live page blog tech cloud space today news world life one work fun win bid party review trade date cam bar rest click download stream email agency digital services support solutions company network zone systems media group name pro").split(" "));
+const OTHER_TLDS = new Set("com net org edu gov mil int biz mobi asia io app dev xyz ly gl vip icu buzz cyou sbs ltd xin loan men science website".split(" "));
+const COUNTRY_TLDS = new Set(("ac ad ae af ag ai al am ao aq ar as at au aw ax az ba bb bd be bf bg bh bi bj bm bn bo br bs bt bw by bz ca cc cd cf cg ch ci ck cl cm cn co cr cu cv cw cx cy cz de dj dk dm do dz ec ee eg er es et eu fi fj fk fm fo fr ga gd ge gf gg gh gi gl gm gn gp gq gr gs gt gu gw gy hk hm hn hr ht hu id ie il im in io iq ir is it je jm jo jp ke kg kh ki km kn kp kr kw ky kz la lb lc li lk lr ls lt lu lv ly ma mc md me mg mh mk ml mm mn mo mp mq mr ms mt mu mv mw mx my mz na nc ne nf ng ni nl no np nr nu nz om pa pe pf pg ph pk pl pm pn pr ps pt pw py qa re ro rs ru rw sa sb sc sd se sg sh si sk sl sm sn so sr ss st su sv sx sy sz tc td tf tg th tj tk tl tm tn to tr tt tv tw tz ua ug uk us uy uz va vc ve vg vi vn vu wf ws ye yt za zm zw").split(" "));
+// Country codes that are everyday words. "evil.me now" gets through, "Loved it.It was great" does too; at the very end of a review they count as a link.
+const WORD_COUNTRY = new Set("am as at be by do id in is it la ma me my no pa re so to us".split(" "));
+const isTld = (t: string) => WORD_TLDS.has(t) || OTHER_TLDS.has(t) || COUNTRY_TLDS.has(t);
+
+// A name, its dots, and a last part of letters: "shop.example.com", "t.me", "evil.co.nz".
+const DOTTED = /(?<![a-z0-9-])([a-z0-9][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)*)\.([a-z]{2,})(?![a-z0-9-])/gi;
+const ZERO_WIDTH = /[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180e\u200b-\u200f\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0]/g;
 const TAG = /<\s*[a-z/!?]/i;
+
+/** The text as a browser or a person would read it: full-width characters made plain, hidden characters gone, "[.]" and "(dot)" turned into dots. */
+function unmask(raw: string): string {
+  return raw
+    .normalize("NFKC")
+    .replace(ZERO_WIDTH, "")
+    .replace(/[\u3002\u2024\u2027\ufe52\uff0e\uff61]/g, ".")
+    .replace(/\s*[[({<]\s*(?:\.|dot|d0t)\s*[\])}>]\s*/gi, ".")
+    .replace(/\bh(?:xx|tt|\*\*|--)ps?\b/gi, "http")
+    .replace(/([a-z0-9-])[ \t]{1,3}\.(?=[a-z]{2,}\b)/gi, "$1.");
+}
+
+/** A dotted word is a web address unless it is plainly two sentences run together: "Great product.Info was clear". */
+function dottedIsLink(text: string): boolean {
+  for (const m of text.matchAll(DOTTED)) {
+    const left = m[1];
+    const tld = m[2];
+    const low = tld.toLowerCase();
+    const rest = text.slice((m.index ?? 0) + m[0].length);
+    const next = rest[0] ?? "";
+    if (next === "/" || (next === ":" && /^:\d/.test(rest)) || ((next === "?" || next === "#") && /^[?#]\S/.test(rest))) return true;
+    const capitalised = /^[A-Z][a-z]+$/.test(tld);
+    if (capitalised) {
+      if (WORD_TLDS.has(low) || WORD_COUNTRY.has(low) || !isTld(low)) continue;
+      return true;
+    }
+    if (!isTld(low)) {
+      if (left.includes(".")) return true;
+      continue;
+    }
+    if (WORD_COUNTRY.has(low) && !/^[\s.,!?;:)\]'"]*$/.test(rest)) continue;
+    return true;
+  }
+  return false;
+}
+
 // Everything but tab and new line.
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u2028\u2029\u202a-\u202e\u2066-\u2069]/;
 
 /** True for anything that would be a link, however it is written. Reviews are plain words. */
-export function hasLink(text: string): boolean {
-  return SCHEME.test(text) || ODD_SCHEME.test(text) || WWW.test(text) || DOMAIN.test(text) || SPELLED_OUT.test(text);
+export function hasLink(raw: string): boolean {
+  const text = unmask(raw);
+  return SCHEME.test(text) || ODD_SCHEME.test(text) || WWW.test(text) || SPELLED_OUT.test(text) || SLASHES.test(text) || IPV4.test(text) || dottedIsLink(text);
 }
 
 export type TextCheck = { ok: true; text: string } | { ok: false; message: string };
@@ -135,13 +184,15 @@ export interface ModerationInput {
   action: "approve" | "reject" | "remove" | "dismiss";
   code: ReviewCode | null;
   note: string | null;
+  /** For approving or turning down a review: the version of the review the admin read (the queue item's `version`). */
+  version?: string | null;
 }
 
 /** An admin's decision. Approving and dismissing take no code. Turning something down or taking it down needs one of the six. */
 export function parseModeration(raw: unknown): Parsed<ModerationInput> {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return { ok: false, message: "Please check the form." };
   const o = raw as Record<string, unknown>;
-  if (Object.keys(o).some((k) => !["target", "action", "code", "note"].includes(k))) return { ok: false, message: "Please check the form." };
+  if (Object.keys(o).some((k) => !["target", "action", "code", "note", "version"].includes(k))) return { ok: false, message: "Please check the form." };
   if (o.target !== "review" && o.target !== "reply" && o.target !== "report") return { ok: false, message: "Choose what to act on." };
   if (o.action !== "approve" && o.action !== "reject" && o.action !== "remove" && o.action !== "dismiss") return { ok: false, message: "Choose what to do." };
   const allowed = { review: ["approve", "reject", "remove"], reply: ["approve", "reject", "remove"], report: ["dismiss", "remove"] }[o.target];
@@ -160,7 +211,15 @@ export function parseModeration(raw: unknown): Parsed<ModerationInput> {
     note = o.note.replace(/\r\n?/g, "\n").trim();
   }
   if (o.action === "dismiss" && note === null) return { ok: false, message: "Write why you're closing the report." };
-  return { ok: true, value: { target: o.target, action: o.action, code, note } };
+  const readsText = o.target === "review" && (o.action === "approve" || o.action === "reject");
+  let version: string | null = null;
+  if (readsText) {
+    if (typeof o.version !== "string" || Number.isNaN(new Date(o.version).getTime())) return { ok: false, message: "Reload the page so you're deciding on the latest text." };
+    version = o.version;
+  } else if (o.version !== undefined && o.version !== null) {
+    return { ok: false, message: "Please check the form." };
+  }
+  return { ok: true, value: { target: o.target, action: o.action, code, note, version } };
 }
 
 // ---- Who wrote it ---------------------------------------------------------------------------
