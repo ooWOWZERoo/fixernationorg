@@ -3,6 +3,7 @@ import type { GetServerSideProps } from "next";
 import { fmtCents, SimulatedBadge, When } from "@/components/admin/market/ui";
 import { StatusChip } from "@/components/dashboard/parts";
 import { SiteLayout } from "@/components/layout/SiteLayout";
+import { ReturnTermsText } from "@/components/market/ReturnTerms";
 import { AcceptButton, CancelOrder, TrackingForm } from "@/components/market/SellerOrderActions";
 import { SellerShell, sellerCard, withSeller } from "@/components/market/seller-ui";
 import { caseStatusText, sellerCasePath } from "@/lib/market/case-text";
@@ -63,7 +64,7 @@ const SellerOrderPage: NextPageWithLayout<Props> = ({ order: o, cases }) => {
             <ul className="mt-3 divide-y divide-navy/10">
               {o.lines.map((l) => (
                 <li key={l.id} className="flex justify-between gap-4 py-2 text-ink">
-                  <span>{l.quantity} x {l.titleSnapshot}{l.skuSnapshot && <span className="block text-xs text-ink-soft">SKU {l.skuSnapshot}</span>}</span>
+                  <span>{l.quantity} x {l.titleSnapshot}{l.skuSnapshot && <span className="block text-xs text-ink-soft">SKU {l.skuSnapshot}</span>}{l.returns && <ReturnTermsText returns={l.returns} className="mt-1 text-sm text-ink-soft" />}</span>
                   <span className="tabular-nums">{fmtCents(l.grossCents)}</span>
                 </li>
               ))}

@@ -6,6 +6,7 @@ import { useState } from "react";
 import type { GetServerSideProps } from "next";
 import { SiteLayout } from "@/components/layout/SiteLayout";
 import { QuoteTotals, cartCard, cartPrimary, taxNoteFor } from "@/components/market/QuoteSummary";
+import { ReturnTermsText } from "@/components/market/ReturnTerms";
 import { Breadcrumbs, FOCUS, SECTION } from "@/components/market/Storefront";
 import { useMarketCart } from "@/components/market/useMarketCart";
 import { useMarketQuote } from "@/components/market/useMarketQuote";
@@ -81,6 +82,7 @@ const MarketCartPage: NextPageWithLayout<Props> = ({ automaticTax }) => {
                           {line.option ? line.option + ", from " : "From "}{line.sellerName}{line.unitPriceCents != null && ", " + formatCents(line.unitPriceCents) + " each"}
                         </p>
                       )}
+                      {line?.returns && <ReturnTermsText returns={line.returns} className="mt-2 text-sm text-ink-soft" />}
                       {line?.problem && <p className="mt-2 text-sm font-semibold text-red-700"><span aria-hidden="true">! </span>{line.problem}</p>}
                       <div className="mt-3 flex flex-wrap items-center gap-3">
                         <label htmlFor={"qty-" + variantId} className="text-sm font-bold text-navy">Quantity<span className="sr-only"> of {name}</span></label>

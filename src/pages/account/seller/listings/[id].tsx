@@ -12,7 +12,7 @@ import { draftFromListing } from "@/lib/market/listing-form";
 import type { ListingStatusName } from "@/lib/market/listing-rules";
 import { onPreviewSite } from "@/lib/market/preview-env";
 import { activeCategories, loadListingsPage, shippingOptions } from "@/lib/market/seller-listing-page";
-import { getListing, listingReadiness, listingView } from "@/lib/market/seller-listings";
+import { getListing, listingProblems, listingView } from "@/lib/market/seller-listings";
 import type { NextPageWithLayout } from "@/types/next";
 
 type Listing = Parameters<typeof draftFromListing>[0] & {
@@ -198,7 +198,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
   // Scoped by the seller: someone else's listing is a 404, the same as one that doesn't exist.
   const row = await getListing(r.seller.id, id);
   if (!row) return { notFound: true };
-  const [categories, shipping, problems] = await Promise.all([activeCategories(), shippingOptions(r.seller.id), listingReadiness(r.seller.id, row)]);
+  const [categories, shipping, problems] = await Promise.all([activeCategories(), shippingOptions(r.seller.id), listingProblems(r.seller.id, row)]);
   // A listing's current category may have been closed since; keep it in the list so the form still shows it.
   const current = categories.some((c) => c.id === row.categoryId) ? categories : [...categories, { id: row.categoryId, name: row.category.name + " (closed)" }];
   return {

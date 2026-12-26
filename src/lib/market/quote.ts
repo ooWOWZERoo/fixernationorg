@@ -12,7 +12,8 @@ import { BuyerError, TermsNotConfiguredError } from "./errors";
 import { marketEnv } from "./flags";
 import { isProduction } from "./flags-core";
 import { priceCart, type PricedCart } from "./pricing";
-import type { LineTerms } from "./terms-snapshot";
+import { returnText, returnTermsOf } from "./return-terms";
+import { hashTermsSnapshot, withReturnTerms, type LineTerms } from "./terms-snapshot";
 import { resolveLineTerms } from "./terms-store";
 
 const VARIANT_SELECT = {
@@ -20,6 +21,7 @@ const VARIANT_SELECT = {
   listing: {
     select: {
       id: true, sellerId: true, categoryId: true, type: true, status: true, title: true, slug: true, priceCents: true, currency: true, taxCode: true, handlingDays: true,
+      returnsAccepted: true, returnWindowDays: true, returnShippingPaidBy: true, restockingFeeBps: true, returnNote: true,
       _count: { select: { variants: { where: { active: true } } } },
       media: { where: { kind: "IMAGE" }, orderBy: [{ sortOrder: "asc" }, { id: "asc" }], take: 1, select: { url: true } },
       category: { select: { active: true, taxCode: true, parent: { select: { active: true, taxCode: true } } } },
@@ -127,6 +129,7 @@ export async function quoteMarketCart(input: unknown, ctx: QuoteContext): Promis
         sellerId: seller.id,
         sellerName: seller.displayName,
         unitPriceCents: v.priceCents ?? listing.priceCents,
+        returns: returnText(returnTermsOf(listing)),
       },
       problem: lineProblem(
         { quantity, variant: v, listing, category: listing.category, shippingProfile: listing.shippingProfile, seller: { ...seller, memberUserIds: seller.members.map((m) => m.userId) } },
@@ -140,7 +143,7 @@ export async function quoteMarketCart(input: unknown, ctx: QuoteContext): Promis
   const sellable: SellableLine[] = [];
   for (const { variantId, quantity, item } of lines) {
     const variant = byId.get(variantId)!;
-    const terms = await resolveLineTerms({ seller: variant.listing.seller, listing: variant.listing, at: ctx.now }, client);
+    const terms = withReturnTerms(await resolveLineTerms({ seller: variant.listing.seller, listing: variant.listing, at: ctx.now }, client), returnTermsOf(variant.listing));
     sellable.push({ quantity, item: item!, variant, terms });
   }
   const priced = priceCart({
@@ -190,6 +193,9 @@ export function shippingDiscountFor(s: SellableCart, sellerId: string): number {
   return s.discounted.shipping.filter((c) => c.sellerId === sellerId).reduce((a, c) => a + c.discountCents, 0);
 }
 
+/** Changes when a seller changes the return terms of anything in the cart, so nobody buys under terms they weren't shown. */
+export const returnsHash = (s: SellableCart): string => hashTermsSnapshot(s.lines.map((l) => [l.variant.id, l.terms.snapshot.returns ?? null]));
+
 export function publicQuote(q: MarketQuote): PublicQuote {
   const s = q.sellable;
   const names = new Map(s?.lines.map((l) => [l.item.sellerId, l.item.sellerName]));
@@ -198,6 +204,7 @@ export function publicQuote(q: MarketQuote): PublicQuote {
     problem: q.problem,
     promoCode: q.promo?.code ?? null,
     promoProblem: q.promoProblem,
+    returnsHash: s && returnsHash(s),
     totals: s && {
       subtotalCents: s.cart.subtotalCents,
       shipping: s.cart.subOrders.map((o) => ({ sellerName: names.get(o.sellerId) ?? "", cents: o.shippingCents })),

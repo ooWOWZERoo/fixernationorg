@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { SELLER_VISIBLE, TO_SHIP, addressLines, canCorrectTracking, canMove, carrierChoice, handlingState, type HandlingState, type SubStatus } from "./fulfilment-core";
 import { GOODS_PART } from "./order-changes";
 import { lineTerms } from "./finalize-core";
+import { returnTermsFrom, returnText } from "./return-terms";
 import { loadSellerPartMoney } from "./seller-money";
 import { hasSellerRole } from "./seller-rules";
 
@@ -115,7 +116,7 @@ export async function loadSellerOrder(subOrderId: string, userId: string, now: D
     /** Before tax. */
     refundedCents: o.lines.reduce((n, l) => n + l.refundedCents, o.shippingRefundedCents),
     address: addressLines(o.order.shippingAddress),
-    lines: o.lines.map(({ termsSnapshot: _terms, refundedCents: _refunded, ...l }) => l),
+    lines: o.lines.map(({ termsSnapshot, refundedCents: _refunded, ...l }) => ({ ...l, returns: returnText(returnTermsFrom(termsSnapshot)) })),
   };
 }
 export type SellerOrder = NonNullable<Awaited<ReturnType<typeof loadSellerOrder>>>;

@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { isProduction, type MarketEnv } from "./flags-core";
 import { mediaUrlProblem, LISTING_TYPES, type ListingTypeName } from "./listing-rules";
+import { returnText, returnTermsOf, type ReturnColumns, type ReturnText } from "./return-terms";
 import { formatBps, formatCents } from "./terms-form";
 
 /**
@@ -221,10 +222,12 @@ export interface PublicListing {
   stock: StockView;
   shipping: { flat: string; freeOver: string | null } | null;
   packedWithinDays: number | null;
+  /** The seller's own return terms. Null for a service, and when they haven't set any. */
+  returns: ReturnText | null;
   service: PublicService | null;
 }
 
-export interface ListingRow extends CardRow {
+export interface ListingRow extends CardRow, ReturnColumns {
   description: string;
   currency: string;
   handlingDays: number | null;
@@ -280,6 +283,7 @@ export function toPublicListing(row: ListingRow): PublicListing {
     stock: row.type === "SERVICE" ? { state: "in", left: null } : listingStock(views),
     shipping: shippingNote(row.shippingProfile ? { flatRateCents: row.shippingProfile.flatRateCents, freeOverCents: row.shippingProfile.freeOverCents } : null, row.type),
     packedWithinDays: physical ? row.handlingDays ?? row.shippingProfile?.handlingDays ?? null : null,
+    returns: returnText(returnTermsOf(row)),
     service: d
       ? {
           duration: durationText(d.durationMinutes),

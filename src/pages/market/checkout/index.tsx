@@ -6,6 +6,7 @@ import { getServerSession } from "next-auth";
 import { apiRequest, DraftBadge, SimulatedBadge } from "@/components/admin/market/ui";
 import { SiteLayout } from "@/components/layout/SiteLayout";
 import { QuoteTotals, cartCard, cartPrimary, taxNoteFor } from "@/components/market/QuoteSummary";
+import { ReturnTermsText } from "@/components/market/ReturnTerms";
 import { Breadcrumbs, FOCUS, SECTION } from "@/components/market/Storefront";
 import { useMarketCart } from "@/components/market/useMarketCart";
 import { useMarketQuote } from "@/components/market/useMarketQuote";
@@ -51,7 +52,7 @@ const MarketCheckoutPage: NextPageWithLayout<Props> = ({ automaticTax, simulated
     setPayError(null);
     const res = await apiRequest<{ url: string }>("/api/market/checkout/session", {
       method: "POST",
-      body: { items: cart.items, ...(code ? { promoCode: code } : {}), expectedTotalCents: quote.totals.totalCents, termsDocumentId: terms.id, termsBodyHash: terms.bodyHash, agreed },
+      body: { items: cart.items, ...(code ? { promoCode: code } : {}), expectedTotalCents: quote.totals.totalCents, expectedReturnsHash: quote.returnsHash, termsDocumentId: terms.id, termsBodyHash: terms.bodyHash, agreed },
     });
     if (res.ok) {
       window.location.assign(res.data.url);
@@ -101,6 +102,7 @@ const MarketCheckoutPage: NextPageWithLayout<Props> = ({ automaticTax, simulated
                       </span>
                       {l.grossCents !== null && <span className="tabular-nums text-ink">{formatCents(l.grossCents)}</span>}
                     </div>
+                    {l.returns && <ReturnTermsText returns={l.returns} className="mt-1 text-sm text-ink-soft" />}
                     {l.problem && <p className="mt-1 text-sm font-semibold text-red-700"><span aria-hidden="true">! </span>{l.problem}</p>}
                   </li>
                 ))}

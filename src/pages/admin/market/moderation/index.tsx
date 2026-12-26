@@ -13,6 +13,7 @@ import { SlideOut } from "@/components/admin/market/SlideOut";
 import { loadMarketAdminBase, type MarketAdminBase } from "@/lib/market/admin-page";
 import { MODERATION_STATUSES, REASON_MAX, REVIEW_CHECKLIST, composeRejectionReason, reasonProblem, type ModerationStatus } from "@/lib/market/moderation-rules";
 import type { DepositAttention } from "@/lib/market/moderation";
+import { returnText, returnTermsOf } from "@/lib/market/return-terms";
 import type { RuleHit } from "@/lib/market/prohibited-match";
 import { SEVERITY_LABEL } from "@/lib/market/prohibited-policy";
 import type { NextPageWithLayout } from "@/types/next";
@@ -40,6 +41,11 @@ type Detail = {
     description: string;
     priceCents: number;
     handlingDays: number | null;
+    returnsAccepted: boolean | null;
+    returnWindowDays: number | null;
+    returnShippingPaidBy: "BUYER" | "SELLER" | null;
+    restockingFeeBps: number | null;
+    returnNote: string | null;
     rejectionReason: string | null;
     unpublishedBy: "SELLER" | "ADMIN" | null;
     unpublishedAt: string | null;
@@ -294,6 +300,7 @@ function ReviewPanel({ id, onDecided }: { id: string; onDecided: (notice: string
   if (state.status === "error") return <ErrorState message={state.httpStatus === 404 ? "That listing doesn't exist any more." : state.error} onRetry={reload} />;
 
   const { listing: l, problems, ruleHits } = state.data;
+  const returns = returnText(returnTermsOf(l));
   const chip = STATUS_CHIP[l.status];
   const sellerActive = l.seller.status === "ACTIVE";
   const rejectText = composeRejectionReason(checks, note);
@@ -409,6 +416,7 @@ function ReviewPanel({ id, onDecided }: { id: string; onDecided: (notice: string
       {l.type === "GOODS_PHYSICAL" && (
         <p className="text-sm">Shipping profile: <strong>{l.shippingProfile?.name ?? "None chosen"}</strong>{l.handlingDays !== null && <>. Packed and sent within {l.handlingDays} {l.handlingDays === 1 ? "day" : "days"}.</>}</p>
       )}
+      {l.type !== "SERVICE" && <p className="text-sm">Returns: {returns ? [...returns.lines, ...(returns.note ? ["The seller adds: " + returns.note] : [])].join(" ") : "Not set. The default on the Policy page counts."}</p>}
       {l.type === "SERVICE" && l.serviceDetail && (
         <p className="text-sm">
           Takes {l.serviceDetail.durationMinutes} minutes. Deposit {l.serviceDetail.depositBps / 100}%. Needs {l.serviceDetail.leadTimeHours} hours' notice.

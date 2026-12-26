@@ -1,6 +1,7 @@
 // Buyer cases: when one can be opened, what it can ask for, and who can move it where.
 // Pure apart from two date helpers. Nothing here moves money: a seller's answer is a proposal.
 import { addDays, type SubStatus } from "./fulfilment-core";
+import { RETURN_PAYER_POLICY, type ReturnTerms } from "./return-terms";
 
 export type CaseKind = "RETURN" | "NOT_RECEIVED" | "NOT_AS_DESCRIBED" | "SERVICE_PROBLEM";
 export const CASE_KINDS: readonly CaseKind[] = ["NOT_RECEIVED", "NOT_AS_DESCRIBED", "RETURN", "SERVICE_PROBLEM"];
@@ -51,6 +52,8 @@ export interface LineFacts {
   partStatus: SubStatus;
   paidAt: Date | null;
   handlingDays: number | null;
+  /** What the seller promised for this item when it was bought. Null means the policy's default counts. */
+  returnTerms: ReturnTerms | null;
   deliveredAt: Date | null;
   /** Booking.completedAt, or endAt until it's marked complete. Null when there's no visit that went ahead. */
   serviceEndedAt: Date | null;
@@ -80,6 +83,13 @@ export const estimatedDelivery = (paidAt: Date, handlingDays: number | null, aut
 
 const OFF = "This isn't open on Fixer Market yet. Get in touch with us and we'll help you with your order.";
 
+/** The return terms for one item: the seller's own when they had set them, or the policy's default. */
+function returnsFor(f: Pick<LineFacts, "returnTerms">, p: CasePolicy): CasePolicy["returns"] {
+  const t = f.returnTerms;
+  if (!t) return p.returns;
+  return t.accepted ? { windowDays: t.windowDays, shippingPayer: RETURN_PAYER_POLICY[t.shippingPaidBy], restockingFeeBps: t.restockingFeeBps } : null;
+}
+
 /** Both ends of the window count, to the millisecond. */
 export function checkOpen(kind: CaseKind, f: LineFacts, p: CasePolicy, now: Date): OpenCheck {
   if (!kindFits(kind, f.type)) return no("wrong_kind", f.type === "SERVICE" ? "That's for items, and this is a service." : "That's for services, and this is an item.");
@@ -92,9 +102,11 @@ export function checkOpen(kind: CaseKind, f: LineFacts, p: CasePolicy, now: Date
 
   let window: CaseWindow;
   if (kind === "RETURN") {
-    if (p.returns === null) return no("policy_not_configured", OFF);
+    if (f.returnTerms?.accepted === false) return no("no_returns", "The seller doesn't take returns on this item. If it never arrived or isn't as described, you can still report that.");
+    const returns = returnsFor(f, p);
+    if (returns === null) return no("policy_not_configured", OFF);
     if (f.deliveredAt === null) return no("not_yet", "You can ask for a return once this item is marked as delivered.");
-    window = { opensAt: f.deliveredAt, closesAt: addDays(f.deliveredAt, p.returns.windowDays), windowDays: p.returns.windowDays, estimatedDeliveryAt: null };
+    window = { opensAt: f.deliveredAt, closesAt: addDays(f.deliveredAt, returns.windowDays), windowDays: returns.windowDays, estimatedDeliveryAt: null };
   } else {
     if (p.protection === null) return no("policy_not_configured", OFF);
     const { windowDays } = p.protection;
@@ -117,8 +129,9 @@ export function checkOpen(kind: CaseKind, f: LineFacts, p: CasePolicy, now: Date
 }
 
 /** Call it only after checkOpen() said yes. */
-export function buildSnapshot(kind: CaseKind, f: Pick<LineFacts, "handlingDays">, p: CasePolicy, w: CaseWindow, now: Date): CaseSnapshot {
+export function buildSnapshot(kind: CaseKind, f: Pick<LineFacts, "handlingDays" | "returnTerms">, p: CasePolicy, w: CaseWindow, now: Date): CaseSnapshot {
   if (p.sellerResponseHours === null) throw new Error("A case can't be opened without a response time.");
+  const returns = returnsFor(f, p);
   const goodsEstimate = w.estimatedDeliveryAt !== null;
   return {
     version: 1, kind, openedAt: now.toISOString(), sellerResponseHours: p.sellerResponseHours,
@@ -126,7 +139,7 @@ export function buildSnapshot(kind: CaseKind, f: Pick<LineFacts, "handlingDays">
     estimatedDeliveryAt: w.estimatedDeliveryAt?.toISOString() ?? null,
     handlingDays: goodsEstimate ? f.handlingDays : null,
     autoDeliveryDays: goodsEstimate ? p.autoDeliveryDays : null,
-    returns: kind === "RETURN" && p.returns ? { shippingPayer: p.returns.shippingPayer, restockingFeeBps: p.returns.restockingFeeBps } : null,
+    returns: kind === "RETURN" && returns ? { shippingPayer: returns.shippingPayer, restockingFeeBps: returns.restockingFeeBps } : null,
     claimCap: kind === "RETURN" ? null : p.protection?.claimCap ?? null,
   };
 }

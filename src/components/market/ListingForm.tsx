@@ -3,11 +3,12 @@ import { useRouter } from "next/router";
 import { useId, useMemo, useState } from "react";
 import { apiRequest } from "@/components/admin/market/ui";
 import { FormMessage } from "@/components/dashboard/parts";
-import { buildListingPayload, depositHint, emptyDraft, emptyService, type DraftType, type FormDraft, type VariantDraft } from "@/lib/market/listing-form";
+import { buildListingPayload, depositHint, emptyDraft, emptyReturns, emptyService, type DraftType, type FormDraft, type VariantDraft } from "@/lib/market/listing-form";
 import {
   ALLOWED_MEDIA_HOSTS, MAX_LISTING_TITLE, MAX_MEDIA_PER_LISTING, MAX_VARIANTS_PER_LISTING, changedMaterialFields, statusAfterEdit,
   type ListingContent, type ListingStatusName, type MaterialField,
 } from "@/lib/market/listing-rules";
+import { RETURN_LIMITS } from "@/lib/market/return-terms";
 import { POLICY_CATEGORIES, POLICY_NAME, POLICY_URL } from "@/lib/market/prohibited-policy";
 import { sellerCard, sellerHelp, sellerInput, sellerLabel, sellerPrimaryBtn, sellerQuietBtn, sellerUrl } from "./seller-ui";
 
@@ -93,12 +94,13 @@ export function ListingForm({ sellerId, listingId, status, initial, categories, 
     setD((p) => {
       let variants = p.variants.map((v) => (type === "GOODS_PHYSICAL" ? v : { ...v, stock: "" }));
       if (type !== "SERVICE" && variants.length === 0) variants = emptyDraft(type).variants;
-      return { ...p, type, variants, service: type === "SERVICE" ? p.service : emptyService() };
+      return { ...p, type, variants, service: type === "SERVICE" ? p.service : emptyService(), returns: type === "SERVICE" ? emptyReturns() : p.returns };
     });
     setSaved(null);
   }
   const setVariant = (i: number, patch: Partial<VariantDraft>) => { setD((p) => ({ ...p, variants: p.variants.map((v, j) => (j === i ? { ...v, ...patch } : v)) })); setSaved(null); };
   const setService = (patch: Partial<FormDraft["service"]>) => { setD((p) => ({ ...p, service: { ...p.service, ...patch } })); setSaved(null); };
+  const setReturns = (patch: Partial<FormDraft["returns"]>) => { setD((p) => ({ ...p, returns: { ...p.returns, ...patch } })); setSaved(null); };
   const setMedia = (i: number, patch: Partial<FormDraft["media"][number]>) => { setD((p) => ({ ...p, media: p.media.map((m, j) => (j === i ? { ...m, ...patch } : m)) })); setSaved(null); };
 
   async function save(e: React.FormEvent) {
@@ -233,6 +235,51 @@ export function ListingForm({ sellerId, listingId, status, initial, categories, 
               <input id={id("handling")} inputMode="numeric" value={d.handlingDays} onChange={(e) => set("handlingDays", e.target.value)} className={sellerInput} />
             </div>
           </div>
+        </fieldset>
+      )}
+
+      {!service && (
+        <fieldset disabled={!editable || busy} className={`${sellerCard} min-w-0 space-y-5`} data-testid="return-terms">
+          <legend className="sr-only">Returns</legend>
+          <h2 className="font-display text-xl font-normal text-navy">Returns</h2>
+          <p className={sellerHelp}>Buyers see this before they pay, and it&apos;s saved with every order. A change only counts for new orders. Whatever you choose, a buyer can still report an item that never arrives or isn&apos;t as described.</p>
+          <div>
+            <label htmlFor={id("ret")} className={sellerLabel}>Do you take returns?</label>
+            <select id={id("ret")} value={d.returns.accepted} onChange={(e) => setReturns({ accepted: e.target.value as FormDraft["returns"]["accepted"] })} className={sellerInput}>
+              <option value="">Choose one</option>
+              <option value="yes">Yes, I take returns</option>
+              <option value="no">No returns</option>
+            </select>
+            {d.returns.accepted === "" && <p className={sellerHelp}>You need to choose before you can send the listing for review.</p>}
+          </div>
+          {d.returns.accepted === "yes" && (
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div>
+                <label htmlFor={id("ret-days")} className={sellerLabel}>Days to return it, counted from delivery</label>
+                <input id={id("ret-days")} inputMode="numeric" value={d.returns.windowDays} onChange={(e) => setReturns({ windowDays: e.target.value })} className={sellerInput} />
+              </div>
+              <div>
+                <label htmlFor={id("ret-ship")} className={sellerLabel}>Who pays for return shipping?</label>
+                <select id={id("ret-ship")} value={d.returns.shippingPaidBy} onChange={(e) => setReturns({ shippingPaidBy: e.target.value as FormDraft["returns"]["shippingPaidBy"] })} className={sellerInput}>
+                  <option value="">Choose one</option>
+                  <option value="BUYER">The buyer</option>
+                  <option value="SELLER">I do</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor={id("ret-fee")} className={sellerLabel}>Restocking fee, in percent (optional)</label>
+                <input id={id("ret-fee")} inputMode="decimal" value={d.returns.feePercent} onChange={(e) => setReturns({ feePercent: e.target.value })} className={sellerInput} aria-describedby={id("ret-fee-help")} />
+                <p id={id("ret-fee-help")} className={sellerHelp}>Leave it blank for no fee. We show it to buyers, but it isn&apos;t taken off a refund automatically.</p>
+              </div>
+            </div>
+          )}
+          {d.returns.accepted !== "" && (
+            <div>
+              <label htmlFor={id("ret-note")} className={sellerLabel}>Anything to add about returns (optional)</label>
+              <textarea id={id("ret-note")} rows={2} maxLength={RETURN_LIMITS.note} value={d.returns.note} onChange={(e) => setReturns({ note: e.target.value })} className={sellerInput} />
+              <p className={sellerHelp}>Plain words only, no links. Up to {RETURN_LIMITS.note} characters.</p>
+            </div>
+          )}
         </fieldset>
       )}
 

@@ -9,6 +9,7 @@ import { lineNetCents } from "./finalize-core";
 import { isWithBank } from "./chargeback-check";
 import { GOODS_PART } from "./order-changes";
 import { UNRECORDED_PAYMENT } from "./order-text";
+import { returnTermsFrom, returnText } from "./return-terms";
 import { lineLeft, shippingLeft } from "./refund-core";
 
 export const ORDERS_PER_PAGE = 20;
@@ -62,7 +63,7 @@ export async function loadBuyerOrder(orderId: string, buyerId: string) {
         select: {
           id: true, status: true, shippingCents: true, handlingDays: true, shippedAt: true, deliveredAt: true, carrier: true, trackingNumber: true,
           seller: { select: { displayName: true } },
-          lines: { orderBy: { id: "asc" }, select: { id: true, variantId: true, titleSnapshot: true, quantity: true, grossCents: true } },
+          lines: { orderBy: { id: "asc" }, select: { id: true, variantId: true, titleSnapshot: true, quantity: true, grossCents: true, termsSnapshot: true } },
         },
       },
     },
@@ -79,8 +80,11 @@ export async function loadBuyerOrder(orderId: string, buyerId: string) {
     createdAt: createdAt.toISOString(),
     paidAt: paidAt?.toISOString() ?? null,
     expiresAt: expiresAt.toISOString(),
-    parts: subOrders.map(({ seller, shippedAt, deliveredAt, ...s }) => ({
-      ...s, seller: seller.displayName, shippedAt: shippedAt?.toISOString() ?? null, deliveredAt: deliveredAt?.toISOString() ?? null,
+    parts: subOrders.map(({ seller, shippedAt, deliveredAt, lines, ...s }) => ({
+      ...s,
+      /** The terms stay here, because they have our fees in them. Only the return terms go to the buyer. */
+      lines: lines.map(({ termsSnapshot, ...l }) => ({ ...l, returns: returnText(returnTermsFrom(termsSnapshot)) })),
+      seller: seller.displayName, shippedAt: shippedAt?.toISOString() ?? null, deliveredAt: deliveredAt?.toISOString() ?? null,
     })),
   };
 }

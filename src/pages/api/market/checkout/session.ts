@@ -19,6 +19,8 @@ const bodySchema = z
     promoCode: z.string().max(40).nullish(),
     // What the page showed. Compared with our own total, never charged.
     expectedTotalCents: z.number().int().min(0).max(100_000_000),
+    // The return terms the page showed.
+    expectedReturnsHash: z.string().regex(/^[0-9a-f]{64}$/).nullish(),
     termsDocumentId: z.string().min(1).max(100),
     termsBodyHash: z.string().regex(/^[0-9a-f]{64}$/),
     agreed: z.literal(true, { errorMap: () => ({ message: "Tick the box to say you agree to the buyer terms." }) }),
@@ -53,6 +55,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         items: parsed.data.items,
         promoCode: parsed.data.promoCode ?? null,
         expectedTotalCents: parsed.data.expectedTotalCents,
+        expectedReturnsHash: parsed.data.expectedReturnsHash ?? null,
         terms: { documentId: parsed.data.termsDocumentId, bodyHash: parsed.data.termsBodyHash },
         buyer,
         by: { actor: { id: buyer.id, email: buyer.email }, ip: getClientIp(req) },

@@ -24,6 +24,7 @@ import { notifyAdmins, sendPendingMarketNotifications } from "./order-notify";
 import { getPolicyNumber, getPolicySnapshot, type PolicyKey } from "./policy";
 import { lineLeft, shippingLeft } from "./refund-core";
 import { caseRefunds, progressOf } from "./refund-pieces";
+import { returnTermsFrom } from "./return-terms";
 import { getMarketRules } from "./rules";
 import { formatCents } from "./terms-form";
 
@@ -88,7 +89,7 @@ export const beforeTaxLeft = (l: CaseLine) => {
 export function lineFacts(l: CaseLine, chargebackOpen: boolean): LineFacts {
   const { booking: b, subOrder: s } = l;
   return {
-    type: l.type, partStatus: s.status, paidAt: s.order.paidAt, handlingDays: s.handlingDays, deliveredAt: s.deliveredAt,
+    type: l.type, partStatus: s.status, paidAt: s.order.paidAt, handlingDays: s.handlingDays, returnTerms: returnTermsFrom(l.termsSnapshot), deliveredAt: s.deliveredAt,
     serviceEndedAt: b && !NO_VISIT.includes(b.status) ? b.completedAt ?? b.endAt : null,
     leftCents: Math.min(lineLeft(l), beforeTaxLeft(l)), chargebackOpen, caseOpen: l.cases.length > 0,
   };
