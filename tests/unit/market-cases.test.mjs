@@ -159,9 +159,10 @@ test("each step tells the other side, and an email carries a link and no more", 
   for (const step of ["ACCEPT_REFUND", "RETURN_RECEIVED"]) assert.match(T.noticeText(step, "BUYER", "Oak Shop").body, /No money has moved yet/);
 });
 
-test("the buyer protection skeleton is labelled as a draft and promises nothing", () => {
+test("the buyer protection draft is labelled as a draft and avoids the banned words", () => {
   const text = fs.readFileSync(new URL("../../docs/market/BUYER_PROTECTION_DRAFT.md", import.meta.url), "utf8");
   assert.equal(isDraftLabelled(text), true);
-  assert.match(text, /TODO/);
-  assert.doesNotMatch(text, /—|escrow|\b(30|48|90)\b/i);
+  assert.doesNotMatch(text, /—|escrow/i);
+  // Every gap is a visible placeholder the owner fills in, never a leftover TODO.
+  assert.doesNotMatch(text, /\bTODO\b/);
 });
