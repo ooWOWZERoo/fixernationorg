@@ -103,7 +103,7 @@ Every row is **owner to confirm**.
 | OD19 | Unlicensed or uninsured services | Allowed with no badge, except in categories the owner marks "license required" | Spec default | `MarketCategory.requiresCredential` (code and data) | M5f |
 | OD20 | Scorecards | Order defect rate, late shipments, response time, seller cancellations and rating. Admin and the seller only. No automatic penalty. Nothing shown under 10 orders. Defect target is under 1% | Provisional rule (1% target), otherwise spec default | `scorecard.metrics`, `scorecard.minOrders`, `scorecard.defectTargetBps` | M5g |
 | OD21 | Auto-cancel orders a seller never ships | Off. An overdue order goes to an admin queue | Spec default | `sla.autoCancel` | M5g |
-| OD22 | Public link to /market in the site header | Off until the owner turns it on, after the launch gate is signed | Spec default | `launch.headerLink` (the gate itself is built in M5h) | M5h |
+| OD22 | Public link to /market in the site header | Off until the owner turns it on, after the launch gate is signed | Spec default | The `market.headerLink` switch on the Marketplace page, not the policy store | M5h |
 | OD23 | Test period for the zero-variance check | 14 consecutive daily runs, including a refund, a lost dispute and a booking | Spec default | `launch.reconcileDays` | M5h |
 | OD24 | Policy wording | The owner writes or approves it. It ships labelled "DRAFT, not counsel reviewed" | Spec default | `MarketDocument` (not the policy store) | Launch gate item 4 |
 
@@ -204,6 +204,22 @@ All of these are **owner to confirm**. Reviews stay off, and nobody is asked for
 - **Simulated orders.** A review from a simulated order shows publicly on the Preview site only, never anywhere else.
 - **The public pages** show the average only with its count ("4.0 out of 5 from 3 reviews") and "No reviews yet" when there are none. Only published reviews count. Search engines get `aggregateRating` only when at least one is published. Individual reviews aren't put in the structured data.
 - **Plain text only.** No links or web addresses of any kind, no tags, 10 to 2,000 characters. 10 reviews a person a day. The reasons we may turn a review down are listed on the review form in plain words. The owner approves that wording.
+
+### Launch gate, drills and the nightly check: choices made while building (SP-M5h)
+
+All of these are **owner to confirm**. What to do in each situation is in [RUNBOOK.md](RUNBOOK.md).
+
+- **On production, checkout, service bookings and the header link need all six sign-offs of that site.** The Marketplace switch itself doesn't. The variable `FNO_MARKET_PROD_UNLOCK` is still a separate lock. Turning something off never needs a sign-off.
+- **An item can't be signed while something the system checks is red.** The spec only asked for the evidence to be shown.
+- **Preview and production have separate databases**, so production can't see the drills or the test period. For items 1 and 2, and for the rollback drill in item 5, the Super Admin types where the proof is. Preview sign-offs are practice.
+- **Taking a sign-off back, or evidence that turns red later, switches nothing off.** The page says so. The owner decides whether it should.
+- **A clean day (OD23)** is a finished check against real Stripe with nothing wrong, test sellers included. The latest check of a day decides, so a day that's fixed and checked again counts. The days are counted back from yesterday in UTC. The refund, the lost dispute and the booking have to fall inside them.
+- **Every check is kept**, not one row a day as the spec said, so that failed tries stay visible. Checks from before this release were only in the audit log and aren't counted. The first nightly run may check those days again.
+- **The nightly check has its own job** at 02:30 UTC. Scheduled jobs don't run on Preview, so there somebody presses "Run for a day".
+- **Pilot sellers** are all sellers that are active and not marked as test sellers.
+- **Any admin can record a drill result.** Results can't be changed. A pass needs a paid order, and a pass on simulated Stripe doesn't count.
+- **Policy values the gate asks for:** bank disputes, buyer protection and the number of clean days, always. The others only once something uses them: one of their values is set, the commercial terms name them, or a category needs them.
+- **The policy value `launch.headerLink` is gone.** It would have been a second switch for the same link.
 
 ### How the owner confirms M5 policies
 
