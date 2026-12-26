@@ -444,10 +444,10 @@ Recommended: You decide. The drafts mark these sections as needing wording and s
 If you say nothing: Those sections stay "TODO" and the documents can't be finalized.
 Where: B6; D12; draft documents.
 
-**79. Replace the starter list of prohibited items.**
-Recommended: Write your own list. The list used when admins review listings is a placeholder, and the keyword helper is advice only.
-If you say nothing: The starter list stays in use.
-Where: `moderation-rules.ts`; M2c.
+**79. Approve the prohibited items policy and its rule list.**
+Recommended: Read `PROHIBITED_ITEMS_POLICY.md`, fill its blanks, and confirm the choices it lists (CBD, kratom, gift certificates and others). A full list replaced the placeholder on 2026-12-26. The keyword helper is still advice only.
+If you say nothing: The list is used when admins review listings and on the seller's listing form. The policy itself stays an unpublished draft with no page of its own.
+Where: `PROHIBITED_ITEMS_POLICY.md`; `prohibited-policy.ts`; `prohibited-rules.ts`; M2c.
 
 **80. Approve the review guidelines and the six rejection reasons as written.**
 Recommended: Personal information, abusive or obscene, discriminatory, clearly false or misleading, suspected fake, unrelated. They are listed on the review form in plain words.
