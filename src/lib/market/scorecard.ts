@@ -7,7 +7,7 @@ import { marketAudit } from "./audit";
 import type { AuditBy } from "./audit-row";
 import { getPolicy, getPolicyNumber } from "./policy";
 import {
-  METRIC_KEYS, buildScorecard, caseResolvedForBuyer, informCount, informLevel, lostNonFraudChargeback, pickOrders, rollingPeriod, sellerCanceled, showCard, yearPeriod,
+  METRIC_KEYS, buildScorecard, caseResolvedForBuyer, informCount, informLevel, localDay, lostNonFraudChargeback, pickOrders, rollingPeriod, sellerCanceled, showCard, yearPeriod,
   type CaseFact, type InformCount, type InformFact, type InformLevel, type MetricKey, type Metrics, type Period, type Scorecard, type ShownCard, type SubFact,
 } from "./scorecard-core";
 import { loadRating } from "./scorecard-rating";
@@ -109,20 +109,41 @@ export interface RunReport {
 }
 
 /**
- * Every seller who has started, for the nightly job and "Run now", in batches by id so none is left out however many there
- * are. It stops starting new batches after `budgetMs` and says there is more, so the job can't run past its time limit.
- * Does nothing while the scorecard values aren't all set.
+ * Who a run works on, the longest waiting first: sellers with no scorecard yet, then the oldest one. A seller already done
+ * today, on their own calendar, is left out, so a run that ran out of time is finished by the next one.
+ */
+async function sellersToRun(now: Date, again: boolean): Promise<{ id: string; timezone: string }[]> {
+  const [sellers, done] = await Promise.all([
+    db.seller.findMany({ where: { status: { not: "DRAFT" } }, orderBy: { id: "asc" }, select: { id: true, timezone: true } }),
+    db.marketSellerScorecard.groupBy({ by: ["sellerId"], _max: { computedAt: true } }),
+  ]);
+  const last = new Map(done.map((d) => [d.sellerId, d._max.computedAt]));
+  const at = (id: string) => last.get(id)?.getTime() ?? 0;
+  const oldestFirst = sellers.sort((a, b) => at(a.id) - at(b.id));
+  const due = oldestFirst.filter((s) => {
+    const computedAt = last.get(s.id);
+    return !computedAt || localDay(computedAt, s.timezone) !== localDay(now, s.timezone);
+  });
+  return due.length === 0 && again ? oldestFirst : due;
+}
+
+/**
+ * Every seller who has started, for the nightly job and "Run now". It stops starting new batches after `budgetMs` and says
+ * there is more, so the job can't run past its time limit, and the next run carries on with the rest. When everyone is
+ * done for today, "Run now" works them all out again. Does nothing while the scorecard values aren't all set.
  */
 export async function runScorecards(opts: { now?: Date; by?: AuditBy | null; budgetMs?: number } = {}): Promise<RunReport> {
   const now = opts.now ?? new Date();
   if (!(await loadScorecardPolicy())) return { off: true, computed: 0, failed: 0, more: false };
   const stopAt = Date.now() + (opts.budgetMs ?? RUN_BUDGET_MS);
   const report: RunReport = { off: false, computed: 0, failed: 0, more: false };
-  let after: string | undefined;
-  for (;;) {
-    const batch = await db.seller.findMany({ where: { status: { not: "DRAFT" } }, orderBy: { id: "asc" }, take: BATCH, ...(after ? { cursor: { id: after }, skip: 1 } : {}), select: { id: true, timezone: true } });
-    if (batch.length === 0) break;
-    for (const seller of batch) {
+  const sellers = await sellersToRun(now, !!opts.by);
+  for (let i = 0; i < sellers.length; i += BATCH) {
+    if (i > 0 && Date.now() >= stopAt) {
+      report.more = true;
+      break;
+    }
+    for (const seller of sellers.slice(i, i + BATCH)) {
       try {
         const { period, card } = await computeScorecard(seller, now);
         await saveScorecard(seller.id, period, card, now);
@@ -131,12 +152,6 @@ export async function runScorecards(opts: { now?: Date; by?: AuditBy | null; bud
         report.failed++;
         console.error("[market] scorecard not computed:", seller.id, err instanceof Error ? err.name : "error");
       }
-    }
-    after = batch[batch.length - 1].id;
-    if (batch.length < BATCH) break;
-    if (Date.now() >= stopAt) {
-      report.more = true;
-      break;
     }
   }
   await marketAudit("market.scorecard.run", { actor: opts.by?.actor ?? "system", ip: opts.by?.ip ?? null, resource: RESOURCE, resourceId: "all", metadata: { computed: report.computed, failed: report.failed, more: report.more } });

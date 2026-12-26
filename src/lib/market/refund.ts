@@ -418,9 +418,10 @@ export async function sendRest(gateway: StripeGateway, a: { orderId: string; dec
 
 /**
  * The seller can't send a paid order and cancels it. Only their part is refunded, with its
- * shipping, and the stock goes back on sale. The card fee stays with the seller (R8).
+ * shipping, and the stock goes back on sale. The card fee stays with the seller (R8). `check` is asked under the order's
+ * lock, before anything is saved, and stops the cancellation by throwing.
  */
-export async function cancelSubOrder(a: { subOrderId: string; sellerId: string; reason: string; by: AuditBy; now?: Date }, loadGateway: LoadGateway = getGateway): Promise<RefundResult> {
+export async function cancelSubOrder(a: { subOrderId: string; sellerId: string; reason: string; by: AuditBy; now?: Date; check?: (tx: Tx) => Promise<void> }, loadGateway: LoadGateway = getGateway): Promise<RefundResult> {
   const reason = requireNote(a.reason);
   const now = a.now ?? new Date();
   const nonce = "cancel:" + a.subOrderId;
@@ -431,6 +432,7 @@ export async function cancelSubOrder(a: { subOrderId: string; sellerId: string; 
     assertSameMode(gateway, head.order.simulated);
     const { orderId } = head;
     await lockOrder(tx, orderId);
+    await a.check?.(tx);
     const before = await tx.marketRefund.findUnique({ where: { nonce }, select: { id: true } });
     if (before) return { id: before.id, orderId, resumed: true };
     // Part of it may have been refunded in Stripe already, and nobody has said for which seller. The buyer could be paid twice.

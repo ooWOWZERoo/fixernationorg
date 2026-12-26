@@ -26,7 +26,9 @@ const AdminOverduePage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
       <MarketHeader current="/admin/market/overdue" title="Overdue orders" intro={OVERDUE_INTRO} actions={<Link href="/admin/market/scorecards" className={quietBtn}>Scorecards</Link>} />
       {data && (
         <p role="note" data-testid="auto-cancel-state" className="mb-5 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
-          {data.autoCancel.on
+          {data.autoCancel.on && !market.on
+            ? "Canceling is set up, but the marketplace is off. No seller is warned and nothing is canceled until it's back on."
+            : data.autoCancel.on
             ? "Canceling is on. Sellers are warned first, and an order is canceled only if it still has no tracking number " + data.autoCancel.graceHours + " hours later. The buyer gets everything back."
             : "Canceling is off. Nothing here is canceled by itself. A Super Admin can turn it on from the Policy page."}
         </p>
@@ -63,7 +65,7 @@ const AdminOverduePage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
                     <td className={`${tdCls} whitespace-nowrap`}>{fmtDateTime(r.dueAt)}</td>
                     <td className={tdCls}>{r.otherParts.total === 0 ? "Only this seller" : r.otherParts.shipped + " of " + r.otherParts.total + " shipped"}</td>
                     <td className={tdCls}>
-                      {r.warnedAt ? <>Warned {fmtDate(r.warnedAt)}{r.cancelAfter && data.autoCancel.on && <span className="block text-xs text-slate-500 dark:text-slate-400">Can be canceled after {fmtDateTime(r.cancelAfter)}</span>}</> : "Not warned"}
+                      {r.warnedAt ? <>Warned {fmtDate(r.warnedAt)}{r.cancelAfter && data.autoCancel.on && market.on && <span className="block text-xs text-slate-500 dark:text-slate-400">Can be canceled after {fmtDateTime(r.cancelAfter)}</span>}</> : "Not warned"}
                       {r.blocked && <span className="block text-xs text-slate-500 dark:text-slate-400">Left for you: {r.blocked}</span>}
                     </td>
                   </tr>
@@ -73,7 +75,6 @@ const AdminOverduePage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
           </table>
         </div>
       )}
-      {data?.truncated && <p className="mt-3 text-sm text-slate-500 dark:text-slate-300">There are more unshipped orders than this list reads at once. It shows the oldest.</p>}
       {data && data.pages > 1 && (
         <div className="mt-4 flex items-center gap-2 text-sm text-slate-500 dark:text-slate-300">
           <button type="button" className={quietBtn} disabled={page <= 1} onClick={() => go(page - 1)}>Previous</button>

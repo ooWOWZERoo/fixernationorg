@@ -200,6 +200,21 @@ test("time zones: the same instant is a different day for different sellers, and
   assert.equal(text.periodText(ny.start.toISOString(), ny.end.toISOString(), "Pacific/Honolulu"), "14 Dec 2026 to 14 Mar 2027");
 });
 
+test("a day starts at its first instant in every zone, also where the clocks go forward at midnight and there is no midnight", () => {
+  assert.equal(dayStart("2025-03-09", "America/Havana").toISOString(), "2025-03-09T05:00:00.000Z");
+  assert.equal(localDay(dayStart("2025-09-07", "America/Santiago"), "America/Santiago"), "2025-09-07");
+  const zones = ["America/New_York", "America/Sao_Paulo", "Africa/Cairo", "Australia/Lord_Howe", "Asia/Kathmandu", "America/Havana", "America/Santiago", "Asia/Beirut", "Pacific/Apia", "Pacific/Kiritimati", "America/Asuncion", "Pacific/Chatham", "Europe/London", "UTC", "Asia/Gaza", "America/St_Johns"];
+  const wrong = [];
+  for (const tz of zones) {
+    for (let d = 0; d < 800; d++) {
+      const day = shiftDay("2025-01-01", d);
+      const at = dayStart(day, tz);
+      if (localDay(at, tz) !== day || localDay(new Date(at.getTime() - 1), tz) !== shiftDay(day, -1)) wrong.push(tz + " " + day + " " + at.toISOString());
+    }
+  }
+  assert.deepEqual(wrong, []);
+});
+
 test("calendar arithmetic: days and months, including the ones a month doesn't have", () => {
   assert.equal(shiftDay("2027-03-01", -1), "2027-02-28");
   assert.equal(shiftDay("2028-03-01", -1), "2028-02-29");

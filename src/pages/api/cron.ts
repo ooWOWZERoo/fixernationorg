@@ -939,7 +939,7 @@ async function runMarketScorecards(): Promise<{ message: string }> {
   }
   try {
     const s = await runOverdueSweep({ loadGateway: getGateway });
-    overdue = s.off ? "canceling is off" : `${s.warned} warned, ${s.waiting} waiting, ${s.canceled} canceled, ${s.skipped} left for an admin, ${s.failed} failed${s.more ? ", more to do" : ""}`;
+    overdue = s.off ? "canceling or the marketplace is off" : `${s.warned} warned, ${s.waiting} waiting, ${s.canceled} canceled, ${s.skipped} left for an admin, ${s.failed} failed${s.more ? ", more to do" : ""}`;
     if (s.failed > 0) failed = true;
   } catch (err) {
     overdue = "failed";
