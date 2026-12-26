@@ -25,7 +25,7 @@ before(async () => {
   base = {
     ...rest,
     "next-auth": { getServerSession: async () => site.session && { user: site.session } },
-    "@/lib/market/flags": { isMarketEnabled: async () => site.on, marketEnv: () => ({ vercelEnv: site.env, prodUnlock: null }), getMarketFlags: async () => ({ enabled: site.on, stripeMode: "simulated" }) },
+    "@/lib/market/flags": { isMarketEnabled: async () => site.on, isMarketLinkShown: async () => false, marketEnv: () => ({ vercelEnv: site.env, prodUnlock: null }), getMarketFlags: async () => ({ enabled: site.on, stripeMode: "simulated" }) },
     "next/router": { useRouter: () => ({ query: {}, asPath: "/", pathname: "/", replace() {}, push() {}, isReady: true }) },
     "@/components/account/AccountNav": { AccountNav: () => null },
     "@/components/layout/SiteLayout": { SiteLayout: ({ children }) => children },

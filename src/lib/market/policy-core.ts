@@ -376,16 +376,6 @@ export const POLICY_DEFS = {
     approvedRule: "B5: the INFORM Consumers Act may apply at 200 sales and $5,000 in 12 months",
     keepsOff: { sprint: "M5g", feature: "The INFORM warning" },
   },
-  "launch.headerLink": {
-    group: "Launch gate",
-    label: "Show a Fixer Market link in the site header",
-    help: "Meant to be turned on only after the launch gate is signed off.",
-    decision: "OD22",
-    spec: { type: "bool" },
-    recommended: "0",
-    approvedRule: null,
-    keepsOff: { sprint: "M5h", feature: "The header link" },
-  },
   "launch.reconcileDays": {
     group: "Launch gate",
     label: "Clean reconciliation days before launch",

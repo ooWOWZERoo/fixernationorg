@@ -134,7 +134,7 @@ export const ADMIN_WORKSPACES: AdminWorkspaceDefinition[] = [
   {
     key: "market",
     label: "Marketplace",
-    description: "Switches, orders, buyer cases, bank disputes, payouts, seller scorecards, overdue orders, sellers, listing review, categories, agreements, commercial terms, trust policy and the ledger for Fixer Market, the multi-seller marketplace.",
+    description: "Switches, orders, buyer cases, bank disputes, payouts, seller scorecards, overdue orders, sellers, listing review, categories, agreements, commercial terms, trust policy, the ledger, launch drills and the launch gate for Fixer Market, the multi-seller marketplace.",
     items: [
       { href: "/admin/market", label: "Overview" },
       { href: "/admin/market/orders", label: "Orders" },
@@ -153,6 +153,8 @@ export const ADMIN_WORKSPACES: AdminWorkspaceDefinition[] = [
       { href: "/admin/market/terms", label: "Commercial terms" },
       { href: "/admin/market/policy", label: "Policy" },
       { href: "/admin/market/ledger", label: "Ledger" },
+      { href: "/admin/market/drills", label: "Launch drills" },
+      { href: "/admin/market/launch-gate", label: "Launch gate" },
     ],
   },
   { key: "analytics", label: "Analytics & intelligence", description: "Review actual membership, activation and operational performance.", items: [{href:"/admin#operational-performance",label:"Operational performance"},{href:"/admin/insights",label:"Fixer Nation Insights"}] },

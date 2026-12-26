@@ -66,6 +66,8 @@ const SECTIONS: Record<string, Section> = {
   "/admin/market/terms": { label: "Commercial terms", one: "terms version" },
   "/admin/market/policy": { label: "Marketplace policy", one: "policy value" },
   "/admin/market/ledger": { label: "Ledger", one: "ledger entry" },
+  "/admin/market/drills": { label: "Launch drills", one: "launch drill" },
+  "/admin/market/launch-gate": { label: "Launch gate", one: "launch gate item" },
 };
 
 // Pages whose name is not just "<section> list/new/details".

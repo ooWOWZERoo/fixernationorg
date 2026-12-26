@@ -96,6 +96,8 @@ const SUBNAV = [
   { href: "/admin/market/terms", label: "Commercial terms" },
   { href: "/admin/market/policy", label: "Policy" },
   { href: "/admin/market/ledger", label: "Ledger" },
+  { href: "/admin/market/drills", label: "Launch drills" },
+  { href: "/admin/market/launch-gate", label: "Launch gate" },
 ];
 
 export function MarketHeader({ title, intro, current, actions }: { title: string; intro: string; current: string; actions?: React.ReactNode }) {

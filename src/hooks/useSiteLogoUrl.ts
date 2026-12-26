@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { fetchSiteSettings } from "@/hooks/useSiteSettings";
 
 // This is the original, bundled Fixer Nation brand asset, also used by the
 // existing trial landing page. Render it on the server and before any API
@@ -18,8 +19,7 @@ export function useSiteLogoUrl(): string {
       // Storage can be unavailable in private browsing; the bundled logo works.
     }
 
-    fetch("/api/public/site-settings")
-      .then((r) => (r.ok ? r.json() : null))
+    fetchSiteSettings()
       .then((d) => {
         if (!active || !d) return;
         const configured = typeof d.logoUrl === "string" && d.logoUrl.trim() ? d.logoUrl : null;

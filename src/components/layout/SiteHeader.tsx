@@ -4,9 +4,16 @@ import Link from "next/link";
 import { useRouter } from "next/router";
 import { signOut, useSession } from "next-auth/react";
 import { useSiteLogoUrl } from "@/hooks/useSiteLogoUrl";
+import { useMarketLink } from "@/hooks/useSiteSettings";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 
-const NAV_LINKS = [
+interface NavLink {
+  href: string;
+  label: string;
+  dropdown?: { href: string; label: string }[];
+}
+
+const NAV_LINKS: NavLink[] = [
   { href: "/", label: "Home", dropdown: [
     { href: "/about", label: "Meet the Author" },
     { href: "/contact", label: "Contact" },
@@ -37,6 +44,9 @@ const NAV_LINKS = [
   ]},
 ];
 
+/** Only shown while a Super Admin has the header link on and the marketplace is open. */
+const MARKET_LINK: NavLink = { href: "/market", label: "Fixer Market" };
+
 // One-click path into each role's own profile page from the account menu --
 // without this, reaching /account/business, /account/ambassador, or
 // /account/affiliate requires already being on /account/profile first and
@@ -54,6 +64,7 @@ export function SiteHeader() {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const logoUrl = useSiteLogoUrl();
+  const navLinks = useMarketLink() ? [...NAV_LINKS, MARKET_LINK] : NAV_LINKS;
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -114,7 +125,7 @@ export function SiteHeader() {
             whole nav drops to its own line rather than any single label
             wrapping mid-word. */}
         <nav aria-label="Main navigation" className="hidden max-w-full flex-wrap items-center gap-1 lg:flex">
-          {NAV_LINKS.map((link) => {
+          {navLinks.map((link) => {
             if (link.dropdown) {
               return (
                 <div key={link.href} className="group relative shrink-0">
@@ -264,7 +275,7 @@ export function SiteHeader() {
       {menuOpen && (
         <div className="max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain border-t border-navy/8 bg-white px-4 pb-4 pt-2 lg:hidden">
           <nav aria-label="Mobile navigation" className="flex flex-col">
-            {NAV_LINKS.map((link) => (
+            {navLinks.map((link) => (
               <div key={link.href}>
                 <Link
                   href={link.href}

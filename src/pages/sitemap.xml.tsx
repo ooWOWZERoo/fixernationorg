@@ -1,6 +1,7 @@
 import { siteOrigin } from "@/lib/site-origin";
 import type { GetServerSideProps } from "next";
 import { db } from "@/lib/db";
+import { marketSitemapPaths } from "@/lib/market/sitemap";
 
 const BASE_URL = siteOrigin("https://fixernation.org");
 
@@ -50,7 +51,7 @@ export const getServerSideProps: GetServerSideProps = async ({ res }) => {
   const now = new Date();
   const tomorrowStartUtc = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
 
-  const [blogPosts, boosts, books, events, challenges, pathways, issues, releaseNotes] = await Promise.all([
+  const [blogPosts, boosts, books, events, challenges, pathways, issues, releaseNotes, market] = await Promise.all([
     db.blogPost.findMany({ where: { publishedAt: { not: null } }, select: { slug: true, updatedAt: true } }),
     db.morningBoost.findMany({ where: { publishedAt: { not: null, lt: tomorrowStartUtc } }, select: { slug: true, updatedAt: true } }),
     db.product.findMany({ where: { type: "BOOK" }, select: { slug: true, updatedAt: true } }),
@@ -59,6 +60,7 @@ export const getServerSideProps: GetServerSideProps = async ({ res }) => {
     db.growthPathway.findMany({ where: { active: true }, select: { slug: true, updatedAt: true } }),
     db.issueTopic.findMany({ where: { active: true }, select: { slug: true, updatedAt: true } }),
     db.releaseNote.findMany({ where: { publishedAt: { not: null }, audience: { not: "ADMINS" } } , select: { slug: true, updatedAt: true } }),
+    marketSitemapPaths(),
   ]);
 
   const urls: UrlEntry[] = [
@@ -71,6 +73,7 @@ export const getServerSideProps: GetServerSideProps = async ({ res }) => {
     ...pathways.map((p) => ({ loc: `${BASE_URL}/pathways/${p.slug}`, lastmod: p.updatedAt })),
     ...issues.map((p) => ({ loc: `${BASE_URL}/issues/${p.slug}`, lastmod: p.updatedAt })),
     ...releaseNotes.map((p) => ({ loc: `${BASE_URL}/release-notes/${p.slug}`, lastmod: p.updatedAt })),
+    ...market.map((p) => ({ loc: `${BASE_URL}${p.path}`, lastmod: p.lastmod })),
   ];
 
   res.setHeader("Content-Type", "application/xml");

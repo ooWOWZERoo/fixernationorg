@@ -9,7 +9,7 @@ import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { loadBookingOffer, type BookingOffer } from "./booking-offer";
 import { loadSellerBadges } from "./credentials";
 import type { Badge } from "./credential-rules";
-import { isBookingEnabled, isCheckoutEnabled, isMarketEnabled, marketEnv } from "./flags";
+import { isBookingEnabled, isCheckoutEnabled, isMarketLinkShown, marketEnv } from "./flags";
 import { listingSearchWhere, type ListingSearch } from "./listing-search-core";
 import { getGateway } from "./gateway";
 import { searchListings } from "./listings";
@@ -90,7 +90,7 @@ export interface PageMeta {
 
 /** Robots tag and site address for a page. The same robots value goes out as a header. */
 export async function pageMeta(res: Res, showsTestSeller: boolean): Promise<PageMeta> {
-  const robots = robotsContent(marketEnv(), await isMarketEnabled(), showsTestSeller);
+  const robots = robotsContent(marketEnv(), await isMarketLinkShown(), showsTestSeller);
   res.setHeader("X-Robots-Tag", robots);
   return { robots, origin: siteOrigin({ appUrl: process.env.NEXT_PUBLIC_APP_URL, authUrl: process.env.NEXTAUTH_URL }) };
 }

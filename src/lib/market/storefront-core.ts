@@ -27,9 +27,9 @@ export function testSellersVisible(env: VisibilityEnv, viewerIsAdmin: boolean): 
   return env.vercelEnv !== "production" || viewerIsAdmin;
 }
 
-/** Search engines get in only when the market is on in production and nothing on the page is a test. */
-export function robotsContent(env: VisibilityEnv, marketEnabled: boolean, showsTestSeller: boolean): "index,follow" | "noindex,nofollow" {
-  return env.vercelEnv === "production" && marketEnabled && !showsTestSeller ? "index,follow" : "noindex,nofollow";
+/** Search engines get in only on production, while the header link is on too (isMarketLinkShown), and when nothing on the page is a test. */
+export function robotsContent(env: VisibilityEnv, linkShown: boolean, showsTestSeller: boolean): "index,follow" | "noindex,nofollow" {
+  return env.vercelEnv === "production" && linkShown && !showsTestSeller ? "index,follow" : "noindex,nofollow";
 }
 
 export function siteOrigin(env: { appUrl?: string | null; authUrl?: string | null }): string {

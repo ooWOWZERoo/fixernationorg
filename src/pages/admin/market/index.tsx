@@ -26,13 +26,14 @@ interface Props {
   policyUnset: number;
 }
 
-type ToggleKey = "market.enabled" | "market.automaticTax" | "market.checkoutEnabled" | "market.bookingEnabled";
+type ToggleKey = "market.enabled" | "market.automaticTax" | "market.checkoutEnabled" | "market.bookingEnabled" | "market.headerLink";
 
-const TOGGLES: { key: ToggleKey; field: "enabled" | "automaticTax" | "checkoutEnabled" | "bookingEnabled"; label: string; help: string }[] = [
+const TOGGLES: { key: ToggleKey; field: "enabled" | "automaticTax" | "checkoutEnabled" | "bookingEnabled" | "headerLink"; label: string; help: string }[] = [
   { key: "market.enabled", field: "enabled", label: "Marketplace", help: "The master switch. While it's off, every other setting is ignored." },
   { key: "market.automaticTax", field: "automaticTax", label: "Automatic tax", help: "Lets Stripe work out sales tax at checkout. Production won't allow checkout until this is on." },
   { key: "market.checkoutEnabled", field: "checkoutEnabled", label: "Checkout", help: "Lets buyers pay for marketplace orders." },
   { key: "market.bookingEnabled", field: "bookingEnabled", label: "Service bookings", help: "Lets buyers book services." },
+  { key: "market.headerLink", field: "headerLink", label: "Header link", help: "Shows a Fixer Market link at the top of the site, and lets search engines list the marketplace pages. It only works while the marketplace is on." },
 ];
 
 const PROBE_TEXT: Record<ProbeState, { tone: Tone; text: string }> = {
@@ -145,6 +146,13 @@ const AdminMarketPage: NextPageWithLayout<Props> = ({ overview: initial, canEdit
           {flags.payoutsPaused ? "Payouts to sellers are paused. " : "These don't stop payouts to sellers. "}
           <Link href="/admin/market/payouts" className="font-bold text-navy underline underline-offset-2 dark:text-sky-200">{flags.payoutsPaused ? "See why" : "Pause them on the Payouts page"}</Link>
         </p>
+
+        {environment.production && (
+          <p className="mt-2 text-sm text-ink-soft dark:text-slate-300">
+            Checkout, service bookings and the header link can only be turned on here once all six launch gate items are signed.{" "}
+            <Link href="/admin/market/launch-gate" className="font-bold text-navy underline underline-offset-2 dark:text-sky-200">Open the launch gate</Link>
+          </p>
+        )}
 
         <fieldset className="mt-5 space-y-4" disabled={!canEdit || saving !== null}>
           <legend className="sr-only">Marketplace switches</legend>
