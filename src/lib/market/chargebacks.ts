@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { marketAuditTx } from "./audit-row";
 import { collectedCents, collectedPart } from "./booking-core";
 import {
-  CLOSED_STATUSES, DISPUTE_POLICIES, HOUR_MS, RESPOND_STATUSES, alertsDue, attentionFor, isClosed, isInquiry, leftWithTax, lateWinEntries, lossEntries, lostAsRefund, sellerBears, sellerDueAt, shareLoss, stageOf, totalsOf, transactionEntries,
+  CLAIM_MS, CLOSED_STATUSES, DISPUTE_POLICIES, HOUR_MS, RESPOND_STATUSES, alertsDue, attentionFor, isClosed, isInOurFavor, isInquiry, isUnanswered, leftWithTax, lateWinEntries, lossEntries, lostAsRefund, sellerBears, sellerDueAt, shareLoss, stageOf, totalsOf, transactionEntries,
   type Attention, type DisputePolicy,
 } from "./chargeback-core";
 import { adminChargebackPath, attentionText, reasonText, sellerChargebackNotice, sellerChargebackPath, type ChargebackStep } from "./chargeback-text";
@@ -14,6 +14,7 @@ import { mustBeRecorded, ownerByGroup, ownerOfCharge } from "./charge-owner";
 import { restoreLineCommission, reverseLineCommission } from "./commission";
 import { errorKind } from "./connect-errors";
 import { MarketError } from "./errors";
+import { draftOf } from "./evidence";
 import type { DisputeInfo, StripeGateway } from "./gateway/types";
 import { placePayoutHold, releasePayoutHold } from "./holds";
 import { postJournal } from "./ledger";
@@ -72,6 +73,9 @@ export const sendChargebackEmails = (orderId: string) =>
 
 // ---- Holds ----
 
+/** Who holds.ts says did it when no person did. */
+const SYSTEM = "system:market";
+
 const holdNote = (c: Pick<Chargeback, "amountCents" | "stripeStatus">) => "The buyer's bank " + (isInquiry(c.stripeStatus) ? "asked about a payment of " : "opened a dispute for ") + formatCents(c.amountCents) + ".";
 
 /** Stops the payout on every part it can be about, and lets go of the ones it isn't about any more. */
@@ -79,6 +83,14 @@ export async function matchHolds(tx: Tx, c: Chargeback, by: PayoutBy, now: Date)
   const wanted = new Set(concerned(c).map((s) => s.id));
   for (const s of c.order.subOrders) if (wanted.has(s.id)) await placePayoutHold(tx, { subOrderId: s.id, reason: "CHARGEBACK", refId: c.stripeDisputeId, note: holdNote(c), by, now });
   await releaseHolds(tx, c, "None of the disputed amount is about this seller.", by, now, (subOrderId) => !wanted.has(subOrderId));
+}
+
+/** For a loss that isn't booked yet. A hold that went by itself comes back, and one a person lifted stays lifted. */
+async function holdUnbookedLoss(tx: Tx, c: Chargeback, now: Date): Promise<void> {
+  for (const s of concerned(c)) {
+    const last = await tx.marketPayoutHold.findFirst({ where: { subOrderId: s.id, reason: "CHARGEBACK", refId: c.stripeDisputeId }, orderBy: [{ placedAt: "desc" }, { id: "desc" }], select: { releasedBy: true } });
+    if (!last?.releasedBy || last.releasedBy === SYSTEM) await placePayoutHold(tx, { subOrderId: s.id, reason: "CHARGEBACK", refId: c.stripeDisputeId, note: holdNote(c), by: "system", now });
+  }
 }
 
 async function releaseHolds(tx: Tx, c: Pick<Chargeback, "orderId" | "stripeDisputeId">, note: string, by: PayoutBy, now: Date, which: (subOrderId: string) => boolean = () => true): Promise<void> {
@@ -117,7 +129,7 @@ export async function setAllocations(tx: Tx, c: Chargeback, amounts: { subOrderI
 /** One seller needs no decision. With several, an admin has to say who it's about, again if the amount changed. */
 async function allocateByItself(tx: Tx, c: Chargeback): Promise<Chargeback> {
   if (c.lostAt) return c;
-  if (c.order.subOrders.length === 1) return setAllocations(tx, c, [{ subOrderId: c.order.subOrders[0].id, amountCents: c.amountCents }], "system:market");
+  if (c.order.subOrders.length === 1) return setAllocations(tx, c, [{ subOrderId: c.order.subOrders[0].id, amountCents: c.amountCents }], SYSTEM);
   const sum = c.allocations.reduce((n, a) => n + a.amountCents, 0);
   if (c.allocations.length === 0 || sum === c.amountCents) return c;
   await tx.marketChargebackAllocation.deleteMany({ where: { chargebackId: c.id } });
@@ -195,8 +207,15 @@ async function save(tx: Tx, a: Reading): Promise<void> {
   // The bank turned its question into a dispute, so there's a new answer to give.
   const escalated = before !== null && before.isInquiry && !isInquiry(d.status) && stage === "respond";
   const answered = before?.evidenceSubmittedAt ?? null;
+  const draft = draftOf(before?.evidenceDraft);
+  // What Stripe counted before this wait isn't an answer to it. If Stripe starts counting again, so do we.
+  const sentBefore = escalated || (!before && stage === "respond") ? d.submissionCount : Math.min(draft.sentBefore ?? 0, d.submissionCount);
   // Sent by us just now, by a run that died before it could say so, or by hand in Stripe.
-  const newlySent = !answered && ((d.submissionCount > 0 && stage !== "respond") || (escalated && before.decision === "CHALLENGE"));
+  const newlySent = !answered && ((d.submissionCount > sentBefore && stage !== "respond") || (escalated && before.decision === "CHALLENGE"));
+  // An answer we never heard back about, and Stripe doesn't have it. Whoever sent it is done by now, so it can be written and sent again.
+  const lapsed = !escalated && !answered && !!before?.decidedAt && readAt.getTime() - before.decidedAt.getTime() >= CLAIM_MS && isUnanswered(d, sentBefore);
+  // Stripe repeats its old reply to a key it has seen, and the key comes from the version.
+  const version = draft.version + (escalated || lapsed ? 1 : 0);
   const dueMoved = evidenceDueAt?.getTime() !== before?.evidenceDueAt?.getTime();
   const data = {
     amountCents: d.amountCents, reason: d.reason, stripeStatus: d.status, isInquiry: isInquiry(d.status), refundable: d.isChargeRefundable, evidenceDueAt,
@@ -204,18 +223,23 @@ async function save(tx: Tx, a: Reading): Promise<void> {
     ...a.totals, policySnapshot: policy as unknown as Prisma.InputJsonValue, syncedAt: readAt, closedAt: closed ? before?.closedAt ?? readAt : null,
     ...(newlySent && !escalated ? { evidenceSubmittedAt: readAt, submittedBy: before?.decision === "CHALLENGE" ? before.decidedBy : "stripe" } : {}),
     ...(escalated ? { evidenceSubmittedAt: null, submittedBy: null, decision: null, decidedAt: null, decidedBy: null, bufferAlertedAt: null, dueAlertedAt: null } : {}),
+    ...(lapsed ? { decision: null, decidedAt: null, decidedBy: null } : {}),
+    ...(version !== draft.version || sentBefore !== (draft.sentBefore ?? 0) ? { evidenceDraft: { ...draft, version, sentBefore } as unknown as Prisma.InputJsonValue } : {}),
   };
   if (before) await tx.marketChargeback.update({ where: { id }, data });
   else {
     const booking = await tx.booking.findFirst({ where: { orderLine: { subOrder: { orderId: a.orderId } } }, select: { id: true } });
     await tx.marketChargeback.create({ data: { id, stripeDisputeId: d.id, stripeChargeId: a.chargeId, orderId: a.orderId, bookingId: booking?.id ?? null, simulated: a.simulated, ...data } });
   }
-  const c = await allocateByItself(tx, await loadChargeback(tx, id));
+  const saved = await loadChargeback(tx, id);
+  const c = await allocateByItself(tx, saved);
+  const undivided = saved.allocations.length > 0 && c.allocations.length === 0;
   const log = (what: string, extra: Record<string, unknown> = {}, by: PayoutBy = "system") => marketAuditTx(tx, "market.chargeback." + what, { ...audited(by), resource: "MarketChargeback", resourceId: id, metadata: { ...chargebackFacts(c), ...extra } });
   const inquiry = c.isInquiry;
 
   if (!before) await log("opened", { inquiry, policy, evidenceDueAt });
   if (newlySent) await log("submitted", { decidedBy: before?.decision === "CHALLENGE" ? before.decidedBy : "stripe" }, a.by);
+  if (lapsed) await log("answer_not_sent", { decision: before?.decision, decidedBy: before?.decidedBy });
   if (closed && !before?.closedAt && before?.decision === "ACCEPT" && stage === "lost") await log("accepted", { decidedBy: before.decidedBy }, a.by);
 
   // One that opened, turned serious or came back. A hold a Super Admin lifted in between stays lifted.
@@ -225,11 +249,15 @@ async function save(tx: Tx, a: Reading): Promise<void> {
     await noticeSellers(tx, c, inquiry ? "ASKED" : "OPENED", readAt);
     const due = c.evidenceDueAt ? " Stripe needs an answer by " + c.evidenceDueAt.toISOString().slice(0, 16).replace("T", " ") + " UTC." : "";
     await noticeAdmins(tx, id, inquiry ? "A bank has a question about a payment" : "A marketplace payment is disputed", (inquiry ? "The buyer's bank asked about a payment of " : "The buyer's bank opened a dispute for ") + formatCents(c.amountCents) + ": " + reasonText(c.reason).toLowerCase() + ". Payouts for this order are on hold." + due);
-  } else if (!before && stage === "lost") {
-    // It was over before we heard of it. The money still has to be settled, so nothing is paid out until then.
+  } else if (undivided && !isInOurFavor(d.status)) {
+    // The amount changed, so it can be about any of them again, whatever was decided before.
     await matchHolds(tx, c, "system", readAt);
+  } else if (stage === "lost" && !c.lostAt) {
+    // It may have been over before we heard of it, or have closed once already. Nothing is paid out until the loss is booked.
+    await holdUnbookedLoss(tx, c, readAt);
   }
-  if ((stage === "won" || stage === "dropped") && !before?.closedAt) {
+  // A loss closes it too, so a win can still come after that.
+  if (isInOurFavor(d.status) && !(before && isInOurFavor(before.stripeStatus))) {
     await releaseHolds(tx, c, stage === "won" ? "We won the dispute." : "The bank closed its question.", "system", readAt);
     if (!c.lostAt) {
       await log("won", { withoutDispute: stage === "dropped" });

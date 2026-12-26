@@ -863,25 +863,36 @@ async function runMarketCredentials(): Promise<{ message: string }> {
 // Hourly. Settles cases an admin decided once their refund has finished, also while the marketplace is off. While it's on, it
 // sends cases the seller didn't answer in time to our team. It never decides on a refund. It can
 // complete one a Super Admin approved, if it was saved before it was cut off: it looks for it in Stripe before sending it.
-// It also warns admins about bank disputes whose deadline is close, because once a day would be too late for that.
+// It also warns admins about bank disputes whose deadline is close, because once a day would be too late for that. If that breaks, the rest still runs and the job fails at the end.
 // Then it sends booking reminders, unless the marketplace or bookings are off. Those go out even if the cases failed, and never fail the job.
 async function runMarketCases(): Promise<{ message: string }> {
   let reminders: ReminderReport | null = null;
-  let cases: string;
+  let cases: Awaited<ReturnType<typeof sweepMarketCases>>;
   try {
     cases = await sweepMarketCases();
   } finally {
     reminders = await tryRemindAboutBookings();
   }
-  return { message: `${cases}; bookings: ${!reminders ? "reminders not checked" : reminders.off ? "off, no reminders sent" : `${reminders.reminded} reminded, ${reminders.asked} sellers asked how it went, ${reminders.failed} failed${reminders.more ? ", more to do" : ""}`}` };
+  const message = `${cases.message}; bookings: ${!reminders ? "reminders not checked" : reminders.off ? "off, no reminders sent" : `${reminders.reminded} reminded, ${reminders.asked} sellers asked how it went, ${reminders.failed} failed${reminders.more ? ", more to do" : ""}`}`;
+  // Everything else is done by now, so the job can fail for this and somebody sees it.
+  if (cases.alertError) throw new Error(`${message}; dispute deadlines not checked: ${cases.alertError}`);
+  return { message };
 }
 
-async function sweepMarketCases(): Promise<string> {
-  const alerts = await alertChargebackDeadlines();
+async function sweepMarketCases(): Promise<{ message: string; alertError: string | null }> {
+  let alerts = 0;
+  let alertError: string | null = null;
+  try {
+    alerts = await alertChargebackDeadlines();
+  } catch (err) {
+    alertError = err instanceof Error ? err.message : String(err);
+    console.error("[cron] market-cases couldn't check the dispute deadlines:", err);
+  }
   const d = await resumeDecisions();
   const r = await sweepCases();
   const settled = `${d.settled} settled, ${d.failed} couldn't be finished${alerts > 0 ? `, ${alerts} dispute deadlines close` : ""}`;
-  return r.off ? `Cases: ${settled}. The marketplace is off, so nothing else was looked at` : `Cases: ${settled}, ${r.escalated} sent to an admin, ${r.reminded} returns waiting, ${r.failed} failed${r.more ? ", more to do" : ""}`;
+  const message = r.off ? `Cases: ${settled}. The marketplace is off, so nothing else was looked at` : `Cases: ${settled}, ${r.escalated} sent to an admin, ${r.reminded} returns waiting, ${r.failed} failed${r.more ? ", more to do" : ""}`;
+  return { message, alertError };
 }
 
 // Daily, also while the marketplace is off. Reads every marketplace dispute from Stripe again, in case an event never came, and

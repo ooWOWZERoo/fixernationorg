@@ -26,11 +26,13 @@ export const FIELD_TEXT: Record<EvidenceField, { label: string; long?: true }> =
 export const FORM_FIELDS = Object.keys(FIELD_TEXT) as EvidenceField[];
 
 export interface EvidenceDraft {
-  /** Goes up with every save, and when Stripe turns one down. It keeps two admins from overwriting each other. */
+  /** Goes up with every save, when an answer turns out not to have been sent, and when a question becomes a dispute. It keeps two admins from overwriting each other, and gives each new request to Stripe a key of its own. */
   version: number;
   fields: DisputeEvidence;
   /** What each seller wrote, by order part. */
   seller: Record<string, { text: string; at: string }>;
+  /** How many answers Stripe already counted when the bank started waiting for this one. */
+  sentBefore?: number;
 }
 export const draftOf = (json: unknown): EvidenceDraft => ({ version: 0, fields: {}, seller: {}, ...(json as Partial<EvidenceDraft> | null) });
 

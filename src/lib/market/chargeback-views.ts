@@ -3,7 +3,7 @@
 // told is in chargeback-check.ts.
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { isOwnDispute } from "./chargeback-actions";
+import { isOwnDispute, ownOrders } from "./chargeback-actions";
 import { CLOSED_STATUSES, DISPUTE_POLICIES, RESPOND_STATUSES, checkAnswer, isClosed, stageOf } from "./chargeback-core";
 import { policyOf } from "./chargebacks";
 import { draftOf, evidenceLength } from "./evidence";
@@ -22,7 +22,7 @@ const isOpen: Prisma.MarketChargebackWhereInput = { stripeStatus: { notIn: CLOSE
 
 export const countChargebackWork = async (): Promise<number> => (await db.marketChargeback.count({ where: needsAdmin })) + (await db.marketFraudWarning.count({ where: { handledAt: null } }));
 
-export async function loadAdminChargebacks(a: { view: ChargebackListView; page: number }) {
+export async function loadAdminChargebacks(a: { view: ChargebackListView; page: number; viewerId: string }) {
   const where = a.view === "waiting" ? needsAdmin : a.view === "open" ? isOpen : {};
   const [total, waitingCount, rows, warnings] = await Promise.all([
     db.marketChargeback.count({ where }),
@@ -37,10 +37,11 @@ export async function loadAdminChargebacks(a: { view: ChargebackListView; page: 
     }),
     db.marketFraudWarning.findMany({ where: { handledAt: null }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], take: 100, select: { id: true, orderId: true, fraudType: true, actionable: true, simulated: true, createdAt: true } }),
   ]);
+  const own = await ownOrders(db, warnings.flatMap((w) => w.orderId ?? []), a.viewerId);
   return {
     total, waitingCount, pages: Math.max(1, Math.ceil(total / CHARGEBACKS_PER_PAGE)),
     chargebacks: rows.map(({ order, ...c }) => ({ ...c, evidenceDueAt: isClosed(c.stripeStatus) ? null : iso(c.evidenceDueAt), evidenceSubmittedAt: iso(c.evidenceSubmittedAt), createdAt: c.createdAt.toISOString(), shops: order.subOrders.map((s) => s.seller.displayName) })),
-    warnings: warnings.map((w) => ({ ...w, createdAt: w.createdAt.toISOString() })),
+    warnings: warnings.map((w) => ({ ...w, own: w.orderId !== null && own.has(w.orderId), createdAt: w.createdAt.toISOString() })),
   };
 }
 export type AdminChargebacks = Awaited<ReturnType<typeof loadAdminChargebacks>>;
@@ -60,10 +61,11 @@ export async function loadAdminChargeback(id: string, viewer: { id: string }, op
     db.marketLedgerEntry.findMany({ where: { OR: [{ journalId: { startsWith: "chargeback:" + c.id + ":" } }, { journalId: { in: c.reversals.map((r) => "reversal:" + r.id) } }] }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, journalId: true, account: true, amountCents: true, memo: true, createdAt: true } }),
     db.user.findMany({ where: { id: { in: [c.decidedBy, c.submittedBy].filter((x): x is string => x !== null) } }, select: { id: true, name: true, email: true } }),
     Promise.all(c.order.subOrders.map((s) => owedOn(db, s.id))),
-    db.$transaction((tx) => isOwnDispute(tx, c.orderId, viewer.id)),
+    isOwnDispute(db, c.orderId, viewer.id),
   ]);
   const nameOf = (userId: string | null) => { const u = people.find((p) => p.id === userId); return u ? u.name ?? u.email : userId === "stripe" ? "Somebody in Stripe" : null; };
-  const draft = draftOf(c.evidenceDraft);
+  // Somebody who bought or sold it doesn't read what we tell the bank, or who the buyer is.
+  const draft = own ? draftOf(null) : draftOf(c.evidenceDraft);
   const policy = policyOf(c);
   const answer = (action: "submit" | "accept") => { const r = checkAnswer(action, c, now); return r.ok ? null : r.message; };
   const stage = stageOf(c.stripeStatus);
@@ -73,7 +75,7 @@ export async function loadAdminChargeback(id: string, viewer: { id: string }, op
     evidenceDueAt: iso(c.evidenceDueAt), sellerDueAt: iso(c.sellerDueAt), evidenceSubmittedAt: iso(c.evidenceSubmittedAt), submittedBy: c.evidenceSubmittedAt && nameOf(c.submittedBy), decision: c.decision, decidedAt: iso(c.decidedAt), decidedBy: nameOf(c.decidedBy),
     createdAt: c.createdAt.toISOString(), closedAt: iso(c.closedAt), syncedAt: c.syncedAt.toISOString(), lostAt: iso(c.lostAt), lateWinAt: iso(c.lateWinAt), recoveredAt: iso(c.recoveredAt),
     withdrawnCents: c.withdrawnCents, reinstatedCents: c.reinstatedCents, feeCents: c.feeCents,
-    order: { totalCents: c.order.totalCents, taxCents: c.order.taxCents, paidAt: iso(c.order.paidAt), buyer: c.order.buyer },
+    order: { totalCents: c.order.totalCents, taxCents: c.order.taxCents, paidAt: iso(c.order.paidAt), buyer: own ? null : c.order.buyer },
     // Only what we'd find at Stripe under this id.
     stripeUrl: c.simulated ? null : "https://dashboard.stripe.com/disputes/" + encodeURIComponent(c.stripeDisputeId),
     allocated: c.allocations.length > 0,

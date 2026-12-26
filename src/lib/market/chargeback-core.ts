@@ -26,7 +26,9 @@ const STAGES: Record<string, Stage> = {
 };
 export const stageOf = (status: string): Stage => (Object.hasOwn(STAGES, status) ? STAGES[status] : "unknown");
 export const isInquiry = (status: string): boolean => status.startsWith("warning_");
-export const isClosed = (status: string): boolean => ["won", "lost", "dropped"].includes(stageOf(status));
+/** It ended without a loss. */
+export const isInOurFavor = (status: string): boolean => ["won", "dropped"].includes(stageOf(status));
+export const isClosed = (status: string): boolean => isInOurFavor(status) || stageOf(status) === "lost";
 export const RESPOND_STATUSES = Object.keys(STAGES).filter((s) => STAGES[s] === "respond");
 export const CLOSED_STATUSES = Object.keys(STAGES).filter(isClosed);
 
@@ -178,6 +180,12 @@ export const lateWinEntries = (a: { orderId: string; disputeId: string }, parts:
   lossEntries(a, parts).map((e) => ({ ...e, type: "DISPUTE_REINSTATEMENT", amountCents: 0 - e.amountCents, memo: "Dispute won after a loss" }));
 
 // ---- What an admin may still do ----
+
+/** A claim this old has no request still talking to Stripe. */
+export const CLAIM_MS = 2 * 60_000;
+
+/** The bank still waits, and Stripe has no more answers from us than it had when the bank started waiting. An answered question that became a dispute can keep its count. */
+export const isUnanswered = (d: { status: string; submissionCount: number }, sentBefore: number): boolean => stageOf(d.status) === "respond" && d.submissionCount <= sentBefore;
 
 export type Answer = { ok: true } | { ok: false; code: string; message: string };
 const no = (code: string, message: string): Answer => ({ ok: false, code, message });

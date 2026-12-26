@@ -136,9 +136,22 @@ export function createSimulatedGateway(store: SimStore, audit: SimAudit, now: ()
 
   async function answerable(disputeId: string): Promise<StoredDispute> {
     const d = await need<StoredDispute>(disputeId);
-    if (!d.status.endsWith("needs_response") || d.submissionCount > 0) throw new MarketError("simulated_dispute_closed", "This dispute can't be answered any more.");
+    if (!d.status.endsWith("needs_response")) throw new MarketError("simulated_dispute_closed", "This dispute can't be answered any more.");
     if (d.evidenceDueAt !== null && now() / 1000 > d.evidenceDueAt) throw new MarketError("simulated_dispute_overdue", "The time to answer this dispute is over.");
     return d;
+  }
+
+  /** Like Stripe: the same key gets the first reply again, whatever happened since, and can't be used for a different request. */
+  async function once(idempotencyKey: string, request: unknown, act: () => Promise<StoredDispute>): Promise<DisputeInfo> {
+    assertIdempotencyKey(idempotencyKey);
+    const id = simId("idem", idempotencyKey);
+    const asked = simId("req", JSON.stringify(request));
+    const before = await load<{ asked: string; reply: DisputeInfo }>(id);
+    if (before && before.asked !== asked) throw new MarketError("simulated_key_reused", "This idempotency key was already used for a different request.");
+    if (before) return before.reply;
+    const reply = disputeInfo(await act());
+    await save(id, { asked, reply });
+    return reply;
   }
 
   return {
@@ -354,33 +367,37 @@ export function createSimulatedGateway(store: SimStore, audit: SimAudit, now: ()
 
     async saveDisputeEvidence({ disputeId, evidence, idempotencyKey }) {
       assertSimIds([disputeId]);
-      assertIdempotencyKey(idempotencyKey);
-      const d = { ...(await answerable(disputeId)), evidence };
-      await disputes.save(d);
-      await audit("market.simulated.dispute.evidence_saved", { disputeId, submit: false });
-      return disputeInfo(d);
+      return once(idempotencyKey, ["save", disputeId, evidence], async () => {
+        const d = { ...(await answerable(disputeId)), evidence };
+        await disputes.save(d);
+        await audit("market.simulated.dispute.evidence_saved", { disputeId, submit: false });
+        return d;
+      });
     },
 
     async submitDisputeEvidence({ disputeId, evidence, idempotencyKey }) {
       assertSimIds([disputeId]);
-      assertIdempotencyKey(idempotencyKey);
-      const d = { ...(await answerable(disputeId)), evidence, submissionCount: 1 };
-      await disputes.save(d);
-      await audit("market.simulated.dispute.submitted", { disputeId, submit: true });
-      // The words Stripe's own test mode looks for. Without one of them the bank is still thinking about it.
-      const text = evidence.uncategorized_text ?? "";
-      const what = text.includes("winning_evidence") ? (d.status.startsWith("warning_") ? "close_inquiry" : "win") : text.includes("losing_evidence") ? "lose" : text.includes("escalate_inquiry_evidence") ? "escalate" : "review";
-      return disputeInfo(await disputes.move(what === "escalate" ? { ...d, submissionCount: 0 } : d, what));
+      return once(idempotencyKey, ["submit", disputeId, evidence], async () => {
+        const before = await answerable(disputeId);
+        const d = { ...before, evidence, submissionCount: before.submissionCount + 1 };
+        await disputes.save(d);
+        await audit("market.simulated.dispute.submitted", { disputeId, submit: true });
+        // The words Stripe's own test mode looks for. Without one of them the bank is still thinking about it.
+        const text = evidence.uncategorized_text ?? "";
+        const what = text.includes("winning_evidence") ? (d.status.startsWith("warning_") ? "close_inquiry" : "win") : text.includes("losing_evidence") ? "lose" : text.includes("escalate_inquiry_evidence") ? "escalate" : "review";
+        return disputes.move(d, what);
+      });
     },
 
     async closeDispute({ disputeId, idempotencyKey }) {
       assertSimIds([disputeId]);
-      assertIdempotencyKey(idempotencyKey);
-      const d = await need<StoredDispute>(disputeId);
-      if (d.status === "lost") return disputeInfo(d);
-      await answerable(disputeId);
-      await audit("market.simulated.dispute.closed", { disputeId });
-      return disputeInfo(await disputes.move(d, "lose"));
+      return once(idempotencyKey, ["close", disputeId], async () => {
+        const d = await need<StoredDispute>(disputeId);
+        if (d.status === "lost") return d;
+        await answerable(disputeId);
+        await audit("market.simulated.dispute.closed", { disputeId });
+        return disputes.move(d, "lose");
+      });
     },
 
     async retrieveBalanceTransactionsForDispute(disputeId) {

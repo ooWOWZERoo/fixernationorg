@@ -182,6 +182,25 @@ test("a reversal nobody heard back about, for a refund that then failed", { skip
   await db.marketTransferReversal.update({ where: { id: row.id }, data: { status: "FAILED" } });
 });
 
+test("a won dispute whose reversal Stripe never answered about is listed, and an open or lost one isn't", { skip }, async () => {
+  const s = live();
+  const t0 = await mark();
+  const o = await sale(s);
+  await pay(s, o.sub);
+  const transfer = await db.marketTransfer.findFirstOrThrow({ where: { subOrderId: o.sub } });
+  const id = "mcb_" + rnd();
+  await db.marketChargeback.create({ data: { id, stripeDisputeId: "dp_tst_" + rnd(), stripeChargeId: o.chargeId, orderId: o.orderId, amountCents: 6000, reason: "general", stripeStatus: "needs_response", isInquiry: false, refundable: false, policySnapshot: {}, syncedAt: new Date() } });
+  const r = await db.marketTransferReversal.create({ data: { id: "mtv_" + rnd(), transferId: transfer.id, chargebackId: id, amountCents: 1000 } });
+  const t1 = await mark();
+  const listing = async (stripeStatus) => {
+    await db.marketChargeback.update({ where: { id }, data: { stripeStatus } });
+    return (await run(s, t0, t1)).unconfirmed.filter((u) => u.orderId === o.orderId).map((u) => [u.reversalId, u.refundId, u.amountCents, u.stripeTransferId]);
+  };
+  for (const status of ["needs_response", "lost"]) assert.deepEqual(await listing(status), [], status);
+  for (const status of ["won", "warning_closed"]) assert.deepEqual(await listing(status), [[r.id, null, 1000, transfer.stripeTransferId]], status);
+  await db.marketTransferReversal.update({ where: { id: r.id }, data: { status: "FAILED" } });
+});
+
 test("comparing changes nothing, here or at Stripe", { skip }, async () => {
   const s = live();
   const t0 = await mark();

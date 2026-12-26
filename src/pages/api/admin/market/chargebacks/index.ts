@@ -9,7 +9,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     res.setHeader("Allow", "GET");
     return res.status(405).json({ error: "Method not allowed" });
   }
-  if (!(await requireMarketAdmin(req, res))) return;
+  const actor = await requireMarketAdmin(req, res);
+  if (!actor) return;
   const page = Math.min(10_000, Math.max(1, Math.trunc(Number(req.query.page)) || 1));
-  return res.status(200).json(await loadAdminChargebacks({ view: CHARGEBACK_VIEWS.find((v) => v === req.query.view) ?? "waiting", page }));
+  return res.status(200).json(await loadAdminChargebacks({ view: CHARGEBACK_VIEWS.find((v) => v === req.query.view) ?? "waiting", page, viewerId: actor.id }));
 }
