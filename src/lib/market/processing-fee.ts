@@ -3,6 +3,7 @@
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { marketAuditTx } from "./audit-row";
+import { errorKind } from "./connect-errors";
 import { FeesPendingError, MarketError } from "./errors";
 import { processingEntries, splitProcessingFee } from "./finalize-core";
 import type { StripeGateway } from "./gateway/types";
@@ -34,6 +35,51 @@ export async function settleProcessingFee(gateway: StripeGateway, paymentId: str
 
   const chargeId = payment.stripeChargeId;
   return db.$transaction((tx) => post(tx, { paymentId, orderId: payment.orderId, chargeId, feeCents, simulated: payment.simulated }), { timeout: 20_000 });
+}
+
+export interface MissingFees {
+  settled: number;
+  /** Stripe doesn't know yet, which is normal for up to an hour after a payment. The next run asks again. */
+  pending: number;
+  failed: number;
+  /** Ran out of time, or there are more than one run looks at. */
+  more: boolean;
+}
+
+/**
+ * Asks Stripe for the fee of every payment that still has none, in case its event never came. A refunded order has no
+ * payout to do it. With none missing Stripe isn't asked at all. Payments from the other Stripe mode are left alone.
+ */
+export async function settleMissingFees(loadGateway: () => Promise<StripeGateway>, opts: { limit?: number; budgetMs?: number } = {}): Promise<MissingFees> {
+  const { limit = 200, budgetMs = 8_000 } = opts;
+  const stopAt = Date.now() + budgetMs;
+  const report: MissingFees = { settled: 0, pending: 0, failed: 0, more: false };
+  const missing = { status: "PAID" as const, processingFeeCents: null, stripePaymentIntentId: { not: null }, stripeChargeId: { not: null } };
+  if (!(await db.marketPayment.findFirst({ where: missing, select: { id: true } }))) return report;
+  const gateway = await loadGateway();
+  const rows = await db.marketPayment.findMany({ where: { ...missing, simulated: gateway.kind === "simulated" }, orderBy: [{ paidAt: "asc" }, { id: "asc" }], take: limit + 1, select: { id: true } });
+  report.more = rows.length > limit;
+  for (const { id } of rows.slice(0, limit)) {
+    if (Date.now() >= stopAt) return { ...report, more: true };
+    try {
+      const r = await settleProcessingFee(gateway, id);
+      if (r === "settled" || r === "pending") report[r] += 1;
+    } catch (err) {
+      report.failed += 1;
+      console.error("[market] card fee not settled:", id, errorKind(err));
+    }
+  }
+  return report;
+}
+
+/** For the daily job. Null when it couldn't be done, so the steps after it still run. */
+export async function trySettleMissingFees(loadGateway: () => Promise<StripeGateway>, opts: { budgetMs?: number } = {}): Promise<MissingFees | null> {
+  try {
+    return await settleMissingFees(loadGateway, opts);
+  } catch (err) {
+    console.error("[market] missing card fees not checked:", errorKind(err));
+    return null;
+  }
 }
 
 async function post(tx: Prisma.TransactionClient, p: { paymentId: string; orderId: string; chargeId: string; feeCents: number; simulated: boolean }): Promise<FeeResult> {

@@ -5,6 +5,7 @@ import { trySweepBookings } from "./booking-lifecycle";
 import { tryAlertOverdueBookings } from "./booking-overdue";
 import { getGateway } from "./gateway";
 import { runPayoutSweep } from "./payout";
+import { trySettleMissingFees } from "./processing-fee";
 import { releaseOverdueHolds } from "./reservations";
 
 /** Below the 60 second limit, so the item a step is on when its time runs out can still finish. */
@@ -31,6 +32,8 @@ export async function runMoneyJob({ force = false, by = "system", clock = Date.n
   // Before payouts, so a booking that was just closed is counted. None of these looks at the marketplace switch.
   const bookings = await trySweepBookings({ by, budgetMs: left(10_000) });
   const overdue = await tryAlertOverdueBookings({ budgetMs: left(5_000) });
+  // Also before payouts, which can't pay an order without it.
+  const fees = await trySettleMissingFees(getGateway, { budgetMs: left(8_000) });
   const sweep = await runPayoutSweep({ force, by, budgetMs: left(40_000) });
-  return { held, bookings, overdue, sweep };
+  return { held, bookings, overdue, fees, sweep };
 }

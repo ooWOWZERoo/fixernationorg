@@ -847,13 +847,13 @@ async function runAnalyticsWeeklySummary(): Promise<{ message: string }> {
 }
 
 // Daily. First gives back stock and booked times held by checkouts nobody paid for, asking Stripe about each. Then it
-// marks shipped marketplace orders as delivered and finishes anything left open, then pays sellers when the
+// records card fees whose event never came, marks shipped marketplace orders as delivered and finishes anything left open, then pays sellers when the
 // weekly payout day has come, unless payouts are paused. It doesn't look at the marketplace switches. With no orders it never calls Stripe.
 async function runMarketSweep(): Promise<{ message: string }> {
-  const { held, bookings, overdue, sweep: r } = await runMoneyJob();
+  const { held, bookings, overdue, fees, sweep: r } = await runMoneyJob();
   const reserves = r.reservesReleased > 0 ? `${r.reservesReleased} reserves released; ` : "";
   const payouts = r.paused ? "paused" : r.payoutsRan ? `${r.paid} paid, ${r.failed} failed, ${r.waiting} waiting${r.more ? ", more to do" : ""}` : "not a payout day";
-  return { message: `Marketplace: ${held ? `${held.released} holds released` : "holds not checked"}; ${bookings ? `${bookings.unpaid} balances not paid${bookings.left > 0 ? `, ${bookings.left} not settled` : ""}` : "bookings not checked"}; ${overdue ? `${overdue.alerted} bookings with no outcome reported` : "overdue bookings not checked"}; ${r.delivery.delivered} delivered; ${reserves}payouts: ${payouts}` };
+  return { message: `Marketplace: ${held ? `${held.released} holds released` : "holds not checked"}; ${bookings ? `${bookings.unpaid} balances not paid${bookings.left > 0 ? `, ${bookings.left} not settled` : ""}` : "bookings not checked"}; ${overdue ? `${overdue.alerted} bookings with no outcome reported` : "overdue bookings not checked"}; ${fees ? `${fees.settled} late card fees recorded${fees.failed > 0 ? `, ${fees.failed} failed` : ""}` : "card fees not checked"}; ${r.delivery.delivered} delivered; ${reserves}payouts: ${payouts}` };
 }
 
 // Nightly, also while the marketplace is off. Compares yesterday (UTC) in the ledger with Stripe, then any earlier day that was never fully
