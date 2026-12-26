@@ -48,6 +48,7 @@ const MARKET_ORDERS: NavLinkDef = { href: "/account/market-orders", label: "Mark
 const BOOKINGS: NavLinkDef = { href: "/account/bookings", label: "Bookings", icon: "calendar" };
 
 const MARKET_CASES: NavLinkDef = { href: "/account/market-cases", label: "Returns and problems", icon: "flag" };
+const MARKET_REVIEWS: NavLinkDef = { href: "/account/market-reviews", label: "My reviews", icon: "star" };
 
 const BUSINESS: NavGroupDef = {
   id: "business",
@@ -86,6 +87,7 @@ const SELLER: NavGroupDef = {
     { href: "/account/seller", label: "Seller home", icon: "store" },
     { href: "/account/seller/orders", label: "Orders", icon: "box" },
     { href: "/account/seller/cases", label: "Cases", icon: "flag" },
+    { href: "/account/seller/reviews", label: "Reviews", icon: "star" },
     { href: "/account/seller/bookings", label: "Bookings", icon: "calendar" },
     { href: "/account/seller/listings", label: "My listings", icon: "list" },
     { href: "/account/seller/shipping", label: "Shipping", icon: "route" },
@@ -98,7 +100,7 @@ const SELLER: NavGroupDef = {
 // Selling is held through a seller team, never a role, so it is passed in.
 // Market orders and Bookings each show once someone has one. Cases follow the marketplace switch too.
 export function navGroups(role: string, opts: { seller?: boolean; marketOrders?: boolean; marketCases?: boolean; bookings?: boolean } = {}): NavGroupDef[] {
-  const market = [...(opts.marketOrders ? [MARKET_ORDERS] : []), ...(opts.bookings ? [BOOKINGS] : []), ...(opts.marketCases ? [MARKET_CASES] : [])];
+  const market = [...(opts.marketOrders ? [MARKET_ORDERS] : []), ...(opts.bookings ? [BOOKINGS] : []), ...(opts.marketCases ? [MARKET_CASES, MARKET_REVIEWS] : [])];
   const out = [JOURNEY, market.length > 0 ? { ...ACCOUNT, links: [...ACCOUNT.links, ...market] } : ACCOUNT];
   if (role === "PROVIDER") out.push(BUSINESS);
   else if (role === "AMBASSADOR") out.push(AMBASSADOR);

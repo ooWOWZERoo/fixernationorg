@@ -143,6 +143,7 @@ export const ADMIN_WORKSPACES: AdminWorkspaceDefinition[] = [
       { href: "/admin/market/sellers", label: "Sellers" },
       { href: "/admin/market/moderation", label: "Listing review" },
       { href: "/admin/market/reports", label: "Reports" },
+      { href: "/admin/market/reviews", label: "Reviews" },
       { href: "/admin/market/credentials", label: "Credentials" },
       { href: "/admin/market/categories", label: "Categories" },
       { href: "/admin/market/documents", label: "Agreements" },

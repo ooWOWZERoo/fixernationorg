@@ -6,10 +6,13 @@ import { AddToCart } from "@/components/market/AddToCart";
 import { BookService } from "@/components/market/BookService";
 import { CredentialBadges } from "@/components/market/CredentialBadges";
 import { ReportListing } from "@/components/market/ReportListing";
+import { ReviewsSection } from "@/components/market/Reviews";
 import { Breadcrumbs, FOCUS, MarketHead, SECTION, type MetaProps } from "@/components/market/Storefront";
 import type { BookingOffer } from "@/lib/market/booking-offer";
 import type { Badge } from "@/lib/market/credential-rules";
 import { marketGate } from "@/lib/market/gate";
+import { withAggregateRating } from "@/lib/market/review-core";
+import { loadListingReviews, type ReviewPage } from "@/lib/market/reviews";
 import { SELLER_PROVIDED_LABEL, buyAction, listingJsonLd, priceText, stockLabel, type CartOption, type PublicListing } from "@/lib/market/storefront-core";
 import { formatCents } from "@/lib/market/terms-form";
 import { loadListing, pageMeta, showTestSellers } from "@/lib/market/storefront";
@@ -29,6 +32,8 @@ interface Props {
   jsonLd: Record<string, unknown>;
   /** Checked license or insurance for a service, current ones only. */
   badges: Badge[];
+  /** Null while reviews are off. */
+  reviews: ReviewPage | null;
 }
 
 const STOCK_STYLE = { in: "bg-forest text-white", low: "bg-amber text-navy-dark", out: "bg-ink text-white" } as const;
@@ -52,7 +57,7 @@ function SellerWritten({ text }: { text: string }) {
   );
 }
 
-const ListingPage: NextPageWithLayout<Props> = ({ meta, listing: l, checkoutOpen, bookingOpen, cartOptions, booking, bookingNote, jsonLd, badges }) => {
+const ListingPage: NextPageWithLayout<Props> = ({ meta, listing: l, checkoutOpen, bookingOpen, cartOptions, booking, bookingNote, jsonLd, badges, reviews }) => {
   const buy = buyAction(l.type, { checkoutOpen, bookingOpen });
   const [main, ...rest] = l.images;
   const s = l.service;
@@ -220,6 +225,8 @@ const ListingPage: NextPageWithLayout<Props> = ({ meta, listing: l, checkoutOpen
         </div>
       </section>
 
+      {reviews && <ReviewsSection initial={reviews} slug={l.slug} />}
+
       <ReportListing slug={l.slug} />
     </div>
   );
@@ -235,7 +242,10 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
   const data = await loadListing(slug, includeTest, { req: ctx.req, res: ctx.res, gaveUp: ctx.query.checkout === "canceled" });
   if (!data) return { notFound: true };
   const meta = await pageMeta(ctx.res, data.isTestSeller);
-  return { props: { meta, listing: data.listing, checkoutOpen: data.checkoutOpen, bookingOpen: data.bookingOpen, cartOptions: data.cartOptions, booking: data.booking, bookingNote: data.bookingNote, jsonLd: listingJsonLd(data.listing, meta.origin), badges: data.badges } };
+  const reviews = await loadListingReviews(slug, includeTest);
+  // The rating goes into the structured data only when at least one review is showing.
+  const jsonLd = reviews ? withAggregateRating(listingJsonLd(data.listing, meta.origin), reviews.summary) : listingJsonLd(data.listing, meta.origin);
+  return { props: { meta, listing: data.listing, checkoutOpen: data.checkoutOpen, bookingOpen: data.bookingOpen, cartOptions: data.cartOptions, booking: data.booking, bookingNote: data.bookingNote, jsonLd, badges: data.badges, reviews } };
 };
 
 export default ListingPage;

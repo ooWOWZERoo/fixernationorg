@@ -2,9 +2,11 @@ import Image from "next/image";
 import type { GetServerSideProps } from "next";
 import { SiteLayout } from "@/components/layout/SiteLayout";
 import { CredentialBadges } from "@/components/market/CredentialBadges";
+import { ReviewsSection } from "@/components/market/Reviews";
 import { BrowseForm, Breadcrumbs, EmptyResults, ListingGrid, MarketHead, Pager, ResultCount, SECTION, type MetaProps } from "@/components/market/Storefront";
 import type { Badge } from "@/lib/market/credential-rules";
 import { marketGate } from "@/lib/market/gate";
+import { loadSellerReviews, type ReviewPage } from "@/lib/market/reviews";
 import { lenientSearchParams, resultCountText, type PublicCard } from "@/lib/market/storefront-core";
 import { loadSeller, pageMeta, searchLimited, showTestSellers } from "@/lib/market/storefront";
 import type { NextPageWithLayout } from "@/types/next";
@@ -20,9 +22,11 @@ interface Props {
   page: number;
   pages: number;
   badges: Badge[];
+  /** Null while reviews are off. */
+  reviews: ReviewPage | null;
 }
 
-const SellerStorePage: NextPageWithLayout<Props> = ({ meta, seller, q, type, limited, cards, total, page, pages, badges }) => {
+const SellerStorePage: NextPageWithLayout<Props> = ({ meta, seller, q, type, limited, cards, total, page, pages, badges, reviews }) => {
   const path = "/market/s/" + seller.slug;
   return (
     <div className={SECTION + " py-10"}>
@@ -58,6 +62,8 @@ const SellerStorePage: NextPageWithLayout<Props> = ({ meta, seller, q, type, lim
           </>
         )}
       </section>
+
+      {reviews && <ReviewsSection initial={reviews} />}
     </div>
   );
 };
@@ -77,7 +83,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
   if (limited) ctx.res.statusCode = 429;
   const meta = await pageMeta(ctx.res, data.isTestSeller);
   const r = limited ? { cards: [], total: 0, page: 1, pages: 1 } : data.results;
-  return { props: { meta, seller: data.seller, q: params.q ?? null, type: params.type ?? null, limited, cards: r.cards, total: r.total, page: r.page, pages: r.pages, badges: data.badges } };
+  return { props: { meta, seller: data.seller, q: params.q ?? null, type: params.type ?? null, limited, cards: r.cards, total: r.total, page: r.page, pages: r.pages, badges: data.badges, reviews: await loadSellerReviews(slug, includeTest) } };
 };
 
 export default SellerStorePage;
