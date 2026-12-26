@@ -54,6 +54,8 @@ const SECTIONS: Record<string, Section> = {
   "/admin/market/cases": { label: "Buyer cases", one: "buyer case" },
   "/admin/market/chargebacks": { label: "Bank disputes", one: "bank dispute" },
   "/admin/market/payouts": { label: "Payouts", one: "payout" },
+  "/admin/market/scorecards": { label: "Seller scorecards", one: "scorecard" },
+  "/admin/market/overdue": { label: "Overdue orders", one: "overdue order" },
   "/admin/market/sellers": { label: "Sellers", one: "seller" },
   "/admin/market/moderation": { label: "Listing review", one: "listing" },
   "/admin/market/reports": { label: "Listing reports", one: "report" },

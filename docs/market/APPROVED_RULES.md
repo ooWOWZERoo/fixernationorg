@@ -220,3 +220,16 @@ The M3/M4 spec review (`BUILD_SPEC_M3M4_AMENDMENTS.md`, section 5) raised eleven
 | Q11 | Buyer cancelling a goods order before it ships | No button. The buyer messages the seller, who can cancel and refund. | Review default |
 
 Needs the owner's explicit answer before the matching feature goes live: Q1 (confirm by-hand is acceptable), Q2, Q4.
+
+### Seller scorecards and overdue orders: choices made while building (SP-M5g)
+
+All of these are **owner to confirm**. Scorecards follow OD20 and the overdue queue follows OD21 above. A scorecard never changes a seller's tier, reserve, listings or status.
+
+- **Off until set.** Scorecards need `scorecard.metrics`, `scorecard.minOrders` and `scorecard.defectTargetBps`. Canceling overdue orders needs `sla.autoCancel` switched on and `sla.cancelGraceHours`. The INFORM warning needs `inform.salesCount` and `inform.grossCents`. While any of a group is unset, that feature is off. The recommended numbers (10 orders, 1%, off, 48 hours, 200 sales, $5,000) are shown on the Policy page and never used.
+- **The period.** The last 90 whole days before today on the seller's own calendar, worked out each night by the `market-scorecards` job (and by "Run now"). Orders are placed in a period by the day they were paid, cases by the day they were opened. Today isn't in it.
+- **Order problems.** Lines on paid orders that went ahead (not canceled) are the base, a reading of "lines completed" that keeps a case on an order still in transit inside the base. A line counts if a buyer case ended with a refund or replacement, or a bank dispute on its part of the order was lost and wasn't for fraud. A dispute is about a part of an order, so it marks every line in that part. A line counts once.
+- **Late shipments.** Shipped after the day paid plus the handling days, out of what shipped with a handling time. **Cancellations**: the seller's own cancel, a booking the seller canceled, and an order we canceled because it never shipped, out of all paid orders. **Response time**: the middle time to the seller's first message or answer on a case, from cases opened in the period. **Rating**: "not available yet" until reviews (SP-M5e) exist.
+- **Test orders.** Left out, unless every paid order in the period was a test order. Then they are counted and the card says so.
+- **Under the minimum.** Below `scorecard.minOrders` the page is sent no numbers at all, for admins and sellers alike.
+- **The 12-month counter.** Admin pages only. Each paid, real, not canceled or refunded part of an order with a physical-goods line is one sale, and the gross is those lines' gross. The warning starts when both numbers reach 75% of both thresholds, because the law needs both. The text says to check whether it applies.
+- **Overdue orders.** Paid goods orders past their handling time with no tracking number, listed oldest first. Each seller's part of a split order is its own line. When canceling is on, the seller is warned once (on the site and by email), and the order is canceled through the seller's own cancel path only if it still has no tracking number after the grace hours. Orders under review, on hold, with an open case or a refund already started are never canceled by the job. They are listed with the reason.

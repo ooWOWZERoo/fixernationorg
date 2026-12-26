@@ -84,6 +84,8 @@ const SUBNAV = [
   { href: "/admin/market/cases", label: "Cases" },
   { href: "/admin/market/chargebacks", label: "Disputes" },
   { href: "/admin/market/payouts", label: "Payouts" },
+  { href: "/admin/market/scorecards", label: "Scorecards" },
+  { href: "/admin/market/overdue", label: "Overdue" },
   { href: "/admin/market/sellers", label: "Sellers" },
   { href: "/admin/market/moderation", label: "Listing review" },
   { href: "/admin/market/reports", label: "Reports" },

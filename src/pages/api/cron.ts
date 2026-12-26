@@ -18,6 +18,8 @@ import { resumeDecisions } from "@/lib/market/case-decisions";
 import { sweepCases } from "@/lib/market/cases";
 import { alertChargebackDeadlines, syncAllChargebacks } from "@/lib/market/chargebacks";
 import { runCredentialSweep } from "@/lib/market/credentials";
+import { runScorecards } from "@/lib/market/scorecard";
+import { runOverdueSweep } from "@/lib/market/scorecard-sweep";
 import { getGateway } from "@/lib/market/gateway";
 import { runDailyMoneyJob } from "@/lib/market/money-job";
 import { runRollup } from "@/lib/analytics/rollup";
@@ -893,6 +895,37 @@ async function runMarketChargebacks(): Promise<{ message: string }> {
   return { message: `Disputes: ${r.synced} synced${r.more ? ", more to do" : ""}, ${alerts} deadlines close` };
 }
 
+// Daily, also while the marketplace is off. Works out every seller's scorecard for the last 90 days, then deals with orders
+// nobody shipped in time. Scorecards only read, and do nothing until the scorecard values are set on the policy screen. The
+// overdue part warns sellers and cancels only if "cancel orders a seller never ships" is on, after a warning, and never an
+// order with a tracking number. Either part failing doesn't stop the other.
+async function runMarketScorecards(): Promise<{ message: string }> {
+  let cards = "not run";
+  let overdue = "not run";
+  let failed = false;
+  try {
+    const r = await runScorecards();
+    cards = r.off ? "off until the scorecard values are set" : `${r.computed} computed, ${r.failed} failed${r.more ? ", more to do" : ""}`;
+    if (r.failed > 0) failed = true;
+  } catch (err) {
+    cards = "failed";
+    failed = true;
+    console.error("[market] scorecards:", err instanceof Error ? err.name : "error");
+  }
+  try {
+    const s = await runOverdueSweep({ loadGateway: getGateway });
+    overdue = s.off ? "canceling is off" : `${s.warned} warned, ${s.waiting} waiting, ${s.canceled} canceled, ${s.skipped} left for an admin, ${s.failed} failed${s.more ? ", more to do" : ""}`;
+    if (s.failed > 0) failed = true;
+  } catch (err) {
+    overdue = "failed";
+    failed = true;
+    console.error("[market] overdue sweep:", err instanceof Error ? err.name : "error");
+  }
+  const message = `Scorecards: ${cards}; overdue orders: ${overdue}`;
+  if (failed) throw new Error(message);
+  return { message };
+}
+
 const JOBS: Record<string, JobHandler> = {
   "health-check": async () => ({ message: "Health check OK" }),
   "campaign-scheduler": runCampaignScheduler,
@@ -914,6 +947,7 @@ const JOBS: Record<string, JobHandler> = {
   "market-credentials": runMarketCredentials,
   "market-cases": runMarketCases,
   "market-chargebacks": runMarketChargebacks,
+  "market-scorecards": runMarketScorecards,
 };
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {

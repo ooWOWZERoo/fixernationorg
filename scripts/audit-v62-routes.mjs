@@ -51,6 +51,8 @@ const marketRoutes = ["/market", "/admin/market", "/api/admin/market/flags", "/a
   "/admin/market/cases","/admin/market/cases/[id]","/api/admin/market/cases","/api/admin/market/cases/[id]","/api/admin/market/cases/[id]/recommend","/api/admin/market/cases/[id]/approve","/api/admin/market/cases/[id]/notes",
   // SP-M5d
   "/admin/market/chargebacks","/admin/market/chargebacks/[id]","/account/seller/chargebacks","/account/seller/chargebacks/[id]","/api/admin/market/chargebacks","/api/admin/market/chargebacks/sync","/api/admin/market/chargebacks/[id]","/api/admin/market/chargebacks/[id]/allocate","/api/admin/market/chargebacks/[id]/evidence","/api/admin/market/chargebacks/[id]/submit","/api/admin/market/chargebacks/[id]/accept","/api/admin/market/chargebacks/[id]/simulate","/api/admin/market/fraud-warnings/[id]","/api/market/seller/chargebacks/[id]/evidence",
+  // SP-M5g
+  "/admin/market/scorecards","/admin/market/scorecards/[sellerId]","/admin/market/overdue","/account/seller/performance","/api/admin/market/scorecards","/api/admin/market/scorecards/run","/api/admin/market/overdue",
   // SP-M4b, SP-M4c
   "/api/market/checkout/booking", "/account/bookings", "/account/bookings/[id]", "/account/seller/bookings",
   "/api/market/bookings/[id]/pay-balance", "/api/market/bookings/[id]/cancel", "/api/market/bookings/[id]/confirm", "/api/market/bookings/[id]/messages",

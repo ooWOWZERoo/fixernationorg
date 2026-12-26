@@ -59,8 +59,8 @@ test("seller pages open the Seller group", () => {
   const g = navGroups("PROVIDER", { seller: true });
   assert.equal(activeGroupId(g, "/account/seller"), "seller");
   assert.equal(activeGroupId(g, "/account/seller/agreement"), "seller");
-  for (const path of ["/account/seller/listings", "/account/seller/listings/new", "/account/seller/listings/abc", "/account/seller/shipping", "/account/seller/availability", "/account/seller/credentials", "/account/seller/orders", "/account/seller/orders/abc", "/account/seller/cases", "/account/seller/cases/abc", "/account/seller/bookings", "/account/seller/chargebacks", "/account/seller/chargebacks/abc"]) assert.equal(activeGroupId(g, path), "seller", path);
-  assert.deepEqual(g.find((x) => x.id === "seller").links.map((l) => l.href), ["/account/seller", "/account/seller/orders", "/account/seller/cases", "/account/seller/chargebacks", "/account/seller/bookings", "/account/seller/listings", "/account/seller/shipping", "/account/seller/availability", "/account/seller/credentials"]);
+  for (const path of ["/account/seller/listings", "/account/seller/listings/new", "/account/seller/listings/abc", "/account/seller/shipping", "/account/seller/availability", "/account/seller/credentials", "/account/seller/orders", "/account/seller/orders/abc", "/account/seller/cases", "/account/seller/cases/abc", "/account/seller/bookings", "/account/seller/performance", "/account/seller/chargebacks", "/account/seller/chargebacks/abc"]) assert.equal(activeGroupId(g, path), "seller", path);
+  assert.deepEqual(g.find((x) => x.id === "seller").links.map((l) => l.href), ["/account/seller", "/account/seller/orders", "/account/seller/cases", "/account/seller/chargebacks", "/account/seller/bookings", "/account/seller/performance", "/account/seller/listings", "/account/seller/shipping", "/account/seller/availability", "/account/seller/credentials"]);
   assert.equal(activeGroupId(g, "/account/business"), "business");
 });
 
