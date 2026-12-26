@@ -43,6 +43,8 @@ const trimSection = (s: ReconcileSection): ReconcileSection => ({
 });
 
 export interface RunInput {
+  /** When the check started, before it read anything. It decides which run of a day is the latest. */
+  startedAt: Date;
   from: Date;
   to: Date;
   /** Only for one whole day that's over. */
@@ -69,7 +71,7 @@ export async function saveRun(tx: Prisma.TransactionClient, a: RunInput): Promis
   const state = { failed: !r, incomplete: !r || r.incomplete, stripeSimulated: a.stripeSimulated, automatic: a.automatic, alerted: a.alerted ?? false, alertedIncomplete: a.alertedIncomplete ?? false };
   const run = await tx.marketReconcileRun.create({
     data: {
-      environment: environmentNow(), day: a.day, from: a.from, to: a.to, ...state, ...counts, failure: r ? null : a.failure ?? "unknown",
+      environment: environmentNow(), ranAt: a.startedAt, day: a.day, from: a.from, to: a.to, ...state, ...counts, failure: r ? null : a.failure ?? "unknown",
       report: r ? ({ ...r, ...trimSection(r), test: trimSection(r.test) } as unknown as Prisma.InputJsonValue) : undefined,
       ranBy: a.by === "system" ? "system" : a.by.actor.id ?? "unknown",
     },
@@ -93,14 +95,15 @@ const ROW = {
 export const loadDayRuns = (environment: string, now: Date): Promise<RunRow[]> =>
   db.marketReconcileRun.findMany({ where: { environment, day: { not: null, gte: dayBack(now, 200).day, lte: yesterdayOf(now).day } }, ...ROW });
 
-export const lastRun = (): Promise<RunRow | null> => db.marketReconcileRun.findFirst({ where: { environment: environmentNow() }, orderBy: { seq: "desc" }, ...ROW });
+const NEWEST: Prisma.MarketReconcileRunOrderByWithRelationInput[] = [{ ranAt: "desc" }, { seq: "desc" }];
+export const lastRun = (): Promise<RunRow | null> => db.marketReconcileRun.findFirst({ where: { environment: environmentNow() }, orderBy: NEWEST, ...ROW });
 
 export const RUNS_PAGE = 30;
 export async function listRuns(page: number): Promise<{ runs: (RunRow & { ranByName: string | null })[]; total: number; page: number; pageSize: number }> {
   const where = { environment: environmentNow() };
   const [total, runs] = await Promise.all([
     db.marketReconcileRun.count({ where }),
-    db.marketReconcileRun.findMany({ where, orderBy: { seq: "desc" }, skip: (page - 1) * RUNS_PAGE, take: RUNS_PAGE, ...ROW }),
+    db.marketReconcileRun.findMany({ where, orderBy: NEWEST, skip: (page - 1) * RUNS_PAGE, take: RUNS_PAGE, ...ROW }),
   ]);
   const people = await db.user.findMany({ where: { id: { in: [...new Set(runs.map((r) => r.ranBy))] } }, select: { id: true, name: true, email: true } });
   const who = new Map(people.map((p) => [p.id, p.name ?? p.email]));

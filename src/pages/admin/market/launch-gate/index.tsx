@@ -9,6 +9,7 @@ import {
 } from "@/components/admin/market/ui";
 import { loadMarketAdminBase, type MarketAdminBase } from "@/lib/market/admin-page";
 import { MIN_EVIDENCE, MIN_REFERENCE, type CheckState } from "@/lib/market/gate-core";
+import type { MarketFlagKey } from "@/lib/market/flags-core";
 import type { GateItemView, GateView, SignoffView } from "@/lib/market/launch-gate";
 import type { NextPageWithLayout } from "@/types/next";
 
@@ -17,6 +18,8 @@ const CHECK: Record<CheckState, { tone: Tone; text: string }> = {
   not_met: { tone: "action", text: "Not yet" },
   typed: { tone: "watch", text: "You fill in" },
 };
+
+const SWITCH: Partial<Record<MarketFlagKey, string>> = { "market.checkoutEnabled": "Checkout", "market.bookingEnabled": "Service bookings", "market.headerLink": "Header link" };
 
 const LaunchGatePage: NextPageWithLayout<MarketAdminBase> = ({ market, isSuper }) => {
   const { state, reload, refreshing } = useApi<GateView>("/api/admin/market/launch-gate");
@@ -51,6 +54,13 @@ const LaunchGatePage: NextPageWithLayout<MarketAdminBase> = ({ market, isSuper }
             </p>
             {gate.production && <p className="mt-2 max-w-2xl text-sm text-white/80">The production site also has a separate lock, set outside this admin. The marketplace stays hidden until that one is opened too.</p>}
           </section>
+          {gate.onWithoutSignoff.length > 0 && (
+            <div role="alert" data-testid="gate-switch-on" className="mb-6 rounded-2xl border border-red-300 bg-red-50 p-5 text-red-900 dark:border-red-700 dark:bg-red-950 dark:text-red-100">
+              <h2 className="font-bold">A switch is on without all six sign-offs</h2>
+              <ul className="mt-2 list-disc pl-5 text-sm">{gate.onWithoutSignoff.map((key) => <li key={key}>{SWITCH[key] ?? key}</li>)}</ul>
+              <p className="mt-2 text-sm">Turn it off under Switches on the <Link href="/admin/market#flags-title" className="font-semibold underline">Marketplace page</Link>, and leave it off until everything here is signed. Nothing turns it off for you.</p>
+            </div>
+          )}
           <SuperAdminNote isSuper={isSuper} what="sign an item or take a sign-off back" />
           <ol className="mt-4 space-y-5">
             {gate.items.map((item) => <Item key={item.item} item={item} isSuper={isSuper} onSaved={setSaved} />)}

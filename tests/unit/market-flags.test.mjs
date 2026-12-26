@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import ts from "typescript";
+import { loadServer } from "./_market-load.mjs";
 const code = ts.transpileModule(fs.readFileSync(new URL("../../src/lib/market/flags-core.ts", import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 } }).outputText;
 const m = await import("data:text/javascript;base64," + Buffer.from(code).toString("base64"));
 const { parseFlagRows, isMarketEnabledFor, isCheckoutEnabledFor, isBookingEnabledFor, refuseFlagChange, createCachedLoader, isLiveModeAllowed, isMarketSettingKey } = m;
@@ -66,6 +67,35 @@ test("stripe mode defaults to simulated only in Preview", () => {
   assert.equal(parseFlagRows([], { vercelEnv: null }).stripeMode, "test");
   assert.equal(parseFlagRows([row("market.stripeMode", "test")], { vercelEnv: "preview" }).stripeMode, "test");
   assert.equal(parseFlagRows([row("market.stripeMode", "bogus")], { vercelEnv: "preview" }).stripeMode, "simulated");
+});
+
+test("a site that can't say what it is counts as production, and both locks stay shut", () => {
+  const rows = [...ALL_ON, row("market.headerLink", "1")];
+  for (const vercelEnv of [undefined, null, "", "Production", "production ", " production", "PRODUCTION", "Preview", "preview ", "Development", "staging"]) {
+    const env = { vercelEnv, onVercel: true };
+    const flags = parseFlagRows(rows, env);
+    const at = JSON.stringify(vercelEnv);
+    assert.equal(m.isProduction(env), true, at);
+    assert.equal(m.environmentName(env), "production", at);
+    for (const open of [m.isProductionUnlocked(env), isMarketEnabledFor(flags, env), isCheckoutEnabledFor(flags, env), isBookingEnabledFor(flags, env), m.isHeaderLinkFor(flags, env)]) assert.equal(open, false, at);
+    for (const key of m.GATED_FLAGS) assert.match(refuseFlagChange(key, "1", flags, env, [2]) ?? "", /Still missing: 2/, at + key);
+    // Being unsure never lets live money through, with or without the unlock.
+    assert.equal(isLiveModeAllowed({ ...env, prodUnlock: "1" }), false, at);
+  }
+  for (const vercelEnv of ["preview", "development"]) assert.deepEqual([m.isProduction({ vercelEnv, onVercel: true }), m.environmentName({ vercelEnv, onVercel: true })], [false, vercelEnv]);
+  // Off Vercel there's no name at all, as on a laptop. A name that's there but wrong is still not trusted.
+  for (const vercelEnv of [undefined, null, ""]) assert.deepEqual([m.isProduction({ vercelEnv, onVercel: false }), m.environmentName({ vercelEnv })], [false, "local"]);
+  assert.equal(m.isProduction({ vercelEnv: "Production", onVercel: false }), true);
+});
+
+test("the site is read from VERCEL and VERCEL_ENV", () => {
+  const saved = [process.env.VERCEL, process.env.VERCEL_ENV];
+  const put = (k, v) => { if (v === undefined) delete process.env[k]; else process.env[k] = v; };
+  const { marketEnv } = loadServer("src/lib/market/flags.ts", { "@/lib/db": { db: {} } });
+  const at = (vercel, env) => { put("VERCEL", vercel); put("VERCEL_ENV", env); return m.isProduction(marketEnv()); };
+  try {
+    assert.deepEqual([at("1", undefined), at("1", "Production"), at("1", "production "), at("1", "production"), at("1", "preview"), at("1", "development"), at(undefined, undefined)], [true, true, true, true, false, false, false]);
+  } finally { put("VERCEL", saved[0]); put("VERCEL_ENV", saved[1]); }
 });
 
 test("flag changes are validated and production refusals apply", () => {

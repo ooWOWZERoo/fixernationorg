@@ -435,7 +435,10 @@ test("the ledger page lists days that are still open, whatever the last run said
     // A run by an admin counts when the day was over by then.
     await record(today - 3 * DAY, today - 2 * DAY, { incomplete: false }, new Date(today - 3 * DAY + 3_600_000));
     assert.equal((await page()).openDays.length, 2);
+    // A longer range closes no day, however clean. Each day needs its own.
     await record(today - 4 * DAY, today, { incomplete: false });
+    assert.equal((await page()).openDays.length, 2);
+    for (const n of [3, 1]) await record(today - n * DAY, today - (n - 1) * DAY, { incomplete: false });
     assert.deepEqual((await page()).openDays, []);
   } finally {
     await db.marketReconcileRun.deleteMany({ where: { id: { in: made } } });

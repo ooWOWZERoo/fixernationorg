@@ -3,10 +3,10 @@
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { marketAuditTx, type AuditBy } from "./audit-row";
-import { buyerTermsUsable, latestBuyerTerms, latestSellerAgreement } from "./documents";
+import { documentUsable, latestBuyerTerms, latestSellerAgreement } from "./documents";
 import { MarketRuleError } from "./errors";
 import { marketEnv } from "./flags";
-import { environmentName, isProduction } from "./flags-core";
+import { GATED_FLAGS, environmentName, isProduction, type MarketFlagKey } from "./flags-core";
 import {
   GATE_TEXT, MIN_EVIDENCE, cleanStreak, gateEvidence, latestSignoffs, policyNeeds, signProblem, unsignedItems,
   type FeatureNeed, type GateFacts, type GateItem, type ItemEvidence, type PilotSeller,
@@ -81,7 +81,7 @@ export async function loadGateEvidence({ probe, now = new Date() }: { probe: boo
   ]);
   return gateEvidence({
     now, production, drills, reconcileDays, ...streak, keyMode: staticReadiness().keyMode, probes,
-    documents: { sellerAgreement: agreement && { version: agreement.version }, buyerTerms: terms && { version: terms.version, usable: buyerTermsUsable(terms) } },
+    documents: { sellerAgreement: agreement && { version: agreement.version, usable: documentUsable(agreement) }, buyerTerms: terms && { version: terms.version, usable: documentUsable(terms) } },
     orders: { total, withoutAcceptance }, features, sellers,
   });
 }
@@ -104,13 +104,20 @@ export interface GateView {
   environment: string;
   production: boolean;
   unsigned: GateItem[];
+  /** Gated switches that are on here although not everything is signed. Nothing turns them off by itself. */
+  onWithoutSignoff: MarketFlagKey[];
   items: GateItemView[];
 }
 
 export async function loadGate(opts: { probe: boolean; now?: Date }): Promise<GateView> {
   const env = marketEnv();
   const environment = environmentName(env);
-  const [evidence, rows] = await Promise.all([loadGateEvidence(opts), loadSignoffs(db, environment)]);
+  const production = isProduction(env);
+  const [evidence, rows, switchedOn] = await Promise.all([
+    loadGateEvidence(opts), loadSignoffs(db, environment),
+    db.setting.findMany({ where: { key: { in: [...GATED_FLAGS] }, value: "1" }, select: { key: true } }),
+  ]);
+  const unsigned = unsignedItems(rows, environment);
   const people = await db.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.signedBy))] } }, select: { id: true, name: true, email: true } });
   const who = new Map(people.map((p) => [p.id, p.name ?? p.email]));
   const view = (r: (typeof rows)[number]): SignoffView => ({
@@ -118,7 +125,8 @@ export async function loadGate(opts: { probe: boolean; now?: Date }): Promise<Ga
   });
   const latest = latestSignoffs(rows, environment);
   return {
-    environment, production: isProduction(env), unsigned: unsignedItems(rows, environment),
+    environment, production, unsigned,
+    onWithoutSignoff: production && unsigned.length > 0 ? GATED_FLAGS.filter((key) => switchedOn.some((s) => s.key === key)) : [],
     items: evidence.map((e) => {
       const last = latest.get(e.item);
       return { ...e, ...GATE_TEXT[e.item], latest: last ? view(last) : null, history: rows.filter((r) => r.item === e.item).map(view) };

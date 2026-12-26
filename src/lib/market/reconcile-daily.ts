@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import type { AuditBy } from "./audit-row";
 import { errorKind } from "./connect-errors";
 import { MarketRuleError } from "./errors";
+import { latestByDay } from "./gate-core";
 import { getGateway, type StripeGateway } from "./gateway";
 import { lockJournal } from "./ledger-core";
 import { notifyAdmins } from "./order-notify";
@@ -28,8 +29,8 @@ const isComplete = (r: RunState) => !r.failed && !r.incomplete && !r.stripeSimul
 
 /**
  * The days before today that aren't fully checked, oldest first. It goes back 31 days, or to the
- * first real payment. A day's own latest try decides. A longer range an admin compared counts too,
- * when the day was over by then and nothing went wrong with the day after it.
+ * first real payment. A day's own latest try decides, as it does for the launch gate. A longer range
+ * an admin compared closes no day: its result can't say which days were fine.
  */
 async function uncheckedDays(now: Date): Promise<(Day & { tried: boolean })[]> {
   const first = await db.marketPayment.findFirst({ where: { simulated: false }, orderBy: { createdAt: "asc" }, select: { createdAt: true } });
@@ -37,14 +38,13 @@ async function uncheckedDays(now: Date): Promise<(Day & { tried: boolean })[]> {
   const days = Array.from({ length: MAX_RECONCILE_DAYS }, (_, i) => dayBack(now, MAX_RECONCILE_DAYS - i)).filter((d) => d.to > first.createdAt);
   if (days.length === 0) return [];
   const runs = await db.marketReconcileRun.findMany({
-    where: { environment: environmentNow(), OR: [{ day: { in: days.map((d) => d.day) } }, { day: null, ranAt: { gte: days[0].to } }] },
-    orderBy: { seq: "asc" },
-    select: { seq: true, day: true, from: true, to: true, ranAt: true, failed: true, incomplete: true, stripeSimulated: true },
+    where: { environment: environmentNow(), day: { in: days.map((d) => d.day) } },
+    select: { seq: true, day: true, ranAt: true, failed: true, incomplete: true, stripeSimulated: true },
   });
+  const latest = latestByDay(runs);
   return days.flatMap((d) => {
-    const own = runs.filter((r) => r.day === d.day).at(-1);
-    const covered = (own !== undefined && isComplete(own)) || runs.some((r) => r.day === null && isComplete(r) && r.ranAt >= d.to && r.from <= d.from && r.to >= d.to && r.seq > (own?.seq ?? 0));
-    return covered ? [] : [{ ...d, tried: own !== undefined }];
+    const own = latest.get(d.day);
+    return own && isComplete(own) ? [] : [{ ...d, tried: own !== undefined }];
   });
 }
 
@@ -105,6 +105,7 @@ interface DayCheck {
 
 /** Checks one day and saves the try. Only the daily run tells the admins: whoever starts one by hand sees the result. */
 async function checkDay(d: Day, budgetMs: number, loadGateway: () => Promise<StripeGateway>, by: AuditBy | "system" = "system"): Promise<DayCheck> {
+  const startedAt = new Date();
   let report: LedgerReconciliation | null = null;
   let stripeSimulated = false;
   let failure: string | null = null;
@@ -129,7 +130,7 @@ async function checkDay(d: Day, budgetMs: number, loadGateway: () => Promise<Str
     // Again only when there are more problems than the last time somebody was told.
     const alerted = automatic && problems > Math.max(0, ...before.filter((r) => r.alerted).map((r) => r.varianceCount + r.unbalancedCount + r.unconfirmedCount));
     const alertedIncomplete = automatic && incomplete && !before.some((r) => r.alertedIncomplete || isComplete(r));
-    const { id } = await saveRun(tx, { from: d.from, to: d.to, day: d.day, report, failure, stripeSimulated, automatic, alerted, alertedIncomplete, by });
+    const { id } = await saveRun(tx, { startedAt, from: d.from, to: d.to, day: d.day, report, failure, stripeSimulated, automatic, alerted, alertedIncomplete, by });
     if (!alerted && !alertedIncomplete) return id;
     await notifyAdmins(tx, {
       type: "MARKET_LEDGER_CHECK",

@@ -20,6 +20,7 @@ test("test sellers show on Preview and for admins, never to the public on produc
   assert.equal(testSellersVisible({ vercelEnv: "preview" }, false), true);
   assert.equal(testSellersVisible({ vercelEnv: null }, false), true);
   assert.equal(testSellersVisible({}, false), true);
+  for (const vercelEnv of [undefined, "Production"]) assert.equal(testSellersVisible({ vercelEnv, onVercel: true }, false), false, "an unclear site counts as production");
 });
 
 test("search engines are only let in on production, with the market on, and no test seller", () => {

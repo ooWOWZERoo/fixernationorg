@@ -45,6 +45,8 @@ export function unsignedItems(rows: readonly SignoffFact[], environment: string)
 
 export interface RunFact {
   seq: number;
+  /** When it started reading. */
+  ranAt: Date;
   day: string | null;
   failed: boolean;
   incomplete: boolean;
@@ -64,6 +66,22 @@ export function runProblem(r: RunFact): string | null {
   return n > 0 ? n + (n === 1 ? " problem" : " problems") : null;
 }
 
+/**
+ * The run that counts for each day: the one that started last. A slow one that started earlier read
+ * older data, even when it was saved later. A longer range isn't any day's run. The launch gate and
+ * the nightly job both ask here, so they can't disagree about a day.
+ */
+export function latestByDay<T extends Pick<RunFact, "seq" | "ranAt" | "day">>(runs: readonly T[]): Map<string, T> {
+  const latest = new Map<string, T>();
+  for (const r of runs) {
+    if (r.day === null) continue;
+    const seen = latest.get(r.day);
+    const later = seen ? r.ranAt.getTime() - seen.ranAt.getTime() || r.seq - seen.seq : 1;
+    if (later > 0) latest.set(r.day, r);
+  }
+  return latest;
+}
+
 const DAY_MS = 86_400_000;
 export const dayBefore = (day: string): string => new Date(Date.parse(day) - DAY_MS).toISOString().slice(0, 10);
 
@@ -77,8 +95,7 @@ export interface Streak {
 
 /** Clean days in a row, counted back from yesterday (UTC). Yesterday may still be waiting for tonight's run. Every other gap stops it. */
 export function cleanStreak(runs: readonly RunFact[], yesterday: string): Streak {
-  const latest = new Map<string, RunFact>();
-  for (const r of runs) if (r.day !== null && r.seq > (latest.get(r.day)?.seq ?? -1)) latest.set(r.day, r);
+  const latest = latestByDay(runs);
   let day = latest.has(yesterday) ? yesterday : dayBefore(yesterday);
   const to = day;
   let days = 0;
@@ -170,7 +187,7 @@ export interface GateFacts {
   streakHas: { refund: boolean; lostDispute: boolean; booking: boolean };
   keyMode: string;
   probes: { connect: string; tax: string } | null;
-  documents: { sellerAgreement: { version: number } | null; buyerTerms: { version: number; usable: boolean } | null };
+  documents: { sellerAgreement: { version: number; usable: boolean } | null; buyerTerms: { version: number; usable: boolean } | null };
   orders: { total: number; withoutAcceptance: number };
   features: FeatureNeed[];
   sellers: readonly PilotSeller[];
@@ -228,7 +245,9 @@ function agreements(f: GateFacts): GateCheck[] {
   const off = f.features.filter((x) => !x.enabled).map((x) => x.feature);
   const missing = f.features.filter((x) => x.missing.length > 0);
   return [
-    check(seller !== null, "Seller agreement version " + seller?.version + " is published.", "No seller agreement is published."),
+    seller === null
+      ? not("No seller agreement is published.")
+      : check(seller.usable, "Seller agreement version " + seller.version + " is published.", "Seller agreement version " + seller.version + " is still marked as a draft. Publish the final text and have the sellers sign that."),
     buyer === null
       ? not("No buyer terms are published.")
       : check(buyer.usable, "Buyer terms version " + buyer.version + " are published.", "Buyer terms version " + buyer.version + " are still marked as a draft, so checkout won't use them here."),

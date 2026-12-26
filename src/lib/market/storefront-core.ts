@@ -3,6 +3,7 @@
 // mappers here. The mappers copy fields one by one and never spread a row, so a field
 // that is added to a query later cannot reach a page by accident.
 import { z } from "zod";
+import { isProduction, type MarketEnv } from "./flags-core";
 import { mediaUrlProblem, LISTING_TYPES, type ListingTypeName } from "./listing-rules";
 import { formatBps, formatCents } from "./terms-form";
 
@@ -14,9 +15,7 @@ export const LOW_STOCK_THRESHOLD = 5;
 export const MAX_PUBLIC_QUERY_LENGTH = 100;
 export const SEARCH_RATE_LIMIT = { max: 60, windowMs: 60_000 } as const;
 
-export interface VisibilityEnv {
-  vercelEnv?: string | null;
-}
+export type VisibilityEnv = Pick<MarketEnv, "vercelEnv" | "onVercel">;
 
 /**
  * Test sellers are for rehearsals. On the production site only an admin may see their
@@ -24,7 +23,7 @@ export interface VisibilityEnv {
  * Callers have already passed the market switch, so this only decides the test-seller part.
  */
 export function testSellersVisible(env: VisibilityEnv, viewerIsAdmin: boolean): boolean {
-  return env.vercelEnv !== "production" || viewerIsAdmin;
+  return !isProduction(env) || viewerIsAdmin;
 }
 
 /** Search engines get in only on production, while the header link is on too (isMarketLinkShown), and when nothing on the page is a test. */

@@ -19,6 +19,8 @@ export function isMarketSettingKey(key: string): boolean {
 
 export interface MarketEnv {
   vercelEnv?: string | null;
+  /** True when this runs on Vercel at all, whatever it says about which site it is. */
+  onVercel?: boolean;
   prodUnlock?: string | null;
 }
 
@@ -37,10 +39,14 @@ export interface MarketFlags {
 export const FLAG_CACHE_TTL_MS = 30_000;
 
 /** The name evidence is filed under. A row from one site never counts on another. */
-export const environmentName = (env: MarketEnv): string => env.vercelEnv || "local";
+export const environmentName = (env: MarketEnv): string => (isProduction(env) ? "production" : env.vercelEnv || "local");
 
+const OTHER_SITES: readonly string[] = ["preview", "development"];
+
+/** Everything counts as production unless it's exactly Preview or development, or doesn't run on Vercel. A missing or misspelled name must never open a lock. */
 export function isProduction(env: MarketEnv): boolean {
-  return env.vercelEnv === "production";
+  if (OTHER_SITES.includes(env.vercelEnv ?? "")) return false;
+  return !!env.vercelEnv || env.onVercel === true;
 }
 
 /** Everything is off until a row says "1". Simulated is the default only in Preview. */
@@ -65,9 +71,9 @@ export function isProductionUnlocked(env: MarketEnv): boolean {
   return !isProduction(env) || env.prodUnlock === "1";
 }
 
-/** Live mode needs production and the unlock. Unlike the market itself, no other environment is ever let through. */
+/** Live mode needs production and the unlock. The exact name, because here a site we aren't sure about has to be refused. */
 export function isLiveModeAllowed(env: MarketEnv): boolean {
-  return isProduction(env) && env.prodUnlock === "1";
+  return env.vercelEnv === "production" && env.prodUnlock === "1";
 }
 
 export function isMarketEnabledFor(flags: MarketFlags, env: MarketEnv): boolean {
