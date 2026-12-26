@@ -103,6 +103,8 @@ model User {
   marketOrders             MarketOrder[]
   marketBookings           Booking[]
   marketCases              MarketCase[]
+  marketReviews            MarketReview[]
+  marketReviewReplies      MarketReviewReply[]
 
   @@index([email])
   @@index([stripeCustomerId])
@@ -3289,6 +3291,9 @@ model Seller {
   availabilityExceptions AvailabilityException[]
   bookings               Booking[]
   cases                  MarketCase[]
+  reviews                MarketReview[]
+  reviewReplies          MarketReviewReply[]
+  reviewReports          MarketReviewReport[]
 
   @@index([status])
   @@index([ownerUserId])
@@ -3576,6 +3581,7 @@ model MarketListing {
   orderLines      MarketOrderLine[]
   bookings        Booking[]
   reports         MarketListingReport[]
+  reviews         MarketReview[]
 
   @@index([status, categoryId])
   @@index([sellerId, status])
@@ -3843,6 +3849,8 @@ model MarketOrderLine {
   ledger   MarketLedgerEntry[]
   booking  Booking?
   cases    MarketCase[]
+  review   MarketReview?
+  reviewRequest MarketReviewRequest?
 
   @@index([subOrderId])
   @@index([listingId])
@@ -4429,4 +4437,120 @@ model MarketFraudWarning {
 
   @@index([orderId])
   @@index([handledAt])
+}
+
+enum MarketReviewStatus {
+  PENDING
+  PUBLISHED
+  REJECTED
+  REMOVED
+}
+
+// The only reasons a review or a reply can be turned down. There is deliberately no "negative" or "unhappy" code:
+// what the buyer thought of the item is never a reason (16 CFR 465.7).
+enum MarketReviewCode {
+  PERSONAL_INFORMATION
+  ABUSIVE_OR_OBSCENE
+  DISCRIMINATORY
+  FALSE_OR_MISLEADING
+  SUSPECTED_FAKE
+  UNRELATED
+}
+
+enum MarketReviewReportStatus {
+  OPEN
+  ACTIONED
+  DISMISSED
+}
+
+// One review per order line, written by the buyer. "Verified purchase" is never a column: every row is one, because the
+// server only lets the buyer of a delivered or completed line write it. authorUserId is set null if the account goes away.
+// A check keeps the rating between 1 and 5, and a turned down or removed review has to carry its code (SQL only).
+model MarketReview {
+  id             String             @id @default(cuid())
+  orderLineId    String             @unique
+  listingId      String
+  sellerId       String
+  authorUserId   String?
+  authorLabel    String // first name and last initial, set when it was written
+  rating         Int
+  title          String?
+  body           String             @db.Text
+  status         MarketReviewStatus @default(PENDING)
+  moderationCode MarketReviewCode?
+  moderationNote String?            @db.Text
+  moderatedBy    String?
+  moderatedAt    DateTime?
+  editedAt       DateTime?
+  simulated      Boolean            @default(false)
+  windowDays     Int // the review window in force when it was written
+  premoderated   Boolean // whether it was held for a check when it was written
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  orderLine MarketOrderLine @relation(fields: [orderLineId], references: [id], onDelete: Restrict)
+  listing   MarketListing   @relation(fields: [listingId], references: [id], onDelete: Restrict)
+  seller    Seller          @relation(fields: [sellerId], references: [id], onDelete: Restrict)
+  author    User?           @relation(fields: [authorUserId], references: [id], onDelete: SetNull)
+  reply     MarketReviewReply?
+  reports   MarketReviewReport[]
+
+  @@index([listingId, status])
+  @@index([sellerId, status])
+  @@index([status, createdAt])
+}
+
+// The shop's one answer to a review. Checked like a review when reviews are checked first.
+model MarketReviewReply {
+  id             String             @id @default(cuid())
+  reviewId       String             @unique
+  sellerId       String
+  authorUserId   String?
+  body           String             @db.Text
+  status         MarketReviewStatus @default(PENDING)
+  moderationCode MarketReviewCode?
+  moderationNote String?            @db.Text
+  moderatedBy    String?
+  moderatedAt    DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  review MarketReview @relation(fields: [reviewId], references: [id], onDelete: Restrict)
+  seller Seller       @relation(fields: [sellerId], references: [id], onDelete: Restrict)
+  author User?        @relation(fields: [authorUserId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+}
+
+// A shop telling us a review breaks one of the rules. It can't hide or delete the review: only an admin can.
+model MarketReviewReport {
+  id             String                   @id @default(cuid())
+  reviewId       String
+  sellerId       String
+  reportedBy     String
+  reason         MarketReviewCode
+  note           String?                  @db.Text
+  status         MarketReviewReportStatus @default(OPEN)
+  resolvedBy     String?
+  resolvedAt     DateTime?
+  resolution     String?                  @db.Text
+  createdAt      DateTime                 @default(now())
+
+  review MarketReview @relation(fields: [reviewId], references: [id], onDelete: Restrict)
+  seller Seller       @relation(fields: [sellerId], references: [id], onDelete: Restrict)
+
+  @@unique([reviewId, sellerId])
+  @@index([status, createdAt])
+}
+
+// Saved when the review request goes out, so it is sent once per line however many runs overlap. It also keeps
+// the review window that was in force then.
+model MarketReviewRequest {
+  id          String   @id @default(cuid())
+  orderLineId String   @unique
+  windowDays  Int
+  skipped     Boolean  @default(false) // the buyer works for the shop, so nobody was asked
+  createdAt   DateTime @default(now())
+
+  orderLine MarketOrderLine @relation(fields: [orderLineId], references: [id], onDelete: Restrict)
 }

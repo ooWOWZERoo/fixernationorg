@@ -14,6 +14,7 @@ import { clearConfigCache, loadConfig as loadAnalyticsConfig, purgeExpired } fro
 import { runWeeklySummary } from "@/lib/analytics/weekly-summary";
 import { siteOrigin } from "@/lib/site-origin";
 import { tryRemindAboutBookings, type ReminderReport } from "@/lib/market/booking-reminders";
+import { tryRequestReviews, type RequestReport } from "@/lib/market/review-requests";
 import { resumeDecisions } from "@/lib/market/case-decisions";
 import { sweepCases } from "@/lib/market/cases";
 import { alertChargebackDeadlines, syncAllChargebacks } from "@/lib/market/chargebacks";
@@ -864,16 +865,20 @@ async function runMarketCredentials(): Promise<{ message: string }> {
 // sends cases the seller didn't answer in time to our team. It never decides on a refund. It can
 // complete one a Super Admin approved, if it was saved before it was cut off: it looks for it in Stripe before sending it.
 // It also warns admins about bank disputes whose deadline is close, because once a day would be too late for that.
-// Then it sends booking reminders, unless the marketplace or bookings are off. Those go out even if the cases failed, and never fail the job.
+// Then it sends booking reminders, unless the marketplace or bookings are off, and asks buyers to review what they got, unless the marketplace
+// or a review policy value is off. Those go out even if the cases failed, and never fail the job.
 async function runMarketCases(): Promise<{ message: string }> {
   let reminders: ReminderReport | null = null;
+  let reviews: RequestReport | null = null;
   let cases: string;
   try {
     cases = await sweepMarketCases();
   } finally {
     reminders = await tryRemindAboutBookings();
+    reviews = await tryRequestReviews();
   }
-  return { message: `${cases}; bookings: ${!reminders ? "reminders not checked" : reminders.off ? "off, no reminders sent" : `${reminders.reminded} reminded, ${reminders.asked} sellers asked how it went, ${reminders.failed} failed${reminders.more ? ", more to do" : ""}`}` };
+  const asked = !reviews ? "review requests not checked" : reviews.off ? "reviews off, no review requests sent" : `${reviews.asked} review requests, ${reviews.failed} failed${reviews.more ? ", more to do" : ""}`;
+  return { message: `${cases}; bookings: ${!reminders ? "reminders not checked" : reminders.off ? "off, no reminders sent" : `${reminders.reminded} reminded, ${reminders.asked} sellers asked how it went, ${reminders.failed} failed${reminders.more ? ", more to do" : ""}`}; ${asked}` };
 }
 
 async function sweepMarketCases(): Promise<string> {

@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { needsAdmin } from "@/lib/market/case-admin-views";
 import { countChargebackWork } from "@/lib/market/chargeback-views";
+import { reviewsNeedingAdmin } from "@/lib/market/reviews";
 import { withTerritoryRequests } from "@/lib/territory-requests";
 
 const ADMIN_ROLES = ["ADMIN", "SUPER_ADMIN"];
@@ -30,7 +31,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   const db_ = withTerritoryRequests(db);
-  const [applications, territoryRequests, contact, questions, groups, marketCases, marketDisputes] = await Promise.all([
+  const [applications, territoryRequests, contact, questions, groups, marketCases, marketDisputes, marketReviews] = await Promise.all([
     safe(() => db.userApplication.count({ where: { status: { in: ["PENDING", "SUBMITTED", "RESUBMITTED"] } } })),
     safe(() => db_.territoryRequest.count({ where: { status: "PENDING" } })),
     safe(() => db.contactMessage.count({ where: { status: "NEW" } })),
@@ -38,6 +39,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     safe(() => db.groupRequest.count({ where: { status: "PENDING" } })),
     safe(() => db.marketCase.count({ where: needsAdmin(new Date()) })),
     safe(countChargebackWork),
+    safe(() => reviewsNeedingAdmin()),
   ]);
 
   const counts: Record<string, number> = {};
@@ -51,6 +53,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   set("/admin/groups", groups);
   set("/admin/market/cases", marketCases);
   set("/admin/market/chargebacks", marketDisputes);
+  set("/admin/market/reviews", marketReviews);
 
   return res.status(200).json({ counts });
 }

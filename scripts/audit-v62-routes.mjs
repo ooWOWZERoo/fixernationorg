@@ -44,6 +44,8 @@ const marketRoutes = ["/market", "/admin/market", "/api/admin/market/flags", "/a
   "/admin/market/policy", "/api/admin/market/policy", "/api/admin/market/payouts/holds", "/api/admin/market/payouts/pause",
   "/admin/market/reports", "/admin/market/credentials", "/account/seller/credentials", "/api/market/listings/[id]/report", "/api/market/seller/credentials",
   "/api/admin/market/reports", "/api/admin/market/reports/[id]", "/api/admin/market/credentials", "/api/admin/market/credentials/[id]/verify", "/api/admin/market/credentials/sweep",
+  "/account/market-reviews", "/account/seller/reviews", "/admin/market/reviews", "/api/market/reviews", "/api/market/reviews/[id]", "/api/market/listings/[id]/reviews",
+  "/api/market/seller/reviews", "/api/market/seller/reviews/[id]/reply", "/api/market/seller/reviews/[id]/report", "/api/admin/market/reviews", "/api/admin/market/reviews/[id]/moderate",
   "/market/protection", "/account/market-cases", "/account/market-cases/new", "/account/market-cases/[id]", "/account/seller/cases", "/account/seller/cases/[id]",
   "/api/market/cases", "/api/market/cases/[id]", "/api/market/cases/[id]/messages", "/api/market/cases/[id]/actions", "/api/market/seller/cases", "/api/market/seller/cases/[id]/respond", "/api/admin/market/cases/sweep",
   "/api/admin/market/bookings/remind",
