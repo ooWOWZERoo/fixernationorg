@@ -14,6 +14,8 @@ const END = new Date("2027-03-15T00:00:00Z");
 const POLICY = { "scorecard.metrics": "DEFECT_RATE,LATE_SHIPMENT,RESPONSE_TIME,CANCELLATION,RATING", "scorecard.minOrders": "3", "scorecard.defectTargetBps": "100" };
 const PREFIX = "market.policy.";
 let lib, sweepLib, s;
+/** The sweep only runs while the marketplace is on. */
+let marketOn = true;
 
 const policy = async (values) => {
   await db.setting.deleteMany({ where: { key: { startsWith: PREFIX } } });
@@ -25,11 +27,12 @@ before(async () => {
   await prepare();
   if (skip) return;
   lib = loadServer("src/lib/market/scorecard.ts", base);
-  sweepLib = loadServer("src/lib/market/scorecard-sweep.ts", base);
+  sweepLib = loadServer("src/lib/market/scorecard-sweep.ts", { ...base, "@/lib/market/flags": { ...base["@/lib/market/flags"], isMarketEnabled: async () => marketOn } });
 });
 beforeEach(async () => {
   if (skip) return;
   await clean();
+  marketOn = true;
   s = stripe();
   site.gw = s.gw;
   site.session = null;
@@ -277,6 +280,39 @@ test("nothing is worked out while any of the three scorecard values is unset, an
   // A value that is set but unusable counts as unset.
   await db.setting.update({ where: { key: PREFIX + "scorecard.minOrders" }, data: { value: "0" } });
   assert.equal(await lib.loadScorecardPolicy(), null);
+});
+
+test("a run that runs out of time is carried on by the next one, and the sellers who waited longest go first", { skip }, async () => {
+  await policy(POLICY);
+  const now = new Date("2027-06-10T15:00:00Z");
+  const period = { periodStart: new Date("2027-03-12T00:00:00Z"), periodEnd: new Date("2027-06-10T00:00:00Z") };
+  const card = (sellerId, computedAt) => ({ sellerId, ...period, ordersCounted: 0, metrics: {}, computedAt });
+  // Everyone the other tests made is done for today, so what's left is ours.
+  const others = await db.seller.findMany({ where: { status: { not: "DRAFT" } }, select: { id: true, timezone: true } });
+  await db.marketSellerScorecard.createMany({ data: others.map((x) => card(x.id, now)) });
+  const tag = "run-" + rnd();
+  const names = Array.from({ length: 131 }, (_, i) => tag + "-" + String(i).padStart(3, "0"));
+  await db.user.createMany({ data: names.map((id) => ({ id, email: id + "@example.test" })) });
+  await db.seller.createMany({ data: names.map((id) => ({ id, ownerUserId: id, displayName: tag, slug: id, status: "ACTIVE", createdByAdminId: "test", timezone: "UTC" })) });
+  // The first 31 by id have a card from yesterday. The other 100 never had one, so they go first.
+  const yesterday = new Date("2027-06-09T23:59:00Z");
+  const ours = (await db.seller.findMany({ where: { displayName: tag }, orderBy: { id: "asc" }, select: { id: true } })).map((x) => x.id);
+  await db.marketSellerScorecard.createMany({ data: ours.slice(0, 31).map((id) => ({ ...card(id, yesterday), periodStart: new Date("2027-03-11T00:00:00Z"), periodEnd: new Date("2027-06-09T00:00:00Z") })) });
+  const done = async () => (await db.marketSellerScorecard.findMany({ where: { sellerId: { in: ours }, periodEnd: period.periodEnd }, orderBy: { sellerId: "asc" }, select: { sellerId: true } })).map((x) => x.sellerId);
+  try {
+    assert.deepEqual(await lib.runScorecards({ now, budgetMs: 0 }), { off: false, computed: 100, failed: 0, more: true });
+    assert.deepEqual(await done(), ours.slice(31));
+    assert.deepEqual(await lib.runScorecards({ now: new Date(now.getTime() + HOUR), budgetMs: 0 }), { off: false, computed: 31, failed: 0, more: false });
+    assert.deepEqual(await done(), ours);
+    assert.deepEqual(await lib.runScorecards({ now, budgetMs: 0 }), { off: false, computed: 0, failed: 0, more: false }, "everyone is done for today");
+    // An admin who presses "Run now" after that gets them all worked out again, the oldest first.
+    const again = await lib.runScorecards({ now: new Date(now.getTime() + 2 * HOUR), budgetMs: 0, by: by() });
+    assert.deepEqual([again.computed, again.more], [100, true]);
+  } finally {
+    await db.marketSellerScorecard.deleteMany({ where: { OR: [{ sellerId: { in: ours } }, { periodEnd: { gt: new Date("2027-06-01T00:00:00Z") } }] } });
+    await db.seller.deleteMany({ where: { id: { in: ours } } });
+    await db.user.deleteMany({ where: { id: { in: names } } });
+  }
 });
 
 test("below the minimum a seller's own card holds no numbers at all, and exactly at it the numbers show", { skip }, async () => {
@@ -533,28 +569,130 @@ test("a tracking number is a stop even when the order's status says it hasn't sh
   assert.equal((await state(o2.sub)).status, "SHIPPED");
 });
 
-test("an overdue order under review, on hold, with an open case or already part refunded is left for an admin: no warning, no cancel", { skip }, async () => {
+/** Everything that leaves an overdue order for a person, each put on the order the way it would be found. */
+const BLOCKS = {
+  "under review": [/under review/, (o) => db.marketPayoutHold.create({ data: { subOrderId: o.sub, sellerId: o.seller.id, reason: "SELLER_REVIEW", placedBy: "t" } })],
+  "on hold": [/on hold/, (o) => db.marketPayoutHold.create({ data: { subOrderId: o.sub, sellerId: o.seller.id, reason: "MANUAL", placedBy: "t" } })],
+  "open case": [/case is open/, async (o) => openCase({ seller: o.seller }, { ...o, lines: [(await lineOf(o)).id] }, { status: "OPEN", outcome: null, resolvedAt: null, createdAt: new Date() })],
+  "refund waiting": [/hasn't finished/, (o) => runningRefund(o, "PENDING")],
+  "refund at the bank": [/hasn't finished/, (o) => runningRefund(o, "PROCESSING")],
+  "part refunded": [/already refunded/, async (o) => db.marketOrderLine.update({ where: { id: (await lineOf(o)).id }, data: { refundedCents: 100 } })],
+  "shipping refunded": [/already refunded/, (o) => db.marketSubOrder.update({ where: { id: o.sub }, data: { shippingRefundedCents: 100 } })],
+};
+const lineOf = (o) => db.marketOrderLine.findFirstOrThrow({ where: { subOrderId: o.sub } });
+const runningRefund = (o, status) => db.marketRefund.create({ data: { id: "mrf_" + rnd(), orderId: o.orderId, paymentId: o.payment.id, subOrderId: o.sub, amountCents: 100, status, settledAt: new Date(), reason: "test", initiatedBy: "t", nonce: "n-" + rnd(), allocation: [], simulated: true } });
+/** Puts the day an order was paid somewhere else, to say which one is the oldest. */
+const paidOn = (o, paidAt) => db.marketOrder.update({ where: { id: o.orderId }, data: { paidAt } });
+
+test("an overdue order under review, on hold, with an open case, a refund on its way or already part refunded is left for an admin: no warning, no cancel", { skip }, async () => {
   await policy(WARN);
   const sh = await shop();
-  const cases = {
-    "under review": (o) => db.marketPayoutHold.create({ data: { subOrderId: o.sub, sellerId: sh.seller.id, reason: "SELLER_REVIEW", placedBy: "t" } }),
-    "on hold": (o) => db.marketPayoutHold.create({ data: { subOrderId: o.sub, sellerId: sh.seller.id, reason: "MANUAL", placedBy: "t" } }),
-    "part refunded": async (o) => { const [l] = await db.marketOrderLine.findMany({ where: { subOrderId: o.sub } }); await db.marketOrderLine.update({ where: { id: l.id }, data: { refundedCents: 100 } }); },
-  };
   const orders = {};
-  for (const [name, setup] of Object.entries(cases)) {
+  for (const [name, [, setup]] of Object.entries(BLOCKS)) {
     orders[name] = await paid(s, { shops: [sh] });
     await setup(orders[name]);
   }
-  const paidAt = await paidAtOf(orders["on hold"]);
+  const paidAt = await paidAtOf(orders["shipping refunded"]);
   const q = await queue(new Date(paidAt.getTime() + 3 * DAY));
-  for (const [name, o] of Object.entries(orders)) assert.ok(q.rows.find((r) => r.subOrderId === o.sub)?.blocked, name + " is listed with why");
-  const r1 = await sweepAt(new Date(paidAt.getTime() + 3 * DAY));
-  const r2 = await sweepAt(new Date(paidAt.getTime() + 30 * DAY));
+  for (const [name, o] of Object.entries(orders)) assert.match(q.rows.find((r) => r.subOrderId === o.sub)?.blocked ?? "", BLOCKS[name][0], name + " is listed with why");
+  for (const days of [3, 30]) {
+    const r = await sweepAt(new Date(paidAt.getTime() + days * DAY));
+    assert.deepEqual(r, { off: false, warned: 0, waiting: 0, canceled: 0, skipped: Object.keys(BLOCKS).length, failed: 0, more: false });
+  }
   for (const [name, o] of Object.entries(orders)) {
     assert.equal((await state(o.sub)).status, "PAID", name);
     assert.equal(await db.marketOverdueWarning.count({ where: { subOrderId: o.sub } }), 0, name);
   }
-  assert.ok(r1.skipped >= 3 && r2.skipped >= 3 && r1.canceled === 0 && r2.canceled === 0);
   assert.equal(s.made("createRefund").length, 0);
+});
+
+test("whatever turns up after the sweep read its list stops the cancellation: each reason is looked for again before the money moves", { skip }, async () => {
+  const sh = await shop();
+  const gate = async () => s.gw;
+  for (const [name, [, setup]] of Object.entries(BLOCKS)) {
+    const o = await paid(s, { shops: [sh] });
+    const paidAt = await paidAtOf(o);
+    await db.marketOverdueWarning.create({ data: { subOrderId: o.sub, warnedAt: new Date(paidAt.getTime() + 3 * DAY), cancelAfter: new Date(paidAt.getTime() + 4 * DAY) } });
+    await setup(o);
+    assert.equal(await sweepLib.cancelIfStillOverdue({ subOrderId: o.sub, sellerId: sh.seller.id, now: new Date(paidAt.getTime() + 20 * DAY), loadGateway: gate }), "skipped", name);
+    assert.deepEqual([(await state(o.sub)).status, await db.marketRefund.count({ where: { nonce: "cancel:" + o.sub } })], ["PAID", 0], name);
+  }
+  assert.equal(s.made("createRefund").length, 0);
+});
+
+test("a case that is being opened at that very moment wins: the last look waits for the order's lock", { skip }, async () => {
+  const o = await paid(s);
+  const line = await lineOf(o);
+  const late = new Date((await paidAtOf(o)).getTime() + 20 * DAY);
+  let canceling;
+  await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${o.orderId}))`;
+    canceling = sweepLib.cancelIfStillOverdue({ subOrderId: o.sub, sellerId: o.seller.id, now: late, loadGateway: async () => s.gw });
+    let waiting = 0;
+    for (let i = 0; i < 200 && waiting === 0; i++) {
+      await new Promise((done) => setTimeout(done, 25));
+      [{ waiting }] = await tx.$queryRaw`SELECT count(*)::int AS waiting FROM pg_locks l JOIN pg_database d ON d.oid = l.database WHERE d.datname = current_database() AND l.locktype = 'advisory' AND NOT l.granted AND l.objid = (hashtext(${o.orderId})::bigint & 4294967295)::oid`;
+    }
+    assert.equal(waiting, 1, "the cancellation waits its turn");
+    await tx.marketCase.create({ data: { orderId: o.orderId, subOrderId: o.sub, lineId: line.id, buyerId: buyer.id, sellerId: o.seller.id, kind: "NOT_RECEIVED", status: "OPEN", quantity: 1, buyerStatement: "It never came.", requestedCents: 1000, policySnapshot: {} } });
+  }, { timeout: 20_000 });
+  assert.equal(await canceling, "skipped");
+  assert.deepEqual([(await state(o.sub)).status, s.made("createRefund").length], ["PAID", 0]);
+});
+
+test("old orders that wait or are left for an admin never keep a newer one from its turn, and a run that can't do them all says so", { skip }, async () => {
+  await policy(WARN);
+  const sh = await shop();
+  const start = new Date("2026-06-01T12:00:00Z");
+  const old = [];
+  for (const [, setup] of Object.values(BLOCKS)) {
+    const o = await paid(s, { shops: [sh] });
+    await paidOn(o, start);
+    await setup(o);
+    old.push(o);
+  }
+  const waiting = await paid(s, { shops: [sh] });
+  await paidOn(waiting, start);
+  const now = new Date(start.getTime() + 10 * DAY);
+  await db.marketOverdueWarning.create({ data: { subOrderId: waiting.sub, warnedAt: now, cancelAfter: new Date(now.getTime() + DAY) } });
+  const inTime = await paid(s, { shops: [sh] });
+  await paidOn(inTime, new Date(now.getTime() - 2 * DAY));
+  // One with a longer handling time was paid first but isn't late.
+  const slow = await paid(s, { shops: [sh] });
+  await paidOn(slow, start);
+  await db.marketSubOrder.update({ where: { id: slow.sub }, data: { handlingDays: 10 } });
+  const [toCancel, toWarn] = [await paid(s, { shops: [sh] }), await paid(s, { shops: [sh] })];
+  await paidOn(toCancel, new Date(start.getTime() + DAY));
+  await db.marketOverdueWarning.create({ data: { subOrderId: toCancel.sub, warnedAt: new Date(now.getTime() - 2 * DAY), cancelAfter: now } });
+  await paidOn(toWarn, new Date(start.getTime() + 2 * DAY));
+
+  const run = () => quiet(() => sweepLib.runOverdueSweep({ now, limit: 1, loadGateway: async () => s.gw }));
+  const counts = { off: false, waiting: 1, skipped: old.length, failed: 0 };
+  assert.deepEqual(await run(), { ...counts, warned: 0, canceled: 1, more: true });
+  assert.equal((await state(toCancel.sub)).status, "CANCELED");
+  assert.deepEqual(await run(), { ...counts, warned: 1, canceled: 0, more: false });
+  assert.equal(await db.marketOverdueWarning.count({ where: { subOrderId: toWarn.sub } }), 1);
+  assert.deepEqual(await run(), { ...counts, waiting: 2, warned: 0, canceled: 0, more: false });
+  for (const o of [inTime, slow]) assert.equal(await db.marketOverdueWarning.count({ where: { subOrderId: o.sub } }), 0);
+  // The list has them all, oldest first, and none that is in time.
+  const q = await queue(now);
+  const ids = q.rows.map((r) => r.subOrderId);
+  assert.deepEqual([q.total, ids.at(-1), ids.includes(inTime.sub), ids.includes(slow.sub)], [old.length + 2, toWarn.sub, false, false]);
+  assert.deepEqual((await sweepLib.loadOverdueQueue(2, now)).rows, []);
+});
+
+test("while the marketplace is off nobody is warned and nothing is canceled, and a warning that was sent stays on record", { skip }, async () => {
+  await policy(WARN);
+  const [warned, fresh] = [await paid(s), await paid(s)];
+  const now = new Date((await paidAtOf(fresh)).getTime() + 20 * DAY);
+  await db.marketOverdueWarning.create({ data: { subOrderId: warned.sub, warnedAt: new Date(now.getTime() - 5 * DAY), cancelAfter: new Date(now.getTime() - 4 * DAY) } });
+  mails.length = 0;
+  marketOn = false;
+  assert.deepEqual(await sweepAt(now), { off: true, warned: 0, waiting: 0, canceled: 0, skipped: 0, failed: 0, more: false });
+  assert.deepEqual([(await state(warned.sub)).status, await told(fresh.owner.id), mails.length, s.made("createRefund").length], ["PAID", 0, 0, 0]);
+  assert.equal(await db.marketOverdueWarning.count({ where: { subOrderId: warned.sub } }), 1);
+  assert.equal((await queue(now)).total, 2, "the list is still there to read");
+  marketOn = true;
+  const r = await quiet(() => sweepAt(now));
+  assert.deepEqual([r.warned, r.canceled], [1, 1]);
 });

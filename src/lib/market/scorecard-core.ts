@@ -64,14 +64,25 @@ function offsetAt(ms: number, tz: string): number {
   return Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second")) - Math.floor(ms / 1000) * 1000;
 }
 
-/** The instant a calendar day starts in a time zone. */
+/**
+ * The instant a calendar day starts in a time zone. Where the clocks go forward at midnight (Havana, Santiago) that day has
+ * no midnight and starts at 1:00, so the first instant that belongs to it is looked for.
+ */
 export function dayStart(day: string, tzName: string): Date {
   const tz = safeZone(tzName);
   const [y, m, d] = parseDay(day);
   const wall = Date.UTC(y, m - 1, d);
   let guess = wall - offsetAt(wall, tz);
   guess = wall - offsetAt(guess, tz);
-  return new Date(guess);
+  if (localDay(new Date(guess), tz) >= day) return new Date(guess);
+  let before = guess;
+  let after = guess + 86_400_000;
+  while (after - before > 1) {
+    const mid = Math.floor((before + after) / 2);
+    if (localDay(new Date(mid), tz) >= day) after = mid;
+    else before = mid;
+  }
+  return new Date(after);
 }
 
 export interface Period {
