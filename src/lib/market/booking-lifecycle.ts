@@ -19,7 +19,6 @@ import { UNPAID_BALANCE_NOTE, UNRECORDED_PAYMENT } from "./order-text";
 import { runRefund, saveBookingCancelRefund, type RefundState } from "./refund";
 import { closeBalancePayment } from "./reservations";
 import { getMarketRules } from "./rules";
-import { maskText } from "./scrub";
 
 type Tx = Prisma.TransactionClient;
 type By = AuditBy | "system";
@@ -173,9 +172,10 @@ export async function cancelBooking(a: CancelBooking, loadGateway: LoadGateway =
     if (!bySeller && terms === "started") throw new BuyerError("already_started", "This booking has already started, so it can't be canceled here. Message the seller instead.");
     const outcome: CancelOutcome = bySeller || terms === "free" ? "refund" : "deposit_kept";
     if (outcome !== a.expected) throw new BuyerError("cancel_terms_changed", "The free cancellation time just ran out, so you wouldn't get your deposit back. Nothing was canceled. Reload the page to see what happens now.");
+    // The reason stays on the booking, and the audit entry names the booking.
     const seller = { cancelReason: reason, status };
     if (outcome === "deposit_kept") {
-      await move(tx, b, seller, "market.booking.canceled", a.by, { why: "late", depositCents: b.depositCents, reason: reason && maskText(reason) });
+      await move(tx, b, seller, "market.booking.canceled", a.by, { why: "late", depositCents: b.depositCents });
       await startPayoutWait(tx, { bookingId: b.id, subOrderId: b.subOrderId, from: now, why: "canceled_late", by: a.by });
       await notifyBooking(tx, b.id, "CANCELED_LATE");
       return { orderId: b.orderId, refundId: null, resumed: false };
@@ -183,7 +183,7 @@ export async function cancelBooking(a: CancelBooking, loadGateway: LoadGateway =
     const refund = await saveBookingCancelRefund(tx, { orderId: b.orderId, subOrderId: b.subOrderId, reason: reason ?? "The buyer canceled in time.", by: a.by });
     const part = await tx.marketSubOrder.updateMany({ where: { id: b.subOrderId, status: "PAID" }, data: { status: "CANCELED", canceledAt: now, canceledBy: a.by.actor.id ?? "unknown" } });
     if (part.count !== 1) throw notNow("");
-    await move(tx, b, seller, "market.booking.canceled", a.by, { why: bySeller ? "seller" : "in_time", refundId: refund.id, amountCents: refund.amountCents, reason: reason && maskText(reason) });
+    await move(tx, b, seller, "market.booking.canceled", a.by, { why: bySeller ? "seller" : "in_time", refundId: refund.id, amountCents: refund.amountCents });
     await notifyBooking(tx, b.id, bySeller ? "CANCELED_BY_SELLER" : "CANCELED_IN_TIME");
     return { orderId: b.orderId, refundId: refund.id, resumed: false };
   }, TX_OPTIONS);

@@ -8,6 +8,7 @@ import { MarketRuleError } from "./errors";
 import { holdWholeOrder, releasePayoutHold, requireNote } from "./holds";
 import { lockOrder } from "./order-changes";
 import { notifyAdmins } from "./order-notify";
+import { maskText } from "./scrub";
 import { TX_OPTIONS } from "./transfers";
 
 export interface FraudWarningEvent {
@@ -48,6 +49,6 @@ export async function handleFraudWarning(a: { id: string; note: string; by: Audi
     if (count === 0) throw new MarketRuleError("already_handled", "Somebody already dealt with this warning. Reload the page.");
     const holds = await tx.marketPayoutHold.findMany({ where: { reason: "FRAUD_WARNING", refId: a.id, releasedAt: null }, orderBy: { id: "asc" }, select: { id: true } });
     for (const h of holds) await releasePayoutHold(tx, { holdId: h.id, note, by: a.by, now });
-    await marketAuditTx(tx, "market.fraud_warning.handled", { ...a.by, resource: "MarketFraudWarning", resourceId: a.id, metadata: { orderId: head.orderId, released: holds.length, note } });
+    await marketAuditTx(tx, "market.fraud_warning.handled", { ...a.by, resource: "MarketFraudWarning", resourceId: a.id, metadata: { orderId: head.orderId, released: holds.length, note: maskText(note) } });
   }, TX_OPTIONS);
 }

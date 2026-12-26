@@ -118,7 +118,7 @@ export async function dismissReports(by: AuditBy, adminId: string, listingId: st
       where: { id: { in: ids.map((r) => r.id) }, status: "OPEN" },
       data: { status: "DISMISSED", resolvedBy: adminId, resolvedAt: new Date(), resolution },
     });
-    await marketAuditTx(tx, "market.report.dismissed", { ...by, resource: "MarketListing", resourceId: listingId, metadata: { listingId, count: moved.count, reportIds: ids.map((r) => r.id), resolution } });
+    await marketAuditTx(tx, "market.report.dismissed", { ...by, resource: "MarketListing", resourceId: listingId, metadata: { listingId, count: moved.count, reportIds: ids.map((r) => r.id) } });
     return moved.count;
   }, TX);
 }
@@ -141,7 +141,7 @@ export async function takeDownReported(by: AuditBy, adminId: string, listingId: 
       where: { id: { in: ids.map((r) => r.id) }, status: "OPEN" },
       data: { status: "ACTIONED", resolvedBy: adminId, resolvedAt: new Date(), resolution: "Taken off the shop. " + reason },
     });
-    await marketAuditTx(tx, "market.report.actioned", { ...by, resource: "MarketListing", resourceId: listingId, metadata: { listingId, count: moved.count, reportIds: ids.map((r) => r.id), reason } });
+    await marketAuditTx(tx, "market.report.actioned", { ...by, resource: "MarketListing", resourceId: listingId, metadata: { listingId, count: moved.count, reportIds: ids.map((r) => r.id) } });
     return moved.count;
   }, TX);
 }

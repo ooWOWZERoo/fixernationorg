@@ -80,7 +80,7 @@ const part = (c) => db.marketSubOrder.findUniqueOrThrow({ where: { id: c.sub } }
 const seller = (c) => ({ bookingId: c.bookingId, sellerId: c.s.seller.id, by: actor(c.s.owner) });
 const complete = (c, now = plus(c.startAt, HOUR)) => quiet(() => life.completeBooking({ ...seller(c), now }));
 const noShow = (c, now = plus(c.startAt, HOUR)) => quiet(() => life.markNoShow({ ...seller(c), now }));
-const buyerCancels = (c, now, expected) => quiet(() => life.cancelBooking({ bookingId: c.bookingId, who: { side: "BUYER", buyerId: c.who.id }, reason: null, expected, by: actor(c.who), now }, async () => c.g.gw));
+const buyerCancels = (c, now, expected, reason = null) => quiet(() => life.cancelBooking({ bookingId: c.bookingId, who: { side: "BUYER", buyerId: c.who.id }, reason, expected, by: actor(c.who), now }, async () => c.g.gw));
 const sellerCancels = (c, now, reason = "The van broke down") => quiet(() => life.cancelBooking({ bookingId: c.bookingId, who: { side: "SELLER", sellerId: c.s.seller.id }, reason, expected: "refund", by: actor(c.s.owner), now }, async () => c.g.gw));
 /** Stripe checks a page's length against its own clock, so that has to be at `now` too. */
 const realNow = Date.now;
@@ -323,6 +323,9 @@ test("canceling 48 hours before is free, to the millisecond", { skip }, async ()
   assert.deepEqual(await sent(c), []);
   assert.deepEqual(await told(c), ["BUYER_CANCELED_IN_TIME", "SELLER_CANCELED_IN_TIME"]);
 
+  const [canceled] = await audits(c.bookingId, "market.booking.canceled");
+  assert.ok(canceled.metadata.refundId && !("reason" in canceled.metadata), "the reason stays on the booking");
+
   // The card fee can be taken over afterwards, by a Super Admin.
   const waive = (as, reason = "First booking") => api("admin/market/orders/[id]/refund", { as, id: c.orderId, body: { action: "waive", refundId: r.id, reason } });
   assert.equal((await waive(plainAdmin)).code, 403);
@@ -339,8 +342,10 @@ test("at 47:59 the seller keeps the deposit and its commission stands", { skip }
   const c = await booked({ affiliate: true }), now = plus(c.startAt, -48 * HOUR + MIN);
   await assert.rejects(buyerCancels(c, now, "refund"), refused("cancel_terms_changed"), "the page still said free");
   assert.equal((await booking(c)).status, "CONFIRMED");
-  assert.deepEqual(await buyerCancels(c, now, "deposit_kept"), { outcome: "deposit_kept", refund: null });
+  assert.deepEqual(await buyerCancels(c, now, "deposit_kept", "My mother is ill"), { outcome: "deposit_kept", refund: null });
   const b = await booking(c);
+  assert.equal(b.cancelReason, "My mother is ill");
+  assert.ok((await audits(c.bookingId, "market.booking.canceled")).every((a) => a.metadata.why === "late" && !("reason" in a.metadata)), "the reason stays on the booking");
   assert.deepEqual([b.status, b.autoReleaseAt.getTime(), (await refunds(c.orderId)).length], ["CANCELED_BY_BUYER", plus(now, 7 * DAY).getTime(), 0]);
   await free(c);
   await sweep(c.g, { now: b.autoReleaseAt });

@@ -378,6 +378,17 @@ test("nobody decides about a listing from a shop they own or work for, and each 
   }
 });
 
+test("a reason that mentions an email, a phone or an address keeps the rest of its words in the audit log", async () => {
+  for (const [action, status] of [["rejectListing", "PENDING_REVIEW"], ["forceUnpublish", "APPROVED"]]) {
+    const w = world();
+    w.state.listings[0].status = status;
+    const m = loadServer("src/lib/market/moderation.ts", w.stubs);
+    const reason = "Recalled, write to maker@example.com or 12 Main Street";
+    await (action === "rejectListing" ? m.rejectListing(by, "a1", "l1", reason) : m.forceUnpublish(by, "l1", reason));
+    assert.equal(w.state.auditLog[0].metadata.reason, "Recalled, write to [redacted] or [redacted]");
+  }
+});
+
 test("only a listing waiting for review can be approved or sent back", async () => {
   for (const status of ["DRAFT", "APPROVED", "REJECTED", "UNPUBLISHED"]) {
     const w = world();

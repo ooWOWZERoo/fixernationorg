@@ -29,7 +29,6 @@ import { againNonce, buyerMayHaveIt, coveredBy, firstIdOf, settledBefore, triesO
 import { caseRefunds, ofDecision, progressOf, type OrderRefunds, type Progress } from "./refund-pieces";
 import { lineLeft, shippingLeft, type PartShare, type RefundRequest } from "./refund-core";
 import { resumeReversals } from "./reversals";
-import { maskText } from "./scrub";
 import { TX_OPTIONS, actorOf, assertSameMode, audited, owedOn, sellerDebts, type PayoutBy } from "./transfers";
 
 type Tx = Prisma.TransactionClient;
@@ -522,11 +521,11 @@ async function resolve(tx: Tx, a: { c: CaseRow; d: { id: string; outcome: CaseOu
   for (const h of await tx.marketPayoutHold.findMany({ where: { subOrderId: c.subOrderId, reason: "CASE", refId: c.id, releasedAt: null }, select: { id: true } })) {
     await releasePayoutHold(tx, { holdId: h.id, note: "The case was decided.", by: a.by, now });
   }
-  if (byHand) await tx.marketCaseMessage.create({ data: { caseId: c.id, authorRole: "ADMIN", authorUserId: byHand.by.actor.id ?? null, body: "Closed as refunded by hand. " + byHand.reason, adminOnly: true, createdAt: now } });
+  const why = byHand && (await tx.marketCaseMessage.create({ data: { caseId: c.id, authorRole: "ADMIN", authorUserId: byHand.by.actor.id ?? null, body: "Closed as refunded by hand. " + byHand.reason, adminOnly: true, createdAt: now }, select: { id: true } }));
   await addMessage(tx, c.id, "SYSTEM", null, decidedText(d.outcome, d.amountCents), now);
   await marketAuditTx(tx, isRefund(d.outcome) ? "market.case.refunded" : "market.case.declined", {
     ...audited(a.by), resource: "MarketCase", resourceId: c.id,
-    metadata: { orderId: c.orderId, subOrderId: c.subOrderId, sellerId: c.sellerId, decisionId: d.id, outcome: d.outcome, amountCents: d.amountCents, refundId: a.refund?.ids[0] ?? null, ...(a.refund && a.refund.ids.length > 1 ? { refundIds: a.refund.ids } : {}), refundCents: a.refund?.cents ?? 0, platformCents: a.platformCents, approvedBy: d.approvedBy, ...(byHand ? { closedByHand: true, note: maskText(byHand.reason) } : {}) },
+    metadata: { orderId: c.orderId, subOrderId: c.subOrderId, sellerId: c.sellerId, decisionId: d.id, outcome: d.outcome, amountCents: d.amountCents, refundId: a.refund?.ids[0] ?? null, ...(a.refund && a.refund.ids.length > 1 ? { refundIds: a.refund.ids } : {}), refundCents: a.refund?.cents ?? 0, platformCents: a.platformCents, approvedBy: d.approvedBy, ...(why ? { closedByHand: true, messageId: why.id } : {}) },
   });
   await notifyCase(tx, c, DECIDED_STEP[d.outcome], ["BUYER", "SELLER"], now);
 }

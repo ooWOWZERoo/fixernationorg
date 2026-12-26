@@ -39,7 +39,7 @@ export async function placePayoutHold(tx: Tx, a: PlaceHold): Promise<boolean> {
   // What it says is on the hold itself.
   await marketAuditTx(tx, "market.payout.hold_placed", {
     ...audited(a.by), resource: "MarketPayoutHold", resourceId: hold.id,
-    metadata: { orderId, subOrderId: a.subOrderId, sellerId, reason: a.reason, refId, note: maskText(a.note) },
+    metadata: { orderId, subOrderId: a.subOrderId, sellerId, reason: a.reason, refId },
   });
   return true;
 }
@@ -94,7 +94,7 @@ async function rebuildReview(tx: Tx, a: { orderId: string; note: string; by: By;
   const left = [...new Set([...unpaid, ...open.flatMap((h) => (h.note ? [h.note] : []))])].join("\n") || null;
   if (reviewReason === left) return;
   await tx.marketOrder.update({ where: { id: a.orderId }, data: { reviewReason: left } });
-  await marketAuditTx(tx, left === null ? "market.order.review_cleared" : "market.order.review_updated", { ...audited(a.by), resource: "MarketOrder", resourceId: a.orderId, metadata: { reviewReason, left, note: maskText(a.note) } });
+  await marketAuditTx(tx, left === null ? "market.order.review_cleared" : "market.order.review_updated", { ...audited(a.by), resource: "MarketOrder", resourceId: a.orderId, metadata: { reviewReason: reviewReason && maskText(reviewReason), left: left && maskText(left), note: maskText(a.note) } });
 }
 
 /**

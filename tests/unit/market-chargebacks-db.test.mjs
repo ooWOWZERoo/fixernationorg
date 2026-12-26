@@ -608,10 +608,12 @@ test("a fraud warning holds the payout and waits for a person. Nothing is refund
   assert.deepEqual([await heldBy(o.sub, "FRAUD_WARNING"), s.made("createRefund").length, (await refunds(o.orderId)).length], [1, 0, 0]);
   assert.ok((await views.loadAdminChargebacks({ view: "waiting", page: 1, viewerId: superAdmin.id })).warnings.some((x) => x.id === id));
   assert.equal(await db.notification.count({ where: { userId: superAdmin.id, title: "A payment may be fraud" } }), 1);
-  const route = (as, note = "Spoke to the buyer, it's fine") => api("admin/market/fraud-warnings/[id]", { as, id, body: { note } });
+  const route = (as, note = "Spoke to the buyer at 12 Hidden Lane, it's fine") => api("admin/market/fraud-warnings/[id]", { as, id, body: { note } });
   assert.deepEqual([(await route(null)).code, (await route({ ...plainAdmin })).code, (await route(superAdmin, "ok")).code], [403, 403, 400]);
   assert.equal(await heldBy(o.sub, "FRAUD_WARNING"), 1);
   assert.deepEqual([(await route(superAdmin)).code, (await route(superAdmin)).code, await heldBy(o.sub, "FRAUD_WARNING")], [200, 409, 0]);
+  const [log] = await db.auditLog.findMany({ where: { action: "market.fraud_warning.handled", resourceId: id } });
+  assert.equal(log.metadata.note, "Spoke to the buyer at [redacted], it's fine");
 });
 
 test("the routes: who may do what", { skip }, async () => {

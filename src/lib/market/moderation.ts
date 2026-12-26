@@ -14,6 +14,7 @@ import { errorKind } from "./connect-errors";
 import { MarketRuleError } from "./errors";
 import { depositMessage } from "./listing-gate";
 import { CLEARED_UNPUBLISH, nextListingStatus, unpublishRecord } from "./listing-rules";
+import { maskText } from "./scrub";
 import { LISTING_INCLUDE, listingLock, listingReadiness, type ListingRow } from "./seller-listings";
 import { auditRefusals, refuseOwnShop } from "./party";
 import { keywordHits, reasonProblem, type ModerationStatus } from "./moderation-rules";
@@ -180,7 +181,7 @@ export async function rejectListing(by: AuditBy, adminId: string, id: string, re
     }
     if (row.seller.status !== "ACTIVE") throw sellerNotActive();
     await move(tx, row, { status: "REJECTED", reviewedBy: adminId, reviewedAt: new Date(), rejectionReason: text });
-    await audit(tx, by, "market.listing.rejected", row, { toStatus: "REJECTED", reason: text });
+    await audit(tx, by, "market.listing.rejected", row, { toStatus: "REJECTED", reason: maskText(text) });
     return { row, listing: await loadForReview(tx, id) };
   }, TX));
   await tellSeller(result.row, "rejected", text);
@@ -200,7 +201,7 @@ export async function forceUnpublish(by: AuditBy, id: string, reason: string): P
       throw new MarketRuleError("listing_not_live", "Only a live listing can be taken off the shop.", 409);
     }
     await move(tx, row, { status: "UNPUBLISHED", ...unpublishRecord("ADMIN", text, new Date()) });
-    await audit(tx, by, "market.listing.unpublished", row, { toStatus: "UNPUBLISHED", by: "ADMIN", reason: text });
+    await audit(tx, by, "market.listing.unpublished", row, { toStatus: "UNPUBLISHED", by: "ADMIN", reason: maskText(text) });
     return { row, listing: await loadForReview(tx, id) };
   }, TX));
   await tellSeller(result.row, "unpublished", text);

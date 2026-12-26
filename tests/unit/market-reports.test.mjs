@@ -240,6 +240,9 @@ test("dismissing closes reports with a note and an audit row; it never touches t
   await rejects(svc.dismissReports(by, "a1", "l1", "again"), "reports_not_open", 409);
   assert.equal(w.state.listings[0].status, "APPROVED");
   assert.equal(w.state.audit.filter((a) => a.action === "market.report.dismissed").length, 2);
+  // The note is on the report, and the audit entry points to it.
+  assert.equal(w.state.reports[0].resolution, "Looks fine");
+  assert.doesNotMatch(JSON.stringify(w.state.audit), /Looks fine/);
   assert.equal(w.state.reports[0].resolvedBy, "a1");
 });
 
@@ -252,6 +255,8 @@ test("taking a reported listing down goes through the normal takedown, then clos
   assert.deepEqual(w.state.unpublished, [["l1", "Sold as safe, isn't"]]);
   assert.equal(w.state.reports[0].status, "ACTIONED");
   assert.equal(w.state.audit.at(-1).action, "market.report.actioned");
+  assert.equal(w.state.reports[0].resolution, "Taken off the shop. Sold as safe, isn't");
+  assert.doesNotMatch(JSON.stringify(w.state.audit), /Sold as safe/);
   // Already off the shop by an admin: the reports close without a second takedown.
   await svc.submitReport({ id: "u2", email: "u2@example.test" }, "soy", { reason: "UNSAFE" }, ctx).catch(() => {});
   w.state.reports.push({ id: "r9", listingId: "l1", reporterUserId: "u3", reason: "UNSAFE", status: "OPEN", createdAt: new Date() });

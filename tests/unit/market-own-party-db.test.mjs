@@ -148,3 +148,48 @@ test("nobody sets the fees of their own shop or its listings", { skip }, async (
   }
   assert.deepEqual((await refused(sh.seller.id)).map((a) => a.metadata), [{ what: "terms" }, { what: "terms" }]);
 });
+
+// ---- What people type stays on the row it's about ----
+
+const PRIVATE = "Neighbor at 12 Hidden Lane, 717-555-0142, has the parcel";
+const clean = (rows) => assert.doesNotMatch(JSON.stringify(rows.map((r) => r.metadata)), /Hidden|0142|parcel/);
+
+test("a refund's reason and waiver are on the refund, and the audit log has only its id", { skip }, async () => {
+  const o = await sold(s);
+  const [line] = await db.marketOrderLine.findMany({ where: { subOrderId: o.sub } });
+  const r = await quiet(() => refund.startRefund({ orderId: o.orderId, request: { lines: [{ lineId: line.id, cents: 1000 }], shipping: [] }, reason: PRIVATE, waiverReason: PRIVATE, nonce: "n-" + rnd(), expectedCents: 1000, by: by() }, async () => s.gw));
+  assert.equal(r.state, "done");
+  const log = await audits(r.refundId);
+  assert.deepEqual(log.map((a) => a.action).sort(), ["market.refund.processing_waived", "market.refund.sent", "market.refund.started"]);
+  clean(log);
+  assert.equal(log.find((a) => a.action === "market.refund.started").metadata.feeOnUs, true);
+  const [row] = await refunds(o.orderId);
+  assert.deepEqual([row.reason, row.waiverReason], [PRIVATE, PRIVATE]);
+  // The same for one that's sent again.
+  await db.marketRefund.update({ where: { id: r.refundId }, data: { status: "FAILED" } });
+  site.gw = { ...s.gw, listRefunds: async () => ({ data: [], hasMore: false }) };
+  const again = await quiet(() => refund.startRefundAgain({ orderId: o.orderId, firstId: r.refundId, reason: PRIVATE, waiverReason: PRIVATE, nonce: "again:" + r.refundId, expectedCents: 1000, by: by() }, async () => site.gw));
+  const started = await audits(again.refundId, "market.refund.started");
+  assert.equal(started.length, 1);
+  clean(started);
+});
+
+test("a hold's note is on the hold, a cancellation's reason is on its refund, and a release note is masked", { skip }, async () => {
+  const o = await paid(s);
+  await holds.placeManualHold({ subOrderId: o.sub, note: PRIVATE, by: by() });
+  const [h] = await db.marketPayoutHold.findMany({ where: { subOrderId: o.sub } });
+  assert.equal(h.note, PRIVATE);
+  clean(await audits(h.id, "market.payout.hold_placed"));
+  await holds.releaseHold({ holdId: h.id, note: PRIVATE, by: by() });
+  const [released] = await audits(h.id, "market.payout.hold_released");
+  assert.equal(released.metadata.note, "Neighbor at [redacted], [redacted], has the parcel");
+  await db.marketOrder.update({ where: { id: o.orderId }, data: { reviewReason: PRIVATE } });
+  await holds.finishReview({ orderId: o.orderId, note: PRIVATE, confirmed: true, by: by() });
+  const [reviewed] = await audits(o.orderId, "market.order.review_cleared");
+  assert.deepEqual(reviewed.metadata, { reviewReason: released.metadata.note, left: null, note: released.metadata.note });
+  const c = await quiet(() => refund.cancelSubOrder({ subOrderId: o.sub, sellerId: o.seller.id, reason: PRIVATE, by: as(o.owner) }, async () => s.gw));
+  const [canceled] = await audits(o.sub, "market.suborder.canceled");
+  assert.equal(canceled.metadata.refundId, c.refundId);
+  clean([canceled, ...(await audits(c.refundId))]);
+  assert.equal((await refunds(o.orderId))[0].reason, PRIVATE);
+});

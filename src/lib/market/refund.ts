@@ -27,7 +27,6 @@ import { againEntries, buyerMayHaveIt, firstIdOf, settledBefore, triesOf } from 
 import { caseRefunds, decisionNonceOf, ofDecision, refundProgress, restNonce } from "./refund-pieces";
 import { reserveCovers } from "./reserve-core";
 import { resumeReversals, takeBack } from "./reversals";
-import { maskText } from "./scrub";
 import { closeBalancePayment } from "./reservations";
 import { STALE_MS, TX_OPTIONS, actorOf, assertSameMode, audited, findInPages, newId, owedOn, type PayoutBy } from "./transfers";
 
@@ -258,7 +257,7 @@ async function savePiece(tx: Tx, a: Omit<NewRefund, "request" | "nonce">, { paym
   await count(tx, { paymentId: payment.id, amountCents: plan.amountCents }, plan.parts, 1);
   await marketAuditTx(tx, "market.refund.started", {
     ...a.by, resource: "MarketRefund", resourceId: id,
-    metadata: { orderId: a.orderId, paymentId: payment.id, amountCents: plan.amountCents, taxCents: plan.taxCents, shippingCents: plan.shippingCents, parts: plan.parts, reason: maskText(a.reason), waiverReason: a.waiverReason && maskText(a.waiverReason), simulated },
+    metadata: { orderId: a.orderId, paymentId: payment.id, amountCents: plan.amountCents, taxCents: plan.taxCents, shippingCents: plan.shippingCents, parts: plan.parts, feeOnUs: a.waiverReason !== null, simulated },
   });
   return id;
 }
@@ -384,7 +383,7 @@ async function saveAgain(tx: Tx, first: MarketRefund, a: { nonce: string; reason
   });
   await marketAuditTx(tx, "market.refund.started", {
     ...a.by, resource: "MarketRefund", resourceId: id,
-    metadata: { orderId: first.orderId, paymentId: first.paymentId, amountCents: first.amountCents, againFor: first.id, reason: maskText(a.reason), waiverReason: a.waiverReason && maskText(a.waiverReason), simulated: first.simulated },
+    metadata: { orderId: first.orderId, paymentId: first.paymentId, amountCents: first.amountCents, againFor: first.id, feeOnUs: a.waiverReason !== null, simulated: first.simulated },
   });
   return id;
 }
@@ -467,7 +466,7 @@ export async function cancelSubOrder(a: { subOrderId: string; sellerId: string; 
     const moved = await tx.marketSubOrder.updateMany({ where: { id: part.id, sellerId: a.sellerId, status: { in: movesInto("CANCELED") } }, data: { status: "CANCELED", canceledAt: now, canceledBy: a.by.actor.id ?? "unknown" } });
     if (moved.count !== 1) throw new MarketRuleError("wrong_status", "This order changed while you were looking. Reload the page.");
     await restoreVariantStock(tx, part.lines.flatMap((l) => (l.variantId ? [{ variantId: l.variantId, quantity: l.quantity }] : [])));
-    await marketAuditTx(tx, "market.suborder.canceled", { ...a.by, resource: "MarketSubOrder", resourceId: part.id, metadata: { orderId, sellerId: a.sellerId, from: part.status, to: "CANCELED", refundId: id, amountCents, reason: maskText(reason) } });
+    await marketAuditTx(tx, "market.suborder.canceled", { ...a.by, resource: "MarketSubOrder", resourceId: part.id, metadata: { orderId, sellerId: a.sellerId, from: part.status, to: "CANCELED", refundId: id, amountCents } });
     await notifyCanceled(tx, { subOrderId: part.id, amountCents });
     return { id, orderId, resumed: false };
   }, TX_OPTIONS);
@@ -796,7 +795,7 @@ async function waiveTx(tx: Tx, r: Refund, by: PayoutBy, approvedBy: string): Pro
   const { count: first } = await tx.marketRefund.updateMany({ where: { id: r.id, waivedCents: null }, data: { waivedCents: total } });
   if (first === 0) return waived;
   if (total > 0) await postJournal({ journalId: "refund:" + r.id + ":waiver", simulated: r.simulated, entries: waiverEntries(r.orderId, waived) }, { tx, actor: actorOf(by) });
-  await marketAuditTx(tx, "market.refund.processing_waived", { ...audited(by), resource: "MarketRefund", resourceId: r.id, metadata: { orderId: r.orderId, waivedCents: total, reason: r.waiverReason && maskText(r.waiverReason), approvedBy, simulated: r.simulated } });
+  await marketAuditTx(tx, "market.refund.processing_waived", { ...audited(by), resource: "MarketRefund", resourceId: r.id, metadata: { orderId: r.orderId, waivedCents: total, approvedBy, simulated: r.simulated } });
   return waived;
 }
 
