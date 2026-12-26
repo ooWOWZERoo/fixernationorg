@@ -28,7 +28,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const parsed = bodySchema.safeParse(req.body ?? {});
   if (!parsed.success) return badInput(res, parsed.error);
   try {
-    if (parsed.data.action === "prefill") return res.status(200).json({ fields: await prefillEvidence(id) });
+    if (parsed.data.action === "prefill") return res.status(200).json({ fields: await prefillEvidence({ id, by: auditBy(req, actor) }) });
     return res.status(200).json(await saveEvidence({ id, fields: parsed.data.fields, version: parsed.data.version, by: auditBy(req, actor) }));
   } catch (err) {
     return sendMoneyError(res, err);

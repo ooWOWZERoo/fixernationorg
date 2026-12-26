@@ -593,7 +593,7 @@ test("a fraud warning holds the payout and waits for a person. Nothing is refund
   const w = { id, charge: o.payment.stripeChargeId, payment_intent: o.payment.stripePaymentIntentId, fraud_type: "made_with_stolen_card", actionable: true };
   for (let i = 0; i < 2; i++) assert.equal((await event(s, "radar.early_fraud_warning.created", w)).status, 200);
   assert.deepEqual([await heldBy(o.sub, "FRAUD_WARNING"), s.made("createRefund").length, (await refunds(o.orderId)).length], [1, 0, 0]);
-  assert.ok((await views.loadAdminChargebacks({ view: "waiting", page: 1 })).warnings.some((x) => x.id === id));
+  assert.ok((await views.loadAdminChargebacks({ view: "waiting", page: 1, viewerId: superAdmin.id })).warnings.some((x) => x.id === id));
   assert.equal(await db.notification.count({ where: { userId: superAdmin.id, title: "A payment may be fraud" } }), 1);
   const route = (as, note = "Spoke to the buyer, it's fine") => api("admin/market/fraud-warnings/[id]", { as, id, body: { note } });
   assert.deepEqual([(await route(null)).code, (await route({ ...plainAdmin })).code, (await route(superAdmin, "ok")).code], [403, 403, 400]);
@@ -644,7 +644,7 @@ test("the seller's side: their own part only, nothing about the buyer, and what 
   for (const x of [v, await views.loadSellerChargebacks(o.seller.id, "open", 1)]) assert.ok(!JSON.stringify(x).includes(buyer.email) && !/1\.2\.3\.4|stripeDispute|dp_sim/.test(JSON.stringify(x)));
   const admin = await views.loadAdminChargeback(d.id, plainAdmin, { canSimulate: true });
   assert.equal(admin.parts[0].answer.text, SECRET);
-  assert.ok((await acts.prefillEvidence(d.id)).uncategorized_text.includes(SECRET));
+  assert.ok((await acts.prefillEvidence({ id: d.id, by: by() })).uncategorized_text.includes(SECRET));
   assert.ok(!bodies(await audits(d.id)).includes("Hidden"));
   const due = (await get(d.id)).sellerDueAt;
   await assert.rejects(acts.saveSellerEvidence({ id: d.id, sellerId: o.seller.id, text: "One more thing I know", by: by(), now: due }), code("overdue"));
@@ -687,7 +687,7 @@ test("the admin pages show what's going on in every state", { skip }, async () =
   const three = await sold(s);
   assert.deepEqual(has(await page(await dispute(three, { inquiry: true })), []), { evidence: true, "simulate-bank": true });
   await event(s, "radar.early_fraud_warning.created", { id: "issfr_" + rnd(), charge: three.payment.stripeChargeId, payment_intent: three.payment.stripePaymentIntentId, fraud_type: "misc", actionable: true });
-  data = await views.loadAdminChargebacks({ view: "waiting", page: 1 });
+  data = await views.loadAdminChargebacks({ view: "waiting", page: 1, viewerId: superAdmin.id });
   html = renderToStaticMarkup(React.createElement(List, { market, isSuper: true }));
   for (const x of [/data-testid="fraud-warnings"/, /Sync from Stripe/, /The buyer says it never arrived/]) assert.match(html, x);
   assert.equal(await views.countChargebackWork(), data.waitingCount + data.warnings.length);
@@ -762,4 +762,277 @@ test("a refund that settled a case and then bounced opens the case again, with i
   assert.deepEqual([await owed(o.sub), await account(o.orderId, "PROTECTION_EXPENSE")], before);
   assert.deepEqual([(await db.marketCase.findUniqueOrThrow({ where: { id } })).status, await heldBy(o.sub, "CASE"), (await refunds(o.orderId)).map((x) => x.status)], ["RESOLVED", 0, ["FAILED", "SUCCEEDED"]]);
   await checkLedger(assert, o.orderId);
+});
+
+// ---- Findings from the review of SP-M5d ----
+
+const twoShops = async () => sold(s, { shops: [await shop(), await shop()] });
+const divide = (d, amounts) => quiet(() => acts.allocateChargeback({ id: d.id, amounts: amounts.map(([subOrderId, amountCents]) => ({ subOrderId, amountCents })), by: by() }, gw));
+/** What Stripe says about disputes from now on, on top of what the simulator knows. */
+const stripeSays = (over) => { const real = s.gw.retrieveDispute; s.gw.retrieveDispute = async (id) => { const d = await real(id); return { ...d, ...(typeof over === "function" ? over(d) : over) }; }; return () => { s.gw.retrieveDispute = real; }; };
+const isHeld = async (sub) => { const before = s.made("createTransfer").length; await pay(s, sub); return s.made("createTransfer").length === before; };
+const ownerAs = (o) => ({ id: o.owner.id, email: o.owner.email, adminRole: "SUPER_ADMIN" });
+
+test("won after a loss that was never booked: the holds go, it's logged and everybody hears", { skip }, async () => {
+  for (const unset of [false, true]) {
+    await policy(unset ? { "disputes.lossBearer": null } : {});
+    const o = unset ? await sold(s) : await twoShops();
+    const d = await dispute(o);
+    await decide(o, d, "lose");
+    assert.deepEqual([(await get(d.id)).lostAt, await heldBy(o.sub)], [null, 1]);
+    // Somebody else's hold on the same order stays.
+    await db.$transaction((tx) => holds.placePayoutHold(tx, { subOrderId: o.sub, reason: "MANUAL", note: "Something else", by: "system", now: new Date() }));
+    await decide(o, d, "win");
+    await sync(d);
+    for (const x of o.subs) assert.equal(await heldBy(x.id), 0);
+    assert.equal(await heldBy(o.sub, "MANUAL"), 1);
+    assert.deepEqual([(await get(d.id)).attention, (await audits(d.id, "market.chargeback.won")).length], [null, 1]);
+    assert.equal(await db.notification.count({ where: { userId: superAdmin.id, title: "We won a bank dispute", link: { contains: d.id } } }), 1);
+    for (const x of o.sellers) assert.equal(await db.notification.count({ where: { userId: x.owner.id, title: "A bank dispute is over", link: { contains: d.id } } }), 1);
+    if (!unset) assert.equal(await isHeld(o.subs[1].id), false);
+    await agrees(o, d);
+  }
+});
+
+test("the disputed amount changes after it was divided: every seller is on hold again until it's divided again", { skip }, async () => {
+  const o = await twoShops();
+  const [x, y] = o.subs.map((p) => p.id);
+  const d = await dispute(o);
+  await divide(d, [[x, (await get(d.id)).amountCents], [y, 0]]);
+  assert.deepEqual([await heldBy(x), await heldBy(y)], [1, 0]);
+  const undo = stripeSays({ amountCents: 11_000 });
+  await tell(o, d.dp);
+  assert.deepEqual([(await get(d.id)).attention, await heldBy(x), await heldBy(y), await isHeld(y)], ["allocate", 1, 1, true]);
+  await divide(d, [[x, 11_000], [y, 0]]);
+  assert.deepEqual([await heldBy(x), await heldBy(y)], [1, 0]);
+  // Once it's won, a change of the amount holds nothing any more.
+  undo();
+  await decide(o, d, "win");
+  assert.deepEqual([await heldBy(x), await heldBy(y)], [0, 0]);
+});
+
+test("the bank closes its question and then says it's lost: nobody is paid until it's divided", { skip }, async () => {
+  const o = await twoShops();
+  const d = await dispute(o, { inquiry: true });
+  await decide(o, d, "close_inquiry");
+  assert.equal(await heldBy(o.sub), 0);
+  stripeSays({ status: "lost" });
+  await tell(o, d.dp, "charge.dispute.closed");
+  for (const x of o.subs) assert.deepEqual([await heldBy(x.id), await isHeld(x.id)], [1, true]);
+  assert.equal((await get(d.id)).attention, "allocate");
+});
+
+test("a hold a Super Admin lifted by hand stays lifted while the loss waits", { skip }, async () => {
+  const o = await twoShops();
+  const d = await dispute(o);
+  const h = await db.marketPayoutHold.findFirstOrThrow({ where: { subOrderId: o.sub, reason: "CHARGEBACK", releasedAt: null } });
+  await holds.releaseHold({ holdId: h.id, note: "This part is fine, I checked", by: by() });
+  await decide(o, d, "lose");
+  await sync(d);
+  assert.deepEqual([await heldBy(o.sub), await heldBy(o.subs[1].id)], [0, 1]);
+});
+
+test("a question that was answered becomes a dispute: the same draft can be sent again, and it really goes", { skip }, async () => {
+  const o = await sold(s);
+  const d = await dispute(o, { inquiry: true });
+  await save(d, { uncategorized_text: "It arrived" });
+  await submit(d, 1);
+  assert.equal((await get(d.id)).stripeStatus, "warning_under_review");
+  await decide(o, d, "escalate", "charge.dispute.funds_withdrawn");
+  let c = await get(d.id);
+  // Stripe still counts the first answer. That isn't an answer to the dispute.
+  assert.deepEqual([c.stripeStatus, c.evidenceSubmittedAt, c.decision, c.evidenceDraft.version, c.evidenceDraft.fields.uncategorized_text, (await s.gw.retrieveDispute(d.dp)).submissionCount], ["needs_response", null, null, 2, "It arrived", 1]);
+  await submit(d, 2);
+  c = await get(d.id);
+  assert.deepEqual([c.stripeStatus, c.evidenceSubmittedAt !== null, (await s.gw.retrieveDispute(d.dp)).submissionCount], ["under_review", true, 2]);
+  assert.equal((await audits(d.id, "market.chargeback.submitted")).length, 2);
+});
+
+test("a dispute that ends without our answer isn't logged as answered because the question was", { skip }, async () => {
+  const o = await sold(s);
+  const d = await dispute(o, { inquiry: true });
+  await save(d, { uncategorized_text: "It arrived" });
+  await submit(d, 1);
+  await decide(o, d, "escalate", "charge.dispute.funds_withdrawn");
+  await sync(d);
+  await decide(o, d, "lose");
+  assert.deepEqual([(await audits(d.id, "market.chargeback.submitted")).length, (await get(d.id)).evidenceSubmittedAt], [1, null]);
+
+  // When Stripe starts counting again after the change, an answer sent by hand there is still noticed.
+  const p = await sold(s);
+  const e = await dispute(p, { inquiry: true });
+  await save(e, { uncategorized_text: "It arrived" });
+  await submit(e, 1);
+  await decide(p, e, "escalate", "charge.dispute.funds_withdrawn");
+  let undo = stripeSays({ submissionCount: 0 });
+  await sync(e);
+  undo();
+  undo = stripeSays({ submissionCount: 1, status: "under_review" });
+  await sync(e);
+  undo();
+  const c = await get(e.id);
+  assert.deepEqual([c.submittedBy, (await audits(e.id, "market.chargeback.submitted")).length], ["stripe", 2]);
+});
+
+test("Stripe repeats an old reply and the bank still waits: that counts as not sent, and the draft stays editable", { skip }, async () => {
+  for (const [name, press] of [["submitDisputeEvidence", (d, v) => submit(d, v)], ["closeDispute", (d) => accept(d)]]) {
+    const o = await sold(s);
+    const d = await dispute(o);
+    await save(d, { uncategorized_text: "It arrived" });
+    const real = s.gw[name];
+    s.gw[name] = async () => ({ ...(await s.gw.retrieveDispute(d.dp)), status: "under_review", submissionCount: 1 });
+    await assert.rejects(press(d, 1), code("not_sent"), name);
+    s.gw[name] = real;
+    const c = await get(d.id);
+    assert.deepEqual([c.decision, c.decidedAt, c.evidenceSubmittedAt, c.evidenceDraft.version], [null, null, null, 2], name);
+    assert.deepEqual(await save(d, { uncategorized_text: "It arrived on Monday" }, 2), { version: 3, atStripe: true });
+    await press(d, 3);
+    assert.ok(["under_review", "lost"].includes((await get(d.id)).stripeStatus));
+  }
+});
+
+test("no clear answer, and Stripe turns out not to have it: after two minutes the draft can be changed again", { skip }, async () => {
+  const o = await sold(s);
+  const d = await dispute(o);
+  await save(d, { uncategorized_text: "It arrived" });
+  const real = s.gw.submitDisputeEvidence;
+  s.gw.submitDisputeEvidence = async () => { throw timeout(); };
+  await assert.rejects(submit(d, 1), code("answer_unclear"));
+  s.gw.submitDisputeEvidence = real;
+  await sync(d);
+  assert.equal((await get(d.id)).decision, "CHALLENGE", "it may still be on its way");
+  await assert.rejects(save(d, { uncategorized_text: "Changed" }, 1), code("already_decided"));
+  await db.marketChargeback.update({ where: { id: d.id }, data: { decidedAt: new Date(Date.now() - 121_000) } });
+  await sync(d);
+  const c = await get(d.id);
+  assert.deepEqual([c.decision, c.decidedAt, c.evidenceDraft.version, (await audits(d.id, "market.chargeback.answer_not_sent")).length], [null, null, 2, 1]);
+  await save(d, { uncategorized_text: "Changed" }, 2);
+  await accept(d);
+  assert.equal((await get(d.id)).stripeStatus, "lost");
+});
+
+test("the shop's own Super Admin can't touch its dispute or fraud warning, or read what's in the evidence", { skip }, async () => {
+  const o = await sold(s);
+  const w = "issfr_" + rnd();
+  await event(s, "radar.early_fraud_warning.created", { id: w, charge: o.payment.stripeChargeId, payment_intent: o.payment.stripePaymentIntentId, fraud_type: "misc", actionable: true });
+  const d = await dispute(o);
+  await save(d, { uncategorized_text: SECRET, customer_email_address: buyer.email });
+  await db.marketChargeback.update({ where: { id: d.id }, data: { evidenceDraft: { ...(await get(d.id)).evidenceDraft, seller: { [o.sub]: { text: SECRET, at: new Date().toISOString() } } } } });
+  const as = ownerAs(o);
+  const call = (name, body) => api("admin/market/chargebacks/[id]/" + name, { as, id: d.id, body });
+  const replies = [
+    await call("submit", { expectedCents: 6000, version: 1 }), await call("accept", { expectedCents: 6000 }), await call("evidence", { action: "save", version: 1, fields: { uncategorized_text: "x" } }),
+    await call("evidence", { action: "prefill" }), await api("admin/market/fraud-warnings/[id]", { as, id: w, body: { note: "My own shop, all fine" } }),
+  ];
+  for (const [i, r] of replies.entries()) { assert.equal(r.code, 403, "request " + i); assert.ok(!JSON.stringify(r.body).includes(buyer.email)); }
+  assert.deepEqual([await heldBy(o.sub, "FRAUD_WARNING"), (await get(d.id)).stripeStatus, (await get(d.id)).evidenceDraft.version], [1, "needs_response", 1]);
+  const seen = JSON.stringify((await api("admin/market/chargebacks/[id]/index", { as, id: d.id, method: "GET" })).body);
+  assert.ok(seen.includes(d.id) && !seen.includes(buyer.email) && !seen.includes("Hidden"));
+  // The buyer is treated the same, and any other admin still reads it.
+  await assert.rejects(acts.prefillEvidence({ id: d.id, by: { actor: { id: buyer.id, email: buyer.email }, ip: "1" } }), code("own_dispute"));
+  const other = JSON.stringify((await api("admin/market/chargebacks/[id]/index", { as: plainAdmin, id: d.id, method: "GET" })).body);
+  assert.ok(other.includes(buyer.email) && other.includes("Hidden"));
+
+  const { FraudWarnings } = loadServer("src/components/admin/market/FraudWarnings.tsx", { ...base, "next/router": { useRouter: () => ({ asPath: "/", query: {}, pathname: "/" }) } });
+  const form = async (viewer) => {
+    const r = await api("admin/market/chargebacks/index", { as: viewer, method: "GET", query: { view: "waiting" } });
+    const html = renderToStaticMarkup(React.createElement(FraudWarnings, { warnings: r.body.warnings.filter((x) => x.id === w), isSuper: true, reload() {} }));
+    return [html.includes("<form"), html.includes("own-warning")];
+  };
+  assert.deepEqual([await form(as), await form(superAdmin)], [[false, true], [true, false]]);
+  assert.equal((await api("admin/market/fraud-warnings/[id]", { as: superAdmin, id: w, body: { note: "Spoke to the buyer, it's fine" } })).code, 200);
+});
+
+test("lost while a refund's end isn't known yet: the loss waits for it", { skip }, async () => {
+  const refund = loadServer("src/lib/market/refund.ts", base);
+  const o = await sold(s);
+  const line = await db.marketOrderLine.findFirstOrThrow({ where: { subOrderId: o.sub } });
+  s.fault = ({ name, when }) => { if (name === "createRefund" && when === "after") throw timeout(); };
+  await giveBack(s, o, { lines: [{ lineId: line.id, cents: 2000 }] });
+  s.fault = null;
+  const d = await dispute(o);
+  await decide(o, d, "lose");
+  const [r0] = await refunds(o.orderId);
+  assert.deepEqual([(await refunds(o.orderId)).map((r) => r.status), (await get(d.id)).lostAt, await heldBy(o.sub)], [["PENDING"], null, 1]);
+  await quiet(() => refund.runRefund(s.gw, r0.id, { resumed: true, by: "system" }));
+  await sync(d);
+  const c = await get(d.id);
+  assert.ok(c.lostAt);
+  assert.deepEqual(c.allocations.map((a) => [a.amountCents, a.sellerShareCents]), [[6000, 4000]]);
+  await agrees(o, d);
+});
+
+test("won after a loss, but the bank's money isn't back yet: the seller's share waits for it", { skip }, async () => {
+  const o = await sold(s);
+  const d = await dispute(o);
+  await decide(o, d, "lose");
+  const real = s.gw.retrieveBalanceTransactionsForDispute;
+  s.gw.retrieveBalanceTransactionsForDispute = async (id) => (await real(id)).filter((t) => t.amountCents < 0);
+  await decide(o, d, "win");
+  assert.deepEqual([(await get(d.id)).lateWinAt, (await get(d.id)).attention, await owed(o.sub), (await check.findOpenChargeback(db, o.orderId))?.lost], [null, "money", -954, true]);
+  s.gw.retrieveBalanceTransactionsForDispute = real;
+  await sync(d);
+  assert.deepEqual([(await get(d.id)).lateWinAt !== null, (await get(d.id)).attention, await owed(o.sub)], [true, null, 5046]);
+  await agrees(o, d);
+});
+
+test("a seller with nothing in the dispute can't write evidence for it", { skip }, async () => {
+  const o = await twoShops();
+  const [x, y] = o.subs.map((p) => p.id);
+  const d = await dispute(o);
+  await divide(d, [[x, (await get(d.id)).amountCents], [y, 0]]);
+  const write = (i) => quiet(() => acts.saveSellerEvidence({ id: d.id, sellerId: o.sellers[i].seller.id, text: "I shipped it on Monday", by: by() }));
+  await assert.rejects(write(1), code("not_found"));
+  await write(0);
+  assert.deepEqual(Object.keys((await get(d.id)).evidenceDraft.seller), [x]);
+});
+
+test("the bank's test buttons: gone in production, there on Preview", { skip }, async () => {
+  const { createDbSimulatedGateway, settingStore } = loadServer("src/lib/market/gateway/simulated.ts", base);
+  const o = await sold(s);
+  const d = await dispute(o);
+  // The route changes the simulated Stripe in the database, so this one has to live there.
+  const store = settingStore(db);
+  for (const id of [d.dp, o.payment.stripeChargeId, o.payment.stripePaymentIntentId]) await store.set("market.sim." + id, await s.store.get("market.sim." + id));
+  for (const t of await s.gw.retrieveBalanceTransactionsForDispute(d.dp)) await store.set("market.sim." + t.id, JSON.stringify(t));
+  site.gw = createDbSimulatedGateway();
+  const before = process.env.VERCEL_ENV;
+  const press = async (env) => { process.env.VERCEL_ENV = env; return (await api("admin/market/chargebacks/[id]/simulate", { as: superAdmin, id: d.id, body: { what: "lose" } })).code; };
+  try {
+    assert.deepEqual([await press("production"), (await get(d.id)).stripeStatus], [404, "needs_response"]);
+    assert.deepEqual([await press("preview"), (await get(d.id)).stripeStatus], [200, "lost"]);
+  } finally {
+    if (before === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = before;
+    await db.setting.deleteMany({ where: { key: { startsWith: "market.sim." } } });
+  }
+});
+
+test("a broken deadline check doesn't stop the cases, and the job still fails for it", { skip }, async () => {
+  const ran = [];
+  let broken = true;
+  const handler = loadServer("src/pages/api/cron.ts", {
+    ...base,
+    "@/lib/market/chargebacks": { ...lib, alertChargebackDeadlines: async () => { if (broken) throw new Error("alerts broke"); return 2; } },
+    "@/lib/market/case-decisions": { resumeDecisions: async () => { ran.push("decisions"); return { settled: 3, failed: 0 }; } },
+    "@/lib/market/cases": { sweepCases: async () => { ran.push("cases"); return { off: false, escalated: 1, reminded: 0, failed: 0, more: false }; } },
+  }).default;
+  const secret = process.env.CRON_SECRET;
+  process.env.CRON_SECRET = "test-only";
+  const call = async () => {
+    const res = { code: 200, setHeader() {}, status(n) { this.code = n; return this; }, json(b) { this.body = b; return this; } };
+    await quiet(() => handler({ method: "GET", query: { job: "market-cases" }, headers: { authorization: "Bearer test-only" } }, res));
+    return res;
+  };
+  try {
+    const r = await call();
+    assert.deepEqual([r.code, ran], [500, ["decisions", "cases"]]);
+    assert.match(r.body.error, /^Cases: 3 settled.*bookings:.*dispute deadlines not checked: alerts broke$/);
+    assert.equal((await db.cronJob.findUniqueOrThrow({ where: { key: "market-cases" } })).status, "FAILED");
+    broken = false;
+    const ok = await call();
+    assert.equal(ok.code, 200);
+    assert.match(ok.body.message, /2 dispute deadlines close/);
+  } finally {
+    if (secret === undefined) delete process.env.CRON_SECRET; else process.env.CRON_SECRET = secret;
+  }
 });

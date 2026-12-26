@@ -4,7 +4,7 @@
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { marketAuditTx, type AuditBy } from "./audit-row";
-import { DISPUTE_POLICIES, checkAllocation, checkAnswer, stageOf } from "./chargeback-core";
+import { CLAIM_MS, DISPUTE_POLICIES, checkAllocation, checkAnswer, isInOurFavor, isInquiry, isUnanswered, stageOf } from "./chargeback-core";
 import { carryOn, chargebackFacts, loadChargeback, matchHolds, noticeAdmins, policyOf, sendChargebackEmails, setAllocations, syncChargeback, type Chargeback } from "./chargebacks";
 import { errorKind, isRefusal, refusalText } from "./connect-errors";
 import { MarketRuleError } from "./errors";
@@ -22,9 +22,6 @@ type LoadGateway = () => Promise<StripeGateway>;
 const refuse = (code: string, message: string, status = 409) => new MarketRuleError(code, message, status);
 const notFound = () => refuse("not_found", "That dispute doesn't exist.", 404);
 
-/** A claim this old has no request still talking to Stripe. */
-const CLAIM_MS = 2 * 60_000;
-
 async function change<T>(id: string, fn: (tx: Tx, c: Chargeback) => Promise<T>): Promise<T> {
   const head = await db.marketChargeback.findUnique({ where: { id }, select: { orderId: true } });
   if (!head) throw notFound();
@@ -34,10 +31,13 @@ async function change<T>(id: string, fn: (tx: Tx, c: Chargeback) => Promise<T>):
   }, TX_OPTIONS);
 }
 
-/** An admin who bought or sold the order leaves it to somebody else, as with buyer cases. */
-export async function isOwnDispute(tx: Tx, orderId: string, userId: string): Promise<boolean> {
-  return (await tx.marketOrder.count({ where: { id: orderId, OR: [{ buyerId: userId }, { subOrders: { some: { seller: { OR: [{ ownerUserId: userId }, { members: { some: { userId } } }] } } } }] } })) > 0;
+/** The orders among these that this person bought or sold. */
+export async function ownOrders(tx: Pick<Tx, "marketOrder">, orderIds: string[], userId: string): Promise<Set<string>> {
+  const own = await tx.marketOrder.findMany({ where: { id: { in: orderIds }, OR: [{ buyerId: userId }, { subOrders: { some: { seller: { OR: [{ ownerUserId: userId }, { members: { some: { userId } } }] } } } }] }, select: { id: true } });
+  return new Set(own.map((o) => o.id));
 }
+/** An admin who bought or sold the order leaves it to somebody else, as with buyer cases. */
+export const isOwnDispute = async (tx: Pick<Tx, "marketOrder">, orderId: string, userId: string): Promise<boolean> => (await ownOrders(tx, [orderId], userId)).size > 0;
 async function notOwn(tx: Tx, c: Chargeback, by: AuditBy): Promise<void> {
   if (await isOwnDispute(tx, c.orderId, by.actor.id ?? "")) throw refuse("own_dispute", "You're the buyer or on the seller's team for this order, so another admin has to handle it.", 403);
 }
@@ -48,7 +48,7 @@ export async function allocateChargeback(a: { id: string; amounts: { subOrderId:
   const orderId = await change(a.id, async (tx, c) => {
     await notOwn(tx, c, a.by);
     if (c.lostAt) throw refuse("already_booked", "The loss is already in the ledger, so this can't be changed any more.");
-    if (["won", "dropped"].includes(stageOf(c.stripeStatus))) throw refuse("wrong_status", "This dispute is over, so there's nothing to divide.");
+    if (isInOurFavor(c.stripeStatus)) throw refuse("wrong_status", "This dispute is over, so there's nothing to divide.");
     if (c.reversals.length > 0) throw refuse("already_recovering", "Money is already being taken back for this dispute, so this can't be changed any more.");
     const problem = checkAllocation(c.amountCents, c.order.subOrders.map((s) => s.id), a.amounts);
     if (problem) throw refuse("bad_allocation", problem, 400);
@@ -74,12 +74,12 @@ function mustBeOpen(c: Chargeback, now: Date): void {
 
 const sent = (json: unknown) => json as Prisma.InputJsonValue;
 
-/** What the order says, for an admin to start from. */
-export async function prefillEvidence(id: string): Promise<DisputeEvidence> {
-  const c = await db.marketChargeback.findUnique({ where: { id }, select: { orderId: true, evidenceDraft: true } });
-  if (!c) throw notFound();
-  return buildEvidence(await loadEvidenceFacts(db, { orderId: c.orderId, draft: draftOf(c.evidenceDraft) }));
-}
+/** What the order says, for an admin to start from. It has the buyer's details in it. */
+export const prefillEvidence = (a: { id: string; by: AuditBy }): Promise<DisputeEvidence> =>
+  change(a.id, async (tx, c) => {
+    await notOwn(tx, c, a.by);
+    return buildEvidence(await loadEvidenceFacts(tx, { orderId: c.orderId, draft: draftOf(c.evidenceDraft) }));
+  });
 
 /** Saves the draft here and at Stripe. The bank doesn't see it. */
 export async function saveEvidence(a: { id: string; fields: DisputeEvidence; version: number; by: AuditBy; now?: Date }, loadGateway: LoadGateway = getGateway): Promise<{ version: number; atStripe: boolean }> {
@@ -161,7 +161,7 @@ async function claim(a: AnswerRequest, action: "submit" | "accept", gateway: Str
   });
 }
 
-/** Stripe said no, so nothing was sent and it can be tried again. */
+/** Nothing was sent, so it can be tried again. */
 async function unclaim(id: string, at: Date): Promise<void> {
   await change(id, async (tx, c) => {
     if (c.decidedAt?.getTime() !== at.getTime() || c.evidenceSubmittedAt || c.closedAt) return;
@@ -171,14 +171,21 @@ async function unclaim(id: string, at: Date): Promise<void> {
   });
 }
 
-async function send(gateway: StripeGateway, a: AnswerRequest, claimed: { c: Chargeback; at: Date }, ask: () => Promise<DisputeInfo>): Promise<void> {
+async function send(gateway: StripeGateway, a: AnswerRequest, claimed: { c: Chargeback; at: Date }, notSent: string, ask: () => Promise<DisputeInfo>): Promise<void> {
+  let reply: DisputeInfo;
   try {
-    await ask();
+    reply = await ask();
   } catch (err) {
     console.error("[market] dispute answer not sent:", a.id, errorKind(err));
     if (!isRefusal(err)) throw refuse("answer_unclear", "Stripe didn't give a clear answer, so we don't know yet if this went through. Wait two minutes, then sync the dispute before you try again.", 502);
     await unclaim(a.id, claimed.at);
     throw refuse("stripe_refused", "It wasn't sent. " + refusalText(err), 502);
+  }
+  // The reply can be an old one Stripe repeats, so what the dispute says now counts. A question that became a dispute was answered.
+  const now = await gateway.retrieveDispute(claimed.c.stripeDisputeId).catch(() => reply);
+  if (isUnanswered(now, draftOf(claimed.c.evidenceDraft).sentBefore ?? 0) && isInquiry(now.status) === claimed.c.isInquiry) {
+    await unclaim(a.id, claimed.at);
+    throw refuse("not_sent", notSent, 502);
   }
   // The audit entry and everything about the money follow from what Stripe says now.
   await syncChargeback(gateway, claimed.c.stripeDisputeId, { by: a.by }).catch((err) => console.error("[market] dispute not synced after its answer:", a.id, errorKind(err)));
@@ -202,7 +209,7 @@ export async function submitEvidence(a: AnswerRequest & { version: number }, loa
     if (draft.version !== a.version) throw refuse("evidence_changed", "The evidence changed since you looked. Read it again before you send it.");
   });
   const { version, fields } = draftOf(claimed.c.evidenceDraft);
-  await send(gateway, a, claimed, () => gateway.submitDisputeEvidence({ disputeId: claimed.c.stripeDisputeId, evidence: fullEvidence(fields), idempotencyKey: idempotencyKeyFor("disputesubmit", a.id, version) }));
+  await send(gateway, a, claimed, "It wasn't sent. Stripe says the bank is still waiting for an answer. Your draft is still here, so reload the page and send it again.", () => gateway.submitDisputeEvidence({ disputeId: claimed.c.stripeDisputeId, evidence: fullEvidence(fields), idempotencyKey: idempotencyKeyFor("disputesubmit", a.id, version) }));
 }
 
 /** Gives the dispute up. The bank keeps the money, so who pays has to be known first. */
@@ -215,6 +222,6 @@ export async function acceptLoss(a: AnswerRequest, loadGateway: LoadGateway = ge
     if (c.allocations.length === 0) throw refuse("not_allocated", "Say how much belongs to each seller first.");
   });
   const { version } = draftOf(claimed.c.evidenceDraft);
-  await send(gateway, a, claimed, () => gateway.closeDispute({ disputeId: claimed.c.stripeDisputeId, idempotencyKey: idempotencyKeyFor("disputeclose", a.id, version) }));
+  await send(gateway, a, claimed, "The loss wasn't accepted. Stripe says the bank is still waiting for an answer. Reload the page and try again.", () => gateway.closeDispute({ disputeId: claimed.c.stripeDisputeId, idempotencyKey: idempotencyKeyFor("disputeclose", a.id, version) }));
 }
 

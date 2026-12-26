@@ -8,6 +8,8 @@ export const adminChargebackPath = (id: string) => "/admin/market/chargebacks/" 
 export const sellerChargebackPath = (id: string) => "/account/seller/chargebacks/" + encodeURIComponent(id);
 export const FRAUD_QUEUE_PATH = "/admin/market/chargebacks#fraud-warnings";
 
+export const OWN_WARNING_TEXT = "You're the buyer or on the seller's team for this order, so another admin has to handle this warning.";
+
 export const BUYER_BANK_TEXT = "Your bank is reviewing this payment";
 
 export function chargebackStatusText(c: { stripeStatus: string; evidenceSubmittedAt: unknown }): StatusText {

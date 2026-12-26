@@ -2,7 +2,8 @@
 // The order's payouts stop and an admin decides. Nothing is refunded by itself.
 import { db } from "@/lib/db";
 import { marketAuditTx, type AuditBy } from "./audit-row";
-import { FRAUD_QUEUE_PATH } from "./chargeback-text";
+import { isOwnDispute } from "./chargeback-actions";
+import { FRAUD_QUEUE_PATH, OWN_WARNING_TEXT } from "./chargeback-text";
 import { MarketRuleError } from "./errors";
 import { holdWholeOrder, releasePayoutHold, requireNote } from "./holds";
 import { lockOrder } from "./order-changes";
@@ -38,7 +39,10 @@ export async function handleFraudWarning(a: { id: string; note: string; by: Audi
   await db.$transaction(async (tx) => {
     const head = await tx.marketFraudWarning.findUnique({ where: { id: a.id }, select: { orderId: true } });
     if (!head) throw new MarketRuleError("not_found", "That warning doesn't exist.", 404);
-    if (head.orderId) await lockOrder(tx, head.orderId);
+    if (head.orderId) {
+      await lockOrder(tx, head.orderId);
+      if (await isOwnDispute(tx, head.orderId, a.by.actor.id ?? "")) throw new MarketRuleError("own_dispute", OWN_WARNING_TEXT, 403);
+    }
     const now = new Date();
     const { count } = await tx.marketFraudWarning.updateMany({ where: { id: a.id, handledAt: null }, data: { handledAt: now, handledBy: a.by.actor.id ?? "unknown" } });
     if (count === 0) throw new MarketRuleError("already_handled", "Somebody already dealt with this warning. Reload the page.");

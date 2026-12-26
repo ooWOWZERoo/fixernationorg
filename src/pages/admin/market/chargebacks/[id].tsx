@@ -64,7 +64,7 @@ function Summary({ c }: { c: AdminChargeback }) {
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-2"><StatusChip tone={s.tone}>{s.text}</StatusChip>{c.simulated && <SimulatedBadge />}</p>
           <h2 id="dispute-title" className={`${h2Cls} mt-2`}>{reasonText(c.reason)}</h2>
-          <p className={`${mutedCls} mt-1`}>{c.stage === "dropped" ? "The bank asked a question and closed it without a dispute." : c.isInquiry ? "The bank only asked a question so far. No money has moved, and a full refund of the order can still end it." : "Opened " + fmtDateTime(c.createdAt) + "."} The buyer is {c.order.buyer.name ? c.order.buyer.name + ", " : ""}{c.order.buyer.email}.</p>
+          <p className={`${mutedCls} mt-1`}>{c.stage === "dropped" ? "The bank asked a question and closed it without a dispute." : c.isInquiry ? "The bank only asked a question so far. No money has moved, and a full refund of the order can still end it." : "Opened " + fmtDateTime(c.createdAt) + "."}{c.order.buyer && <> The buyer is {c.order.buyer.name ? c.order.buyer.name + ", " : ""}{c.order.buyer.email}.</>}</p>
           {c.stage === "respond" && !c.evidenceSubmittedAt && c.evidenceDueAt && <p className="mt-2 text-sm font-semibold text-slate-800 dark:text-slate-100" data-testid="due">Answer by {fmtDateTime(c.evidenceDueAt)}. Without an answer it&apos;s lost.</p>}
           {c.evidenceSubmittedAt && <p className={`${mutedCls} mt-2`}>Evidence sent {fmtDateTime(c.evidenceSubmittedAt)}{c.submittedBy && " by " + c.submittedBy}.</p>}
           {outcome && <p className={`${mutedCls} mt-2`}>{outcome}</p>}

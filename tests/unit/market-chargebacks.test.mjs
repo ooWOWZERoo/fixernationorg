@@ -46,8 +46,8 @@ test("the simulator sends nothing on a save either, and knows Stripe's test word
     const { gw, d } = await make(opts);
     const draft = await gw.saveDisputeEvidence({ disputeId: d.id, evidence: { uncategorized_text: words }, idempotencyKey: KEY });
     assert.deepEqual([draft.submissionCount, draft.status], [0, d.status]);
-    const r = await gw.submitDisputeEvidence({ disputeId: d.id, evidence: { uncategorized_text: words }, idempotencyKey: KEY });
-    if (r.status !== "needs_response") await assert.rejects(gw.submitDisputeEvidence({ disputeId: d.id, evidence: {}, idempotencyKey: KEY }));
+    const r = await gw.submitDisputeEvidence({ disputeId: d.id, evidence: { uncategorized_text: words }, idempotencyKey: "mkt-disputesubmit-mcb_1-1" });
+    if (r.status !== "needs_response") await assert.rejects(gw.submitDisputeEvidence({ disputeId: d.id, evidence: {}, idempotencyKey: "mkt-disputesubmit-mcb_1-2" }));
     return [r.status, (await gw.retrieveBalanceTransactionsForDispute(d.id)).map((t) => t.netCents).sort((a, b) => a - b)];
   };
   assert.deepEqual(await said("winning_evidence"), ["won", [-7500, 6000]]);
@@ -55,6 +55,20 @@ test("the simulator sends nothing on a save either, and knows Stripe's test word
   assert.deepEqual(await said("It arrived on Monday"), ["under_review", [-7500]]);
   assert.deepEqual(await said("winning_evidence", { inquiry: true }), ["warning_closed", []]);
   assert.deepEqual(await said("escalate_inquiry_evidence", { inquiry: true }), ["needs_response", [-7500]]);
+});
+
+test("the simulator repeats its first reply for a key, like Stripe, and refuses the key for anything else", async () => {
+  const map = new Map([["market.sim.ch_sim_1", JSON.stringify({ id: "ch_sim_1", paymentIntentId: null, transferGroup: null })]]);
+  const store = { get: async (k) => map.get(k) ?? null, set: async (k, v) => void map.set(k, v), list: async (p) => [...map].filter(([k]) => k.startsWith(p)).map(([, v]) => v) };
+  const d = await pay.openSimulatedDispute(store, { chargeId: "ch_sim_1", seed: "a", amountCents: 6000, inquiry: true });
+  const gw = createSimulatedGateway(store, async () => {});
+  const send = (n, words = "It arrived") => gw.submitDisputeEvidence({ disputeId: d.id, evidence: { uncategorized_text: words }, idempotencyKey: "mkt-disputesubmit-mcb_1-" + n });
+  const first = await send(1);
+  await pay.decideSimulatedDispute(store, d.id, "escalate");
+  assert.deepEqual(await send(1), first);
+  assert.equal((await gw.retrieveDispute(d.id)).status, "needs_response", "the old reply sent nothing");
+  await assert.rejects(send(1, "Something else"), /already used/);
+  assert.deepEqual([(await send(2)).status, (await gw.retrieveDispute(d.id)).submissionCount], ["under_review", 2]);
 });
 
 // ---- Status, deadlines and who may answer ----

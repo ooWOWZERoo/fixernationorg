@@ -4,6 +4,7 @@ import { useState } from "react";
 import { FormMessage } from "@/components/dashboard/parts";
 import { SimulatedBadge, apiRequest, cardCls, fmtDateTime, inputCls, labelCls, quietBtn } from "@/components/admin/market/ui";
 import type { AdminChargebacks } from "@/lib/market/chargeback-views";
+import { OWN_WARNING_TEXT } from "@/lib/market/chargeback-text";
 import { MAX_NOTE, MIN_NOTE, adminOrderPath } from "@/lib/market/order-text";
 
 type Warning = AdminChargebacks["warnings"][number];
@@ -43,7 +44,8 @@ function Item({ w, isSuper, reload }: { w: Warning; isSuper: boolean; reload: ()
         {w.simulated && <SimulatedBadge />}
       </p>
       {!w.actionable && <p className="mt-1">Stripe says there&apos;s nothing to do about this one, because it was already refunded or disputed.</p>}
-      {isSuper && (
+      {w.own && <p className="mt-2" data-testid="own-warning">{OWN_WARNING_TEXT}</p>}
+      {isSuper && !w.own && (
         <form onSubmit={done} className="mt-3 flex flex-wrap items-end gap-3">
           <label className="min-w-[16rem] flex-1">
             <span className={labelCls}>What did you decide?</span>
