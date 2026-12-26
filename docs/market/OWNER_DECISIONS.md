@@ -1,6 +1,6 @@
 # Fixer Market: owner decisions checklist
 
-Last updated 2026-12-25 on branch `feat/fixer-market`. Plain-words list of every open decision for the Fixer Market build, so you can approve by number. It pulls together `APPROVED_RULES.md` (rules R1 to R16, backlog B1 to B26, build assumptions Q1 to Q11, M5 assumptions OD1 to OD24), the three build specs, the `RUNBOOK.md`, and the setting names in the code. Nothing here is legal or tax advice, and none of it has been reviewed by counsel (decision D12).
+Last updated 2026-12-26 (owner approved all defaults) on branch `feat/fixer-market`. Plain-words list of every open decision for the Fixer Market build, so you can approve by number. It pulls together `APPROVED_RULES.md` (rules R1 to R16, backlog B1 to B26, build assumptions Q1 to Q11, M5 assumptions OD1 to OD24), the three build specs, the `RUNBOOK.md`, and the setting names in the code. Nothing here is legal or tax advice, and none of it has been reviewed by counsel (decision D12).
 
 ## 1. How to answer
 
@@ -10,6 +10,14 @@ Last updated 2026-12-25 on branch `feat/fixer-market`. Plain-words list of every
 4. Saying nothing never switches on real money. Checkout, bookings and the header link on the production site stay off until the six launch gate items are signed and the production lock is set (section 4).
 5. Approving a number does not save a setting. Policy values start empty and a Super Admin saves them on `/admin/market/policy`. Section 4 lists them all.
 6. "Build assumption" means nobody approved it. The builder picked it because no rule covered the case.
+
+## 1a. Owner answer, 2026-12-26
+
+**The owner approved every default on this list: all 89 decisions, as written under "Recommended".** Nothing is changed in the code by this answer. Three things still need action from the owner, because approving a default does not do the work:
+
+1. **Policy values stay empty until a Super Admin saves them** on `/admin/market/policy` (decisions 4, 24, 25, 26, 33, 35 and 36, and the rest of the 29 keys in section 4). Features that depend on an unset value stay off.
+2. **Decisions 75 to 79 need written text from the owner:** the seller agreement, buyer terms, buyer protection policy, the legal sections and the prohibited items list. The approved default is "the owner writes and publishes them". The drafts keep their "DRAFT, not counsel reviewed" label and are refused on production until then.
+3. **Section 4 (setup steps in Stripe and Vercel) and the six launch gate sign-offs are still to do.** `FNO_MARKET_PROD_UNLOCK` is the last step and is not set.
 
 ## 2. Already decided (not asked again)
 
