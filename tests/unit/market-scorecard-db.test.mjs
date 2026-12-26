@@ -1,6 +1,8 @@
 // Seller scorecards and overdue orders (SP-M5g) against a real, throwaway Postgres and the simulated Stripe. See _market-db.mjs for how to run it.
 import test, { after, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { disconnect, mails } from "./_market-db.mjs";
 import { loadServer } from "./_market-load.mjs";
 import { DAY, api, audits, base, buyer, by, checkLedger, db, fulfil, paid, prepare, quiet, rnd, shop, site, skip, stripe, superAdmin, user } from "./_market-money.mjs";
@@ -137,8 +139,70 @@ test("every number on a card is worked out from the records: defects once per li
   assert.deepEqual([m.CANCELLATION.numerator, m.CANCELLATION.denominator, m.CANCELLATION.bps], [1, 12, 833], "our own cleanup of an unpaid order isn't the seller canceling");
   assert.deepEqual(m.CANCELLATION.records.items.map((r) => r.id), [h.sub]);
   assert.deepEqual([m.RESPONSE_TIME.medianMinutes, m.RESPONSE_TIME.answered, m.RESPONSE_TIME.opened], [210, 2, 3], "the middle of 5 hours and 2 hours; the withdrawn case never had a reply");
-  assert.deepEqual(m.RATING, { available: false });
+  assert.deepEqual(m.RATING, { available: true, averageHundredths: null, count: 0 }, "no reviews, so no average");
   assert.equal(card.simulatedOnly, false);
+});
+
+const review = (sh, x, o = {}) =>
+  db.marketReview.create({
+    data: {
+      orderLineId: x.lines[0], listingId: sh.listingId, sellerId: sh.seller.id, authorUserId: buyer.id, authorLabel: "Buyer T.", rating: 5, body: "It does what the listing says.", status: "PUBLISHED",
+      windowDays: 90, premoderated: false, createdAt: new Date("2027-02-10T10:00:00Z"), ...o,
+    },
+  });
+
+test("the rating is the average of the shop's own published reviews from the period, without test orders", { skip }, async () => {
+  const [sh, other] = [await seller(), await seller()];
+  const add = async (o, s = sh) => review(s, await sale(s, { simulated: o.simulated ?? false }), o);
+  const JAN = new Date("2027-01-05T00:00:00Z");
+  const OLD = new Date(START.getTime() - 1);
+  await add({ rating: 5 });
+  await add({ rating: 4 });
+  await add({ rating: 4, createdAt: START });
+  // Approved in the period, though it was written before it.
+  await add({ rating: 1, createdAt: OLD, moderatedAt: JAN, moderatedBy: "a", premoderated: true });
+  // None of these count.
+  await add({ rating: 1, status: "PENDING" });
+  await add({ rating: 1, status: "REJECTED", moderationCode: "UNRELATED", moderatedAt: JAN, moderatedBy: "a" });
+  await add({ rating: 1, status: "REMOVED", moderationCode: "UNRELATED", moderatedAt: JAN, moderatedBy: "a" });
+  await add({ rating: 1, createdAt: OLD });
+  await add({ rating: 1, createdAt: END });
+  await add({ rating: 1, moderatedAt: END, moderatedBy: "a", premoderated: true });
+  await add({ rating: 1, simulated: true });
+  await add({ rating: 1 }, other);
+  const { card } = await compute(sh);
+  assert.deepEqual(card.metrics.RATING, { available: true, averageHundredths: 350, count: 4 });
+});
+
+test("test reviews count only when every order in the period was a test order, and the page shows the rating or that there isn't enough yet", { skip }, async () => {
+  const page = loadServer("src/components/market/ScorecardView.tsx", base);
+  const html = async (id, audience) => renderToStaticMarkup(React.createElement(page.ScorecardView, { data: JSON.parse(JSON.stringify(await lib.loadSellerCard(id))), audience }));
+  const sh = await seller();
+  await review(sh, await sale(sh, { simulated: true }), { rating: 3, simulated: true });
+  await review(sh, await sale(sh, { simulated: true }), { rating: 4, simulated: true });
+  const first = await compute(sh);
+  assert.deepEqual([first.card.simulatedOnly, first.card.metrics.RATING], [true, { available: true, averageHundredths: 350, count: 2 }]);
+
+  await policy(POLICY);
+  await lib.saveScorecard(sh.seller.id, first.period, first.card, new Date());
+  const few = await html(sh.seller.id, "seller");
+  assert.match(few, /Not enough orders yet/);
+  assert.doesNotMatch(few, /3\.50|review/i, "under the minimum the rating isn't sent");
+  await policy({ ...POLICY, "scorecard.minOrders": "2" });
+  const shown = await html(sh.seller.id, "seller");
+  assert.match(shown, /3\.50 out of 5/);
+  assert.match(shown, /From 2 reviews, /);
+  assert.ok(shown.includes("/account/seller/reviews?sellerId=" + sh.seller.id));
+
+  // One real order, and the test reviews no longer count.
+  await sale(sh);
+  const real = await compute(sh);
+  assert.deepEqual([real.card.simulatedOnly, real.card.metrics.RATING], [false, { available: true, averageHundredths: null, count: 0 }]);
+  await policy({ ...POLICY, "scorecard.minOrders": "1" });
+  await lib.saveScorecard(sh.seller.id, real.period, real.card, new Date());
+  const none = await html(sh.seller.id, "seller");
+  assert.match(none, /No reviews published, /);
+  assert.doesNotMatch(none, /out of 5|Not available yet/);
 });
 
 test("a seller whose every order was a test order is counted on those and badged", { skip }, async () => {

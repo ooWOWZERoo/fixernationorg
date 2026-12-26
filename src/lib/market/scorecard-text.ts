@@ -28,11 +28,15 @@ export const METRIC_TEXT: Record<MetricKey, { label: string; unit: string; help:
   RATING: {
     label: "Rating",
     unit: "reviews",
-    help: "The average of published reviews.",
+    help: "The average star rating of the reviews published in this period.",
   },
 };
 
 export const RATING_NOT_AVAILABLE = "Ratings aren't available yet.";
+
+/** 462 becomes "4.62 out of 5". */
+export const ratingText = (hundredths: number): string => (hundredths / 100).toFixed(2) + " out of 5";
+export const ratingCountText = (count: number): string => (count === 0 ? "No reviews published" : "From " + count + (count === 1 ? " review" : " reviews"));
 
 /** 130 becomes "1.3%". For display only. */
 export const percentText = (bps: number): string => {

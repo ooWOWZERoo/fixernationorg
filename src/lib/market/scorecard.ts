@@ -7,7 +7,7 @@ import { marketAudit } from "./audit";
 import type { AuditBy } from "./audit-row";
 import { getPolicy, getPolicyNumber } from "./policy";
 import {
-  METRIC_KEYS, buildScorecard, caseResolvedForBuyer, informCount, informLevel, lostNonFraudChargeback, rollingPeriod, sellerCanceled, showCard, yearPeriod,
+  METRIC_KEYS, buildScorecard, caseResolvedForBuyer, informCount, informLevel, lostNonFraudChargeback, pickOrders, rollingPeriod, sellerCanceled, showCard, yearPeriod,
   type CaseFact, type InformCount, type InformFact, type InformLevel, type MetricKey, type Metrics, type Period, type Scorecard, type ShownCard, type SubFact,
 } from "./scorecard-core";
 import { loadRating } from "./scorecard-rating";
@@ -83,7 +83,7 @@ export async function computeScorecard(seller: { id: string; timezone: string },
     select: SUB_SELECT,
   });
   const subs = rows.flatMap((r) => toSubFact(r) ?? []);
-  const [cases, rating] = await Promise.all([loadCaseFacts(seller.id, period), loadRating(seller.id, period)]);
+  const [cases, rating] = await Promise.all([loadCaseFacts(seller.id, period), loadRating(seller.id, period, pickOrders(subs).simulatedOnly)]);
   return { period, card: buildScorecard({ period, subs, cases, rating }) };
 }
 

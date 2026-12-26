@@ -144,7 +144,8 @@ export interface CaseFact {
   firstSellerReplyAt: Date | null;
 }
 
-export type RatingFact = { available: false } | { available: true; averageHundredths: number; count: number };
+/** `averageHundredths` is the average times 100 (4.62 is 462), or null when there are no reviews. Cards saved before reviews existed say it isn't available. */
+export type RatingFact = { available: false } | { available: true; averageHundredths: number | null; count: number };
 
 export interface RecordRef {
   kind: "order" | "case" | "chargeback";
@@ -193,6 +194,13 @@ export interface Scorecard {
 }
 
 export const bpsOf = (numerator: number, denominator: number): number | null => (denominator > 0 ? Math.floor((numerator * 20000 + denominator) / (denominator * 2)) : null);
+
+/** The average of the reviews at each star rating, rounded half up, and how many there are. */
+export function ratingFact(stars: { rating: number; count: number }[]): RatingFact {
+  const count = stars.reduce((n, s) => n + s.count, 0);
+  const sum = stars.reduce((n, s) => n + s.rating * s.count, 0);
+  return { available: true, averageHundredths: count > 0 ? Math.floor((sum * 200 + count) / (count * 2)) : null, count };
+}
 
 /** Each record once, in the order given. */
 const records = (all: RecordRef[]): Records => {

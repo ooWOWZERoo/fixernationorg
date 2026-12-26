@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { SimulatedBadge } from "@/components/admin/market/ui";
 import type { SellerCard } from "@/lib/market/scorecard";
-import type { Audience, MedianNumber, MetricKey, RateNumber, Records } from "@/lib/market/scorecard-core";
+import type { Audience, MedianNumber, MetricKey, RateNumber, RatingFact, Records } from "@/lib/market/scorecard-core";
 import {
-  METRIC_TEXT, NOT_ENOUGH, durationText, RATING_NOT_AVAILABLE, SCORECARDS_OFF, SELLER_SCORECARD_OFF, SIMULATED_ONLY, medianText, notEnoughDetail, percentText, periodText, rateText, recordHref, recordLabel, targetText,
+  METRIC_TEXT, NOT_ENOUGH, durationText, RATING_NOT_AVAILABLE, SCORECARDS_OFF, SELLER_SCORECARD_OFF, SIMULATED_ONLY, medianText, notEnoughDetail, percentText, periodText, rateText, ratingCountText, ratingText, recordHref, recordLabel, targetText,
 } from "@/lib/market/scorecard-text";
 
 const box = "rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800";
@@ -66,8 +66,15 @@ export function ScorecardView({ data, audience }: { data: SellerCard; audience: 
             const t = METRIC_TEXT[key];
             if (!m) return null;
             if (key === "RATING") {
-              const r = m as { available: boolean };
-              return <Tile key={key} k={key} label={t.label} headline="Not available yet" line={r.available ? "" : RATING_NOT_AVAILABLE} help={t.help} />;
+              const r = m as RatingFact;
+              if (!r.available) return <Tile key={key} k={key} label={t.label} headline="Not available yet" line={RATING_NOT_AVAILABLE} help={t.help} />;
+              return (
+                <Tile key={key} k={key} label={t.label} headline={r.averageHundredths === null ? "None yet" : ratingText(r.averageHundredths)} line={ratingCountText(r.count) + ", " + period} help={t.help}>
+                  {audience === "seller" && r.count > 0 && (
+                    <Link href={"/account/seller/reviews?sellerId=" + encodeURIComponent(data.sellerId)} className="mt-3 inline-block text-sm font-semibold text-navy underline underline-offset-2 dark:text-sky-200">See your reviews</Link>
+                  )}
+                </Tile>
+              );
             }
             if (key === "RESPONSE_TIME") {
               const med = m as MedianNumber;

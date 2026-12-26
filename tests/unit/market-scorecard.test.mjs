@@ -7,7 +7,7 @@ const core = await loadTs("src/lib/market/scorecard-core.ts");
 const text = await loadTs("src/lib/market/scorecard-text.ts");
 const policy = await loadTs("src/lib/market/policy-core.ts");
 const {
-  buildScorecard, showCard, rollingPeriod, yearPeriod, dayStart, shiftDay, shiftMonths, localDay, inPeriod, bpsOf, median, isLate, pickOrders,
+  buildScorecard, showCard, rollingPeriod, yearPeriod, dayStart, shiftDay, shiftMonths, localDay, inPeriod, bpsOf, ratingFact, median, isLate, pickOrders,
   caseResolvedForBuyer, lostNonFraudChargeback, sellerCanceled, informCount, informLevel, isOverdue, cancelBlock, sweepStep, cancelAfterOf, MAX_RECORDS, OVERDUE_CANCEL_ACTOR,
 } = core;
 
@@ -135,7 +135,16 @@ test("response time is the middle of the minutes to a first reply, and cases wit
   assert.equal(card([sub()], [{ id: "x", simulated: false, openedAt: at, firstSellerReplyAt: new Date(at.getTime() - HOUR) }]).metrics.RESPONSE_TIME.medianMinutes, 0);
 });
 
-test("the rating isn't available yet, and the card says so rather than showing a number", () => {
+test("the rating is an average in hundredths with its count, and no reviews means no average", () => {
+  assert.deepEqual(ratingFact([]), { available: true, averageHundredths: null, count: 0 });
+  assert.deepEqual(ratingFact([{ rating: 5, count: 2 }, { rating: 4, count: 1 }]), { available: true, averageHundredths: 467, count: 3 });
+  assert.deepEqual(ratingFact([{ rating: 5, count: 1 }, { rating: 4, count: 7 }]), { available: true, averageHundredths: 413, count: 8 }, "4.125 rounds half up");
+  assert.equal(text.ratingText(467), "4.67 out of 5");
+  assert.equal(text.ratingText(500), "5.00 out of 5");
+  assert.deepEqual([0, 1, 2].map(text.ratingCountText), ["No reviews published", "From 1 review", "From 2 reviews"]);
+});
+
+test("a card saved before reviews existed says the rating isn't available rather than showing a number", () => {
   const c = card([sub()]);
   assert.deepEqual(c.metrics.RATING, { available: false });
   assert.equal(text.RATING_NOT_AVAILABLE, "Ratings aren't available yet.");
