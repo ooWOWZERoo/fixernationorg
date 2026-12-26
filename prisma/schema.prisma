@@ -4622,7 +4622,7 @@ model MarketReconcileRun {
   alerted            Boolean  @default(false)
   alertedIncomplete  Boolean  @default(false)
   ranBy              String // a user id, or "system"
-  ranAt              DateTime @default(now())
+  ranAt              DateTime @default(now()) // when it started. The latest start counts for its day
 
   @@index([environment, day, seq])
   @@index([ranAt])

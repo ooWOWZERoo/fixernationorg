@@ -101,10 +101,11 @@ export function latestBuyerTerms(client: Pick<Prisma.TransactionClient, "marketD
   return client.marketDocument.findFirst({ where: { kind: "BUYER_TERMS", status: "PUBLISHED" }, orderBy: { version: "desc" } });
 }
 
-/** Terms marked as a draft are fine for trying things out, never on the production site. */
-export function buyerTermsUsable(doc: Pick<MarketDocument, "title" | "body"> | null): boolean {
+/** Text marked as a draft is fine for trying things out, never on the production site. */
+export function documentUsable(doc: Pick<MarketDocument, "title" | "body"> | null): boolean {
   return doc !== null && !(isProduction(marketEnv()) && (isDraftLabelled(doc.body) || isDraftLabelled(doc.title)));
 }
+export const buyerTermsUsable = documentUsable;
 
 /** The buyer protection text people can see, under the same draft rule. Null hides every mention of buyer protection. */
 export async function latestProtection(client: Pick<Prisma.TransactionClient, "marketDocument"> = db): Promise<MarketDocument | null> {

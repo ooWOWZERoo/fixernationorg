@@ -28,9 +28,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!parsed.success) return badInput(res, parsed.error);
   const { from, to } = parsed.data;
 
+  const startedAt = new Date();
   let stripeSimulated = false;
   const save = (report: LedgerReconciliation | null, failure: string | null) =>
-    db.$transaction((tx) => saveRun(tx, { from, to, day: wholeDay(from, to, new Date()), report, failure, stripeSimulated, automatic: false, by: auditBy(req, actor) }));
+    db.$transaction((tx) => saveRun(tx, { startedAt, from, to, day: wholeDay(from, to, startedAt), report, failure, stripeSimulated, automatic: false, by: auditBy(req, actor) }));
 
   let report: LedgerReconciliation;
   try {

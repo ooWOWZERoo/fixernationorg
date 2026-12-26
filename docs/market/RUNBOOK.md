@@ -238,9 +238,10 @@ Do these in order, and stop as soon as the problem is gone.
 Things to know before step 4:
 
 - **Never roll back a marketplace migration.** The database stays as it is. The tables hold real orders and the ledger.
-- The deployment you go back to must already have the marketplace's order pages and the Stripe webhook. Without them, buyers lose their orders and Stripe's messages fail. Check that when item 5 is signed, and sign it again when the target changes.
+- The deployment you go back to must already have the marketplace's order pages and the Stripe webhook. Without them, buyers lose their orders and Stripe's messages fail. It must also have the launch gate, so `/admin/market/launch-gate` opens there. Check both when item 5 is signed, and sign it again when the target changes.
 - After an Instant Rollback, new pushes don't go live until somebody undoes it in Vercel.
 - The switches are in the database, so they stay off after going back.
+- If you had to go back to a deployment from before the launch gate, don't touch **Checkout**, **Service bookings** or **Header link** while you're on it. That older code doesn't check the sign-offs, so it would turn them on without asking. Finish steps 1 and 2 before you go back, and wait until the newer code is live again before you turn anything on.
 
 Afterwards, check three things:
 
@@ -248,6 +249,6 @@ Afterwards, check three things:
 2. In Stripe, the newest webhook deliveries succeeded. Send again any that failed. Getting one twice changes nothing.
 3. The next nightly check is clean (section 12).
 
-Turning checkout, bookings or the header link back on needs all six items at `/admin/market/launch-gate` to be signed. Taking a sign-off back doesn't switch anything off, so do step 1 yourself.
+Turning checkout, bookings or the header link back on needs all six items at `/admin/market/launch-gate` to be signed. Only a deployment that has the launch gate checks this. Taking a sign-off back doesn't switch anything off, so do step 1 yourself.
 
 **Ledger:** nothing for the rollback. Payments, refunds and disputes that were already running keep adding entries.

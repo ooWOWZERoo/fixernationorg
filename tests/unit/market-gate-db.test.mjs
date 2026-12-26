@@ -3,7 +3,7 @@
 // Sign-offs can't be deleted, so each test first puts the gate in the state it needs.
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
-import { disconnect } from "./_market-db.mjs";
+import { disconnect, user } from "./_market-db.mjs";
 import { loadServer } from "./_market-load.mjs";
 import { base, buyer, db, live, paid, parkLive, plainAdmin, prepare, quiet, rnd, site, skip, stripe, superAdmin, timeout } from "./_market-money.mjs";
 
@@ -164,6 +164,84 @@ test("drills: the server decides whether it was simulated, and a pass needs a pa
   }
 });
 
+/** Runs `work` in a transaction that's always undone: a published document can't be put back by hand. */
+async function undone(work) {
+  const undo = new Error("undo");
+  await assert.rejects(db.$transaction(async (tx) => { await work(tx); throw undo; }, { timeout: 30_000 }), (err) => { if (err !== undo) throw err; return true; });
+}
+async function publish(tx, kind, title, body) {
+  const { _max } = await tx.marketDocument.aggregate({ where: { kind }, _max: { version: true } });
+  await tx.marketDocument.updateMany({ where: { kind, status: "PUBLISHED" }, data: { status: "RETIRED" } });
+  return tx.marketDocument.create({ data: { kind, version: (_max.version ?? 0) + 1, title, body, bodyHash: rnd(), status: "PUBLISHED", publishedAt: new Date(), createdBy: "test" } });
+}
+const pilot = (tx, ownerUserId) => tx.seller.create({ data: { ownerUserId, displayName: "Pilot " + rnd(), slug: "pilot-" + rnd(), status: "ACTIVE", createdByAdminId: "test" } });
+const accept = (tx, doc, seller) => tx.marketDocumentAcceptance.create({ data: { documentId: doc.id, userId: seller.ownerUserId, sellerId: seller.id, typedName: "Pat", bodyHash: doc.bodyHash } });
+const item4 = async (tx, over) => (await loadServer("src/lib/market/launch-gate.ts", stubs({ "@/lib/db": { db: tx }, ...over })).loadGateEvidence({ probe: false })).find((e) => e.item === 4);
+
+test("a published seller agreement that's still marked as a draft keeps item 4 red on production", { skip }, async () => {
+  const label = "DRAFT, not counsel reviewed";
+  // Every policy value is set, so the agreement is what decides.
+  const policy = { "@/lib/market/policy": { loadPolicyStates: async () => Object.keys(loadServer("src/lib/market/policy-core.ts", {}).POLICY_DEFS).map((key) => ({ key, configured: true })), getPolicy: async () => ({ configured: false }), getPolicyNumber: async () => 14 } };
+  const owner = await user();
+  await undone(async (tx) => {
+    await tx.seller.updateMany({ where: { status: "ACTIVE" }, data: { status: "SUSPENDED" } });
+    const seller = await pilot(tx, owner.id);
+    await publish(tx, "BUYER_TERMS", "Terms", "Final text.");
+    // Other test files leave orders without an acceptance behind, and those turn item 4 red too.
+    const noOrders = new Proxy(tx, { get: (t, k) => (k === "marketOrder" ? { count: async () => 0 } : t[k]) });
+    const now = async () => { const e = await item4(noOrders, policy); return [e.state, e.checks[0].state]; };
+    for (const [title, body] of [["Agreement", label + ".\n\nText."], ["Agreement", "# Agreement\n\n" + label + "\n\nText."], [label + ": agreement", "Text."]]) {
+      await accept(tx, await publish(tx, "SELLER_AGREEMENT", title, body), seller);
+      on("production");
+      assert.deepEqual(await now(), ["not_met", "not_met"], title + " / " + body);
+      on("preview");
+      assert.deepEqual(await now(), ["met", "met"], "a draft is fine for trying things out");
+    }
+    on("production");
+    await accept(tx, await publish(tx, "SELLER_AGREEMENT", "Agreement", "Final text."), seller);
+    assert.deepEqual(await now(), ["met", "met"]);
+  });
+});
+
+test("a seller who only signed the previous agreement hasn't signed the latest one", { skip }, async () => {
+  on("production");
+  const owner = await user();
+  await undone(async (tx) => {
+    const seller = await pilot(tx, owner.id);
+    const waiting = async () => (await item4(tx)).checks.find((c) => /latest agreement/.test(c.text)).text.includes(seller.displayName);
+    const one = await publish(tx, "SELLER_AGREEMENT", "Agreement", "Version one.");
+    assert.equal(await waiting(), true, "nothing signed yet");
+    await accept(tx, one, seller);
+    assert.equal(await waiting(), false);
+    const two = await publish(tx, "SELLER_AGREEMENT", "Agreement", "Version two.");
+    assert.equal(await waiting(), true, "version one doesn't count for version two");
+    await accept(tx, two, seller);
+    assert.equal(await waiting(), false);
+  });
+});
+
+test("the gate names a switch that's on without all sign-offs, and leaves it on", { skip }, async () => {
+  const early = async () => (await call("launch-gate/index", { as: plainAdmin, method: "GET" })).body.onWithoutSignoff;
+  const set = (key, value) => db.setting.upsert({ where: { key }, create: { key, value }, update: { value } });
+  on("production");
+  await off();
+  await setGate("SIGNED");
+  await set("market.headerLink", "1");
+  await set("market.checkoutEnabled", "1");
+  await set("market.bookingEnabled", "0");
+  await set("market.automaticTax", "1");
+  assert.deepEqual(await early(), []);
+  await row(2, "WITHDRAWN");
+  assert.deepEqual(await early(), ["market.checkoutEnabled", "market.headerLink"]);
+  assert.deepEqual([await stored("market.checkoutEnabled"), await stored("market.headerLink")], ["1", "1"], "reading it switches nothing off");
+  on("preview");
+  await setGate("WITHDRAWN", "preview");
+  assert.deepEqual(await early(), [], "Preview has no lock");
+  on("production");
+  await off();
+  assert.deepEqual(await early(), []);
+});
+
 const DAY = 86_400_000;
 const dayText = (back) => new Date(Date.now() - back * DAY).toISOString().slice(0, 10);
 
@@ -217,6 +295,83 @@ test("clean days come from this site's own runs, and a later try that broke off 
     assert.equal((await days()).state, "met");
   } finally {
     await db.marketReconcileRun.deleteMany({ where: { id: { in: made } } });
+    if (before) await db.setting.update({ where: { key }, data: { value: before.value } }); else await db.setting.deleteMany({ where: { key } });
+  }
+});
+
+test("a slow check that started earlier doesn't replace a newer one that found something", { skip }, async () => {
+  on("preview");
+  const s = live();
+  const back = 40, day = dayText(back);
+  const run = (gw) => loadServer("src/lib/market/reconcile-daily.ts", stubs()).reconcileDay({ day, by: { actor: { id: superAdmin.id, email: superAdmin.email }, ip: null }, loadGateway: async () => gw });
+  const shared = { journalId: "test:" + rnd(), type: "ADJUSTMENT", simulated: false, createdAt: new Date(Date.parse(day) + 3_600_000) };
+  let reading, finish;
+  const started = new Promise((r) => (reading = r)), go = new Promise((r) => (finish = r));
+  try {
+    const slow = run({ ...s.gw, listBalanceTransactions: async () => { reading(); await go; return { data: [], hasMore: false }; } });
+    await started;
+    await db.marketLedgerEntry.createMany({ data: [
+      { ...shared, idempotencyKey: "test:" + rnd(), account: "PLATFORM_CASH", amountCents: 900, stripeRef: "ch_tst_" + rnd() },
+      { ...shared, idempotencyKey: "test:" + rnd(), account: "PLATFORM_REVENUE", amountCents: -900 },
+    ] });
+    await new Promise((r) => setTimeout(r, 20));
+    await run(s.gw);
+    finish();
+    await slow;
+    const rows = await db.marketReconcileRun.findMany({ where: { day }, orderBy: { seq: "asc" } });
+    // Ledger rows can't be deleted, so an earlier run of this test may have left some.
+    const [newer, older] = rows.map((r) => r.varianceCount);
+    assert.deepEqual([rows.length, newer], [2, older + 1], "the slow one is saved last");
+    const { loadDayRuns, lastRun } = loadServer("src/lib/market/reconcile-runs.ts", stubs());
+    const { latestByDay, cleanStreak } = loadServer("src/lib/market/gate-core.ts", {});
+    const all = await loadDayRuns("preview", new Date());
+    assert.equal(latestByDay(all).get(day).varianceCount, newer);
+    assert.match(cleanStreak(all.filter((r) => r.day === day), day).stop.why, new RegExp("^" + newer + " problem"));
+    assert.equal((await lastRun()).varianceCount, newer);
+  } finally { await db.marketReconcileRun.deleteMany({ where: { day } }); }
+});
+
+test("a check of a whole day through the range form is dated by its start too", { skip }, async () => {
+  on("preview");
+  const s = live();
+  const day = dayText(41), from = new Date(day), to = new Date(from.getTime() + DAY);
+  let began;
+  site.gw = { ...s.gw, listBalanceTransactions: async () => { began ??= Date.now(); await new Promise((r) => setTimeout(r, 60)); return { data: [], hasMore: false }; } };
+  try {
+    assert.equal((await call("ledger/reconcile", { as: superAdmin, body: { from: from.toISOString(), to: to.toISOString() } })).code, 200);
+    const saved = await db.marketReconcileRun.findFirstOrThrow({ where: { day } });
+    assert.ok(saved.ranAt.getTime() <= began, "it started before it read anything");
+  } finally { site.gw = null; await db.marketReconcileRun.deleteMany({ where: { day } }); }
+});
+
+test("a clean longer range closes no day, so the nightly job and the gate agree about a day that failed", { skip }, async () => {
+  put("VERCEL_ENV", undefined);
+  const s = live();
+  await paid(s);
+  on("preview");
+  const key = "market.policy.launch.reconcileDays";
+  const before = await db.setting.findUnique({ where: { key } });
+  await db.setting.upsert({ where: { key }, create: { key, value: "3" }, update: { value: "3" } });
+  const { reconcileYesterday, openCheckDays } = loadServer("src/lib/market/reconcile-daily.ts", stubs());
+  const { loadGateEvidence } = loadServer("src/lib/market/launch-gate.ts", stubs());
+  // The nights after today. Today is the day that fails.
+  const night = new Date(Date.parse(dayText(0)) + DAY + 5_000), next = new Date(night.getTime() + DAY);
+  const day = dayText(0), nextDay = dayText(-1);
+  const stop = async (now) => (await loadGateEvidence({ probe: false, now })).find((e) => e.item === 2).checks[0].text;
+  const mine = { environment: "preview", from: { gte: new Date(dayText(40)) } };
+  try {
+    await db.marketReconcileRun.deleteMany({ where: mine });
+    await quiet(() => reconcileYesterday({ now: night, loadGateway: async () => { throw timeout(); } }));
+    await db.marketReconcileRun.create({ data: { environment: "preview", day: null, from: new Date(dayText(1)), to: new Date(dayText(-1)), ranAt: night, incomplete: false, ranBy: "test" } });
+    assert.ok((await openCheckDays(night)).includes(day), "the range didn't close it");
+    assert.match(await stop(night), new RegExp("stops at " + day + ": the check failed"));
+    await reconcileYesterday({ now: next, loadGateway: async () => s.gw });
+    const own = await db.marketReconcileRun.findMany({ where: { environment: "preview", day }, orderBy: { seq: "asc" } });
+    assert.deepEqual(own.map((r) => r.failed), [true, false], "so the nightly job tried it again");
+    assert.ok(!(await openCheckDays(next)).includes(day));
+    assert.doesNotMatch(await stop(next), new RegExp("stops at (" + day + "|" + nextDay + "): (the check failed|no check)"));
+  } finally {
+    await db.marketReconcileRun.deleteMany({ where: mine });
     if (before) await db.setting.update({ where: { key }, data: { value: before.value } }); else await db.setting.deleteMany({ where: { key } });
   }
 });

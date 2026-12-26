@@ -17,7 +17,7 @@ import {
 export { FLAG_KEYS, type MarketFlagKey, type MarketFlags };
 
 export function marketEnv(): MarketEnv {
-  return { vercelEnv: process.env.VERCEL_ENV ?? null, prodUnlock: process.env.FNO_MARKET_PROD_UNLOCK ?? null };
+  return { vercelEnv: process.env.VERCEL_ENV ?? null, onVercel: !!process.env.VERCEL, prodUnlock: process.env.FNO_MARKET_PROD_UNLOCK ?? null };
 }
 
 async function loadFlags(): Promise<MarketFlags> {

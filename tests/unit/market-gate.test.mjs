@@ -63,7 +63,7 @@ test("a Preview sign-off never counts on production", () => {
 
 // ---- Clean days ----
 
-const run = (seq, day, over = {}) => ({ seq, day, failed: false, incomplete: false, stripeSimulated: false, varianceCount: 0, unbalancedCount: 0, unconfirmedCount: 0, testProblemCount: 0, ...over });
+const run = (seq, day, over = {}) => ({ seq, ranAt: new Date(Date.UTC(2026, 1, 1) + seq * 1000), day, failed: false, incomplete: false, stripeSimulated: false, varianceCount: 0, unbalancedCount: 0, unconfirmedCount: 0, testProblemCount: 0, ...over });
 
 test("only a finished, real check with no problem at all is clean", () => {
   assert.equal(gate.runProblem(run(1, "2026-01-01")), null);
@@ -84,6 +84,10 @@ test("clean days are counted back from yesterday, and every gap or bad day stops
   assert.equal(count([...runs, run(9, "2026-01-03", { incomplete: true })])[0], 2);
   assert.equal(count([run(9, "2026-01-03"), ...runs.map((r) => (r.day === "2026-01-03" ? { ...r, failed: true } : r))])[0], 5);
   assert.equal(count([...runs, run(10, null, { failed: true })])[0], 5, "a longer range isn't a day");
+  // Latest means started last. A slow check that was saved later doesn't replace a newer one.
+  const slow = { ...run(20, "2026-01-03"), ranAt: run(5, null).ranAt }, newer = run(19, "2026-01-03", { varianceCount: 1 });
+  for (const rows of [[newer, slow], [slow, newer]]) assert.deepEqual(count([...runs, ...rows]), [2, "2026-01-04", "2026-01-05", "2026-01-03"]);
+  assert.equal(count([...runs, { ...run(21, "2026-01-03"), ranAt: newer.ranAt }, newer])[0], 5, "started in the same moment: the one saved last");
   assert.deepEqual(count([]), [0, null, null, "2026-01-04"]);
 });
 
@@ -112,7 +116,7 @@ const passes = (...ids) => ids.map((drill, i) => ({ seq: i, drill, result: "PASS
 const facts = (over = {}) => ({
   now: NOW, production: false, drills: passes("D1", "D2", "D3", "D4", "D11"), reconcileDays: 14, streak: { days: 14, from: "a", to: "b", stop: { day: "x", why: "no check was run" } },
   streakHas: { refund: true, lostDispute: true, booking: true }, keyMode: "live", probes: { connect: "enabled", tax: "enabled" },
-  documents: { sellerAgreement: { version: 2 }, buyerTerms: { version: 3, usable: true } }, orders: { total: 4, withoutAcceptance: 0 }, features: [], sellers: [seller()], ...over,
+  documents: { sellerAgreement: { version: 2, usable: true }, buyerTerms: { version: 3, usable: true } }, orders: { total: 4, withoutAcceptance: 0 }, features: [], sellers: [seller()], ...over,
 });
 const states = (over) => gate.gateEvidence(facts(over)).map((e) => e.state);
 const state = (item, over) => gate.gateEvidence(facts(over)).find((e) => e.item === item);
@@ -131,6 +135,7 @@ test("each item goes red for each thing it needs", () => {
   red(3, { ...prod, probes: { connect: "unknown", tax: "enabled" } });
   red(3, { ...prod, probes: { connect: "enabled", tax: "not_enabled" } });
   red(4, { documents: { ...facts().documents, sellerAgreement: null } });
+  red(4, { documents: { ...facts().documents, sellerAgreement: { version: 2, usable: false } } });
   red(4, { documents: { ...facts().documents, buyerTerms: null } });
   red(4, { documents: { ...facts().documents, buyerTerms: { version: 3, usable: false } } });
   red(4, { sellers: [] });
@@ -180,6 +185,21 @@ test("what a person has to type when signing, and that red evidence can't be sig
   for (const item of [3, 4, 6]) assert.equal(state(item, prod).needsReference, false);
   assert.match(no(5, {}, { rollbackTarget: null }), /deployment/);
   assert.equal(state(5, {}).needsReference, false);
+});
+
+test("the page shows a red warning for each switch that's on without all sign-offs, and only then", () => {
+  const view = (over) => ({ environment: "production", production: true, unsigned: [4], onWithoutSignoff: [], items: [], ...over });
+  const page = (gateView) => {
+    const next = { "next/router": { useRouter: () => ({ query: {}, pathname: "/", asPath: "/", events: { on() {}, off() {} } }) }, "next-auth/react": { useSession: () => ({ data: null }), signOut() {} }, "next/head": { __esModule: true, default: () => null }, "@/lib/market/admin-page": {}, "@/components/layout/AdminLayout": {} };
+    const ui = loadServer("src/components/admin/market/ui.tsx", next);
+    const Page = loadServer("src/pages/admin/market/launch-gate/index.tsx", { ...next, "@/components/admin/market/ui": { ...ui, MarketFlagBanner: () => null, useApi: () => ({ state: { status: "ready", data: gateView }, reload() {}, refreshing: false }) } }).default;
+    return renderToStaticMarkup(React.createElement(Page, { market: {}, isSuper: true }));
+  };
+  assert.doesNotMatch(page(view()), /gate-switch-on/);
+  const html = page(view({ onWithoutSignoff: ["market.checkoutEnabled", "market.headerLink"] }));
+  assert.match(html, /role="alert"[^>]*data-testid="gate-switch-on"[^>]*bg-red-50/);
+  assert.match(html, /<li>Checkout<\/li><li>Header link<\/li>/);
+  assert.match(html, /href="\/admin\/market#flags-title"/);
 });
 
 // ---- The site header, the public settings and the sitemap ----
