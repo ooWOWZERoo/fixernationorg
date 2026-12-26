@@ -236,7 +236,11 @@ function world(over = {}) {
   const table = (name) => {
     const rows = () => state[tables[name]];
     return {
-      findUnique: async ({ where }) => hydrate(name, rows().find((r) => matches(r, where))),
+      findUnique: async ({ where, select }) => {
+        const row = hydrate(name, rows().find((r) => matches(r, where)));
+        const team = select?.members?.where?.userId;
+        return row && team ? { ...row, members: (row.members ?? []).filter((id) => id === team).map((id) => ({ id })) } : row;
+      },
       findFirst: async ({ where }) => hydrate(name, rows().find((r) => matches(r, where))),
       findMany: async ({ where } = {}) => rows().filter((r) => matches(r, where)).map((r) => hydrate(name, r)),
       count: async ({ where } = {}) => rows().filter((r) => matches(r, where)).length,
@@ -356,6 +360,22 @@ test("a parent category that's switched off blocks approval too", async () => {
   const { approveListing } = loadServer("src/lib/market/moderation.ts", w.stubs);
   const r = await approveListing(by, "a1", "l1");
   assert.equal(r.ok, false);
+});
+
+test("nobody decides about a listing from a shop they own or work for, and each try is kept", async () => {
+  const start = { approve: "PENDING_REVIEW", reject: "PENDING_REVIEW", unpublish: "APPROVED", reinstate: "UNPUBLISHED" };
+  for (const side of ["owner", "staff"]) for (const [action, status] of Object.entries(start)) {
+    const w = world();
+    w.state.listings[0].status = status;
+    if (side === "owner") w.state.sellers[0].ownerUserId = "a1"; else w.state.sellers[0].members = ["a1"];
+    const m = loadServer("src/lib/market/moderation.ts", w.stubs);
+    const run = (who) => ({ approve: () => m.approveListing(who, who.actor.id, "l1"), reject: () => m.rejectListing(who, who.actor.id, "l1", "Call 717-555-0142"), unpublish: () => m.forceUnpublish(who, "l1", "Call 717-555-0142"), reinstate: () => m.reinstateListing(who, "l1") })[action]();
+    await assert.rejects(run(by), (err) => { assert.deepEqual([err.code, err.status], ["own_shop", 403], side + " " + action); return true; });
+    assert.equal(w.state.listings[0].status, status);
+    assert.equal(w.state.emails.length + w.state.notifications.length, 0);
+    assert.deepEqual(w.state.auditLog.map((a) => [a.action, a.actorId, a.resource, a.resourceId, a.metadata]), [["market.own_party.refused", "a1", "Seller", "s1", { what: "listing_" + action }]]);
+    assert.equal((await run({ actor: { id: "a2", email: "other@example.test" }, ip: null })).ok, true, "another admin can");
+  }
 });
 
 test("only a listing waiting for review can be approved or sent back", async () => {

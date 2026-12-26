@@ -21,6 +21,7 @@ import { releasePayoutHold, requireNote } from "./holds";
 import { postJournal } from "./ledger";
 import { lockOrder } from "./order-changes";
 import { notifyAdmins } from "./order-notify";
+import { isParty, type Parties } from "./party";
 import { getPolicySnapshot } from "./policy";
 import { settleProcessingFee } from "./processing-fee";
 import { PAID_ANOTHER_WAY, previewRefund, previewRefundAgain, recoverRefunds, runRefund, sendRest, startRefund, startRefundAgain, type RefundPreview, type RefundResult } from "./refund";
@@ -114,8 +115,7 @@ type Loaded = Awaited<ReturnType<typeof load>>;
 export type LoadedCase = Loaded;
 export const loadForDecision = load;
 
-type Parties = { buyerId: string; seller: { ownerUserId: string; members: { userId: string }[] } };
-export const isOwnCase = (c: Parties, userId: string): boolean => c.buyerId === userId || c.seller.ownerUserId === userId || c.seller.members.some((m) => m.userId === userId);
+export const isOwnCase = isParty;
 
 /** An admin can also be the buyer, or on the seller's team. Then they get no more than any other buyer or seller. */
 export function refuseOwn(c: Parties, userId: string): void {
@@ -391,7 +391,7 @@ async function execute(gateway: StripeGateway, decisionId: string, by: AuditBy):
     const firstId = firstIdOf(d.refundNonce);
     if (l.partSent?.decisionId === d.id) {
       for (const u of unsent) if (u.bookedId) await finishTakingBack(gateway, u.bookedId);
-      await sendRest(gateway, { orderId, decisionNonce: d.refundNonce, approvedCents: d.approvedRefundCents, by, check: (tx) => checkRest(tx, d.caseId, d.id) });
+      await sendRest(gateway, { orderId, decisionNonce: d.refundNonce, approvedCents: d.approvedRefundCents, by, check: (tx) => checkRest(tx, d.caseId, d.id, by) });
     } else if (pieces.length > 0) for (const r of pieces) await runRefund(gateway, r.id, { resumed: true, by });
     else if (firstId) await startRefundAgain({ ...start, firstId }, async () => gateway);
     else await startRefund({ ...start, request: requestFor(l, d.amountCents) }, async () => gateway);
@@ -404,8 +404,9 @@ async function execute(gateway: StripeGateway, decisionId: string, by: AuditBy):
 }
 
 /** Asked under the lock before the rest of a refund is sent: nothing else may have settled or paid this case. sendRest() asks about bank disputes. */
-async function checkRest(tx: Tx, caseId: string, decisionId: string): Promise<void> {
+async function checkRest(tx: Tx, caseId: string, decisionId: string, by: AuditBy): Promise<void> {
   const { c, refunds } = await load(tx, caseId);
+  refuseOwn(c, by.actor.id ?? "");
   if (FINISHED.includes(c.status)) throw refuse("case_closed", "This case is already closed.");
   const others = c.decisions.filter((d) => d.id !== decisionId);
   if (others.some((d) => d.approvedAt && !d.executedAt && d.failure === null)) throw refuse("already_running", RUNNING);

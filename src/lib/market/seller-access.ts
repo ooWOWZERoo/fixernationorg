@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth";
 import type { Seller, SellerMemberRole, SellerStatus } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { MarketRuleError } from "./errors";
+import { isPartyToSeller, sellersOfParty } from "./party";
 import { hasSellerRole } from "./seller-rules";
 
 export interface SellerContext {
@@ -64,18 +64,8 @@ export async function requireSellerMember(
   return { userId, email: session.user.email ?? null, role, seller };
 }
 
-/** Which of these sellers the user owns or works for. */
-export async function ownSellerIds(userId: string, sellerIds: readonly string[]): Promise<Set<string>> {
-  const rows = await db.seller.findMany({ where: { id: { in: [...sellerIds] }, OR: [{ ownerUserId: userId }, { members: { some: { userId } } }] }, select: { id: true } });
-  return new Set(rows.map((r) => r.id));
-}
+/** Which of these sellers the user owns or works for. The rule itself is in party.ts. */
+export const ownSellerIds = (userId: string, sellerIds: readonly string[]): Promise<Set<string>> => sellersOfParty(db, userId, sellerIds);
 
 /** True when the user owns the seller or is on its team. Throws for an unknown seller, so a bad id can't pass the self-commission guard. */
-export async function isSellerSelf(userId: string, sellerId: string): Promise<boolean> {
-  const seller = await db.seller.findUnique({
-    where: { id: sellerId },
-    select: { ownerUserId: true, members: { where: { userId }, select: { id: true } } },
-  });
-  if (!seller) throw new MarketRuleError("seller_not_found", "That seller doesn't exist.", 404);
-  return seller.ownerUserId === userId || seller.members.length > 0;
-}
+export const isSellerSelf = (userId: string, sellerId: string): Promise<boolean> => isPartyToSeller(db, userId, sellerId);

@@ -326,6 +326,9 @@ test("canceling 48 hours before is free, to the millisecond", { skip }, async ()
   // The card fee can be taken over afterwards, by a Super Admin.
   const waive = (as, reason = "First booking") => api("admin/market/orders/[id]/refund", { as, id: c.orderId, body: { action: "waive", refundId: r.id, reason } });
   assert.equal((await waive(plainAdmin)).code, 403);
+  const mine = await db.user.update({ where: { id: (await user()).id }, data: { adminRole: "SUPER_ADMIN" } });
+  await db.sellerMember.create({ data: { sellerId: c.s.seller.id, userId: mine.id, role: "STAFF" } });
+  assert.deepEqual([(await waive(mine)).body.code, (await refunds(c.orderId))[0].waivedCents], ["own_order", null], "not for their own shop");
   const ok = await waive(superAdmin);
   assert.deepEqual([ok.code, ok.body.waivedCents], [200, 103], JSON.stringify(ok.body));
   assert.equal((await waive(superAdmin)).code, 409);

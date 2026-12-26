@@ -2,7 +2,8 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/analytics/admin-auth";
-import { auditAs, badInput, findAccount, requireMarketAdmin, uniqueConflict } from "@/lib/market/admin-api";
+import { auditAs, auditBy, badInput, findAccount, requireMarketAdmin, sendRuleError, uniqueConflict } from "@/lib/market/admin-api";
+import { OwnPartyError, auditRefusals } from "@/lib/market/party";
 import { ONE_ACCOUNT_MESSAGE, accountRefShape, oneAccountRef } from "@/lib/market/seller-input";
 
 // OWNER is not accepted: the owner is set when the seller is created and stays in step with Seller.ownerUserId.
@@ -13,7 +14,7 @@ const addSchema = z
 const removeSchema = z.object({ memberId: z.string().min(1).max(64) }).strict();
 const withUser = { user: { select: { id: true, name: true, email: true } } };
 
-// GET: the team. POST: add a manager or staff member. DELETE: remove one. Any admin.
+// GET: the team. POST: add a manager or staff member, but never yourself. DELETE: remove one. Any admin.
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader("Cache-Control", "no-store");
   const sellerId = String(req.query.id);
@@ -43,9 +44,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (!account) return res.status(400).json({ error: "No account matches that. They need to sign up first." });
     let member;
     try {
+      await auditRefusals(auditBy(req, actor), async () => {
+        if (account.id === actor.id) throw new OwnPartyError("own_shop", "You can't add yourself to a shop's team. Ask another admin to do it.", "member_add", "Seller", sellerId);
+      });
       member = await db.sellerMember.create({ data: { sellerId, userId: account.id, role }, include: withUser });
     } catch (err) {
-      if (uniqueConflict(err) === null) throw err;
+      if (uniqueConflict(err) === null) return sendRuleError(res, err);
       return res.status(409).json({ error: "They're already on this team." });
     }
     await auditAs(req, actor, "market.seller.member_added", "Seller", sellerId, { memberId: member.id, userId: account.id, role, isTest: seller.isTest });

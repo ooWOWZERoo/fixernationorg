@@ -1,10 +1,8 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
-import { db } from "@/lib/db";
 import { auditBy, badInput, requireMarketAdmin } from "@/lib/market/admin-api";
-import { getGateway } from "@/lib/market/gateway";
 import { sendMoneyError } from "@/lib/market/money-api";
-import { previewRefund, runRefund, startRefund, waiveCancelFee } from "@/lib/market/refund";
+import { finishRefund, previewRefund, startRefund, waiveCancelFee } from "@/lib/market/refund";
 import { idParam } from "@/lib/market/seller-api";
 
 export const config = { maxDuration: 60 };
@@ -24,7 +22,7 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("waive"), refundId: id, reason: z.string().max(2000) }).strict(),
 ]);
 
-// POST: show what a refund would do, send it, finish one that was cut off, or take over the card fee of a canceled booking. Super Admin only (R13). The refund is
+// POST: show what a refund would do, send it, finish one that was cut off, or take over the card fee of a canceled booking. Super Admin only (R13), and never for an order they bought or sold. The refund is
 // saved with its audit entry before Stripe is asked. Works with the marketplace off.
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader("Cache-Control", "no-store");
@@ -44,8 +42,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (data.action === "preview") return res.status(200).json({ preview: await previewRefund({ orderId, request: data, waive: data.waive }) });
     if (data.action === "send") return res.status(200).json({ refund: await startRefund({ ...data, orderId, request: { lines: data.lines, shipping: data.shipping }, by }) });
     if (data.action === "waive") return res.status(200).json({ waivedCents: await waiveCancelFee({ orderId, refundId: data.refundId, reason: data.reason, by }) });
-    if (!(await db.marketRefund.findFirst({ where: { id: data.refundId, orderId }, select: { id: true } }))) return res.status(404).json({ error: "That refund doesn't exist." });
-    return res.status(200).json({ refund: await runRefund(await getGateway(), data.refundId, { resumed: true, by }) });
+    return res.status(200).json({ refund: await finishRefund({ orderId, refundId: data.refundId, by }) });
   } catch (err) {
     return sendMoneyError(res, err);
   }

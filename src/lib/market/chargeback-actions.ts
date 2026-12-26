@@ -13,6 +13,7 @@ import { getGateway, type StripeGateway } from "./gateway";
 import { idempotencyKeyFor } from "./gateway/guards";
 import type { DisputeEvidence, DisputeInfo } from "./gateway/types";
 import { lockOrder } from "./order-changes";
+import { isPartyToOrder, ordersOfParty } from "./party";
 import { getPolicySnapshot } from "./policy";
 import { TX_OPTIONS, assertSameMode } from "./transfers";
 
@@ -33,11 +34,11 @@ async function change<T>(id: string, fn: (tx: Tx, c: Chargeback) => Promise<T>):
 
 /** The orders among these that this person bought or sold. */
 export async function ownOrders(tx: Pick<Tx, "marketOrder">, orderIds: string[], userId: string): Promise<Set<string>> {
-  const own = await tx.marketOrder.findMany({ where: { id: { in: orderIds }, OR: [{ buyerId: userId }, { subOrders: { some: { seller: { OR: [{ ownerUserId: userId }, { members: { some: { userId } } }] } } } }] }, select: { id: true } });
+  const own = await tx.marketOrder.findMany({ where: { id: { in: orderIds }, ...ordersOfParty(userId) }, select: { id: true } });
   return new Set(own.map((o) => o.id));
 }
 /** An admin who bought or sold the order leaves it to somebody else, as with buyer cases. */
-export const isOwnDispute = async (tx: Pick<Tx, "marketOrder">, orderId: string, userId: string): Promise<boolean> => (await ownOrders(tx, [orderId], userId)).size > 0;
+export const isOwnDispute = (tx: Pick<Tx, "marketOrder">, orderId: string, userId: string): Promise<boolean> => isPartyToOrder(tx, userId, orderId);
 async function notOwn(tx: Tx, c: Chargeback, by: AuditBy): Promise<void> {
   if (await isOwnDispute(tx, c.orderId, by.actor.id ?? "")) throw refuse("own_dispute", "You're the buyer or on the seller's team for this order, so another admin has to handle it.", 403);
 }

@@ -7,6 +7,7 @@ import { auditBy, badInput, requireMarketAdmin, sendRuleError, uniqueConflict } 
 import { marketAuditTx } from "@/lib/market/audit-row";
 import { loadChecklist } from "@/lib/market/checklist-data";
 import { MarketRuleError } from "@/lib/market/errors";
+import { auditRefusals, refuseOwnShop } from "@/lib/market/party";
 import { maskText } from "@/lib/market/scrub";
 import { sellerProfileShape } from "@/lib/market/seller-input";
 import { canChangeStatus } from "@/lib/market/seller-rules";
@@ -29,7 +30,8 @@ const detail = {
   members: { orderBy: { createdAt: "asc" }, include: { user: { select: { id: true, name: true, email: true } } } },
 } satisfies Prisma.SellerInclude;
 
-// GET: one seller with its team and setup checklist. PATCH: edit the profile, or activate, suspend, reinstate or close. Any admin.
+// GET: one seller with its team and setup checklist. PATCH: edit the profile, or activate, suspend, reinstate or close. Any admin,
+// except for the tier: that changes when a seller is paid and what is kept back, so it takes a Super Admin who isn't part of the shop.
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader("Cache-Control", "no-store");
   const id = String(req.query.id);
@@ -68,9 +70,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const reasonText = status === "SUSPENDED" ? suspendedReason : before.suspendedReason;
     const reason = reasonText ? maskText(reasonText) : null;
     const by = auditBy(req, actor);
+    if (changed.includes("tier") && actor.adminRole !== "SUPER_ADMIN") return res.status(403).json({ error: "Only a Super Admin can change a seller's tier.", code: "super_admin_only" });
     try {
-      const saved = await db.$transaction(async (tx) => {
+      const saved = await auditRefusals(by, () => db.$transaction(async (tx) => {
         const audit = (action: string, metadata: Record<string, unknown>) => marketAuditTx(tx, action, { ...by, resource: "Seller", resourceId: id, metadata: { ...metadata, isTest: profile.isTest ?? before.isTest } });
+        if (changed.includes("tier")) await refuseOwnShop(tx, by, id, "tier");
         if (changed.includes("isTest")) {
           // Moving money in or out of the reports after the fact would change past totals. The lock
           // stops a ledger entry from being added between this check and the save.
@@ -97,7 +101,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           });
         }
         return true;
-      });
+      }));
       if (!saved) return res.status(409).json({ error: "Someone else just changed this seller. Reload and try again." });
     } catch (err) {
       if (uniqueConflict(err) === null) return sendRuleError(res, err);

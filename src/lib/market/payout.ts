@@ -5,13 +5,14 @@
 // is nothing to do it never asks for Stripe, so an idle site needs no Stripe setup.
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { marketAuditTx } from "./audit-row";
+import { marketAuditTx, type AuditBy } from "./audit-row";
 import { runAutoDelivery, type AutoDeliveryReport } from "./auto-delivery";
 import { errorKind } from "./connect-errors";
 import { MarketRuleError } from "./errors";
 import { completeSubOrder } from "./fulfilment";
 import { getGateway, type StripeGateway } from "./gateway";
 import { payoutsDue } from "./payout-core";
+import { auditRefusals, refuseOwnOrder } from "./party";
 import { arePayoutsPaused } from "./payout-pause";
 import { settleProcessingFee } from "./processing-fee";
 import { runRefund, unfinishedRefunds } from "./refund";
@@ -102,6 +103,15 @@ export async function payPart(gateway: StripeGateway, a: { subOrderId: string; n
   if (open === 0 && (await owedOn(db, a.subOrderId)) <= 0) await completeSubOrder({ subOrderId: a.subOrderId, now: a.now, by: a.by });
   return result(sentCents + plan.offsetCents > 0 ? "paid" : "closed", moved);
 }
+
+/** A Super Admin pays one part now instead of waiting for the payout day. Not for an order they bought or sold. */
+export const payPartByHand = (a: { subOrderId: string; by: AuditBy }, loadGateway: () => Promise<StripeGateway> = getGateway): Promise<PartResult> =>
+  auditRefusals(a.by, async () => {
+    const sub = await db.marketSubOrder.findUnique({ where: { id: a.subOrderId }, select: { orderId: true } });
+    if (!sub) throw new MarketRuleError("not_found", "That order doesn't exist.", 404);
+    await refuseOwnOrder(db, a.by, sub.orderId, "payout_retry");
+    return payPart(await loadGateway(), { subOrderId: a.subOrderId, now: new Date(), by: a.by });
+  });
 
 export interface SweepReport {
   delivery: AutoDeliveryReport;

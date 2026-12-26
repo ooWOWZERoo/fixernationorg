@@ -574,6 +574,19 @@ test("the daily run finds a dispute no event told us about", { skip }, async () 
   assert.equal(await heldBy(o.sub), 1);
 });
 
+test("reading the disputes by hand leaves out one's own orders, and the daily run reads them", { skip }, async () => {
+  const o = await sold(s), theirs = await sold(s);
+  const open = async (x) => (await sim.openSimulatedDispute(s.store, { chargeId: x.payment.stripeChargeId, seed: rnd() })).id;
+  const [mine, other] = [await open(o), await open(theirs)];
+  const me = await db.user.update({ where: { id: (await user()).id }, data: { adminRole: "SUPER_ADMIN" } });
+  await db.sellerMember.create({ data: { sellerId: o.seller.id, userId: me.id, role: "STAFF" } });
+  const known = (dp) => db.marketChargeback.count({ where: { stripeDisputeId: dp } });
+  const r = await api("admin/market/chargebacks/sync", { as: me });
+  assert.deepEqual([r.code, r.body.own, await known(mine), await known(other)], [200, 1, 0, 1]);
+  assert.equal((await quiet(() => lib.syncAllChargebacks(gw, {}))).own, 0);
+  assert.equal(await known(mine), 1);
+});
+
 test("our mark on a charge with no order: admins hear about it once. A book's dispute is nobody's business here", { skip }, async () => {
   await sold(s);
   const dp = "dp_" + rnd();

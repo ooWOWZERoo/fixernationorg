@@ -111,7 +111,7 @@ test("a flag change and its audit entry are saved together or not at all", async
   assert.deepEqual(plain.f.state.setting, []);
 });
 
-const SELLER = { id: "s1", status: "ACTIVE", tier: "NEW", slug: "shop", suspendedReason: null };
+const SELLER = { id: "s1", status: "ACTIVE", tier: "NEW", slug: "shop", suspendedReason: null, ownerUserId: "someone", members: [] };
 
 test("suspending and reinstating keep the reason in the audit log", async () => {
   const f = fakeDb({ seller: [SELLER] });
@@ -131,9 +131,9 @@ test("suspending and reinstating keep the reason in the audit log", async () => 
 
 test("the first activation date is set once and kept", async () => {
   const f = fakeDb({ seller: [{ ...SELLER, status: "DRAFT", activatedAt: null }] });
-  const { default: handler } = loadServer("src/pages/api/admin/market/sellers/[id]/index.ts", stubs(f.db, "ADMIN"));
+  const { default: handler } = loadServer("src/pages/api/admin/market/sellers/[id]/index.ts", stubs(f.db, "SUPER_ADMIN"));
   const patch = (body) => call(handler, { method: "PATCH", query: { id: "s1" }, body });
-  await patch({ tier: "TRUSTED" });
+  assert.equal((await patch({ tier: "TRUSTED" })).statusCode, 200);
   assert.equal(f.state.seller[0].activatedAt, null);
   await patch({ status: "ACTIVE" });
   assert.ok(f.state.seller[0].activatedAt instanceof Date);
@@ -151,7 +151,7 @@ test("a seller change is undone when its audit entry fails", async () => {
     [{ tier: "TOP" }, SELLER],
   ]) {
     const f = fakeDb({ seller: [before] }, { auditFails: true });
-    const { default: handler } = loadServer("src/pages/api/admin/market/sellers/[id]/index.ts", stubs(f.db, "ADMIN"));
+    const { default: handler } = loadServer("src/pages/api/admin/market/sellers/[id]/index.ts", stubs(f.db, "SUPER_ADMIN"));
     await assert.rejects(call(handler, { method: "PATCH", query: { id: "s1" }, body }), /audit insert failed/);
     assert.deepEqual(f.state.seller, [before]);
   }

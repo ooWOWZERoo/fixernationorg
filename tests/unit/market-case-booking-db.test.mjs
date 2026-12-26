@@ -163,6 +163,11 @@ test("when Stripe refuses the second refund the case stays open, and two people 
   assert.match(await html(true), /\$75\.00 went through and \$25\.00 still has to be sent/);
   assert.match(await html(true), /Send the missing \$25\.00/);
   assert.doesNotMatch(await html(false), /Send the missing/);
+  // Somebody who joins the shop while they're sending it is stopped too.
+  const joins = async () => { await db.sellerMember.create({ data: { sellerId: c.s.seller.id, userId: superAdmin.id, role: "STAFF" } }); return c.g.gw; };
+  try { await assert.rejects(quiet(() => lib.finishDecision({ caseId: c.caseId, decisionId: c.decisionId, by: actor(superAdmin) }, joins)), refused("own_case")); }
+  finally { await db.sellerMember.deleteMany({ where: { userId: superAdmin.id } }); }
+  assert.equal((await refunds(c.orderId)).length, 2);
   const results = await Promise.all([finish(c), finish(c), finish(c)]);
   assert.ok(results.some((r) => r.state === "done"), JSON.stringify(results));
   await settledOnce(c);
