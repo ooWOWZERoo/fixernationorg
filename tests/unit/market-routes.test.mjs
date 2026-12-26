@@ -244,3 +244,39 @@ test("the unlock variable is optional, and anything but 1 counts as unset", () =
     Object.assign(process.env, saved);
   }
 });
+
+test("uploads are limited per person, before the file is read", async () => {
+  const hits = [];
+  let allowed = true, signedIn = true, parsed = 0;
+  const { default: handler } = loadServer("src/pages/api/network/upload.ts", {
+    ...stubs({}, "NONE"),
+    "next-auth": { getServerSession: async () => (signedIn ? { user: { id: "u1" } } : null) },
+    "@/lib/rate-limit": { checkRateLimit: async (...a) => { hits.push(a); return { allowed }; } },
+    "@/lib/upload": { uploadToR2: async () => "https://example.test/a.jpg" },
+    formidable: { IncomingForm: class { async parse() { parsed += 1; return [{}, {}]; } } },
+  });
+  assert.equal((await call(handler, { method: "POST" })).statusCode, 400);
+  assert.deepEqual([hits, parsed], [[["network-upload:u1", 60, 3_600_000]], 1]);
+  allowed = false;
+  assert.deepEqual([(await call(handler, { method: "POST" })).statusCode, parsed], [429, 1]);
+  signedIn = false;
+  assert.deepEqual([(await call(handler, { method: "POST" })).statusCode, hits.length], [401, 2]);
+});
+
+test("a listing's reviews are limited per address, before the database is asked", async () => {
+  const hits = [];
+  let allowed = true, loaded = 0;
+  const { default: handler } = loadServer("src/pages/api/market/listings/[id]/reviews.ts", {
+    ...stubs({}, "NONE"),
+    "@/lib/rate-limit": { checkRateLimit: async (...a) => { hits.push(a); return { allowed }; }, getClientIp: () => "9.9.9.9" },
+    "@/lib/market/gate": { requireMarketApi: async () => true },
+    "@/lib/market/storefront": { showTestSellers: async () => false },
+    "@/lib/market/reviews": { loadListingReviews: async () => { loaded += 1; return { reviews: [] }; } },
+    "@/lib/market/case-api": { pageParam: () => 1 },
+  });
+  const get = () => call(handler, { method: "GET", query: { id: "soy" } });
+  assert.equal((await get()).statusCode, 200);
+  assert.deepEqual(hits, [["market-reviews:9.9.9.9", 60, 60_000]]);
+  allowed = false;
+  assert.deepEqual([(await get()).statusCode, loaded], [429, 1]);
+});

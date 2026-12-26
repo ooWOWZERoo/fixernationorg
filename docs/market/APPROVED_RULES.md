@@ -69,6 +69,13 @@ Found while testing M3d-1. Nothing here is built. Each row says what happens unt
 | B15 | **Licenses for a listing in more than one state** (from the M5f test review) | A category that needs a license needs a current one for **every** state in the listing's service area. A live listing can't add a place in a state the seller has no license for. A place whose state we can't read counts as not covered. Insurance has no state rule. A subcategory needs its own credentials and the ones its parent category needs. The owner may prefer another rule, such as letting the listing go live and only taking bookings in the licensed states. **Also to confirm:** a seller can have one request waiting for each kind **and state**. The spec says one for each kind, but a seller in several states has to send several. |
 | B16 | **A booking the seller never marks as done or missed** (from the M4c test review; owner to confirm) | Nothing moves by itself: the booking stays booked, the buyer isn't asked for the balance and the seller isn't paid. Admins get one notice on the site 3 days after the start, and the booking is listed under "Bookings with no outcome" on the Marketplace orders page until the seller says how it went. Setting: `market.rules.bookingOverdueDays`, 3 until a Super Admin saves another number. It changes no money. The owner confirms the 3 days, and decides whether such a booking should ever close by itself. |
 | B17 | **Booking reminders** | Owner confirmed 2026-12-25 (yes to reminders); hours value owner to confirm. The buyer and the seller's owner and managers each get one reminder, on the site and by email, about 24 hours before a paid booking starts. Setting: `market.rules.bookingReminderHours`, 24 until a Super Admin saves another number (1 to 168). At 9:00 in the seller's time zone on the day after the booking ended, the seller's owner and managers are asked once whether it happened, if it has no outcome yet. The admin notice in B16 stays as the safety net. The hourly `market-cases` job sends both, and an admin can use "Run now" on the Marketplace page. They change no booking and no money, so they stop while `market.enabled` or `market.bookingEnabled` is off. The visit's address is never in them. |
+| B18 | **Protection against requests from other sites (CSRF)** (from the final security audit) | No page or API route on the whole site checks where a request came from. Nothing was built. The sign-in cookie's own settings are the only protection. The owner decides if we add a check. |
+| B19 | **The secret for scheduled jobs in the web address** (from the final security audit) | `/api/cron` still accepts `?token=` as well as the Authorization header. Vercel sends the header. The cPanel jobs that aren't in `vercel.json` use the address form, as `docs/SECURITY.md`, `docs/HOSTING_VALIDATION.md` and our own browser tests do, so taking it out would stop them. A secret in an address can end up in server logs. To close this, move those jobs to the header first. |
+| B20 | **The buyer's email in the audit log** (from the final security audit) | Every audit entry keeps the email of whoever did it, buyers included. The owner decides if buyers should be kept by id only, and for how long. |
+| B21 | **How long shop staff can see a buyer's address** (from the final security audit) | Nothing hides it after delivery. The owner decides if it should go away, and when. |
+| B22 | **Limits that are fixed in the code** (from the final security audit) | Prices from $1 to $10,000. 200 listings a shop. 3 open checkouts a person. 20 lines in a cart. 5 cases, 10 reviews and 10 reports a person a day. Invitations last 14 days. Scorecards look at 90 days. Low stock starts at 5. None is a Setting, so changing one takes a release. The owner confirms the numbers, or says which should be Settings. |
+| B23 | **Who can change a seller's tier** (owner to confirm) | Only a Super Admin who isn't part of the shop, and it's in the audit log. The tier changes how long the seller waits to be paid and whether we keep a reserve. Any admin can still choose the tier when they create or invite a seller. |
+| B24 | **What an admin can still do for their own shop** (owner to confirm) | The rule below covers money, terms, the tier and listing decisions. An admin can still activate, suspend or reinstate a shop they're part of, edit its profile, and take themselves off its team. All of it is in the audit log. |
 
 ## M5 build assumptions (2026-12-25)
 
@@ -180,7 +187,7 @@ All of these are **owner to confirm**. Disputes work with the marketplace switch
 - **After a lost dispute the order can't be refunded at all**, not even for a different item, because the bank has already paid the buyer. While an inquiry is open, only a full refund of the whole order works.
 - **`at_open`** takes back only what isn't with us anyway. The loss is still booked only once it's final, and a win sends the money out again.
 - **A dispute won after we had lost it** gets a second journal that undoes the loss. The commission goes back to "pending". When the affiliate's side was paid or changed in between, nothing is moved and an admin is told.
-- **A Super Admin submits, accepts, divides and syncs.** Any admin can write the evidence draft. An admin who bought the order or is on the seller's team can do none of it. A Super Admin can still lift a dispute's payout hold by hand on the order page.
+- **A Super Admin submits, accepts, divides and syncs.** Any admin can write the evidence draft. An admin who bought the order or is on the seller's team can do none of it. A Super Admin who isn't part of the order can still lift a dispute's payout hold by hand on the order page.
 - **Evidence needs both OD12 numbers.** Accepting a loss needs OD10 and OD11.
 - **Sellers with the Staff role can read a dispute but not answer it.** The buyer's name isn't shown to them on it.
 - **A fraud warning is closed by a Super Admin with a note**, which lifts its hold. Refunding is a separate step on the order page.
@@ -220,6 +227,23 @@ All of these are **owner to confirm**. What to do in each situation is in [RUNBO
 - **Any admin can record a drill result.** Results can't be changed. A pass needs a paid order, and a pass on simulated Stripe doesn't count.
 - **Policy values the gate asks for:** bank disputes, buyer protection and the number of clean days, always. The others only once something uses them: one of their values is set, the commercial terms name them, or a category needs them.
 - **The policy value `launch.headerLink` is gone.** It would have been a second switch for the same link.
+
+### Admins who are part of a sale, and what the audit log keeps (security fixes, 2026-12-25)
+
+**One rule, in one place (`party.ts`).** An admin is part of a sale when they bought it, own a shop that sold it, or are on that shop's team. Then another admin has to act, Super Admins included. The server refuses these, and keeps each try in the audit log as `market.own_party.refused` with ids only:
+
+- Refunding, sending a refund again, finishing one, and taking over a card fee.
+- Placing or releasing a payout hold, and finishing a review.
+- Marking an order as delivered, and paying one part of an order by hand.
+- Approving, sending back, taking down or putting back a listing of their own shop.
+- Changing their own shop's tier, or adding terms for it or one of its listings.
+- Adding themselves to any shop's team.
+
+Buyer cases, bank disputes, fraud warnings, reviews, reports and badge checks already followed this rule. "Sync from Stripe" skips disputes about the admin's own orders, and the daily run reads them. "Run now" on the Payouts page pays everybody who is due, so it includes the admin's own shop. With only one Super Admin, nobody can refund that person's own orders until there's a second one.
+
+**What people type stays out of the audit log where it can.** Reasons for refunds, card fee waivers, cancellations, payout holds, dismissed or acted-on reports and cases closed by hand are kept on their own row, and the audit entry has the id. Some reasons have no row of their own: releasing a hold, finishing a review, handling a fraud warning, pausing payouts, marking an order as delivered, and suspending a seller. Reasons for listing decisions are kept as well, because the listing only has the latest. For all of these the audit log keeps the text, up to 500 characters, with emails, keys, phone numbers and street addresses blanked.
+
+**The limit of that:** pattern masking cannot catch every address, so free text lives on the business row. Admins shouldn't type names or addresses into those reasons. Entries written before this change keep what they had.
 
 ### How the owner confirms M5 policies
 
