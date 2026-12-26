@@ -3,7 +3,7 @@
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import type { Check } from "./case-decision-core";
-import { CLOSED_STATUSES, isInquiry, stageOf } from "./chargeback-core";
+import { CLOSED_STATUSES, canceledPartJournal, isInquiry, stageOf } from "./chargeback-core";
 
 export interface OpenChargeback {
   /** The bank only asked a question. No money has been taken, and a full refund can end it. */
@@ -31,6 +31,14 @@ export async function findOpenChargeback(tx: Pick<Prisma.TransactionClient, "mar
     else if (stage !== "won" && stage !== "dropped") found.push({ inquiry: isInquiry(r.stripeStatus) && r.refundable, lost: false });
   }
   return found.find((f) => !f.inquiry && !f.lost) ?? found.find((f) => f.lost) ?? found[0] ?? null;
+}
+
+/** A dispute on this order was lost after a part of it had been canceled, so what the seller earned there is already taken back (see canceledPartEntries). */
+export async function lostWhileCanceled(tx: Pick<Prisma.TransactionClient, "marketChargeback" | "marketLedgerEntry">, orderId: string): Promise<boolean> {
+  for (const c of await tx.marketChargeback.findMany({ where: { orderId, lostAt: { not: null }, lateWinAt: null }, select: { id: true } })) {
+    if (await tx.marketLedgerEntry.findFirst({ where: { orderId, journalId: { startsWith: canceledPartJournal(c.id) } }, select: { id: true } })) return true;
+  }
+  return false;
 }
 
 /** Refunding a payment the bank is already taking back would pay the buyer twice. `isFull` means everything left of the payment. */

@@ -175,6 +175,41 @@ export function lossEntries(a: { orderId: string; disputeId: string }, parts: Lo
   return entries.filter((e) => e.amountCents !== 0);
 }
 
+/** Followed by the part's id. A win after the loss puts ":late_win" behind it. */
+export const canceledPartJournal = (chargebackId: string): string => "chargeback:" + chargebackId + ":canceled-part:";
+
+export interface CanceledPart {
+  subOrderId: string;
+  sellerId: string;
+  /** The seller paid for the loss, so their earnings are gone already and only our fee is left to give back. */
+  sellerPaid: boolean;
+  /** Owed to the seller on this part once the loss is booked. */
+  owedCents: number;
+  /** The lost money as a refund would divide it. */
+  sellerCents: number;
+  feeCents: number;
+  discountCents: number;
+  /** Nothing is left of what the buyer paid, so nothing may stay owed. */
+  isAll: boolean;
+}
+
+/**
+ * chargeback:<id>:canceled-part:<part>. A canceled or refunded part is never paid out and can't be refunded after a
+ * loss, so its earnings and our fee go back here. What we carry of the loss gets smaller by the same amount.
+ */
+export function canceledPartEntries(a: { orderId: string; disputeId: string }, p: CanceledPart): JournalEntryInput[] {
+  const part = { type: "DISPUTE_WITHDRAWAL" as const, orderId: a.orderId, stripeRef: a.disputeId, subOrderId: p.subOrderId, sellerId: p.sellerId, memo: "Lost dispute on a canceled order" };
+  const owed = Math.max(0, p.owedCents);
+  const payableCents = p.sellerPaid ? p.discountCents - p.feeCents : p.isAll ? owed : Math.min(owed, p.sellerCents);
+  const entries: JournalEntryInput[] = [
+    { ...part, account: "SELLER_PAYABLE", amountCents: payableCents },
+    { ...part, account: "PLATFORM_REVENUE", amountCents: p.feeCents },
+    { ...part, account: "DISCOUNT_EXPENSE", amountCents: 0 - p.discountCents },
+    { ...part, account: "DISPUTE_EXPENSE", amountCents: p.discountCents - p.feeCents - payableCents },
+  ];
+  return entries.filter((e) => e.amountCents !== 0);
+}
+
 /** chargeback:<id>:late_win. The loss the other way round. The loss itself stays in the ledger. */
 export const lateWinEntries = (a: { orderId: string; disputeId: string }, parts: LossPart[]): JournalEntryInput[] =>
   lossEntries(a, parts).map((e) => ({ ...e, type: "DISPUTE_REINSTATEMENT", amountCents: 0 - e.amountCents, memo: "Dispute won after a loss" }));

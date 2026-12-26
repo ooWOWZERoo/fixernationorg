@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { marketAuditTx } from "./audit-row";
 import { collectedCents, collectedPart } from "./booking-core";
 import {
-  CLAIM_MS, CLOSED_STATUSES, DISPUTE_POLICIES, HOUR_MS, RESPOND_STATUSES, alertsDue, attentionFor, isClosed, isInOurFavor, isInquiry, isUnanswered, leftWithTax, lateWinEntries, lossEntries, lostAsRefund, sellerBears, sellerDueAt, shareLoss, stageOf, totalsOf, transactionEntries,
+  CLAIM_MS, canceledPartEntries, canceledPartJournal, CLOSED_STATUSES, DISPUTE_POLICIES, HOUR_MS, RESPOND_STATUSES, alertsDue, attentionFor, isClosed, isInOurFavor, isInquiry, isUnanswered, leftWithTax, lateWinEntries, lossEntries, lostAsRefund, sellerBears, sellerDueAt, shareLoss, stageOf, totalsOf, transactionEntries,
   type Attention, type DisputePolicy,
 } from "./chargeback-core";
 import { adminChargebackPath, attentionText, reasonText, sellerChargebackNotice, sellerChargebackPath, type ChargebackStep } from "./chargeback-text";
@@ -24,7 +24,7 @@ import { getPolicy } from "./policy";
 import { planRefund } from "./refund-core";
 import { planTakeBack, resumeReversals } from "./reversals";
 import { formatCents } from "./terms-form";
-import { TX_OPTIONS, actorOf, assertSameMode, audited, newId, resumeTransfers, type PayoutBy } from "./transfers";
+import { TX_OPTIONS, actorOf, assertSameMode, audited, newId, owedOn, resumeTransfers, type PayoutBy } from "./transfers";
 
 type Tx = Prisma.TransactionClient;
 
@@ -314,6 +314,49 @@ async function locked<T>(id: string, fn: (tx: Tx, c: Chargeback) => Promise<T>):
   }, TX_OPTIONS);
 }
 
+type LossShare = Awaited<ReturnType<typeof sharesOf>>[number];
+
+/**
+ * A part that was canceled, and whose refund the dispute stopped, is never paid out and can't be refunded any more. So
+ * the lost money's share of the seller's earnings and of our fee goes back, right after the loss is booked. A part that was
+ * really refunded has nothing left, and nothing happens. Returns the parts it was done for.
+ */
+async function closeCanceledParts(tx: Tx, c: Chargeback, shares: LossShare[], by: PayoutBy): Promise<string[]> {
+  const done: string[] = [];
+  const sellerPaid = sellerBears(policyOf(c), c.reason) === true;
+  for (const s of shares) {
+    if ((s.part.status !== "CANCELED" && s.part.status !== "REFUNDED") || s.amountCents <= 0 || s.leftCents <= 0) continue;
+    const sharesFor = (cents: number) => planRefund([s.part], lostAsRefund(s.part, cents)).parts[0];
+    const all = sharesFor(leftWithTax(s.part));
+    const isAll = s.amountCents >= s.leftCents;
+    const lost = isAll ? all : sharesFor(s.amountCents);
+    if (!all || !lost) continue;
+    // What an earlier dispute on this part already gave back.
+    const before = await tx.marketLedgerEntry.groupBy({ by: ["account"], where: { subOrderId: s.subOrderId, journalId: { startsWith: "chargeback:", contains: ":canceled-part:" } }, _sum: { amountCents: true } });
+    const given = (account: string) => before.find((b) => b.account === account)?._sum.amountCents ?? 0;
+    const feeLeft = all.feeCents - given("PLATFORM_REVENUE");
+    const discountLeft = all.discountCents + given("DISCOUNT_EXPENSE");
+    const entries = canceledPartEntries({ orderId: c.orderId, disputeId: c.stripeDisputeId }, {
+      subOrderId: s.subOrderId, sellerId: s.sellerId, sellerPaid, owedCents: await owedOn(tx, s.subOrderId), sellerCents: lost.sellerCents, isAll,
+      feeCents: isAll ? feeLeft : Math.min(lost.feeCents, feeLeft), discountCents: isAll ? discountLeft : Math.min(lost.discountCents, discountLeft),
+    });
+    if (entries.length === 0) continue;
+    await postJournal({ journalId: canceledPartJournal(c.id) + s.subOrderId, simulated: c.simulated, entries }, { tx, actor: actorOf(by) });
+    done.push(s.subOrderId);
+  }
+  return done;
+}
+
+/** The dispute was won after all, so what closeCanceledParts() did is undone too, and the part waits for its refund again. */
+async function reopenCanceledParts(tx: Tx, c: Chargeback, by: PayoutBy): Promise<void> {
+  for (const s of c.order.subOrders) {
+    const journalId = canceledPartJournal(c.id) + s.id;
+    const rows = await tx.marketLedgerEntry.findMany({ where: { journalId }, orderBy: { id: "asc" }, select: { account: true, amountCents: true, orderId: true, subOrderId: true, sellerId: true, stripeRef: true } });
+    if (rows.length === 0) continue;
+    await postJournal({ journalId: journalId + ":late_win", simulated: c.simulated, entries: rows.map((r) => ({ ...r, amountCents: 0 - r.amountCents, type: "DISPUTE_REINSTATEMENT" as const, memo: "Dispute won after a loss" })) }, { tx, actor: actorOf(by) });
+  }
+}
+
 /**
  * The loss goes into the ledger: the seller's share comes off what they're owed and we carry the
  * rest. Sales tax isn't touched (S9). Then it's taken back in the owner's order: the reserve,
@@ -330,6 +373,7 @@ async function bookLoss(id: string, by: PayoutBy): Promise<void> {
     const now = new Date();
     const shares = await sharesOf(tx, c, lossCents);
     await postJournal({ journalId: "chargeback:" + id + ":lost", simulated: c.simulated, entries: lossEntries({ orderId: c.orderId, disputeId: c.stripeDisputeId }, shares) }, { tx, actor: actorOf(by) });
+    const canceledParts = await closeCanceledParts(tx, c, shares, by);
     const lines = shares.flatMap((s) => planRefund([s.part], lostAsRefund(s.part, Math.min(s.amountCents, s.leftCents))).parts.flatMap((p) => p.lines)).sort((x, y) => (x.lineId < y.lineId ? -1 : 1));
     for (const l of lines) if (l.commissionCents > 0) await reverseLineCommission(tx, { lineId: l.lineId, refundId: id, amountCents: l.commissionCents }, actorOf(by), now);
     let reserveCents = 0;
@@ -340,9 +384,9 @@ async function bookLoss(id: string, by: PayoutBy): Promise<void> {
     await tx.marketChargeback.update({ where: { id }, data: { lostAt: now } });
     await releaseHolds(tx, c, "We lost the dispute, and it's in the ledger.", "system", now);
     const sellerCents = shares.reduce((n, s) => n + s.sellerShareCents, 0);
-    await marketAuditTx(tx, "market.chargeback.lost", { ...audited(by), resource: "MarketChargeback", resourceId: id, metadata: { ...chargebackFacts(c), lossCents, sellerCents, platformCents: lossCents - sellerCents, feeCents: c.feeCents, reserveCents, shares: shares.map(({ subOrderId, sellerId, amountCents, sellerShareCents }) => ({ subOrderId, sellerId, amountCents, sellerShareCents })), lossBearer: policy["disputes.lossBearer"], decision: c.decision } });
+    await marketAuditTx(tx, "market.chargeback.lost", { ...audited(by), resource: "MarketChargeback", resourceId: id, metadata: { ...chargebackFacts(c), lossCents, sellerCents, platformCents: lossCents - sellerCents, feeCents: c.feeCents, reserveCents, shares: shares.map(({ subOrderId, sellerId, amountCents, sellerShareCents }) => ({ subOrderId, sellerId, amountCents, sellerShareCents })), lossBearer: policy["disputes.lossBearer"], decision: c.decision, ...(canceledParts.length > 0 ? { canceledParts } : {}) } });
     await noticeSellers(tx, await loadChargeback(tx, id), "LOST", now);
-    await noticeAdmins(tx, id, c.decision === "ACCEPT" ? "A bank dispute was accepted" : "We lost a bank dispute", "The bank kept " + formatCents(lossCents) + ". The seller pays " + formatCents(sellerCents) + " of it and we carry " + formatCents(lossCents - sellerCents) + ", plus Stripe's fee.");
+    await noticeAdmins(tx, id, c.decision === "ACCEPT" ? "A bank dispute was accepted" : "We lost a bank dispute", "The bank kept " + formatCents(lossCents) + ". The seller pays " + formatCents(sellerCents) + " of it and we carry " + formatCents(lossCents - sellerCents) + ", plus Stripe's fee." + (canceledParts.length > 0 ? " Part of this order was canceled, so what the seller earned on it and our fee were taken back too." : ""));
   });
 }
 
@@ -362,6 +406,7 @@ async function bookLateWin(id: string, by: PayoutBy): Promise<void> {
     const now = new Date();
     const shares = c.allocations.map((a) => ({ subOrderId: a.subOrderId, amountCents: a.amountCents, sellerShareCents: a.sellerShareCents, sellerId: c.order.subOrders.find((s) => s.id === a.subOrderId)!.sellerId }));
     await postJournal({ journalId: "chargeback:" + id + ":late_win", simulated: c.simulated, entries: lateWinEntries({ orderId: c.orderId, disputeId: c.stripeDisputeId }, shares) }, { tx, actor: actorOf(by) });
+    await reopenCanceledParts(tx, c, by);
     const lineIds = c.order.subOrders.flatMap((s) => s.lines.map((l) => l.id)).sort();
     let unclear = 0;
     for (const lineId of lineIds) if ((await restoreLineCommission(tx, { lineId, chargebackId: id }, actorOf(by))) === "unclear") unclear += 1;

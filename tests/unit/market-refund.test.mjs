@@ -24,6 +24,8 @@ test("the worked example in full", () => {
   assert.deepEqual(entries.map((e) => [e.account, e.amountCents]), [["REFUND_CLEARING", -5500], ["SELLER_PAYABLE", 5250], ["PLATFORM_REVENUE", 750], ["DISCOUNT_EXPENSE", -500]]);
   assert.equal(entries[0].stripeRef, "re_1");
   assert.deepEqual(core.waiverEntries("o1", [{ subOrderId: "p1", sellerId: "s1", cents: 190 }]).map((e) => [e.account, e.amountCents]), [["PROCESSING_EXPENSE", 190], ["SELLER_PAYABLE", -190]]);
+  // What buyer protection had covered isn't paid to the seller again.
+  assert.deepEqual(core.waiverEntries("o1", [{ subOrderId: "p1", sellerId: "s1", cents: 190, protectionCents: 90 }]).map((e) => [e.account, e.amountCents]), [["PROCESSING_EXPENSE", 190], ["PROTECTION_EXPENSE", -90], ["SELLER_PAYABLE", -100]]);
 });
 
 test("any run of partial refunds adds up to one full refund, and every journal balances", () => {

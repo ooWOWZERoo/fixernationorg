@@ -160,6 +160,7 @@ export function journalText(journalId: string): string {
   if (journalId.startsWith("reversal:")) return "Taken back from a seller";
   if (journalId.startsWith("reserve:")) return journalId.endsWith(":held") ? "Put in the seller's reserve" : journalId.endsWith(":released") ? "Reserve released" : "Paid from the seller's reserve";
   if (journalId.startsWith("refund:")) return journalId.endsWith(":waiver") ? "Card fee waived" : "Refund";
+  if (journalId.startsWith("chargeback:") && journalId.includes(":canceled-part:")) return journalId.endsWith(":late_win") ? "Canceled order opened again after a dispute was won" : "Canceled order closed after a lost dispute";
   if (journalId.startsWith("chargeback:")) return journalId.endsWith(":lost") ? "Lost bank dispute" : journalId.endsWith(":late_win") ? "Dispute won after a loss" : "Bank dispute money at Stripe";
   if (journalId.startsWith("case:")) return "Covered by us, from a buyer case";
   if (journalId.includes(":processing:")) return "Processing fee";
