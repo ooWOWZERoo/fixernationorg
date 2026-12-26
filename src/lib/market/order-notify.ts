@@ -13,6 +13,7 @@ import { SELLER_BOOKINGS_PATH, bookingPath, bookingWhen } from "./booking-text";
 import { buyerCasePath, noticeText, sellerCasePath, type CaseNoticeStep } from "./case-text";
 import { errorKind } from "./connect-errors";
 import { MarketError } from "./errors";
+import { reviewRequestEmail } from "./review-notify";
 import { adminOrderPath, buyerOrderPath, sellerOrderPath } from "./order-text";
 import { formatCents } from "./terms-form";
 
@@ -125,6 +126,8 @@ export async function notifyRefunded(tx: Tx, a: { refundId: string; orderId: str
 async function buildEmail(n: { kind: string; ref: string; orderId: string; subOrderId: string | null }) {
   const notice = await bookingNoticeEmail(n);
   if (notice) return notice;
+  const review = await reviewRequestEmail(n);
+  if (review) return review;
   const order = await db.marketOrder.findUniqueOrThrow({
     where: { id: n.orderId },
     select: {
