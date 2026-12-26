@@ -8,7 +8,7 @@ import { marketAuditTx, type AuditBy } from "./audit-row";
 import { collectedCents, collectedPart, partOfPayment } from "./booking-core";
 import { commissionJournalId, reverseLineCommission } from "./commission";
 import { reopenAfterBounce } from "./case-reopen";
-import { chargebackRefusal, findOpenChargeback } from "./chargeback-check";
+import { chargebackRefusal, findOpenChargeback, lostWhileCanceled } from "./chargeback-check";
 import { errorKind, isRefusal, refusalText } from "./connect-errors";
 import { MarketRuleError } from "./errors";
 import { canMove, movesInto } from "./fulfilment-core";
@@ -25,6 +25,7 @@ import { settleProcessingFee } from "./processing-fee";
 import { cardFeeShare, everythingLeft, planRefund, planReversals, refundEntries, refundsAll, shippingLeft, lineLeft, waiverEntries, type PartShare, type RefundPlan, type RefundRequest } from "./refund-core";
 import { againEntries, buyerMayHaveIt, firstIdOf, settledBefore, triesOf } from "./refund-again";
 import { caseRefunds, decisionNonceOf, ofDecision, refundProgress, restNonce } from "./refund-pieces";
+import { splitWaiver } from "./refund-waiver";
 import { reserveCovers } from "./reserve-core";
 import { resumeReversals, takeBack } from "./reversals";
 import { closeBalancePayment } from "./reservations";
@@ -144,9 +145,9 @@ export interface RefundPreview {
 
 const nullableSum = (values: (number | null)[]): number | null => (values.some((v) => v === null) ? null : values.reduce<number>((n, v) => n + (v ?? 0), 0));
 
-/** `newDebtCents` is what the refund adds to what the seller owes. Nothing, when it's in the ledger already. */
-async function previewPart(tx: Tx, part: Part, a: { sellerCents: number; newDebtCents: number; cardFeeCents: number | null; waive: boolean }): Promise<PartPreview> {
-  const waived = a.waive ? a.cardFeeCents ?? 0 : 0;
+/** `newDebtCents` is what the refund adds to what the seller owes. Nothing, when it's in the ledger already. `creditCents` is what the seller gets of a waived card fee, when that isn't all of it. */
+async function previewPart(tx: Tx, part: Part, a: { sellerCents: number; newDebtCents: number; cardFeeCents: number | null; waive: boolean; creditCents?: number }): Promise<PartPreview> {
+  const waived = a.waive ? a.creditCents ?? a.cardFeeCents ?? 0 : 0;
   const owes = a.newDebtCents - waived - (await owedOn(tx, part.id));
   const sent = await tx.marketTransfer.findMany({ where: { subOrderId: part.id, status: { not: "FAILED" } }, select: { id: true, amountCents: true, reversedCents: true } });
   const reserve = await tx.marketSellerReserve.findUnique({ where: { subOrderId: part.id } });
@@ -190,7 +191,9 @@ export async function previewRefundAgain(a: { orderId: string; firstId: string; 
     for (const s of partsOf(first)) {
       const part = parts.find((p) => p.id === s.subOrderId)!;
       const before = await settledBefore(tx, { id: null, nonce: "again:" + a.firstId }, part.id);
-      rows.push(await previewPart(tx, part, { sellerCents: Math.max(0, s.sellerCents - before.coveredCents), newDebtCents: 0, cardFeeCents: before.feeWaived ? 0 : cardFeeShare(s, part.lines), waive: a.waive }));
+      const cardFeeCents = before.feeWaived ? 0 : cardFeeShare(s, part.lines);
+      const creditCents = a.waive ? await creditAgain(tx, first, part.id, cardFeeCents) : 0;
+      rows.push(await previewPart(tx, part, { sellerCents: Math.max(0, s.sellerCents - before.coveredCents), newDebtCents: 0, cardFeeCents, waive: a.waive, creditCents }));
     }
     const cardFee = nullableSum(rows.map((r) => r.cardFeeCents));
     return {
@@ -198,6 +201,15 @@ export async function previewRefundAgain(a: { orderId: string; firstId: string; 
       sellerCardFeeCents: a.waive ? 0 : cardFee, ourCardFeeCents: a.waive ? cardFee : 0, parts: rows,
     };
   }, TX_OPTIONS);
+}
+
+const FEE_TAKEN = "The seller already paid this fee out of another payout, so it can't be taken over here.";
+
+/** What the seller would get if we took over the card fee of a refund that came back, or a refusal when they couldn't be paid it. */
+async function creditAgain(tx: Tx, first: MarketRefund, subOrderId: string, cardFeeCents: number | null): Promise<number> {
+  const { creditCents, tooMuchCents } = await splitWaiver(tx, first, subOrderId, cardFeeCents ?? 0);
+  if (tooMuchCents > 0) throw new MarketRuleError("fee_already_taken", FEE_TAKEN);
+  return creditCents;
 }
 
 /** The refund that came back, or a refusal when one of its tries is on its way or arrived. */
@@ -360,6 +372,13 @@ async function sendAgain(a: RefundAgain, loadGateway: LoadGateway): Promise<Refu
     await checkDispute(tx, a.orderId, leavesNothing(payments, 0));
     assertSameMode(gateway, first.simulated);
     if (!payments.some((p) => p.id === first.paymentId) || first.amountCents !== a.expectedCents) throw new MarketRuleError("refund_changed", "The amounts changed since you looked. Check them again.");
+    if (waiverReason !== null) {
+      const parts = await partsOfPayment(tx, a.orderId, first.paymentId);
+      for (const s of partsOf(first)) {
+        const { feeWaived } = await settledBefore(tx, { id: null, nonce: "again:" + a.firstId }, s.subOrderId);
+        if (!feeWaived) await creditAgain(tx, first, s.subOrderId, cardFeeShare(s, parts.find((p) => p.id === s.subOrderId)!.lines));
+      }
+    }
     return { id: await saveAgain(tx, first, { ...a, reason, waiverReason }), resumed: false };
   }, TX_OPTIONS);
   return runRefund(gateway, saved.id, { resumed: saved.resumed, by: a.by });
@@ -516,7 +535,7 @@ async function takeOverFee(a: WaiveCancelFee, loadGateway: LoadGateway): Promise
     const cents = cardFeeShare(part, own.lines) ?? 0;
     if (cents <= 0) throw no("nothing_to_waive", "The seller isn't carrying a card fee on this refund.");
     // Their next payout may have paid for it already, and money put back on a canceled booking can't be sent.
-    if (-(await owedOn(tx, part.subOrderId)) < cents) throw no("fee_already_taken", "The seller already paid this fee out of another payout, so it can't be taken over here.");
+    if (-(await owedOn(tx, part.subOrderId)) < cents) throw no("fee_already_taken", FEE_TAKEN);
     const { count: first } = await tx.marketRefund.updateMany({ where: { id: r.id, waivedCents: null }, data: { processingWaived: true, waiverReason } });
     if (first === 0) throw no("already_waived", "We already took over this card fee.");
     await waiveTx(tx, { ...r, processingWaived: true, waiverReason }, a.by, a.by.actor.id ?? "unknown");
@@ -687,6 +706,8 @@ async function book(saved: Refund, info: RefundInfo, by: PayoutBy): Promise<void
 
 /** The totals were put back when it failed, and other refunds may have followed, so its shares are worked out again. Null when it no longer fits. */
 async function countAgain(tx: Tx, r: Refund, info: RefundInfo): Promise<Refund | null> {
+  // The bank took the money of a canceled order, and the seller's earnings on it were taken back then. Doing that again would charge them twice.
+  if (await lostWhileCanceled(tx, r.orderId)) return null;
   let plan: RefundPlan;
   try {
     plan = planRefund(await partsOfPayment(tx, r.orderId, r.paymentId), requestOf(r));
@@ -775,7 +796,10 @@ async function settle(gateway: StripeGateway, r: Refund, by: PayoutBy): Promise<
 interface Waived {
   subOrderId: string;
   sellerId: string;
+  /** The card fee we carry. */
   cents: number;
+  /** The part of it that buyer protection had covered, so the seller isn't given it. */
+  protectionCents: number;
 }
 
 const waive = (r: Refund, by: PayoutBy): Promise<Waived[]> =>
@@ -784,18 +808,30 @@ const waive = (r: Refund, by: PayoutBy): Promise<Waived[]> =>
     return waiveTx(tx, r, by, r.initiatedBy);
   }, TX_OPTIONS);
 
+/** What a waiver that's in the ledger gave. Working it out again would count its own effect. */
+async function waivedBefore(tx: Tx, refundId: string): Promise<Waived[]> {
+  const rows = await tx.marketLedgerEntry.findMany({ where: { journalId: "refund:" + refundId + ":waiver", account: { in: ["PROCESSING_EXPENSE", "PROTECTION_EXPENSE"] } }, select: { subOrderId: true, sellerId: true, account: true, amountCents: true } });
+  return rows.filter((e) => e.account === "PROCESSING_EXPENSE").map((e) => ({
+    subOrderId: e.subOrderId!, sellerId: e.sellerId!, cents: e.amountCents, protectionCents: 0 - (rows.find((x) => x.account === "PROTECTION_EXPENSE" && x.subOrderId === e.subOrderId)?.amountCents ?? 0),
+  }));
+}
+
+/** A refund that's sent again never gives the seller money that couldn't be paid out. startRefundAgain() refuses that before anything is sent. By now the buyer has been refunded, so here it's only left out. */
 async function waiveTx(tx: Tx, r: Refund, by: PayoutBy, approvedBy: string): Promise<Waived[]> {
+  if ((await tx.marketRefund.findUniqueOrThrow({ where: { id: r.id }, select: { waivedCents: true } })).waivedCents !== null) return waivedBefore(tx, r.id);
   const lines = new Map((await partsOfPayment(tx, r.orderId, r.paymentId)).map((p: Part) => [p.id, p.lines]));
   const waived: Waived[] = [];
   for (const p of partsOf(r)) {
     const { feeWaived } = await settledBefore(tx, r, p.subOrderId);
-    waived.push({ subOrderId: p.subOrderId, sellerId: p.sellerId, cents: feeWaived ? 0 : cardFeeShare(p, lines.get(p.subOrderId) ?? []) ?? 0 });
+    const feeCents = feeWaived ? 0 : cardFeeShare(p, lines.get(p.subOrderId) ?? []) ?? 0;
+    // An ordinary refund was only just booked, so nothing can have covered its fee yet and the seller gets all of it.
+    const { protectionCents, creditCents } = firstIdOf(r.nonce) ? await splitWaiver(tx, r, p.subOrderId, feeCents) : { protectionCents: 0, creditCents: feeCents };
+    waived.push({ subOrderId: p.subOrderId, sellerId: p.sellerId, cents: protectionCents + creditCents, protectionCents });
   }
   const total = waived.reduce((n, w) => n + w.cents, 0);
-  const { count: first } = await tx.marketRefund.updateMany({ where: { id: r.id, waivedCents: null }, data: { waivedCents: total } });
-  if (first === 0) return waived;
+  await tx.marketRefund.update({ where: { id: r.id }, data: { waivedCents: total } });
   if (total > 0) await postJournal({ journalId: "refund:" + r.id + ":waiver", simulated: r.simulated, entries: waiverEntries(r.orderId, waived) }, { tx, actor: actorOf(by) });
-  await marketAuditTx(tx, "market.refund.processing_waived", { ...audited(by), resource: "MarketRefund", resourceId: r.id, metadata: { orderId: r.orderId, waivedCents: total, approvedBy, simulated: r.simulated } });
+  await marketAuditTx(tx, "market.refund.processing_waived", { ...audited(by), resource: "MarketRefund", resourceId: r.id, metadata: { orderId: r.orderId, waivedCents: total, fromProtectionCents: waived.reduce((n, w) => n + w.protectionCents, 0), approvedBy, simulated: r.simulated } });
   return waived;
 }
 

@@ -179,11 +179,16 @@ export function refundEntries(orderId: string, stripeRefundId: string, plan: Ref
   return entries.filter((e) => e.amountCents !== 0);
 }
 
-/** refund:<id>:waiver. We take over the card fee the seller had paid. */
-export function waiverEntries(orderId: string, waived: { subOrderId: string; sellerId: string; cents: number }[]): JournalEntryInput[] {
+/** refund:<id>:waiver. We take over the card fee the seller had paid. What buyer protection had covered of it changes its name and isn't paid to the seller again. */
+export function waiverEntries(orderId: string, waived: { subOrderId: string; sellerId: string; cents: number; protectionCents?: number }[]): JournalEntryInput[] {
   return waived.filter((w) => w.cents > 0).flatMap((w) => {
+    const covered = w.protectionCents ?? 0;
     const part = { type: "REFUND" as const, orderId, subOrderId: w.subOrderId, sellerId: w.sellerId, memo: "Card fee waived for the seller" };
-    return [{ ...part, account: "PROCESSING_EXPENSE" as const, amountCents: w.cents }, { ...part, account: "SELLER_PAYABLE" as const, amountCents: -w.cents }];
+    return [
+      { ...part, account: "PROCESSING_EXPENSE" as const, amountCents: w.cents },
+      { ...part, account: "PROTECTION_EXPENSE" as const, amountCents: 0 - covered, memo: "Card fee that buyer protection had covered" },
+      { ...part, account: "SELLER_PAYABLE" as const, amountCents: covered - w.cents },
+    ].filter((e) => e.amountCents !== 0);
   });
 }
 
