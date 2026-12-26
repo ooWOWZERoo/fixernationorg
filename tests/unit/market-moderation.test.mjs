@@ -79,15 +79,6 @@ test("the checklist and the note become one reason for the seller", () => {
   assert.equal(new Set(mod.REVIEW_CHECKLIST.map((c) => c.id)).size, mod.REVIEW_CHECKLIST.length);
 });
 
-test("the keyword check only points, whole words, any case", () => {
-  assert.deepEqual(mod.keywordHits("A Replica watch, sold as knock-off"), ["replica", "knock-off"]);
-  assert.deepEqual(mod.keywordHits("Beautiful hand-made candle"), []);
-  assert.deepEqual(mod.keywordHits("replicate the recipe"), []);
-  assert.deepEqual(mod.keywordHits("replica replica"), ["replica"]);
-  assert.deepEqual(mod.keywordHits("anything", []), []);
-  assert.deepEqual(mod.keywordHits("a widget", ["widget"]), ["widget"]);
-});
-
 test("requests: decisions and category input", () => {
   const d = (v) => input.decisionSchema.safeParse(v);
   assert.equal(d({ action: "approve" }).success, true);

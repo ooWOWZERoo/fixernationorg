@@ -8,6 +8,7 @@ import {
   ALLOWED_MEDIA_HOSTS, MAX_LISTING_TITLE, MAX_MEDIA_PER_LISTING, MAX_VARIANTS_PER_LISTING, changedMaterialFields, statusAfterEdit,
   type ListingContent, type ListingStatusName, type MaterialField,
 } from "@/lib/market/listing-rules";
+import { POLICY_CATEGORIES, POLICY_NAME, POLICY_URL } from "@/lib/market/prohibited-policy";
 import { sellerCard, sellerHelp, sellerInput, sellerLabel, sellerPrimaryBtn, sellerQuietBtn, sellerUrl } from "./seller-ui";
 
 export interface Option {
@@ -29,6 +30,26 @@ function contentOf(p: Record<string, unknown>): ListingContent {
 }
 
 const list = (words: string[]) => (words.length < 2 ? words.join("") : words.slice(0, -1).join(", ") + " and " + words[words.length - 1]);
+
+/** The short version of the prohibited items policy. Closed until the seller opens it. */
+export function CantSellHere() {
+  return (
+    <details className={sellerCard} data-testid="cant-sell">
+      <summary className="cursor-pointer font-bold text-navy">What you can&apos;t sell here</summary>
+      <p className="mt-3 text-sm text-ink">
+        This is the short version of our {POLICY_URL ? <Link href={POLICY_URL} className="font-semibold text-navy underline">{POLICY_NAME}</Link> : POLICY_NAME}. A person reads every listing before it goes live. If you&apos;re not sure about something, <Link href="/contact" className="font-semibold text-navy underline">ask us first</Link>.
+      </p>
+      <dl className="mt-4 space-y-3 text-sm">
+        {POLICY_CATEGORIES.map((c) => (
+          <div key={c.id}>
+            <dt className="font-semibold text-navy">{c.title}</dt>
+            <dd className="text-ink">{c.summary}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  );
+}
 
 /** One form for a new listing and for editing a saved one. */
 export function ListingForm({ sellerId, listingId, status, initial, categories, shipping, canEdit, onPreviewSite, onSaved }: {
@@ -111,6 +132,7 @@ export function ListingForm({ sellerId, listingId, status, initial, categories, 
 
   return (
     <form onSubmit={save} className="space-y-6" aria-label={listingId ? "Edit listing" : "New listing"} noValidate>
+      <CantSellHere />
       <fieldset disabled={!editable || busy} className={`${sellerCard} min-w-0 space-y-5`}>
         <legend className="sr-only">The basics</legend>
         <h2 className="font-display text-xl font-normal text-navy">The basics</h2>

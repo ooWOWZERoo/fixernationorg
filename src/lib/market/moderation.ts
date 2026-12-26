@@ -14,10 +14,11 @@ import { errorKind } from "./connect-errors";
 import { MarketRuleError } from "./errors";
 import { depositMessage } from "./listing-gate";
 import { CLEARED_UNPUBLISH, nextListingStatus, unpublishRecord } from "./listing-rules";
+import { matchListing, ruleAuditMetadata, type RuleHit } from "./prohibited-match";
 import { maskText } from "./scrub";
 import { LISTING_INCLUDE, listingLock, listingReadiness, type ListingRow } from "./seller-listings";
 import { auditRefusals, refuseOwnShop } from "./party";
-import { keywordHits, reasonProblem, type ModerationStatus } from "./moderation-rules";
+import { reasonProblem, type ModerationStatus } from "./moderation-rules";
 
 const TX = { timeout: 20_000, maxWait: 10_000 };
 const PAGE_SIZE = 25;
@@ -105,15 +106,14 @@ export interface ReviewView {
   listing: ReviewRow;
   /** What would stop this listing going live now, in the seller's words. */
   problems: string[];
-  /** Words that deserve a closer look. Advice only. */
-  keywordHits: string[];
+  /** Prohibited-items rules the text matches. Advice only: they never stop a decision. */
+  ruleHits: RuleHit[];
 }
 
 export async function getForReview(id: string): Promise<ReviewView | null> {
   const listing = await db.marketListing.findUnique({ where: { id }, include: REVIEW_INCLUDE });
   if (!listing) return null;
-  const text = [listing.title, listing.description, ...listing.variants.map((v) => v.label)].join("\n");
-  return { listing, problems: await listingReadiness(listing.sellerId, listing), keywordHits: keywordHits(text) };
+  return { listing, problems: await listingReadiness(listing.sellerId, listing), ruleHits: matchListing(listing) };
 }
 
 export type DecisionResult = { ok: true; listing: ReviewRow } | { ok: false; problems: string[] };
@@ -137,7 +137,7 @@ async function tellSeller(row: ReviewRow, kind: ListingDecision, reason: string 
 function audit(tx: Prisma.TransactionClient, by: AuditBy, action: string, row: ReviewRow, metadata: Record<string, unknown>) {
   return marketAuditTx(tx, action, {
     ...by, resource: "MarketListing", resourceId: row.id,
-    metadata: { sellerId: row.sellerId, isTest: row.seller.isTest, type: row.type, fromStatus: row.status, ...metadata },
+    metadata: { sellerId: row.sellerId, isTest: row.seller.isTest, type: row.type, fromStatus: row.status, ...ruleAuditMetadata(row), ...metadata },
   });
 }
 
