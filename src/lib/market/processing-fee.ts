@@ -42,11 +42,13 @@ async function post(tx: Prisma.TransactionClient, p: { paymentId: string; orderI
   if (count === 0) return "already_settled";
   const subOrders = await tx.marketSubOrder.findMany({ where: { orderId: p.orderId }, include: { lines: { orderBy: { id: "asc" } } }, orderBy: { id: "asc" } });
   const shares = splitProcessingFee(p.feeCents, subOrders);
-  for (const s of shares) await tx.marketOrderLine.update({ where: { id: s.lineId }, data: { processingFeeCents: s.cents } });
+  // A booking has two payments, and each brings a fee of its own.
+  const before = new Map(subOrders.flatMap((s) => s.lines.map((l) => [l.id, l.processingFeeCents ?? 0] as const)));
+  for (const s of shares) await tx.marketOrderLine.update({ where: { id: s.lineId }, data: { processingFeeCents: before.get(s.lineId)! + s.cents } });
   for (const sub of subOrders) {
     const own = shares.filter((s) => s.subOrderId === sub.id);
     const sellerCents = own.reduce((a, s) => a + (s.paidBy === "SELLER" ? s.cents : 0), 0);
-    await tx.marketSubOrder.update({ where: { id: sub.id }, data: { processingFeeCents: own.reduce((a, s) => a + s.cents, 0), sellerNetCents: { decrement: sellerCents } } });
+    await tx.marketSubOrder.update({ where: { id: sub.id }, data: { processingFeeCents: (sub.processingFeeCents ?? 0) + own.reduce((a, s) => a + s.cents, 0), sellerNetCents: { decrement: sellerCents } } });
   }
   if (p.feeCents > 0) {
     await postJournal({ journalId: "order:" + p.orderId + ":processing:" + p.paymentId, simulated: p.simulated, entries: processingEntries(p.orderId, p.chargeId, p.feeCents, shares) }, { tx });

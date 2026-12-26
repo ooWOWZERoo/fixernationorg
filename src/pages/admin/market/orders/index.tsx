@@ -12,12 +12,12 @@ import { adminOrderPath, orderStatusText, paymentText } from "@/lib/market/order
 import type { AdminOrders } from "@/lib/market/order-views";
 import type { NextPageWithLayout } from "@/types/next";
 
-const VIEWS = [{ key: "all", label: "All orders" }, { key: "review", label: "Needs a look" }] as const;
+const VIEWS = [{ key: "all", label: "All orders" }, { key: "review", label: "Needs a look" }, { key: "overdue", label: "Bookings with no outcome" }] as const;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 
 const AdminOrdersPage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
   const router = useRouter();
-  const view = one(router.query.view) === "review" ? "review" : "all";
+  const view = VIEWS.find((v) => v.key === one(router.query.view))?.key ?? "all";
   const page = Math.max(1, Math.trunc(Number(one(router.query.page))) || 1);
   const { state, reload } = useApi<AdminOrders>(router.isReady ? "/api/admin/market/orders?view=" + view + "&page=" + page : null);
   const data = state.status === "ready" ? state.data : null;
@@ -40,7 +40,7 @@ const AdminOrdersPage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
             onClick={() => go({ view: v.key, page: 1 })}
             className={`px-4 py-2.5 text-sm font-semibold ${view === v.key ? "border-b-2 border-navy text-navy dark:border-sky-400 dark:text-sky-300" : "text-slate-500 hover:text-slate-800 dark:text-slate-300 dark:hover:text-white"}`}
           >
-            {v.label}{v.key === "review" && data ? " (" + data.reviewCount + ")" : ""}
+            {v.label}{data && v.key !== "all" ? " (" + (v.key === "review" ? data.reviewCount : data.overdueCount) + ")" : ""}
           </button>
         ))}
       </nav>
@@ -49,7 +49,14 @@ const AdminOrdersPage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
       {data && data.orders.length === 0 && (
         view === "review"
           ? <EmptyState title="Nothing needs a look.">Late payments, disputes and refunds made in Stripe show up here.</EmptyState>
+          : view === "overdue"
+          ? <EmptyState title="No bookings to chase.">When a booking&apos;s day has passed and the seller hasn&apos;t marked it as done or missed, it shows up here.</EmptyState>
           : <EmptyState title={page > 1 ? "There's nothing on this page." : "No orders yet."}>Orders show up here as soon as someone starts to check out.</EmptyState>
+      )}
+      {view === "overdue" && data && data.orders.length > 0 && (
+        <p className="mb-4 max-w-3xl text-sm text-slate-600 dark:text-slate-300">
+          The sellers of these bookings haven&apos;t said how they went, so the buyer isn&apos;t asked for a balance and the seller isn&apos;t paid. Ask the seller to mark each one as done or missed.
+        </p>
       )}
       {(state.status === "loading" || (data && data.orders.length > 0)) && (
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800" aria-busy={state.status === "loading"}>
@@ -75,6 +82,7 @@ const AdminOrdersPage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
                       <td className={`${tdCls} whitespace-nowrap`}>
                         <Link href={adminOrderPath(o.id)} className="font-semibold text-navy underline-offset-2 hover:underline dark:text-sky-200">{fmtDateTime(o.createdAt)}</Link>
                         <span className="block font-mono text-xs text-slate-500 dark:text-slate-400">{o.id}</span>
+                        {o.bookedFor && <span className="block text-xs text-slate-500 dark:text-slate-400">Booked for {o.bookedFor}</span>}
                       </td>
                       <td className={tdCls}>{o.buyer.name ?? o.buyer.email}</td>
                       <td className={tdCls}>{o.sellers.join(", ")}</td>

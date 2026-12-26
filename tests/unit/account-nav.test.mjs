@@ -59,8 +59,8 @@ test("seller pages open the Seller group", () => {
   const g = navGroups("PROVIDER", { seller: true });
   assert.equal(activeGroupId(g, "/account/seller"), "seller");
   assert.equal(activeGroupId(g, "/account/seller/agreement"), "seller");
-  for (const path of ["/account/seller/listings", "/account/seller/listings/new", "/account/seller/listings/abc", "/account/seller/shipping", "/account/seller/availability", "/account/seller/credentials", "/account/seller/orders", "/account/seller/orders/abc", "/account/seller/cases", "/account/seller/cases/abc", "/account/seller/chargebacks", "/account/seller/chargebacks/abc"]) assert.equal(activeGroupId(g, path), "seller", path);
-  assert.deepEqual(g.find((x) => x.id === "seller").links.map((l) => l.href), ["/account/seller", "/account/seller/orders", "/account/seller/cases", "/account/seller/chargebacks", "/account/seller/listings", "/account/seller/shipping", "/account/seller/availability", "/account/seller/credentials"]);
+  for (const path of ["/account/seller/listings", "/account/seller/listings/new", "/account/seller/listings/abc", "/account/seller/shipping", "/account/seller/availability", "/account/seller/credentials", "/account/seller/orders", "/account/seller/orders/abc", "/account/seller/cases", "/account/seller/cases/abc", "/account/seller/bookings", "/account/seller/chargebacks", "/account/seller/chargebacks/abc"]) assert.equal(activeGroupId(g, path), "seller", path);
+  assert.deepEqual(g.find((x) => x.id === "seller").links.map((l) => l.href), ["/account/seller", "/account/seller/orders", "/account/seller/cases", "/account/seller/chargebacks", "/account/seller/bookings", "/account/seller/listings", "/account/seller/shipping", "/account/seller/availability", "/account/seller/credentials"]);
   assert.equal(activeGroupId(g, "/account/business"), "business");
 });
 
@@ -69,6 +69,13 @@ test("Cases joins Account only when it's asked for", () => {
   const g = navGroups("CONSUMER", { marketOrders: true, marketCases: true });
   assert.deepEqual(g.find((x) => x.id === "account").links.slice(-2).map((l) => l.href), ["/account/market-orders", "/account/market-cases"]);
   assert.equal(activeGroupId(g, "/account/market-cases/[id]"), "account");
+});
+
+test("Bookings joins Account only for someone who has one", () => {
+  assert.ok(!hrefs("CONSUMER").includes("/account/bookings"));
+  const g = navGroups("CONSUMER", { bookings: true });
+  assert.ok(g.find((x) => x.id === "account").links.some((l) => l.href === "/account/bookings"));
+  assert.equal(activeGroupId(g, "/account/bookings/[id]"), "account");
 });
 
 test("Market orders joins Account only for someone who has one", () => {

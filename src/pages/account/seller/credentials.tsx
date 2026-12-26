@@ -5,7 +5,7 @@ import { apiRequest } from "@/components/admin/market/ui";
 import { FormMessage, StatusChip, type Tone } from "@/components/dashboard/parts";
 import { SiteLayout } from "@/components/layout/SiteLayout";
 import { SellerShell, sellerCard, sellerHelp, sellerInput, sellerLabel, sellerPrimaryBtn, sellerUrl } from "@/components/market/seller-ui";
-import { KIND_LABEL, type CredentialKind } from "@/lib/market/credential-rules";
+import { CHECKING_CLOSED, KIND_LABEL, type CredentialKind } from "@/lib/market/credential-rules";
 import { applicationHints, listSellerCredentials, loadCredentialPolicy, type CredentialView } from "@/lib/market/credentials";
 import { loadListingsPage } from "@/lib/market/seller-listing-page";
 import { US_STATES } from "@/lib/us-states";
@@ -70,8 +70,8 @@ const CredentialsPage: NextPageWithLayout<Props> = ({ sellerId, isTest, isOwner,
 
         {!open ? (
           <div className={sellerCard} data-testid="credentials-closed">
-            <p className="font-bold text-navy">Credentials aren't open yet</p>
-            <p className="mt-1 text-sm text-ink-soft">We'll let you know here when you can send yours.</p>
+            <p className="font-bold text-navy">Credential checking isn't open yet</p>
+            <p className="mt-1 text-sm text-ink-soft">{CHECKING_CLOSED} The form shows up here once it's open.</p>
           </div>
         ) : !isOwner ? (
           <div className={sellerCard}>
@@ -157,10 +157,12 @@ CredentialsPage.getLayout = (page) => <SiteLayout>{page}</SiteLayout>;
 export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
   const r = await loadListingsPage(ctx);
   if ("stop" in r) return r.stop;
-  const [credentials, policy, hints] = await Promise.all([listSellerCredentials(r.seller.id, r.seller.timezone), loadCredentialPolicy(), applicationHints(r.seller.ownerUserId)]);
+  const isOwner = r.role === "OWNER";
+  // The hints come from the owner's own application, so nobody else on the team gets them.
+  const [credentials, policy, hints] = await Promise.all([listSellerCredentials(r.seller.id, r.seller.timezone), loadCredentialPolicy(), isOwner ? applicationHints(r.seller.ownerUserId) : { licenseLast4: null, insuranceCarrier: null, insuranceExpiry: null }]);
   return {
     props: {
-      sellerId: r.seller.id, isTest: r.seller.isTest, isOwner: r.role === "OWNER", open: policy.open, kinds: policy.open ? policy.kinds : [],
+      sellerId: r.seller.id, isTest: r.seller.isTest, isOwner, open: policy.open, kinds: policy.open ? policy.kinds : [],
       needExpiry: policy.open && policy.expiryRule === "issuer_date_required", credentials, hints,
     },
   };

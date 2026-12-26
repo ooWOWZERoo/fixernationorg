@@ -1,6 +1,7 @@
 // Listing reports. A signed-in person tells us about a listing; an admin looks at them grouped by listing and
 // either dismisses them or takes the listing off the shop through the same path as any other takedown. Nothing is
-// hidden automatically, however many reports come in. The reporter is shown to admins only.
+// hidden automatically, however many reports come in. The reporter is shown to admins only, and never to an admin who
+// owns or works for the shop. That admin can't close the reports either.
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -10,10 +11,13 @@ import { listingSearchWhere } from "./listing-search-core";
 import { forceUnpublish } from "./moderation";
 import { getPolicy } from "./policy";
 import { REPORT_ACK, REPORT_LIMIT, compareRank, rankGroup, reportInputSchema, reportRateKey, type ReportReason } from "./report-rules";
+import { isSellerSelf, ownSellerIds } from "./seller-access";
 
 const TX = { timeout: 20_000, maxWait: 10_000 };
 const RESOURCE = "MarketListingReport";
 const duplicate = () => new MarketRuleError("report_duplicate", "You've already reported this listing. We're looking at it.", 409);
+
+const ownShop = () => new MarketRuleError("report_self", "This report is about a shop you own or work for. Ask another admin to handle it.", 403);
 
 export interface Reporter {
   id: string;
@@ -25,8 +29,9 @@ export async function submitReport(reporter: Reporter, slug: string, raw: unknow
   const parsed = reportInputSchema.safeParse(raw);
   if (!parsed.success) throw new MarketRuleError("report_invalid", parsed.error.issues[0]?.message ?? "Please check the form.", 400);
   const input = parsed.data;
-  const listing = await db.marketListing.findFirst({ where: { ...listingSearchWhere({ includeTestSellers: opts.includeTestSellers }), slug }, select: { id: true } });
+  const listing = await db.marketListing.findFirst({ where: { ...listingSearchWhere({ includeTestSellers: opts.includeTestSellers }), slug }, select: { id: true, sellerId: true } });
   if (!listing) throw new MarketRuleError("listing_not_found", "That listing isn't available.", 404);
+  if (await isSellerSelf(reporter.id, listing.sellerId)) throw new MarketRuleError("report_own_shop", "This is your own shop's listing, so there's no need to report it. You can change it or take it down from your seller page.", 409);
   const already = await db.marketListingReport.count({ where: { listingId: listing.id, reporterUserId: reporter.id, status: "OPEN" } });
   if (already > 0) throw duplicate();
   const rl = await checkRateLimit(reportRateKey(reporter.id), REPORT_LIMIT.max, REPORT_LIMIT.windowMs);
@@ -53,13 +58,15 @@ export interface ReportGroup {
   openCount: number;
   urgent: boolean;
   raised: boolean;
+  /** The admin looking owns or works for this shop: no reporter is included and they can't act on it. */
+  ownShop: boolean;
   reports: { id: string; reason: ReportReason; details: string; createdAt: string; reporter: { id: string; name: string | null; email: string } | null }[];
 }
 
 const OPEN_LIMIT = 1000;
 
 /** Open reports grouped by listing. UNSAFE and IP claims come first; the count only moves a listing up once it reaches the policy threshold. */
-export async function listReportGroups(): Promise<{ groups: ReportGroup[]; threshold: number | null; truncated: boolean }> {
+export async function listReportGroups(adminId: string): Promise<{ groups: ReportGroup[]; threshold: number | null; truncated: boolean }> {
   const [policy, rows] = await Promise.all([
     getPolicy("reports.priorityThreshold"),
     db.marketListingReport.findMany({
@@ -74,10 +81,11 @@ export async function listReportGroups(): Promise<{ groups: ReportGroup[]; thres
     }),
   ]);
   const threshold = policy.configured && typeof policy.value === "number" ? policy.value : null;
+  const own = await ownSellerIds(adminId, [...new Set(rows.map((r) => r.listing.seller.id))]);
   const byListing = new Map<string, ReportGroup>();
   for (const r of rows.slice(0, OPEN_LIMIT)) {
-    const g = byListing.get(r.listing.id) ?? { listing: r.listing, openCount: 0, urgent: false, raised: false, reports: [] };
-    g.reports.push({ id: r.id, reason: r.reason, details: r.details, createdAt: r.createdAt.toISOString(), reporter: r.reporter });
+    const g = byListing.get(r.listing.id) ?? { listing: r.listing, openCount: 0, urgent: false, raised: false, ownShop: own.has(r.listing.seller.id), reports: [] };
+    g.reports.push({ id: r.id, reason: r.reason, details: r.details, createdAt: r.createdAt.toISOString(), reporter: g.ownShop ? null : r.reporter });
     byListing.set(r.listing.id, g);
   }
   const ranked = [...byListing.values()].map((g) => {
@@ -100,6 +108,9 @@ export async function listRecentlyClosed() {
 
 /** Closes the listing's open reports as not a problem. Pass a report id to close just that one. */
 export async function dismissReports(by: AuditBy, adminId: string, listingId: string, resolution: string, reportId?: string): Promise<number> {
+  const listing = await db.marketListing.findUnique({ where: { id: listingId }, select: { sellerId: true } });
+  if (!listing) throw new MarketRuleError("listing_not_found", "That listing doesn't exist.", 404);
+  if (await isSellerSelf(adminId, listing.sellerId)) throw ownShop();
   return db.$transaction(async (tx) => {
     const ids = await tx.marketListingReport.findMany({ where: { listingId, status: "OPEN", ...(reportId ? { id: reportId } : {}) }, select: { id: true } });
     if (ids.length === 0) throw new MarketRuleError("reports_not_open", "There are no open reports to close.", 409);
@@ -117,8 +128,9 @@ export async function dismissReports(by: AuditBy, adminId: string, listingId: st
  * then closes its open reports as actioned. A listing that's already off the shop is not taken down twice.
  */
 export async function takeDownReported(by: AuditBy, adminId: string, listingId: string, reason: string): Promise<number> {
-  const listing = await db.marketListing.findUnique({ where: { id: listingId }, select: { status: true, unpublishedBy: true } });
+  const listing = await db.marketListing.findUnique({ where: { id: listingId }, select: { sellerId: true, status: true, unpublishedBy: true } });
   if (!listing) throw new MarketRuleError("listing_not_found", "That listing doesn't exist.", 404);
+  if (await isSellerSelf(adminId, listing.sellerId)) throw ownShop();
   if (listing.status === "APPROVED") await forceUnpublish(by, listingId, reason);
   else if (!(listing.status === "UNPUBLISHED" && listing.unpublishedBy === "ADMIN")) {
     throw new MarketRuleError("listing_not_live", "This listing isn't on the shop, so there's nothing to take off. Dismiss the reports instead.", 409);

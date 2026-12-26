@@ -2,6 +2,8 @@
 // Hours are clock times on the seller's calendar. They become instants here, through the seller's time zone and nowhere else.
 
 export const MAX_SLOT_DAYS = 60;
+/** How far ahead anyone can look for a time. A technical limit, not a seller setting. */
+export const MAX_DAYS_AHEAD = 365;
 export const MAX_SLOTS = 2000;
 export const DAY_MINUTES = 1440;
 const MINUTE = 60_000;

@@ -63,7 +63,7 @@ test.describe("deciding one", () => {
     await expect(page.getByRole("button", { name: "See who pays" })).toHaveCount(0);
     const found = await (await page.request.get("/api" + caseUrl)).json();
     decisionId = found.case.decisions[0].id;
-    const refused = await page.request.post("/api" + caseUrl + "/approve", { data: { action: "confirm", decisionId, waiverReason: null, expectedCents: 1, expectedPlatformCents: 0 } });
+    const refused = await page.request.post("/api" + caseUrl + "/approve", { data: { action: "confirm", decisionId, waiverReason: null, expectedCents: 1, expectedPlatformCents: 0, expectedCardFeeCents: 0 } });
     expect(refused.status()).toBe(403);
     await expectNoSeriousViolations(page);
   });
@@ -78,7 +78,7 @@ test.describe("deciding one", () => {
     await dialog.getByRole("button", { name: /^Approve and refund/ }).click();
     await expect(page.getByTestId("admin-case-summary")).toContainText("Settled");
     await expect(page.getByTestId("decision").first()).toContainText("Carried out");
-    const again = await page.request.post("/api" + caseUrl + "/approve", { data: { action: "confirm", decisionId, waiverReason: null, expectedCents: 1, expectedPlatformCents: 0 } });
+    const again = await page.request.post("/api" + caseUrl + "/approve", { data: { action: "confirm", decisionId, waiverReason: null, expectedCents: 1, expectedPlatformCents: 0, expectedCardFeeCents: 0 } });
     expect(again.status()).toBe(409);
   });
 

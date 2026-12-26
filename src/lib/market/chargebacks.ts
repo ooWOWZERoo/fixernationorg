@@ -4,6 +4,7 @@
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { marketAuditTx } from "./audit-row";
+import { collectedCents, collectedPart } from "./booking-core";
 import {
   CLOSED_STATUSES, DISPUTE_POLICIES, HOUR_MS, RESPOND_STATUSES, alertsDue, attentionFor, isClosed, isInquiry, leftWithTax, lateWinEntries, lossEntries, lostAsRefund, sellerBears, sellerDueAt, shareLoss, stageOf, totalsOf, transactionEntries,
   type Attention, type DisputePolicy,
@@ -26,8 +27,14 @@ import { TX_OPTIONS, actorOf, assertSameMode, audited, newId, resumeTransfers, t
 
 type Tx = Prisma.TransactionClient;
 
-const include = { allocations: { orderBy: { subOrderId: "asc" } }, reversals: { select: { id: true, status: true, amountCents: true } }, order: { select: { subOrders: { orderBy: { id: "asc" }, include: { lines: { orderBy: { id: "asc" } }, seller: { select: { displayName: true, ownerUserId: true } } } } } } } satisfies Prisma.MarketChargebackInclude;
-export const loadChargeback = (tx: Tx, id: string) => tx.marketChargeback.findUniqueOrThrow({ where: { id }, include });
+const include = { allocations: { orderBy: { subOrderId: "asc" } }, reversals: { select: { id: true, status: true, amountCents: true } }, order: { select: { payments: { select: { status: true, amountCents: true } }, subOrders: { orderBy: { id: "asc" }, include: { lines: { orderBy: { id: "asc" } }, seller: { select: { displayName: true, ownerUserId: true } } } } } } } satisfies Prisma.MarketChargebackInclude;
+/** A booking counts as what was paid of it, as it does for a refund. A deposit isn't the whole price. */
+export async function loadChargeback(tx: Tx, id: string) {
+  const c = await tx.marketChargeback.findUniqueOrThrow({ where: { id }, include });
+  const paid = collectedCents(c.order.payments);
+  const subOrders = c.order.subOrders.map((s) => (paid > 0 && s.lines.some((l) => l.type === "SERVICE") ? collectedPart(s, paid) : s));
+  return { ...c, order: { ...c.order, subOrders } };
+}
 export type Chargeback = Awaited<ReturnType<typeof loadChargeback>>;
 
 export const policyOf = (c: Pick<Chargeback, "policySnapshot">): DisputePolicy => c.policySnapshot as unknown as DisputePolicy;

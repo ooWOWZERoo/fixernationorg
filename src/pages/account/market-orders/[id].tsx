@@ -1,23 +1,26 @@
 import Head from "next/head";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import type { GetServerSideProps } from "next";
 import { getServerSession } from "next-auth";
 import { AccountNav } from "@/components/account/AccountNav";
-import { apiRequest, fmtCents, SimulatedBadge, When } from "@/components/admin/market/ui";
-import { FormMessage, StatusChip } from "@/components/dashboard/parts";
+import { fmtCents, SimulatedBadge, When } from "@/components/admin/market/ui";
+import { StatusChip } from "@/components/dashboard/parts";
 import { SiteLayout } from "@/components/layout/SiteLayout";
 import { BuyerReceivedButton } from "@/components/market/BuyerReceivedButton";
+import { SimulatePayment } from "@/components/market/SimulatePayment";
 import { sellerCard, sellerPrimaryBtn, sellerQuietBtn } from "@/components/market/seller-ui";
 import { useMarketCart } from "@/components/market/useMarketCart";
 import { authOptions } from "@/lib/auth";
+import { bookingPath } from "@/lib/market/booking-text";
+import { bookingIdOfOrder } from "@/lib/market/booking-views";
 import { buyerCasePath, caseStatusText } from "@/lib/market/case-text";
 import { loadOrderCases, type OrderCases } from "@/lib/market/case-views";
 import { BUYER_BANK_TEXT } from "@/lib/market/chargeback-text";
 import { isMarketEnabled } from "@/lib/market/flags";
 import { finishOnView } from "@/lib/market/order-check";
-import { orderStatusText, partStatusText } from "@/lib/market/order-text";
+import { buyerOrderPath, orderStatusText, partStatusText } from "@/lib/market/order-text";
 import { loadBuyerOrder, type BuyerOrder } from "@/lib/market/order-views";
 import { loadSimulatedGateway } from "@/lib/market/simulate-payment";
 import type { NextPageWithLayout } from "@/types/next";
@@ -97,7 +100,7 @@ const MarketOrderPage: NextPageWithLayout<Props> = (props) => {
         {order.status === "PENDING" && !canSimulate && (
           <button type="button" className={sellerPrimaryBtn + " mt-4"} onClick={() => router.replace(router.asPath)}>Check again</button>
         )}
-        {canSimulate && <SimulatePayment orderId={order.id} />}
+        {canSimulate && <SimulatePayment orderId={order.id} page={buyerOrderPath(order.id)} />}
       </div>
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
@@ -195,35 +198,6 @@ function Delivery({ part: p, orderId }: { part: BuyerOrder["parts"][number]; ord
   );
 }
 
-function SimulatePayment({ orderId }: { orderId: string }) {
-  const router = useRouter();
-  const [feePending, setFeePending] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function pay() {
-    setBusy(true);
-    setError(null);
-    const r = await apiRequest("/api/market/orders/" + encodeURIComponent(orderId) + "/simulate-payment", { method: "POST", body: { feePending } });
-    if (r.ok) await router.replace("/account/market-orders/" + encodeURIComponent(orderId) + "?checkout=success");
-    else setError(r.error);
-    setBusy(false);
-  }
-
-  return (
-    <div className="mt-5 rounded-xl border border-dashed border-violet-300 bg-violet-50 p-4" data-testid="simulate-payment">
-      <h2 className="font-bold text-violet-950">This is a test order</h2>
-      <p className="mt-1 text-sm text-violet-950">There&apos;s no real payment page here. This button acts as if you paid by card. No money moves.</p>
-      <label className="mt-3 flex items-start gap-2 text-sm text-violet-950">
-        <input type="checkbox" className="mt-0.5" checked={feePending} onChange={(e) => setFeePending(e.target.checked)} />
-        Leave the Stripe fee pending, as it often is for the first hour
-      </label>
-      <button type="button" className={sellerQuietBtn + " mt-3"} onClick={pay} disabled={busy}>{busy ? "Paying..." : "Simulate payment"}</button>
-      {error && <div className="mt-3"><FormMessage ok={false}>{error}</FormMessage></div>}
-    </div>
-  );
-}
-
 MarketOrderPage.getLayout = (page) => <SiteLayout>{page}</SiteLayout>;
 
 // Where Stripe sends the buyer after paying, and where they come back to later. Works with the marketplace off.
@@ -238,6 +212,9 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
   // Before Stripe is asked anything, so nobody can set off work on somebody else's order.
   if (!(await loadBuyerOrder(id, userId))) return { notFound: true };
   const returned = ctx.query.checkout === "success";
+  // Refund emails and the like link to the order. A booking has its own page.
+  const bookingId = await bookingIdOfOrder(id, userId);
+  if (bookingId) return { redirect: { destination: bookingPath(bookingId) + (returned ? "?checkout=success" : ""), permanent: false } };
   const checked = await finishOnView(id, returned);
   const order = await loadBuyerOrder(id, userId);
   if (!order) return { notFound: true };

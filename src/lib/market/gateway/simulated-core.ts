@@ -234,7 +234,8 @@ export function createSimulatedGateway(store: SimStore, audit: SimAudit, now: ()
       positive(amount, "Refund amount");
       if (fees?.amountCents !== undefined) {
         const { data } = await page<RefundInfo>("re_sim_", (r) => r.paymentIntentId === paymentIntentId, { limit: 1_000 });
-        if (data.reduce((sum, r) => sum + r.amountCents, 0) + amount > fees.amountCents) throw new MarketError("simulated_refund_exceeds_charge", "Refunds cannot add up to more than the payment.");
+        // The money of one that failed is back with us, so it can be sent again.
+        if (data.reduce((sum, r) => sum + (r.status === "failed" ? 0 : r.amountCents), 0) + amount > fees.amountCents) throw new MarketError("simulated_refund_exceeds_charge", "Refunds cannot add up to more than the payment.");
       }
       const { data: disputed } = await page<StoredDispute>("dp_sim_", (d) => d.paymentIntentId === paymentIntentId, { limit: 1_000 });
       // Like Stripe: a disputed payment can't be refunded, and refunding all of one the bank only asked about ends the question.

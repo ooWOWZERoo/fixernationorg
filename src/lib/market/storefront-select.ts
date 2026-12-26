@@ -18,7 +18,8 @@ export const CARD_SELECT = {
 /**
  * Stock and reserved counts are read here only so the mapper can turn them into "In stock",
  * "Only 3 left" or "Sold out". Both are dropped before the page sees anything.
- * An option's id is passed on only when it can go in the cart (toCartOptions).
+ * An option's id is passed on only when it can go in the cart (toCartOptions). A service's id is read apart
+ * from this, and only when it can be booked (booking-offer.ts).
  * seller.isTest is read for the robots tag only and is dropped too.
  */
 export const DETAIL_SELECT = {

@@ -743,7 +743,7 @@ test("a refund that settled a case and then bounced opens the case again, with i
   await quiet(() => cases.sellerRespond({ caseId: id, sellerId: o.seller.id, userId: o.owner.id, action: "DECLINE", note: "We don't think so", by: as(o.owner) }));
   const d = await decisions.recommend({ caseId: id, by: as(plainAdmin), input: { outcome: "REFUND_FULL", cents: null, reason: "The photos show it came broken", overrideReason: null } });
   const p = await decisions.previewApproval({ caseId: id, decisionId: d.id, waive: false, by: as(superAdmin) }, gw);
-  assert.equal((await quiet(() => decisions.approve({ caseId: id, decisionId: d.id, waiverReason: null, expectedCents: p.refundCents, expectedPlatformCents: p.pays.platformCents, by: as(superAdmin) }, gw))).state, "done");
+  assert.equal((await quiet(() => decisions.approve({ caseId: id, decisionId: d.id, waiverReason: null, expectedCents: p.refundCents, expectedPlatformCents: p.pays.platformCents, expectedCardFeeCents: p.refund.ourCardFeeCents, by: as(superAdmin) }, gw))).state, "done");
   const [r] = await refunds(o.orderId);
   assert.deepEqual([(await db.marketCase.findUniqueOrThrow({ where: { id } })).status, await heldBy(o.sub, "CASE")], ["RESOLVED", 0]);
   const bounce = () => event(s, "refund.failed", { id: r.stripeRefundId, charge: o.payment.stripeChargeId, payment_intent: o.payment.stripePaymentIntentId, amount: r.amountCents, metadata: { marketRefundId: r.id } });
@@ -752,5 +752,14 @@ test("a refund that settled a case and then bounced opens the case again, with i
   assert.deepEqual([c.status, c.outcome, c.marketRefundId, await heldBy(o.sub, "CASE"), (await refunds(o.orderId))[0].status], ["ESCALATED", null, null, 1, "FAILED"]);
   assert.equal((await audits(id, "market.case.reopened")).length, 1);
   assert.equal(await db.notification.count({ where: { userId: superAdmin.id, title: "A case refund didn't arrive", link: "/admin/market/cases/" + id } }), 1);
+  // The same money is sent again under a new approval. It's counted once, and the seller isn't charged a second time.
+  const key = "market.sim." + r.stripeRefundId;
+  await s.store.set(key, JSON.stringify({ ...JSON.parse(await s.store.get(key)), status: "failed" }));
+  const before = [await owed(o.sub), await account(o.orderId, "PROTECTION_EXPENSE")];
+  const d2 = await decisions.recommend({ caseId: id, by: as(plainAdmin), input: { outcome: "REFUND_FULL", cents: null, reason: "Sending it once more", overrideReason: null } });
+  const p2 = await decisions.previewApproval({ caseId: id, decisionId: d2.id, waive: false, by: as(superAdmin) }, gw);
+  assert.equal((await quiet(() => decisions.approve({ caseId: id, decisionId: d2.id, waiverReason: null, expectedCents: p2.refundCents, expectedPlatformCents: p2.pays.platformCents, expectedCardFeeCents: 0, by: as(superAdmin) }, gw))).state, "done");
+  assert.deepEqual([await owed(o.sub), await account(o.orderId, "PROTECTION_EXPENSE")], before);
+  assert.deepEqual([(await db.marketCase.findUniqueOrThrow({ where: { id } })).status, await heldBy(o.sub, "CASE"), (await refunds(o.orderId)).map((x) => x.status)], ["RESOLVED", 0, ["FAILED", "SUCCEEDED"]]);
   await checkLedger(assert, o.orderId);
 });

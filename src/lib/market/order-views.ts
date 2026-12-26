@@ -2,23 +2,30 @@
 // by field, so fees, earnings, terms and internal notes can't slip into it.
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { collectedCents, collectedPart } from "./booking-core";
+import { overdueBookings } from "./booking-overdue";
+import { bookingDay } from "./booking-text";
 import { lineNetCents } from "./finalize-core";
 import { isWithBank } from "./chargeback-check";
+import { GOODS_PART } from "./order-changes";
 import { UNRECORDED_PAYMENT } from "./order-text";
 import { lineLeft, shippingLeft } from "./refund-core";
 
 export const ORDERS_PER_PAGE = 20;
 
 /** Abandoned checkouts aren't orders to a buyer. One that took their money is, however it ended. */
-const BUYER_ORDERS: Prisma.MarketOrderWhereInput = { OR: [{ status: { notIn: ["CANCELED", "EXPIRED"] } }, { payments: { some: { status: "PAID" } } }, { reviewReason: { contains: UNRECORDED_PAYMENT } }] };
-const PAID_PAYMENTS = { where: { status: "PAID" }, select: { id: true } } as const;
-const isLate = (o: { status: string; payments: unknown[] }) => (o.status === "EXPIRED" || o.status === "CANCELED") && o.payments.length > 0;
+export const BUYER_ORDERS: Prisma.MarketOrderWhereInput = { OR: [{ status: { notIn: ["CANCELED", "EXPIRED"] } }, { payments: { some: { status: "PAID" } } }, { reviewReason: { contains: UNRECORDED_PAYMENT } }] };
+export const PAID_PAYMENTS = { where: { status: "PAID" }, select: { id: true } } as const;
+export const isLate = (o: { status: string; payments: unknown[] }) => (o.status === "EXPIRED" || o.status === "CANCELED") && o.payments.length > 0;
 /** We have the buyer's money but couldn't match it to the order. An admin is on it. */
-const isChecking = (o: { reviewReason: string | null; payments: unknown[] }) => o.payments.length === 0 && (o.reviewReason?.includes(UNRECORDED_PAYMENT) ?? false);
+export const isChecking = (o: { reviewReason: string | null; payments: unknown[] }) => o.payments.length === 0 && (o.reviewReason?.includes(UNRECORDED_PAYMENT) ?? false);
+
+/** Bookings have their own list. */
+const GOODS_ORDER = { subOrders: { every: GOODS_PART } } satisfies Prisma.MarketOrderWhereInput;
 
 /** Null when this person has never ordered anything. */
 export async function loadBuyerOrders(buyerId: string, page: number) {
-  const where = { buyerId, ...BUYER_ORDERS };
+  const where = { buyerId, ...BUYER_ORDERS, ...GOODS_ORDER };
   const total = await db.marketOrder.count({ where });
   if (total === 0) return null;
   const rows = await db.marketOrder.findMany({
@@ -42,7 +49,7 @@ export async function loadBuyerOrders(buyerId: string, page: number) {
   };
 }
 
-export const hasBuyerOrders = async (buyerId: string): Promise<boolean> => (await db.marketOrder.findFirst({ where: { buyerId, ...BUYER_ORDERS }, select: { id: true } })) !== null;
+export const hasBuyerOrders = async (buyerId: string): Promise<boolean> => (await db.marketOrder.findFirst({ where: { buyerId, ...BUYER_ORDERS, ...GOODS_ORDER }, select: { id: true } })) !== null;
 
 export async function loadBuyerOrder(orderId: string, buyerId: string) {
   const o = await db.marketOrder.findFirst({
@@ -83,11 +90,13 @@ export type BuyerOrders = NonNullable<Awaited<ReturnType<typeof loadBuyerOrders>
 
 const NEEDS_REVIEW: Prisma.MarketOrderWhereInput = { OR: [{ reviewReason: { not: null } }, { subOrders: { some: { holds: { some: { releasedAt: null } } } } }] };
 
-export async function loadAdminOrders(a: { view: "all" | "review"; page: number }) {
-  const where = a.view === "review" ? NEEDS_REVIEW : {};
-  const [total, reviewCount, rows] = await Promise.all([
+export async function loadAdminOrders(a: { view: "all" | "review" | "overdue"; page: number; now?: Date }) {
+  const overdue: Prisma.MarketOrderWhereInput = { subOrders: { some: { lines: { some: { booking: await overdueBookings(a.now ?? new Date()) } } } } };
+  const where = { all: {}, review: NEEDS_REVIEW, overdue }[a.view];
+  const [total, reviewCount, overdueCount, rows] = await Promise.all([
     db.marketOrder.count({ where }),
     db.marketOrder.count({ where: NEEDS_REVIEW }),
+    db.marketOrder.count({ where: overdue }),
     db.marketOrder.findMany({
       where,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -97,18 +106,19 @@ export async function loadAdminOrders(a: { view: "all" | "review"; page: number 
         id: true, status: true, totalCents: true, simulated: true, createdAt: true, reviewReason: true,
         buyer: { select: { name: true, email: true } },
         payments: { orderBy: { attempt: "desc" }, take: 1, select: { status: true, processingFeeCents: true } },
-        subOrders: { orderBy: { id: "asc" }, select: { seller: { select: { displayName: true } }, _count: { select: { holds: { where: { releasedAt: null } } } } } },
+        subOrders: { orderBy: { id: "asc" }, select: { seller: { select: { displayName: true } }, lines: { where: { booking: { isNot: null } }, select: { booking: { select: { startAt: true, timezone: true } } } }, _count: { select: { holds: { where: { releasedAt: null } } } } } },
       },
     }),
   ]);
   return {
-    total, reviewCount, page: a.page, pageSize: ORDERS_PER_PAGE,
+    total, reviewCount, overdueCount, page: a.page, pageSize: ORDERS_PER_PAGE,
     orders: rows.map(({ subOrders, payments, ...o }) => ({
       ...o,
       createdAt: o.createdAt.toISOString(),
       late: isLate({ status: o.status, payments: payments.filter((p) => p.status === "PAID") }),
       payment: payments[0] ?? null,
       sellers: subOrders.map((s) => s.seller.displayName),
+      bookedFor: subOrders.flatMap((s) => s.lines.flatMap((l) => (l.booking ? [bookingDay(l.booking.startAt, l.booking.timezone)] : [])))[0] ?? null,
       holds: subOrders.reduce((n, s) => n + s._count.holds, 0),
     })),
   };
@@ -133,7 +143,7 @@ export async function loadAdminOrder(orderId: string) {
       subOrders: {
         orderBy: { id: "asc" },
         include: {
-          seller: { select: { displayName: true } }, lines: { orderBy: { id: "asc" } }, holds: { orderBy: [{ placedAt: "asc" }, { id: "asc" }] }, reserve: true,
+          seller: { select: { displayName: true } }, lines: { orderBy: { id: "asc" }, include: { booking: { select: { id: true, status: true, startAt: true, timezone: true, priceCents: true, depositCents: true, balanceCents: true, balanceDueAt: true, autoReleaseAt: true, confirmedByBuyerAt: true } } } }, holds: { orderBy: [{ placedAt: "asc" }, { id: "asc" }] }, reserve: true,
           transfers: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, status: true, amountCents: true, reversedCents: true, usesSourceCharge: true, stripeTransferId: true, failure: true, createdAt: true, sentAt: true } },
         },
       },
@@ -143,15 +153,20 @@ export async function loadAdminOrder(orderId: string) {
   const owed = await db.marketLedgerEntry.groupBy({ by: ["subOrderId"], where: { orderId, account: "SELLER_PAYABLE" }, _sum: { amountCents: true } });
   const journals = await db.marketLedgerEntry.findMany({ where: { orderId }, distinct: ["journalId"], orderBy: { journalId: "asc" }, select: { journalId: true } });
   const { shippingAddress: _address, ...order } = o;
+  // Before the deposit is paid there's nothing to count yet, so it shows what will be.
+  const collected = collectedCents(o.payments) || (o.payments[0]?.amountCents ?? 0);
   return {
     ...order,
-    refunds: o.refunds.map(({ nonce, ...r }) => ({ ...r, bySeller: nonce.startsWith("cancel:") })),
+    refunds: o.refunds.map(({ nonce, ...r }) => ({ ...r, canceledBy: !nonce.startsWith("cancel:") ? null : o.subOrders.some((s) => s.lines.some((l) => l.booking?.status === "CANCELED_BY_BUYER")) ? ("buyer" as const) : ("seller" as const) })),
     refundedCents: o.payments.reduce((n, p) => n + p.refundedCents, 0),
     late: isLate({ status: o.status, payments: o.payments.filter((p) => p.status === "PAID") }),
     journals: journals.map((j) => j.journalId),
-    subOrders: o.subOrders.map(({ lines, shippingProfileSnapshot: _snapshot, ...s }) => {
-      const rows = lines.map(({ termsSnapshot, ...l }) => ({ ...l, leftCents: lineLeft({ ...l, termsSnapshot }), netCents: lineNetCents({ ...l, termsSnapshot }) }));
-      return { ...s, lines: rows, shippingLeftCents: shippingLeft({ ...s, lines }), owedCents: 0 - (owed.find((x) => x.subOrderId === s.id)?._sum.amountCents ?? 0), shippingNetCents: s.sellerNetCents - rows.reduce((n, l) => n + l.netCents, 0) };
+    subOrders: o.subOrders.map((saved) => {
+      const booking = saved.lines[0]?.booking ?? null;
+      // For a booking, the amounts are for what was paid so far. The full price is in the booking.
+      const { lines, shippingProfileSnapshot: _snapshot, ...s } = booking ? collectedPart(saved, collected) : saved;
+      const rows = lines.map(({ termsSnapshot, booking: _booking, ...l }) => ({ ...l, leftCents: lineLeft({ ...l, termsSnapshot }), netCents: lineNetCents({ ...l, termsSnapshot }) }));
+      return { ...s, booking, lines: rows, shippingLeftCents: shippingLeft({ ...s, lines }), owedCents: 0 - (owed.find((x) => x.subOrderId === s.id)?._sum.amountCents ?? 0), shippingNetCents: s.sellerNetCents - rows.reduce((n, l) => n + l.netCents, 0) };
     }),
   };
 }

@@ -4,9 +4,12 @@
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { sendTransactionalEmail } from "@/lib/email";
+import { buildBookingPaidEmail, buildNewBookingEmail } from "@/lib/emails/market-booking";
 import { buildNewOrderEmail, buildOrderCanceledEmail, buildOrderPaidEmail, buildOrderShippedEmail, buildRefundEmail } from "@/lib/emails/market-order";
 import { buildCaseEmail } from "@/lib/emails/market-case";
 import { siteOrigin } from "@/lib/site-origin";
+import { bookingNoticeEmail } from "./booking-notify";
+import { SELLER_BOOKINGS_PATH, bookingPath, bookingWhen } from "./booking-text";
 import { buyerCasePath, noticeText, sellerCasePath, type CaseNoticeStep } from "./case-text";
 import { sellerChargebackNotice, sellerChargebackPath, type ChargebackStep } from "./chargeback-text";
 import { errorKind } from "./connect-errors";
@@ -17,6 +20,9 @@ import { formatCents } from "./terms-form";
 type Tx = Prisma.TransactionClient;
 
 const sellerPath = (sellerId: string) => "/account/seller?sellerId=" + encodeURIComponent(sellerId);
+const sellerBookingsPath = (sellerId: string) => SELLER_BOOKINGS_PATH + "?sellerId=" + encodeURIComponent(sellerId);
+/** Never the address: it would end up in a notification or an email. */
+const BOOKING = { select: { id: true, startAt: true, endAt: true, timezone: true, depositCents: true, balanceCents: true } } as const;
 
 /** Shows up in every admin's notifications. */
 export async function notifyAdmins(tx: Tx, notice: { type: string; title: string; body: string; link: string }): Promise<void> {
@@ -32,10 +38,14 @@ export const alertAdmins = (tx: Tx, orderId: string, title: string, body: string
 export async function notifyPaidOrder(tx: Tx, orderId: string, paymentId: string): Promise<void> {
   const { buyerId, subOrders } = await tx.marketOrder.findUniqueOrThrow({
     where: { id: orderId },
-    select: { buyerId: true, subOrders: { orderBy: { id: "asc" }, select: { id: true, sellerId: true, seller: { select: { displayName: true, ownerUserId: true } } } } },
+    select: { buyerId: true, subOrders: { orderBy: { id: "asc" }, select: { id: true, sellerId: true, seller: { select: { displayName: true, ownerUserId: true } }, lines: { select: { titleSnapshot: true, booking: BOOKING } } } } },
   });
+  const [line] = subOrders[0].lines;
   await tx.notification.createMany({
-    data: [
+    data: line.booking ? [
+      { userId: buyerId, type: "MARKET_BOOKING_CONFIRMED", title: "Your booking is confirmed", body: line.titleSnapshot + " with " + subOrders[0].seller.displayName + ", " + bookingWhen(line.booking) + ".", link: bookingPath(line.booking.id) },
+      { userId: subOrders[0].seller.ownerUserId, type: "MARKET_NEW_BOOKING", title: "You have a new booking", body: line.titleSnapshot + ", " + bookingWhen(line.booking) + ".", link: sellerBookingsPath(subOrders[0].sellerId) },
+    ] : [
       { userId: buyerId, type: "MARKET_ORDER_PAID", title: "Your order is confirmed", body: "We've got your payment and told the " + (subOrders.length === 1 ? "seller" : "sellers") + ".", link: buyerOrderPath(orderId) },
       ...subOrders.map((s) => ({ userId: s.seller.ownerUserId, type: "MARKET_NEW_ORDER", title: "You have a new order", body: "Someone bought from " + s.seller.displayName + ".", link: sellerPath(s.sellerId) })),
     ],
@@ -49,11 +59,12 @@ export async function notifyPaidOrder(tx: Tx, orderId: string, paymentId: string
   });
 }
 
-export async function notifyLatePayment(tx: Tx, order: { id: string; buyerId: string }): Promise<void> {
+export async function notifyLatePayment(tx: Tx, order: { id: string; buyerId: string; what: "order" | "booking" | "balance" | "refunded_balance" }): Promise<void> {
+  const ended = { order: "The order had already ended, so it won't ship.", booking: "The time had already been given up, so you don't have a booking.", balance: "This booking was already closed when you paid the balance.", refunded_balance: "This booking was already refunded when you paid the balance." }[order.what];
   await tx.notification.create({
-    data: { userId: order.buyerId, type: "MARKET_ORDER_LATE", title: "Your payment came in too late", body: "The order had already ended, so it won't ship. We've told our team, and they'll look at your refund.", link: buyerOrderPath(order.id) },
+    data: { userId: order.buyerId, type: "MARKET_ORDER_LATE", title: "Your payment came in too late", body: ended + " We've told our team, and they'll " + (order.what === "balance" ? "sort it out with you." : "look at your refund."), link: buyerOrderPath(order.id) },
   });
-  await alertAdmins(tx, order.id, "Marketplace payment came in late", "A buyer paid after their checkout ended. The order needs a refund.");
+  await alertAdmins(tx, order.id, "Marketplace payment came in late", order.what === "balance" ? "A buyer paid the balance of a booking that was already closed. Decide whether the seller gets it, or refund it." : order.what === "refunded_balance" ? "A buyer paid the balance of a booking that was already refunded. The seller can't be paid for it, so refund the balance." : "A buyer paid after their checkout ended. The " + order.what + " needs a refund.");
 }
 
 export type FulfilmentNotice = "ACCEPTED" | "SHIPPED" | "TRACKING_CHANGED" | "DELIVERED";
@@ -97,13 +108,15 @@ export async function notifyCanceled(tx: Tx, a: { subOrderId: string; amountCent
 export async function notifyRefunded(tx: Tx, a: { refundId: string; orderId: string; amountCents: number; subOrderIds: string[] }): Promise<void> {
   const order = await tx.marketOrder.findUniqueOrThrow({
     where: { id: a.orderId },
-    select: { buyerId: true, paidAt: true, subOrders: { where: { id: { in: a.subOrderIds } }, orderBy: { id: "asc" }, select: { id: true, seller: { select: { displayName: true, ownerUserId: true } } } } },
+    select: { buyerId: true, paidAt: true, subOrders: { where: { id: { in: a.subOrderIds } }, orderBy: { id: "asc" }, select: { id: true, sellerId: true, seller: { select: { displayName: true, ownerUserId: true } }, lines: { select: { type: true } } } } },
   });
+  const isBooking = order.subOrders.some((s) => s.lines.some((l) => l.type === "SERVICE"));
+  const what = isBooking ? "booking" : "order";
   await tx.notification.createMany({
     data: [
       { userId: order.buyerId, type: "MARKET_ORDER_REFUNDED", title: "You've been refunded", body: "We sent " + formatCents(a.amountCents) + " back to your card. Your bank may take a few days to show it.", link: buyerOrderPath(a.orderId) },
       // Sellers never saw an order that was paid too late.
-      ...(order.paidAt ? order.subOrders : []).map((s) => ({ userId: s.seller.ownerUserId, type: "MARKET_ORDER_REFUNDED", title: "An order was refunded", body: "We refunded a buyer for an order from " + s.seller.displayName + ". Your earnings on it have changed.", link: sellerOrderPath(s.id) })),
+      ...(order.paidAt ? order.subOrders : []).map((s) => ({ userId: s.seller.ownerUserId, type: "MARKET_ORDER_REFUNDED", title: (isBooking ? "A " : "An ") + what + " was refunded", body: "We refunded a buyer for " + (isBooking ? "a " : "an ") + what + (isBooking ? " with " : " from ") + s.seller.displayName + ". Your earnings on it have changed.", link: isBooking ? sellerBookingsPath(s.sellerId) : sellerOrderPath(s.id) })),
     ],
   });
   await tx.marketNotification.createMany({ data: [{ kind: "BUYER_REFUNDED", ref: a.refundId, orderId: a.orderId, nextAttemptAt: new Date() }], skipDuplicates: true });
@@ -111,18 +124,28 @@ export async function notifyRefunded(tx: Tx, a: { refundId: string; orderId: str
 
 /** Written when it's sent, so it always goes to the current email address. */
 async function buildEmail(n: { kind: string; ref: string; orderId: string; subOrderId: string | null }) {
+  const notice = await bookingNoticeEmail(n);
+  if (notice) return notice;
   const order = await db.marketOrder.findUniqueOrThrow({
     where: { id: n.orderId },
     select: {
       totalCents: true, simulated: true, buyer: { select: { email: true } },
       subOrders: {
         orderBy: { id: "asc" },
-        select: { id: true, sellerId: true, carrier: true, trackingNumber: true, seller: { select: { displayName: true, owner: { select: { email: true } } } }, lines: { orderBy: { id: "asc" }, select: { titleSnapshot: true, quantity: true } } },
+        select: { id: true, sellerId: true, carrier: true, trackingNumber: true, seller: { select: { displayName: true, owner: { select: { email: true } } } }, lines: { orderBy: { id: "asc" }, select: { titleSnapshot: true, quantity: true, booking: BOOKING } } },
       },
     },
   });
   const { totalCents, simulated } = order;
   const parts = order.subOrders.map((s) => ({ ...s, name: s.seller.displayName, items: s.lines.map((l) => ({ title: l.titleSnapshot, quantity: l.quantity })) }));
+  const booked = order.subOrders[0].lines[0]?.booking;
+  if (booked && (n.kind === "BUYER_ORDER_PAID" || n.kind === "SELLER_NEW_ORDER")) {
+    const [part] = order.subOrders;
+    const facts = { simulated, orderId: n.orderId, shopName: part.seller.displayName, title: part.lines[0].titleSnapshot, when: bookingWhen(booked), depositCents: booked.depositCents, balanceCents: booked.balanceCents };
+    return n.kind === "BUYER_ORDER_PAID"
+      ? { to: order.buyer.email, ...buildBookingPaidEmail({ ...facts, totalCents, url: siteOrigin() + bookingPath(booked.id) }) }
+      : { to: part.seller.owner.email, ...buildNewBookingEmail({ ...facts, url: siteOrigin() + sellerBookingsPath(part.sellerId) }) };
+  }
   if (n.kind === "BUYER_ORDER_PAID") {
     return { to: order.buyer.email, ...buildOrderPaidEmail({ orderId: n.orderId, totalCents, simulated, sellers: parts, url: siteOrigin() + buyerOrderPath(n.orderId) }) };
   }

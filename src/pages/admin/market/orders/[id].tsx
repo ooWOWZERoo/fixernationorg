@@ -11,9 +11,10 @@ import { FinishReview, PlaceHold, ReleaseHold } from "@/components/admin/market/
 import { RefundPanel } from "@/components/admin/market/RefundPanel";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { loadMarketAdminBase, type MarketAdminBase } from "@/lib/market/admin-page";
+import { bookingDay, bookingStatusText, bookingTime, dueText } from "@/lib/market/booking-text";
 import { adminChargebackPath, chargebackStatusText, reasonText } from "@/lib/market/chargeback-text";
 import type { OrderCheck } from "@/lib/market/order-check";
-import { DELIVERED_BY_TEXT, HOLD_TEXT, TRANSFER_TEXT, emailText, holdRefText, journalText, noCommissionText, orderStatusText, partStatusText, paymentText } from "@/lib/market/order-text";
+import { DELIVERED_BY_TEXT, HOLD_TEXT, TRANSFER_TEXT, emailText, holdRefText, isRefundOnly, journalText, noCommissionText, orderStatusText, partStatusText, paymentText } from "@/lib/market/order-text";
 import type { AdminOrder } from "@/lib/market/order-views";
 import type { NextPageWithLayout } from "@/types/next";
 
@@ -83,6 +84,10 @@ function Summary({ order: o, url, isSuper, reload }: { order: AdminOrder; url: s
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const status = orderStatusText(o.status, o.late);
+  const isBooking = o.subOrders.some((s) => s.booking);
+  const reviews = o.subOrders.flatMap((s) => s.holds.filter((h) => h.reason === "SELLER_REVIEW" && !h.releasedAt).map((h) => needsRefund(s, h)));
+  // With nothing else to review, a refund is the only way to finish it.
+  const refundOnly = reviews.length > 0 && reviews.every(Boolean);
   const latest = o.payments[o.payments.length - 1];
   const label = !latest ? null : latest.status === "PAID" ? (latest.processingFeeCents === null ? "Settle fee" : null) : "Check with Stripe";
 
@@ -112,7 +117,7 @@ function Summary({ order: o, url, isSuper, reload }: { order: AdminOrder; url: s
         <div className="text-right">
           <p className="font-display text-4xl tabular-nums text-slate-900 dark:text-white">{fmtCents(o.totalCents)}</p>
           <p className={mutedCls}>
-            {fmtCents(o.subtotalCents)} items, {fmtCents(o.shippingCents)} shipping{o.discountCents > 0 && ", " + fmtCents(o.discountCents) + " off" + (o.promoCode ? " with " + o.promoCode : "")}{o.taxCents > 0 && ", " + fmtCents(o.taxCents) + " tax"}
+            {fmtCents(o.subtotalCents)} {isBooking ? "full price" : "items"}{!isBooking && ", " + fmtCents(o.shippingCents) + " shipping"}{o.discountCents > 0 && ", " + fmtCents(o.discountCents) + " off" + (o.promoCode ? " with " + o.promoCode : "")}{o.taxCents > 0 && ", " + fmtCents(o.taxCents) + " tax"}
           </p>
         </div>
       </div>
@@ -120,7 +125,7 @@ function Summary({ order: o, url, isSuper, reload }: { order: AdminOrder; url: s
         <div role="note" data-testid="review-reason" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
           <p className="font-bold">This order needs a look</p>
           {o.reviewReason.split("\n").map((line) => <p key={line} className="mt-1">{line}</p>)}
-          {isSuper && <div className="mt-3"><FinishReview orderId={o.id} onDone={reload} /></div>}
+          {isSuper && !refundOnly && <div className="mt-3"><FinishReview orderId={o.id} onDone={reload} /></div>}
         </div>
       )}
       {label && <button type="button" className={`${quietBtn} mt-4`} onClick={check} disabled={busy}>{busy ? "Asking Stripe..." : label}</button>}
@@ -156,6 +161,10 @@ function UnsentEmails({ order: o, url, reload }: { order: AdminOrder; url: strin
   );
 }
 
+type AdminPart = AdminOrder["subOrders"][number];
+/** A late balance on a part that's already refunded. The server refuses to release this hold while the buyer's money is still here. */
+const needsRefund = (s: AdminPart, h: AdminPart["holds"][number]) => isRefundOnly(s.status, h.refId) && s.lines.some((l) => l.leftCents > 0);
+
 function Part({ part: s, url, isSuper, paid, reload }: { part: AdminOrder["subOrders"][number]; url: string; isSuper: boolean; paid: boolean; reload: () => void }) {
   const status = partStatusText(s.status);
   return (
@@ -189,13 +198,13 @@ function Part({ part: s, url, isSuper, paid, reload }: { part: AdminOrder["subOr
                 <td className={numCls}>{fmtCents(l.netCents)}</td>
               </tr>
             ))}
-            <tr>
+            {!s.booking && <tr>
               <td className={tdCls}>Shipping</td>
               <td className={numCls}>{fmtCents(s.shippingCents)}</td>
               <td className={numCls}>{fmtCents(s.shippingDiscountCents)}</td>
               <td colSpan={4} />
               <td className={numCls}>{fmtCents(s.shippingNetCents)}</td>
-            </tr>
+            </tr>}
           </tbody>
           <tfoot className="border-t-2 border-slate-200 font-bold dark:border-slate-600">
             <tr>
@@ -214,7 +223,7 @@ function Part({ part: s, url, isSuper, paid, reload }: { part: AdminOrder["subOr
       <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
         These are the amounts from the sale, before any refund. Commission comes out of our fee, so it doesn&apos;t change what the seller gets.{s.taxCents > 0 && " Sales tax on this part is " + fmtCents(s.taxCents) + ", and it isn't the seller's money."}
       </p>
-      <Fulfilment part={s} url={url} reload={reload} />
+      {s.booking ? <BookingFacts booking={s.booking} /> : <Fulfilment part={s} url={url} reload={reload} />}
       {paid && <SellerMoney part={s} />}
       {s.holds.length > 0 && (
         <div className="mt-4">
@@ -224,7 +233,7 @@ function Part({ part: s, url, isSuper, paid, reload }: { part: AdminOrder["subOr
               <li key={h.id} className="flex flex-wrap items-center gap-2">
                 <StatusChip tone={h.releasedAt ? "neutral" : "action"}>{h.releasedAt ? "Released" : HOLD_TEXT[h.reason]}</StatusChip>
                 <span className="text-slate-600 dark:text-slate-300">{h.note} Since {fmtDateTime(h.placedAt)}{holdRefText(h.refId) && ", " + holdRefText(h.refId)}.</span>
-                {isSuper && !h.releasedAt && <ReleaseHold hold={h} onDone={reload} />}
+                {isSuper && !h.releasedAt && (needsRefund(s, h) ? <span className={mutedCls} data-testid="refund-only">Refund the balance below to close this.</span> : <ReleaseHold hold={h} onDone={reload} />)}
               </li>
             ))}
           </ul>
@@ -232,6 +241,26 @@ function Part({ part: s, url, isSuper, paid, reload }: { part: AdminOrder["subOr
       )}
       {isSuper && paid && !s.holds.some((h) => h.reason === "MANUAL" && !h.releasedAt) && <div className="mt-4"><PlaceHold subOrderId={s.id} shop={s.seller.displayName} onDone={reload} /></div>}
     </section>
+  );
+}
+
+/** The address of the visit isn't here: only the buyer and the seller need it. */
+function BookingFacts({ booking: b }: { booking: NonNullable<AdminOrder["subOrders"][number]["booking"]> }) {
+  const status = bookingStatusText(b);
+  return (
+    <div className="mt-4" data-testid="admin-booking">
+      <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">Booking</h3>
+      <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+        <StatusChip tone={status.tone}>{status.text}</StatusChip>
+        {bookingDay(b.startAt, b.timezone)} at {bookingTime(b.startAt, b.timezone)}, seller&apos;s time.
+      </p>
+      <p className={`${mutedCls} mt-1`}>
+        The full price is {fmtCents(b.priceCents)}: a {fmtCents(b.depositCents)} deposit and {fmtCents(b.balanceCents)} later. The table above covers what has been paid so far. Nothing is paid out until the booking is finished and the wait after it is over.
+      </p>
+      {b.balanceDueAt && <p className={`${mutedCls} mt-1`}>{b.status === "AWAITING_BALANCE" ? "The balance is" : "The balance was"} due by {dueText(b.balanceDueAt, b.timezone)}.</p>}
+      {b.confirmedByBuyerAt && <p className={`${mutedCls} mt-1`}>The buyer confirmed the work on {bookingDay(b.confirmedByBuyerAt, b.timezone)}.</p>}
+      {b.autoReleaseAt && <p className={`${mutedCls} mt-1`}>The seller can be paid from {bookingDay(b.autoReleaseAt, b.timezone)}.</p>}
+    </div>
   );
 }
 

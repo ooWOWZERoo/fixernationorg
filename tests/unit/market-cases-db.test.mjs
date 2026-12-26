@@ -1,5 +1,5 @@
 // Buyer cases (SP-M5b) against a real, throwaway Postgres. See _market-db.mjs for how to run it.
-// `db push` leaves out the trigger and the partial index, so this file adds them from the migration.
+// `db push` leaves out the trigger, the check and the partial index, so this file adds them from the migration.
 import test, { after, before, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -7,7 +7,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { disconnect, mails } from "./_market-db.mjs";
 import { loadServer } from "./_market-load.mjs";
-import { DAY, base as moneyBase, db, deliver, event, giveBack, holds, paid, plainAdmin, prepare, quiet, rnd, shop, sim, skip, sold, stripe, user } from "./_market-money.mjs";
+import { DAY, base as moneyBase, db, deliver, event, giveBack, holds, owed, paid, pay, plainAdmin, prepare, quiet, rnd, shop, sim, skip, sold, stripe, transfers, user } from "./_market-money.mjs";
 
 const HOUR = 3_600_000;
 const POLICY = { "cases.sellerResponseHours": "48", "returns.windowDays": "30", "returns.shippingPayer": "seller_when_faulty", "returns.restockingFeeBps": "0", "protection.windowDays": "90", "protection.claimCap": "line_amount_paid" };
@@ -35,6 +35,7 @@ before(async () => {
   await db.marketCase.updateMany({ where: { status: "OPEN" }, data: { status: "WITHDRAWN" } });
   views = loadServer("src/lib/market/case-views.ts", base);
   if (!(await db.$queryRaw`SELECT 1 AS x FROM pg_indexes WHERE indexname = 'MarketCase_one_unresolved_per_line'`).length) await db.$executeRawUnsafe(SQL.match(/CREATE UNIQUE INDEX "MarketCase_one_unresolved_per_line"[^;]+;/)[0]);
+  if (!(await db.$queryRaw`SELECT 1 AS x FROM pg_constraint WHERE conname = 'MarketCase_amounts'`).length) await db.$executeRawUnsafe(SQL.match(/ALTER TABLE "MarketCase" ADD CONSTRAINT "MarketCase_amounts"[^;]+;/)[0]);
   if (!(await db.$queryRaw`SELECT 1 AS x FROM pg_trigger WHERE tgname = 'MarketCaseMessage_append_only'`).length) {
     await db.$executeRawUnsafe(SQL.match(/CREATE FUNCTION[\s\S]+?\$\$;/)[0]);
     for (const t of SQL.match(/CREATE TRIGGER[^;]+;/g)) await db.$executeRawUnsafe(t);
@@ -115,6 +116,50 @@ test("when the hold can't be placed there's no case either", { skip }, async () 
   assert.equal(await db.marketCase.count({ where: { orderId: o.orderId } }), 0);
 });
 
+test("a failure after the hold is placed leaves no hold and no case", { skip }, async () => {
+  const o = await order();
+  const name = "case_test_" + rnd();
+  // The email row is saved after the hold.
+  await db.$executeRawUnsafe(`ALTER TABLE "MarketNotification" ADD CONSTRAINT "${name}" CHECK ("orderId" <> '${o.orderId}') NOT VALID`);
+  try { await assert.rejects(open(o)); } finally { await db.$executeRawUnsafe(`ALTER TABLE "MarketNotification" DROP CONSTRAINT "${name}"`); }
+  assert.deepEqual([await db.marketCase.count({ where: { orderId: o.orderId } }), await db.marketPayoutHold.count({ where: { subOrderId: o.sub } })], [0, 0]);
+  await open(o);
+});
+
+test("the database's own one-case rule comes back as the same friendly message", { skip }, async () => {
+  const o = await order();
+  await open(o);
+  // Code that can't see the open case, so only the index is left to stop a second one.
+  const blind = (client) => new Proxy(client, { get(t, k) {
+    if (k === "$transaction") return (fn, opts) => t.$transaction((tx) => fn(blind(tx)), opts);
+    if (k === "marketOrderLine") return { findMany: async (a) => (await t.marketOrderLine.findMany(a)).map((l) => ({ ...l, cases: [] })) };
+    return typeof t[k] === "function" ? t[k].bind(t) : t[k];
+  } });
+  const lib = loadServer("src/lib/market/cases.ts", { ...base, "@/lib/db": { db: blind(db) } });
+  await assert.rejects(quiet(() => lib.openCase({ buyerId: o.who.id, by: by(o.who), input: { lineId: o.line.id, kind: "RETURN", quantity: 1, statement: TELLTALE } })), (err) => code("case_open")(err) && err.status === 409 && /already have an open case/.test(err.message));
+  assert.equal((await activeHolds(o.sub)).length, 1);
+});
+
+test("opening a case waits its turn on the order, and a payout behind it is held", { skip }, async () => {
+  const o = await order();
+  /** How many are waiting for this order's lock. */
+  const waiting = async () => Number((await db.$queryRaw`SELECT COUNT(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND objsubid = 1 AND objid::bigint = (hashtext(${o.orderId})::bigint & 4294967295)`)[0].n);
+  const until = async (n) => { for (let i = 0; i < 100; i++) { if ((await waiting()) >= n) return true; await new Promise((r) => setTimeout(r, 30)); } return false; };
+  let opening, paying;
+  await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${o.orderId}))`;
+    opening = open(o);
+    opening.catch(() => {});
+    assert.ok(await until(1), "the case waits for the order");
+    paying = pay(s, o.sub);
+    paying.catch(() => {});
+    assert.ok(await until(2), "so does the payout");
+    assert.equal(await db.marketCase.count({ where: { orderId: o.orderId } }), 0);
+  }, { timeout: 20_000 });
+  await opening;
+  assert.deepEqual([(await paying).reason, (await transfers(o.sub)).length], ["held", 0]);
+});
+
 test("a case keeps the policy it was opened under", { skip }, async () => {
   const o = await order();
   const { id } = await open(o, { kind: "RETURN" });
@@ -186,6 +231,52 @@ test("a service counts from when it was completed, or from its end time, and ask
   await assert.rejects(open(await visit({ status: "CANCELED_BY_SELLER" }), { kind: "SERVICE_PROBLEM" }), code("not_yet"));
 });
 
+test("tax is never part of what a case can ask for", { skip }, async () => {
+  const o = await visit();
+  await db.marketPayment.updateMany({ where: { orderId: o.orderId }, data: { taxCents: 200, totalCents: 2700 } });
+  await assert.rejects(open(o, { kind: "SERVICE_PROBLEM", requestedCents: 2501 }), code("bad_amount"));
+  const form = await views.loadCaseForm(o.orderId, o.who.id);
+  assert.deepEqual(form.lines[0].kinds.find((k) => k.kind === "SERVICE_PROBLEM").amounts, [{ usual: 2500, most: 2500 }]);
+  assert.equal((await get((await open(o, { kind: "SERVICE_PROBLEM" })).id)).requestedCents, 2500);
+  // 1,000 went back with 80 of its tax.
+  const some = await visit();
+  await db.marketPayment.updateMany({ where: { orderId: some.orderId }, data: { taxCents: 200, totalCents: 2700, refundedCents: 1080 } });
+  await db.marketOrderLine.update({ where: { id: some.line.id }, data: { refundedCents: 1000 } });
+  assert.equal((await get((await open(some, { kind: "SERVICE_PROBLEM" })).id)).requestedCents, 1500);
+});
+
+test("a claim on one shop never reaches what another shop sold", { skip }, async () => {
+  await policy({ "protection.claimCap": "order_amount_paid" });
+  const who = await user();
+  const two = await sold(s, { who, shops: [await shop(), await shop()] });
+  const o = { ...two, who, line: (await linesOf(two.sub))[0] };
+  // Each shop sold 5,000 with 1,000 shipping.
+  for (const requestedCents of [12_000, 6001]) await assert.rejects(open(o, { requestedCents }), code("bad_amount"));
+  const form = await views.loadCaseForm(o.orderId, who.id);
+  for (const l of form.lines) assert.equal(l.kinds.find((k) => k.kind === "NOT_AS_DESCRIBED").amounts[0].most, 6000);
+  // A refund on the other shop's part changes nothing here. One on this part does.
+  await giveBack(s, o, { parts: [two.subs[1].id] });
+  await giveBack(s, o, { shipping: [{ subOrderId: o.sub, cents: 400 }] });
+  await assert.rejects(open(o, { requestedCents: 5601 }), code("bad_amount"));
+  const { id } = await open(o, { requestedCents: 5600 });
+  await answer(o, id, "ACCEPT_REFUND");
+  assert.equal((await get(id)).proposedCents, 5600);
+});
+
+test("a seller can't offer more than is left when they answer", { skip }, async () => {
+  const [full, part, none] = [await order(), await order(), await order()];
+  const ids = [];
+  for (const o of [full, part, none]) ids.push((await open(o)).id);
+  for (const o of [full, part]) await giveBack(s, o, { lines: [{ lineId: o.line.id, cents: 2000 }] });
+  await giveBack(s, none, { lines: [{ lineId: none.line.id, cents: 5000 }] });
+  await answer(full, ids[0], "ACCEPT_REFUND");
+  assert.equal((await get(ids[0])).proposedCents, 3000);
+  await assert.rejects(answer(part, ids[1], "OFFER_PARTIAL", { cents: 3001 }), (err) => code("bad_amount")(err) && /\$30\.00/.test(err.message));
+  await answer(part, ids[1], "OFFER_PARTIAL", { cents: 3000 });
+  await assert.rejects(answer(none, ids[2], "ACCEPT_REFUND"), code("refunded"));
+  await answer(none, ids[2], "DECLINE", { note: "Already refunded" });
+});
+
 test("refunded, disputed at the bank, or canceled: no case", { skip }, async () => {
   const back = await order();
   await giveBack(s, back, {});
@@ -236,7 +327,7 @@ test("two items from one shop can each have a case, with a hold each", { skip },
 test("the amount and quantity have to fit the item", { skip }, async () => {
   const o = await order({ items: [[{ priceCents: 1000 }, 3]] });
   for (const [over, want] of [[{ quantity: 4 }, "bad_quantity"], [{ quantity: 0 }, "bad_quantity"], [{ quantity: 1, requestedCents: 1001 }, "bad_amount"], [{ requestedCents: 0 }, "bad_amount"], [{ statement: "  short  " }, "text_length"], [{ statement: "x".repeat(4001) }, "text_length"]]) await assert.rejects(open(o, over), code(want));
-  // With the wider cap, a claim can reach the whole order (3,000 and 1,000 shipping). A return can't.
+  // With the wider cap, a claim can reach this shop's whole part (3,000 and 1,000 shipping). A return can't.
   await policy({ "protection.claimCap": "order_amount_paid" });
   await assert.rejects(open(o, { kind: "RETURN", requestedCents: 1001 }), code("bad_amount"));
   await assert.rejects(open(o, { requestedCents: 4001 }), code("bad_amount"));
@@ -260,6 +351,161 @@ test("five cases a day for each person, and a refused one doesn't count", { skip
   for (const l of lines.slice(0, 5)) await open(o, { lineId: l.id });
   await assert.rejects(open(o, { lineId: lines[5].id }), (err) => code("rate_limited")(err) && err.status === 429);
   await open(await order());
+});
+
+test("five presses at once on one item use up one of the five", { skip }, async () => {
+  const o = await order({ items: Array.from({ length: 6 }, () => [{}, 1]) });
+  const lines = await linesOf(o.sub);
+  const tries = await Promise.allSettled(Array.from({ length: 5 }, () => open(o, { lineId: lines[0].id })));
+  assert.equal(tries.filter((t) => t.status === "fulfilled").length, 1);
+  for (const l of lines.slice(1, 5)) await open(o, { lineId: l.id });
+  await assert.rejects(open(o, { lineId: lines[5].id }), code("rate_limited"));
+});
+
+test("at once on different orders, still no more than five", { skip }, async () => {
+  const who = await user();
+  const orders = [];
+  for (let i = 0; i < 7; i++) { const o = await sold(s, { who }); orders.push({ ...o, who, line: (await linesOf(o.sub))[0] }); }
+  // Saving takes a moment, so all seven would have counted before any of them was there.
+  const slow = (client) => new Proxy(client, { get(t, k) {
+    if (k === "$transaction") return (fn, opts) => t.$transaction((tx) => fn(slow(tx)), opts);
+    if (k === "marketCase") return new Proxy(t.marketCase, { get: (m, f) => (f === "create" ? async (a) => { await new Promise((ok) => setTimeout(ok, 150)); return m.create(a); } : m[f]) });
+    return typeof t[k] === "function" ? t[k].bind(t) : t[k];
+  } });
+  const lib = loadServer("src/lib/market/cases.ts", { ...base, "@/lib/db": { db: slow(db) } });
+  const tries = await quiet(() => Promise.allSettled(orders.map((o) => lib.openCase({ buyerId: who.id, by: by(who), input: { lineId: o.line.id, kind: "RETURN", quantity: 1, statement: TELLTALE } }))));
+  assert.equal(tries.filter((t) => t.status === "fulfilled").length, 5);
+  for (const t of tries) if (t.status === "rejected") assert.equal(t.reason.code, "rate_limited");
+  assert.equal(await db.marketCase.count({ where: { buyerId: who.id } }), 5);
+});
+
+test("the day is always the last 24 hours, with no fresh five at a reset", { skip }, async () => {
+  const o = await order({ items: Array.from({ length: 7 }, () => [{}, 1]) });
+  const lines = await linesOf(o.sub);
+  const t0 = Date.now() + HOUR;
+  const go = (i, at) => open(o, { lineId: lines[i].id }, new Date(at));
+  await go(0, t0);
+  for (const i of [1, 2, 3, 4]) await go(i, t0 + 23 * HOUR);
+  await assert.rejects(go(5, t0 + DAY - 1), code("rate_limited"));
+  await go(5, t0 + DAY);
+  await assert.rejects(go(6, t0 + DAY + 1), code("rate_limited"));
+  await go(6, t0 + 23 * HOUR + DAY);
+});
+
+test("a character the database can't store is refused before it counts for anything", { skip }, async () => {
+  const o = await order();
+  const bad = "It came broken \u0000 in the box";
+  const body = { lineId: o.line.id, kind: "RETURN", quantity: 1, statement: bad };
+  const res = await call("market/cases/index", o.who, { body });
+  assert.deepEqual([res.code, res.body.code], [400, "bad_text"]);
+  const { id } = await open(o);
+  for (let i = 0; i < 31; i++) await assert.rejects(quiet(() => cases.postMessage({ caseId: id, who: { side: "BUYER", buyerId: o.who.id }, body: bad })), (err) => code("bad_text")(err) && err.status === 400);
+  assert.equal((await call("market/cases/[id]/messages", o.who, { id, body: { body: bad } })).code, 400);
+  assert.equal((await call("market/seller/cases/[id]/respond", o.owner, { id, body: { action: "DECLINE", note: bad } })).code, 400);
+  await quiet(() => cases.postMessage({ caseId: id, who: { side: "BUYER", buyerId: o.who.id }, body: "A good one" }));
+});
+
+const adminLinks = async (o) => (await db.marketCase.findMany({ where: { orderId: o.orderId }, select: { id: true } })).map((c) => "/admin/market/cases/" + c.id);
+const toldAdmins = async (o) => db.notification.findMany({ where: { userId: plainAdmin.id, link: { in: await adminLinks(o) } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+async function returned(now) {
+  const o = await order();
+  const { id } = await open(o, { kind: "RETURN" });
+  await answer(o, id, "APPROVE_RETURN", { note: "Send it to " + ADDRESS });
+  await act(o, id, "RETURN_SENT", { shipment: { carrier: "UPS", trackingNumber: "1Z999AA1" } });
+  assert.deepEqual(await toldAdmins(o), [], "nothing for an admin to do yet");
+  await answer(o, id, "RETURN_RECEIVED", { now });
+  return { ...o, id };
+}
+
+test("admins hear when a returned item is back, with a link and nothing private", { skip }, async () => {
+  const o = await returned();
+  const notes = await toldAdmins(o);
+  assert.equal(notes.length, 1);
+  assert.match(notes[0].title, /returned item is back/);
+  assert.equal(notes[0].link, "/admin/market/cases/" + o.id);
+  assert.ok(!JSON.stringify(notes).includes(TELLTALE) && !JSON.stringify(notes).includes(ADDRESS));
+});
+
+test("a returned item left waiting gets admins one reminder, on time, and stays where it is", { skip }, async () => {
+  const at = new Date();
+  const o = await returned(at);
+  // The case keeps its own 48 hours.
+  await policy({ "cases.sellerResponseHours": "1" });
+  const sweep = (ms) => quiet(() => cases.sweepCases({ now: new Date(at.getTime() + 48 * HOUR + ms) }));
+  const reminders = () => db.auditLog.count({ where: { action: "market.case.return_waiting", resourceId: o.id } });
+  await sweep(-1);
+  assert.equal(await reminders(), 0, "a millisecond early");
+  const runs = await Promise.all([sweep(0), sweep(0)]);
+  assert.ok(runs.some((r) => r.reminded > 0) && runs.every((r) => r.failed === 0));
+  assert.equal((await sweep(400 * DAY)).reminded, 0);
+  assert.equal(await reminders(), 1);
+  assert.equal((await toldAdmins(o)).filter((n) => /still waiting for a decision/.test(n.title)).length, 1);
+  assert.equal((await get(o.id)).status, "RETURN_RECEIVED");
+});
+
+test("returns admins were already reminded of don't keep the next one waiting", { skip }, async () => {
+  const at = new Date();
+  const [a, b] = [await returned(at), await returned(new Date(at.getTime() + 1))];
+  const now = new Date(at.getTime() + 49 * HOUR);
+  for (let i = 0; i < 2; i++) await quiet(() => cases.sweepCases({ now, limit: 1 }));
+  assert.equal(await db.auditLog.count({ where: { action: "market.case.return_waiting", resourceId: { in: [a.id, b.id] } } }), 2);
+});
+
+test("money counts as sent once a transfer went out, or once it all went to an older debt", { skip }, async () => {
+  const { casePayout } = loadServer("src/lib/market/case-payout.ts", base);
+  const o = await order();
+  assert.equal(await casePayout(db, o.sub), "free");
+  await open(o);
+  assert.equal(await casePayout(db, o.sub), "held");
+  await db.marketSubOrder.update({ where: { id: o.sub }, data: { status: "COMPLETED" } });
+  assert.equal(await casePayout(db, o.sub), "held", "complete, but still owed");
+  const owes = await owed(o.sub);
+  assert.ok(owes > 0);
+  const entry = { journalId: "test:" + rnd(), type: "ADJUSTMENT", orderId: o.orderId, subOrderId: o.sub, sellerId: o.seller.id, simulated: true, memo: "Used to pay an older debt" };
+  await db.marketLedgerEntry.createMany({ data: [["SELLER_PAYABLE", owes], ["PROCESSING_EXPENSE", -owes]].map(([account, amountCents]) => ({ ...entry, idempotencyKey: "test:" + rnd(), account, amountCents })) });
+  assert.equal(await casePayout(db, o.sub), "sent");
+  const paidOut = await order();
+  await pay(s, paidOut.sub);
+  // Something is owed again, such as a reserve that was released.
+  await db.marketSubOrder.update({ where: { id: paidOut.sub }, data: { status: "DELIVERED" } });
+  await open(paidOut);
+  assert.equal(await casePayout(db, paidOut.sub), "sent");
+  await db.marketTransfer.updateMany({ where: { subOrderId: paidOut.sub }, data: { status: "FAILED" } });
+  assert.equal(await casePayout(db, paidOut.sub), "held");
+});
+
+test("the seller and admins are told the truth about the payout", { skip }, async () => {
+  const shown = async (o, id) => (await page("account/seller/cases/[id]", o.owner, { params: { id } })).html;
+  const ON_HOLD = /payout for this order is on hold/, PAID = /already been paid for this order/, FREE = /No case is holding up your payout/;
+  const lift = async (o) => { for (const h of await activeHolds(o.sub)) await db.$transaction((tx) => holds.releasePayoutHold(tx, { holdId: h.id, note: "Sorted out", by: "system", now: new Date() })); };
+
+  const held = await order();
+  const a = await open(held);
+  assert.match(await shown(held, a.id), ON_HOLD);
+  await answer(held, a.id, "ACCEPT_REFUND");
+  assert.match((await toldAdmins(held)).at(-1).body, /is on hold/);
+  await act(held, a.id, "WITHDRAW");
+  assert.match((await toldAdmins(held)).at(-1).body, /still on hold, and an admin has to release it/);
+  assert.match(await shown(held, a.id), ON_HOLD, "withdrawn, but nobody has lifted the hold");
+  await lift(held);
+  const after = await shown(held, a.id);
+  assert.match(after, FREE);
+  assert.doesNotMatch(after, ON_HOLD);
+  assert.doesNotMatch(after, PAID, "it hasn't been sent either");
+
+  const sent = await order();
+  assert.equal((await pay(s, sent.sub)).state, "paid");
+  const b = await open(sent);
+  const html = await shown(sent, b.id);
+  assert.match(html, PAID);
+  assert.doesNotMatch(html, ON_HOLD);
+  await answer(sent, b.id, "OFFER_PARTIAL", { cents: 100 });
+  const [note] = await toldAdmins(sent);
+  assert.match(note.title, /offered part of a refund/);
+  assert.match(note.body, /already been paid/);
+  assert.doesNotMatch(note.body, /on hold/);
+  // The buyer isn't told about the seller's money.
+  assert.equal((await views.loadCase(b.id, { side: "BUYER", userId: sent.who.id })).payout, null);
 });
 
 test("thirty messages an hour, on either side, with one email an hour about them", { skip }, async () => {

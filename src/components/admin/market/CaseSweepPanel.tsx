@@ -4,8 +4,9 @@ import type { CaseSweepReport } from "@/lib/market/cases";
 
 export function caseSweepText(r: CaseSweepReport): string {
   if (r.off) return "The marketplace is off, so no cases were checked.";
-  if (r.due === 0) return "No case is overdue.";
-  const parts = [r.escalated + (r.escalated === 1 ? " case was" : " cases were") + " sent to our team."];
+  if (r.due === 0 && r.reminded === 0 && r.failed === 0) return "No case is overdue.";
+  const parts = r.due === 0 ? [] : [r.escalated + (r.escalated === 1 ? " case was" : " cases were") + " sent to our team."];
+  if (r.reminded > 0) parts.push(r.reminded + (r.reminded === 1 ? " returned item is" : " returned items are") + " still waiting for a decision, and admins were reminded.");
   if (r.failed > 0) parts.push(r.failed + " couldn't be saved and will be tried again.");
   if (r.more) parts.push("There are more, so run it again.");
   return parts.join(" ");
@@ -31,7 +32,7 @@ export function CaseSweepPanel() {
         </button>
       </div>
       <p className="mt-2 max-w-3xl text-sm text-ink-soft dark:text-slate-300">
-        When a seller doesn&apos;t answer a buyer&apos;s case in time, it goes to our team. This checks every hour by itself. Nobody is refunded automatically, and the seller&apos;s payout for that part of the order stays on hold.
+        When a seller doesn&apos;t answer a buyer&apos;s case in time, it goes to our team. This checks every hour by itself. Admins also get one reminder when a returned item has waited too long for a decision. Nobody is refunded automatically, and payout holds stay where they are.
       </p>
       <div role="status">
         {result && <p className={"mt-3 text-sm font-semibold " + (result.ok ? "text-navy dark:text-white" : "text-red-700 dark:text-red-300")}>{result.text}</p>}

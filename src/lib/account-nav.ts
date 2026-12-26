@@ -45,6 +45,7 @@ const ACCOUNT: NavGroupDef = {
 };
 
 const MARKET_ORDERS: NavLinkDef = { href: "/account/market-orders", label: "Market orders", icon: "store" };
+const BOOKINGS: NavLinkDef = { href: "/account/bookings", label: "Bookings", icon: "calendar" };
 
 const MARKET_CASES: NavLinkDef = { href: "/account/market-cases", label: "Returns and problems", icon: "flag" };
 
@@ -86,6 +87,7 @@ const SELLER: NavGroupDef = {
     { href: "/account/seller/orders", label: "Orders", icon: "box" },
     { href: "/account/seller/cases", label: "Cases", icon: "flag" },
     { href: "/account/seller/chargebacks", label: "Bank disputes", icon: "card" },
+    { href: "/account/seller/bookings", label: "Bookings", icon: "calendar" },
     { href: "/account/seller/listings", label: "My listings", icon: "list" },
     { href: "/account/seller/shipping", label: "Shipping", icon: "route" },
     { href: "/account/seller/availability", label: "Availability", icon: "calendar" },
@@ -95,9 +97,9 @@ const SELLER: NavGroupDef = {
 
 // Journey and Account for everyone, plus one role group when the role has one.
 // Selling is held through a seller team, never a role, so it is passed in.
-// Market orders shows once someone has one. Cases follow the marketplace switch too.
-export function navGroups(role: string, opts: { seller?: boolean; marketOrders?: boolean; marketCases?: boolean } = {}): NavGroupDef[] {
-  const market = [...(opts.marketOrders ? [MARKET_ORDERS] : []), ...(opts.marketCases ? [MARKET_CASES] : [])];
+// Market orders and Bookings each show once someone has one. Cases follow the marketplace switch too.
+export function navGroups(role: string, opts: { seller?: boolean; marketOrders?: boolean; marketCases?: boolean; bookings?: boolean } = {}): NavGroupDef[] {
+  const market = [...(opts.marketOrders ? [MARKET_ORDERS] : []), ...(opts.bookings ? [BOOKINGS] : []), ...(opts.marketCases ? [MARKET_CASES] : [])];
   const out = [JOURNEY, market.length > 0 ? { ...ACCOUNT, links: [...ACCOUNT.links, ...market] } : ACCOUNT];
   if (role === "PROVIDER") out.push(BUSINESS);
   else if (role === "AMBASSADOR") out.push(AMBASSADOR);

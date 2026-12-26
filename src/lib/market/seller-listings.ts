@@ -7,7 +7,8 @@ import { db } from "@/lib/db";
 import { marketAuditTx } from "./audit-row";
 import { MarketRuleError } from "./errors";
 import { isSimulatedGateway } from "./connect";
-import { missingCredentialKinds, type CredentialKind } from "./credential-rules";
+import { closedKinds } from "./credential-policy";
+import { missingCredentialKinds, missingCredentialMessage, uncoveredLicenseStates, type CredentialKind, type MissingDetail } from "./credential-rules";
 import { latestSellerAgreement } from "./documents";
 import type { ListingInput } from "./listing-input";
 import { goLiveProblems } from "./listing-gate";
@@ -31,7 +32,7 @@ export const LISTING_INCLUDE = {
   variants: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
   media: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }] },
   serviceDetail: true,
-  territories: { include: { territory: { select: { id: true, name: true, scope: true } } }, orderBy: { createdAt: "asc" } },
+  territories: { include: { territory: { select: { id: true, name: true, scope: true, state: true } } }, orderBy: { createdAt: "asc" } },
 } satisfies Prisma.MarketListingInclude;
 
 export type ListingRow = Prisma.MarketListingGetPayload<{ include: typeof LISTING_INCLUDE }>;
@@ -241,12 +242,29 @@ export async function deleteListing(who: Who, id: string): Promise<void> {
 }
 
 /**
+ * What this category asks for that the seller can't show, for every state given. A license has to be held in each one,
+ * and a place whose state can't be read is never covered.
+ */
+async function credentialGap(
+  client: Pick<Prisma.TransactionClient, "marketSellerCredential">,
+  seller: { id: string; timezone: string },
+  category: { requiresCredential: unknown; parent: { requiresCredential: unknown } | null },
+  states: (string | null)[],
+): Promise<{ missing: CredentialKind[]; detail: MissingDetail }> {
+  const credentials = await client.marketSellerCredential.findMany({ where: { sellerId: seller.id, status: "VERIFIED" }, select: { kind: true, status: true, jurisdiction: true, expiresAt: true, verifiedAt: true } });
+  const held = { timezone: seller.timezone, credentials };
+  const now = new Date();
+  const missing = missingCredentialKinds(held, category, now, { states });
+  return { missing, detail: { states: uncoveredLicenseStates(held, now, { states }), closedKinds: await closedKinds(missing) } };
+}
+
+/**
  * Server-side go-live check for one listing. Used by submit, by moderation before an
  * approval or a reinstatement, and by the page to show what's missing.
  */
 export async function listingReadiness(
   sellerId: string,
-  listing: Pick<ListingRow, "type" | "categoryId" | "serviceDetail" | "territories" | "media" | "shippingProfileId">,
+  listing: Pick<ListingRow, "type" | "priceCents" | "categoryId" | "serviceDetail" | "territories" | "media" | "shippingProfileId">,
   client: Pick<Prisma.TransactionClient, "seller" | "marketCategory" | "marketSellerCredential"> = db,
 ): Promise<string[]> {
   const seller = await client.seller.findUnique({ where: { id: sellerId } });
@@ -256,8 +274,7 @@ export async function listingReadiness(
     client.marketCategory.findUnique({ where: { id: listing.categoryId }, select: { active: true, requiresCredential: true, parent: { select: { active: true, requiresCredential: true } } } }),
     isSimulatedGateway(),
   ]);
-  const credentials = category ? await client.marketSellerCredential.findMany({ where: { sellerId, status: "VERIFIED" }, select: { kind: true, status: true, jurisdiction: true, expiresAt: true, verifiedAt: true } }) : [];
-  const missingCredentials: CredentialKind[] = category ? missingCredentialKinds({ timezone: seller.timezone, credentials }, category, new Date()) : [];
+  const gap = category ? await credentialGap(client, seller, category, listing.territories.map((t) => t.territory.state)) : null;
   const connect = connectView(seller);
   return goLiveProblems({
     sellerStatus: seller.status,
@@ -266,11 +283,13 @@ export async function listingReadiness(
     accountUnusable: seller.stripeSimulated && !simulatedGateway,
     categoryActive: category !== null && category.active && (category.parent === null || category.parent.active),
     type: listing.type,
+    priceCents: listing.priceCents,
     depositBps: listing.serviceDetail?.depositBps ?? null,
     territoryCount: listing.territories.length,
     imageCount: listing.media.filter((m) => m.kind === "IMAGE").length,
     hasShippingProfile: listing.shippingProfileId !== null,
-    missingCredentials,
+    missingCredentials: gap?.missing,
+    missingDetail: gap?.detail,
   });
 }
 
@@ -359,8 +378,16 @@ export async function setListingTerritories(who: Who, listingId: string, territo
     if (ids.length === 0 && row.status !== "DRAFT" && row.status !== "REJECTED" && row.status !== "UNPUBLISHED") {
       throw new MarketRuleError("territory_required", "A live service needs at least one place. Unpublish it first to clear them all.", 409);
     }
-    const found = await tx.territory.findMany({ where: { id: { in: ids }, status: { not: "INACTIVE" }, scope: { in: ["ZIP", "CITY", "COUNTY", "STATE"] } }, select: { id: true } });
+    const found = await tx.territory.findMany({ where: { id: { in: ids }, status: { not: "INACTIVE" }, scope: { in: ["ZIP", "CITY", "COUNTY", "STATE"] } }, select: { id: true, state: true } });
     if (found.length !== ids.length) throw new MarketRuleError("territory_invalid", "One of those places isn't available.", 400);
+    // Places can change without a new review, so a live listing can't be moved into a state the seller has no license for.
+    const had = new Set(row.territories.map((t) => t.territoryId));
+    const added = found.filter((t) => !had.has(t.id));
+    if (row.status === "APPROVED" && added.length > 0) {
+      const category = await tx.marketCategory.findUniqueOrThrow({ where: { id: row.categoryId }, select: { requiresCredential: true, parent: { select: { requiresCredential: true } } } });
+      const gap = await credentialGap(tx, ctx.seller, category, added.map((t) => t.state));
+      if (gap.missing.includes("LICENSE")) throw new MarketRuleError("credential_missing", missingCredentialMessage(["LICENSE"], gap.detail), 409);
+    }
     await tx.marketListingTerritory.deleteMany({ where: { listingId, territoryId: { notIn: ids } } });
     if (ids.length > 0) await tx.marketListingTerritory.createMany({ data: ids.map((territoryId) => ({ listingId, territoryId })), skipDuplicates: true });
     const status = statusAfterEdit(row.status, [], row.unpublishedBy);

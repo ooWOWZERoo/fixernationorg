@@ -39,6 +39,15 @@ test("amounts: full is everything, partial is less, and the others take none", (
   assert.equal(core.decidedCents("REFUND_FULL", null, 0).code, "nothing_to_refund");
 });
 
+test("while a refund that came back is unpaid, only sending the same one again is possible", () => {
+  const unpaid = { outcome: "REFUND_PARTIAL", cents: 3000 };
+  for (const o of ["NO_REFUND", "REPLACEMENT"]) assert.equal(core.decidedCents(o, null, 3000, unpaid).code, "buyer_unpaid");
+  assert.equal(core.decidedCents("REFUND_FULL", null, 3000, unpaid).code, "send_again_first");
+  assert.equal(core.decidedCents("REFUND_PARTIAL", 2999, 3000, unpaid).code, "send_again_first");
+  for (const cents of [null, 3000]) assert.deepEqual(core.decidedCents("REFUND_PARTIAL", cents, 3000, unpaid), { ok: true, cents: 3000 });
+  assert.ok(core.checkUnpaid(null, { outcome: "NO_REFUND", cents: 0 }).ok);
+});
+
 test("a refund is taken from the item, then the shipping, then the seller's other items", () => {
   const a = { lineId: "b", subOrderId: "s", shippingLeftCents: 300, lines: [{ id: "a", leftCents: 700 }, { id: "b", leftCents: 500 }] };
   assert.deepEqual(core.spreadRefund(500, a), { lines: [{ lineId: "b", cents: 500 }], shipping: [] });

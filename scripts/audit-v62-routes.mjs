@@ -49,7 +49,11 @@ const marketRoutes = ["/market", "/admin/market", "/api/admin/market/flags", "/a
   // SP-M5c
   "/admin/market/cases","/admin/market/cases/[id]","/api/admin/market/cases","/api/admin/market/cases/[id]","/api/admin/market/cases/[id]/recommend","/api/admin/market/cases/[id]/approve","/api/admin/market/cases/[id]/notes",
   // SP-M5d
-  "/admin/market/chargebacks","/admin/market/chargebacks/[id]","/account/seller/chargebacks","/account/seller/chargebacks/[id]","/api/admin/market/chargebacks","/api/admin/market/chargebacks/sync","/api/admin/market/chargebacks/[id]","/api/admin/market/chargebacks/[id]/allocate","/api/admin/market/chargebacks/[id]/evidence","/api/admin/market/chargebacks/[id]/submit","/api/admin/market/chargebacks/[id]/accept","/api/admin/market/chargebacks/[id]/simulate","/api/admin/market/fraud-warnings/[id]","/api/market/seller/chargebacks/[id]/evidence"];
+  "/admin/market/chargebacks","/admin/market/chargebacks/[id]","/account/seller/chargebacks","/account/seller/chargebacks/[id]","/api/admin/market/chargebacks","/api/admin/market/chargebacks/sync","/api/admin/market/chargebacks/[id]","/api/admin/market/chargebacks/[id]/allocate","/api/admin/market/chargebacks/[id]/evidence","/api/admin/market/chargebacks/[id]/submit","/api/admin/market/chargebacks/[id]/accept","/api/admin/market/chargebacks/[id]/simulate","/api/admin/market/fraud-warnings/[id]","/api/market/seller/chargebacks/[id]/evidence",
+  // SP-M4b, SP-M4c
+  "/api/market/checkout/booking", "/account/bookings", "/account/bookings/[id]", "/account/seller/bookings",
+  "/api/market/bookings/[id]/pay-balance", "/api/market/bookings/[id]/cancel", "/api/market/bookings/[id]/confirm", "/api/market/bookings/[id]/messages",
+  "/api/market/seller/bookings/[id]/complete", "/api/market/seller/bookings/[id]/no-show", "/api/market/seller/bookings/[id]/cancel"];
 const old = counts([...baseline.routes,...cartRoutes,...insightsRoutes,...marketRoutes]), current = counts(actual);
 const missing = [...old].filter(([route,count]) => (current.get(route) || 0) < count).map(([route,count]) => ({route, expected:count, actual:current.get(route)||0}));
 const added = [...current].filter(([route,count]) => (old.get(route) || 0) < count).map(([route,count]) => ({route, expected:old.get(route)||0, actual:count}));

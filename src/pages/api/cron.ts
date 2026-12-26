@@ -18,8 +18,7 @@ import { sweepCases } from "@/lib/market/cases";
 import { alertChargebackDeadlines, syncAllChargebacks } from "@/lib/market/chargebacks";
 import { runCredentialSweep } from "@/lib/market/credentials";
 import { getGateway } from "@/lib/market/gateway";
-import { runPayoutSweep } from "@/lib/market/payout";
-import { reconcileYesterday } from "@/lib/market/reconcile-daily";
+import { runDailyMoneyJob } from "@/lib/market/money-job";
 import { runRollup } from "@/lib/analytics/rollup";
 import { sendCampaignNow, continueCampaignSend, utcDayWindow } from "@/lib/send-campaign";
 import { continueProviderCampaignSend, findPausedProviderCampaigns } from "@/lib/send-provider-campaign";
@@ -842,16 +841,15 @@ async function runAnalyticsWeeklySummary(): Promise<{ message: string }> {
   return { message: r.message };
 }
 
-// Daily. Marks shipped marketplace orders as delivered and finishes anything left open, then pays sellers when the
+// Daily. First gives back stock and booked times held by checkouts nobody paid for, asking Stripe about each. Then it
+// marks shipped marketplace orders as delivered and finishes anything left open, then pays sellers when the
 // weekly payout day has come, unless payouts are paused. It doesn't look at the marketplace switches. With no orders it never calls Stripe.
 // Last, it checks yesterday's ledger against Stripe in whatever time is left. That only reports, and can't fail the job.
 async function runMarketSweep(): Promise<{ message: string }> {
-  const startedAt = Date.now();
-  const r = await runPayoutSweep();
-  const check = await reconcileYesterday({ budgetMs: Math.max(5_000, 52_000 - (Date.now() - startedAt)) });
+  const { held, bookings, overdue, sweep: r, check } = await runDailyMoneyJob();
   const reserves = r.reservesReleased > 0 ? `${r.reservesReleased} reserves released; ` : "";
   const payouts = r.paused ? "paused" : r.payoutsRan ? `${r.paid} paid, ${r.failed} failed, ${r.waiting} waiting${r.more ? ", more to do" : ""}` : "not a payout day";
-  return { message: `Marketplace: ${r.delivery.delivered} delivered; ${reserves}payouts: ${payouts}; ledger check: ${check.state.replace(/_/g, " ")}${check.problems > 0 ? ` (${check.problems})` : ""}` };
+  return { message: `Marketplace: ${held ? `${held.released} holds released` : "holds not checked"}; ${bookings ? `${bookings.unpaid} balances not paid${bookings.left > 0 ? `, ${bookings.left} not settled` : ""}` : "bookings not checked"}; ${overdue ? `${overdue.alerted} bookings with no outcome reported` : "overdue bookings not checked"}; ${r.delivery.delivered} delivered; ${reserves}payouts: ${payouts}; ledger check: ${check ? check.state.replace(/_/g, " ") + (check.problems > 0 ? ` (${check.problems})` : "") : "no time left, the next run does it"}` };
 }
 
 // Daily. Marks seller licenses and insurance past their day as expired, and sends the 30 and 7 day reminders. Badges are
@@ -862,14 +860,15 @@ async function runMarketCredentials(): Promise<{ message: string }> {
 }
 
 // Hourly. Settles cases an admin decided once their refund has finished, also while the marketplace is off. While it's on, it
-// sends cases the seller didn't answer in time to our team. It never decides or starts a refund. It also warns admins
-// about bank disputes whose deadline is close, because once a day would be too late for that.
+// sends cases the seller didn't answer in time to our team. It never decides on a refund. It can
+// complete one a Super Admin approved, if it was saved before it was cut off: it looks for it in Stripe before sending it.
+// It also warns admins about bank disputes whose deadline is close, because once a day would be too late for that.
 async function runMarketCases(): Promise<{ message: string }> {
   const alerts = await alertChargebackDeadlines();
   const d = await resumeDecisions();
   const r = await sweepCases();
   const settled = `${d.settled} settled, ${d.failed} couldn't be finished${alerts > 0 ? `, ${alerts} dispute deadlines close` : ""}`;
-  return { message: r.off ? `Cases: ${settled}. The marketplace is off, so nothing else was looked at` : `Cases: ${settled}, ${r.escalated} sent to an admin, ${r.failed} failed${r.more ? ", more to do" : ""}` };
+  return { message: r.off ? `Cases: ${settled}. The marketplace is off, so nothing else was looked at` : `Cases: ${settled}, ${r.escalated} sent to an admin, ${r.reminded} returns waiting, ${r.failed} failed${r.more ? ", more to do" : ""}` };
 }
 
 // Daily, also while the marketplace is off. Reads every marketplace dispute from Stripe again, in case an event never came, and

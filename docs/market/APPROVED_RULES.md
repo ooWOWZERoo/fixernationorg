@@ -37,6 +37,10 @@ These follow Amazon and Etsy and are the starting values for the M5 spec. Revisi
 | Seller performance target | Order defect rate under 1% | Amazon (official) |
 | Return policy | Each seller states their own return terms on the listing; FNO protection covers "not received" and "not as described" | Etsy shop policies |
 
+## Buyer cases: what the hourly job may do
+
+**Owner confirmed on 2026-12-25.** The hourly case job may complete a refund that a Super Admin has already approved, when that refund was saved but cut off before Stripe answered. It looks for the refund in Stripe first and only sends it when it isn't there, so the buyer can't be refunded twice. It never decides a case. An approval whose refund wasn't saved yet waits for a Super Admin.
+
 ## Backlog (decided to defer)
 
 | # | Item | Note |
@@ -62,6 +66,8 @@ Found while testing M3d-1. Nothing here is built. Each row says what happens unt
 | B12 | **Closing the review when the buyer was paid back outside our refund form, or a refund bounced** (from the second M3d-1 test review) | **Canceled part, refund failed:** the review can't be finished until the refund goes through from the order page. If somebody refunded it in the Stripe Dashboard instead, or the bank paid the buyer after a dispute, we can't record that, so the order stays in the review queue (B8). **Refund that bounced after Stripe took it:** our ledger still says refunded and it can't be sent again from the order page, so a Super Admin can finish that review with a note even if the buyer hasn't been paid. The owner decides how these are recorded, and whether a bounced refund should block "Finish review" as well. |
 | B13 | **Paying commission on simulated sales and test sellers' sales** (from the M3d-2 test review) | "Pay all" leaves these out by default, along with their refund rows. They aren't in the queue total or the "owed" figures, and the Commissions page lists them separately as "Simulated, not payable". A Super Admin can still mark one as paid by itself from the affiliate's page. The owner may want a separate way to pay test sellers' affiliates. |
 | B14 | **Paying an affiliate who is suspended** (from the M3d-2 test review) | "Pay all" pays a suspended affiliate's ordinary commission and settles their marketplace refund rows. If they also have marketplace commission waiting, it is refused and nothing is paid until they are active again. The owner decides if a suspended affiliate should be paid at all, and if both kinds should follow the same rule. |
+| B15 | **Licenses for a listing in more than one state** (from the M5f test review) | A category that needs a license needs a current one for **every** state in the listing's service area. A live listing can't add a place in a state the seller has no license for. A place whose state we can't read counts as not covered. Insurance has no state rule. A subcategory needs its own credentials and the ones its parent category needs. The owner may prefer another rule, such as letting the listing go live and only taking bookings in the licensed states. **Also to confirm:** a seller can have one request waiting for each kind **and state**. The spec says one for each kind, but a seller in several states has to send several. |
+| B16 | **A booking the seller never marks as done or missed** (from the M4c test review; owner to confirm) | Nothing moves by itself: the booking stays booked, the buyer isn't asked for the balance and the seller isn't paid. Admins get one notice on the site 3 days after the start, and the booking is listed under "Bookings with no outcome" on the Marketplace orders page until the seller says how it went. Setting: `market.rules.bookingOverdueDays`, 3 until a Super Admin saves another number. It changes no money. The owner confirms the 3 days, and decides whether such a booking should ever close by itself. |
 
 ## M5 build assumptions (2026-12-25)
 
@@ -138,7 +144,10 @@ All of these are **owner to confirm**.
 - **A buyer can ask us to step in** once the seller has answered or their time is up. There is no time limit yet for sending an item back.
 - **A buyer can withdraw a case** unless the item is already on its way back. The payout hold stays until an admin releases it, and admins are told. A new case on the same item is allowed while there's still time.
 - **While a bank dispute is open on the order**, a buyer can't open a case on it.
-- **Amounts are before tax.** A claim can ask for no more than is left of what the buyer paid for that item. If `protection.claimCap` is `order_amount_paid`, a protection claim can ask for up to what's left of the whole order. A return never can.
+- **Amounts are before tax.** A claim can ask for no more than is left of what the buyer paid for that item. If `protection.claimCap` is `order_amount_paid`, a protection claim can ask for up to what's left of that seller's part of the order (their items plus their shipping, less refunds already made). It never reaches another seller's items. A return stops at the item. A seller's offer has the same limit, worked out again when they answer.
+- **Admins are told** when a case goes to them, a seller agrees to a refund or offers part of one, a returned item is back, or a buyer withdraws. If a returned item is still waiting after as many hours as the seller had to answer, admins get one reminder. There is no policy value for how fast an admin should decide.
+- **Five cases a day** counts the cases a buyer really opened in the last 24 hours, withdrawn ones included.
+- **Dates in refusals are in UTC and say so**, because we don't know the buyer's time zone there.
 - **Only the shop's owner gets the notices**, and at most one email an hour per case about messages, to keep mail volume down.
 
 ### Deciding buyer cases: choices made while building (SP-M5c)
@@ -147,6 +156,7 @@ All of these are **owner to confirm**. Admins can decide cases with the marketpl
 
 - **Any admin recommends, and a Super Admin approves everything**, including "no refund" and "replace it". OD9 only asks for a Super Admin when there's an amount, but every decision lifts a payout hold, and R13 keeps those for Super Admins. The same Super Admin may recommend and approve. An admin who owns the shop, works for it, or is the buyer can do neither.
 - **Only the newest recommendation can be approved.** One that failed at Stripe can't be tried again. The case stays open with the error on it, and a new recommendation is needed. An earlier refund that Stripe made after all is found first, so the buyer is never paid twice.
+- **A booking paid as a deposit and a balance can need two refunds for one decision.** The case settles only when both have gone through and add up to what was approved. If one fails, the case and its payout hold stay as they are, admins see how much is missing, and a Super Admin sends only that part again under the same approval. The hourly job never sends it by itself.
 - **"The seller's next payouts"** (OD7) means money we already hold for the seller on other orders, with no hold on it, that isn't being sent and isn't needed for their older debts. That part stays a debt and comes out of their next payout. Fixer Nation covers what's left right away, instead of waiting for sales that may never come.
 - **The three settings of `protection.shortfallPayer`:** `seller_then_platform` works as above. With `seller_only`, everything stays a debt of the seller. With `platform`, Fixer Nation covers all that the seller's reserve, unsent money and sent money on this order can't. Until it's set, protection cases can't be refunded from the console.
 - **The card fee is part of what the seller owes** (R8), so it can be part of a shortfall. A Super Admin can still choose to carry it, with a reason, and it's then a processing cost.
@@ -173,7 +183,7 @@ All of these are **owner to confirm**. Disputes work with the marketplace switch
 - **Evidence needs both OD12 numbers.** Accepting a loss needs OD10 and OD11.
 - **Sellers with the Staff role can read a dispute but not answer it.** The buyer's name isn't shown to them on it.
 - **A fraud warning is closed by a Super Admin with a note**, which lifts its hold. Refunding is a separate step on the order page.
-- **A case that opened again after a bounced refund can't be refunded a second time from the console.** Our totals still count the first refund (B12). The buyer has to be paid another way until the owner decides how to record that.
+- **A case that opened again after a bounced refund follows the SP-M5c rules for one that bounced earlier.** An admin recommends sending the same amount again and a Super Admin approves it. If only one of a booking's two refunds bounced, a Super Admin sends just that part under the first approval. Our totals count the money once, and what Fixer Nation covers never goes over what was approved. A Super Admin can also close the case as refunded by hand.
 
 ### How the owner confirms M5 policies
 

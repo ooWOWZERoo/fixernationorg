@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/router";
 import { useState } from "react";
 import type { GetServerSideProps } from "next";
-import { CaseDecisions } from "@/components/admin/market/CaseDecisions";
+import { CameBack, CaseDecisions } from "@/components/admin/market/CaseDecisions";
 import { ErrorState, MarketFlagBanner, MarketHeader, SimulatedBadge, apiRequest, cardCls, fmtCents, fmtDateTime, inputCls, labelCls, quietBtn, tdCls, thCls, useApi } from "@/components/admin/market/ui";
 import { FormMessage, StatusChip } from "@/components/dashboard/parts";
 import { AdminLayout } from "@/components/layout/AdminLayout";
@@ -33,6 +33,7 @@ const AdminCasePage: NextPageWithLayout<MarketAdminBase> = ({ market, isSuper })
       {state.status === "error" && <ErrorState message={state.error} onRetry={reload} />}
       {c && url && (
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
+          <CameBack c={c} />
           <div className="space-y-6">
             <Summary c={c} />
             <CaseDecisions c={c} url={url} isSuper={isSuper} reload={reload} />

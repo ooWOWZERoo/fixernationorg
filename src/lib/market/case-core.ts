@@ -70,7 +70,8 @@ export interface CaseWindow {
 export type OpenCheck = { ok: true; window: CaseWindow } | { ok: false; code: string; message: string };
 
 const no = (code: string, message: string): OpenCheck => ({ ok: false, code, message });
-const day = (d: Date) => d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+/** The server doesn't know the buyer's time zone, so the date says which one it is. */
+const day = (d: Date) => d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }) + " (UTC)";
 
 export const kindFits = (kind: CaseKind, type: LineFacts["type"]): boolean => (kind === "SERVICE_PROBLEM") === (type === "SERVICE");
 
@@ -138,9 +139,9 @@ export function shareCents(a: { paidCents: number; lineQuantity: number; quantit
   return Math.min(share, a.leftCents);
 }
 
-/** The most a case can ask for. A return, and the ordinary claim, stop at the item. */
-export const mostCents = (kind: CaseKind, claimCap: string | null, shares: { line: number; order: number }): number =>
-  kind !== "RETURN" && claimCap === "order_amount_paid" ? shares.order : shares.line;
+/** The most a case can ask for. A return, and the ordinary claim, stop at the item. The wider cap stops at this seller's part of the order. */
+export const mostCents = (kind: CaseKind, claimCap: string | null, shares: { line: number; part: number }): number =>
+  kind !== "RETURN" && claimCap === "order_amount_paid" ? shares.part : shares.line;
 
 // ---- Moving one along ----
 

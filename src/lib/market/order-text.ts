@@ -1,5 +1,6 @@
 // Words for orders and payments. Pure, so pages and tests can both use it.
 import type { MarketOrderStatus, PayoutHoldReason, SubOrderStatus } from "@prisma/client";
+import { noticeKindText } from "./booking-notice";
 import type { AccrualBlockReason } from "./commission";
 import type { HandlingState } from "./fulfilment-core";
 import type { PartResult, SweepReport } from "./payout";
@@ -28,6 +29,14 @@ const ORDER: Record<MarketOrderStatus, StatusText> = {
 
 /** Starts the review note on an order whose payment we got but couldn't match. The pages look for it, so don't reword it without them. */
 export const UNRECORDED_PAYMENT = "Stripe took a payment for this order, but it doesn't match, so the order isn't marked as paid.";
+
+/** The review note on a booking whose balance never came. Has no payout hold, so holds.ts keeps it by name. */
+export const UNPAID_BALANCE_NOTE = "The buyer didn't pay the balance of this booking in time. The seller keeps the deposit, less our share of the fee, and is paid after the usual wait.";
+
+/** The hold on a booking whose balance came in after it was closed. */
+export const LATE_BALANCE_REF = "balance-late";
+/** A refunded part is never paid out, so a late balance on it can only go back to the buyer. */
+export const isRefundOnly = (partStatus: SubOrderStatus, refId: string): boolean => partStatus === "REFUNDED" && refId === LATE_BALANCE_REF;
 
 /** `late` is an order that was paid after it had ended. `checking` is one we were paid for but couldn't match. */
 export const orderStatusText = (status: MarketOrderStatus, late: boolean, checking = false): StatusText =>
@@ -162,7 +171,7 @@ export function journalText(journalId: string): string {
 }
 
 const EMAIL: Record<string, string> = { BUYER_ORDER_PAID: "Order confirmation to the buyer", SELLER_NEW_ORDER: "New order email to a seller", BUYER_ORDER_SHIPPED: "Shipping email to the buyer", BUYER_ORDER_CANCELED: "Cancellation email to the buyer", BUYER_REFUNDED: "Refund email to the buyer", BUYER_CASE: "Case email to the buyer", SELLER_CASE: "Case email to a seller", SELLER_CHARGEBACK: "Dispute email to a seller" };
-export const emailText = (kind: string): string => EMAIL[kind] ?? kind;
+export const emailText = (kind: string): string => EMAIL[kind] ?? noticeKindText(kind) ?? kind;
 
 export const TRANSFER_TEXT: Record<"PENDING" | "SENT" | "FAILED", StatusText> = {
   PENDING: { tone: "watch", text: "Checking with Stripe" },

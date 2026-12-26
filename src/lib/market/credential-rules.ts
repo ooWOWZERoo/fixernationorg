@@ -26,6 +26,9 @@ export interface CredentialLike {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+/** A state as its two-letter code: "tx", "Texas" and "N.Y." all work. Null for anything that isn't a state. */
+export const readState = (value: string | null | undefined): string | null => normalizeStateAbbr((value ?? "").replace(/\./g, "").replace(/\s+/g, " "));
+
 export function safeZone(tz: string | null | undefined): string {
   if (!tz) return DEFAULT_TIMEZONE;
   try {
@@ -96,10 +99,10 @@ export const requirementJson = (kinds: readonly CredentialKind[]): { kinds: Cred
   return picked.length === 0 ? null : { kinds: picked };
 };
 
-/** A listing in a subcategory follows its own category, or else the one above it. */
+/** Everything a listing in this category needs: what the category asks for, plus what the one above it asks for. */
 export const effectiveRequirement = (category: { requiresCredential: unknown; parent?: { requiresCredential: unknown } | null }): CredentialKind[] => {
-  const own = parseRequirement(category.requiresCredential);
-  return own.length > 0 ? own : parseRequirement(category.parent?.requiresCredential);
+  const asked = [...parseRequirement(category.requiresCredential), ...parseRequirement(category.parent?.requiresCredential)];
+  return CREDENTIAL_KINDS.filter((k) => asked.includes(k));
 };
 
 export interface SellerCredentials {
@@ -107,24 +110,57 @@ export interface SellerCredentials {
   credentials: CredentialLike[];
 }
 
-/** The required kinds this seller can't show a current credential for. Pass `state` to make a license count only in its own state. */
-export function missingCredentialKinds(seller: SellerCredentials, category: { requiresCredential: unknown; parent?: { requiresCredential: unknown } | null }, now: Date, opts: { state?: string | null } = {}): CredentialKind[] {
+/**
+ * Where a license has to count. Leave both out only when no place is involved. A state that is passed but can't be
+ * read (null, blank, a typo, a region) is never covered: it doesn't mean "any state".
+ */
+export interface StateScope {
+  state?: string | null;
+  /** Every one of these needs its own license. */
+  states?: readonly (string | null | undefined)[];
+}
+
+/** The states asked about that no current license covers. Null stands for a state we couldn't read. */
+export function uncoveredLicenseStates(seller: SellerCredentials, now: Date, scope: StateScope): (string | null)[] {
   const tz = safeZone(seller.timezone);
-  const state = normalizeStateAbbr(opts.state ?? null);
+  const asked = new Set([...("state" in scope ? [scope.state] : []), ...(scope.states ?? [])].map(readState));
+  const held = new Set(seller.credentials.filter((c) => c.kind === "LICENSE" && isCurrent(c, now, tz)).map((c) => readState(c.jurisdiction)));
+  return [...asked].filter((s) => s === null || !held.has(s));
+}
+
+/** The required kinds this seller can't show a current credential for. A license counts only in its own state; insurance has no state rule. */
+export function missingCredentialKinds(seller: SellerCredentials, category: { requiresCredential: unknown; parent?: { requiresCredential: unknown } | null }, now: Date, opts: StateScope = {}): CredentialKind[] {
+  const tz = safeZone(seller.timezone);
   return effectiveRequirement(category).filter(
-    (kind) => !seller.credentials.some((c) => c.kind === kind && isCurrent(c, now, tz) && (kind !== "LICENSE" || state === null || normalizeStateAbbr(c.jurisdiction) === state)),
+    (kind) => !seller.credentials.some((c) => c.kind === kind && isCurrent(c, now, tz)) || (kind === "LICENSE" && uncoveredLicenseStates(seller, now, opts).length > 0),
   );
 }
 
 /** True when the seller shows a current credential for everything the category asks for. A category that asks for nothing is always true. */
-export const hasValidCredential = (seller: SellerCredentials, category: { requiresCredential: unknown; parent?: { requiresCredential: unknown } | null }, now: Date, opts: { state?: string | null } = {}): boolean =>
+export const hasValidCredential = (seller: SellerCredentials, category: { requiresCredential: unknown; parent?: { requiresCredential: unknown } | null }, now: Date, opts: StateScope = {}): boolean =>
   missingCredentialKinds(seller, category, now, opts).length === 0;
 
+export const CHECKING_CLOSED = "The site owner hasn't opened credential checking yet, so you can't send a license or insurance for now.";
+
+export interface MissingDetail {
+  /** From uncoveredLicenseStates, when a license is missing. */
+  states?: readonly (string | null)[];
+  /** The missing kinds nobody can send yet, because the owner hasn't opened them. */
+  closedKinds?: readonly CredentialKind[];
+}
+
 /** What a seller reads when a category needs a credential they don't have. */
-export function missingCredentialMessage(missing: readonly CredentialKind[]): string {
-  const names = missing.map((k) => KIND_LABEL[k].toLowerCase());
-  const what = names.length === 2 ? names[0] + " and insurance" : names[0];
-  return "This category needs a checked " + what + " on file. Send yours under Credentials and we'll check it, then you can list here.";
+export function missingCredentialMessage(missing: readonly CredentialKind[], detail: MissingDetail = {}): string {
+  const name = (kinds: readonly CredentialKind[]) => kinds.map((k) => KIND_LABEL[k].toLowerCase()).join(" and ");
+  const needs = "This category needs a checked " + name(missing) + " on file";
+  const closed = missing.filter((k) => detail.closedKinds?.includes(k));
+  if (closed.length > 0) return needs + ", but the site owner hasn't opened " + name(closed) + " checks yet. You can't list here until that's open.";
+  const out = [needs + ". Send yours under Credentials and we'll check it, then you can list here."];
+  const states = missing.includes("LICENSE") ? detail.states ?? [] : [];
+  const named = states.filter((s): s is string => s !== null).sort();
+  if (named.length > 0) out.push("You need a license for each state you offer this in. Still missing: " + named.join(", ") + ".");
+  if (states.includes(null)) out.push("One of your places doesn't say which state it's in, so we can't match a license to it. Remove that place or contact us.");
+  return out.join(" ");
 }
 
 // ---- badges ----------------------------------------------------------------
@@ -150,14 +186,14 @@ export interface BadgeOptions {
  */
 export function buildBadges(credentials: readonly CredentialLike[], now: Date, tz: string, opts: BadgeOptions): Badge[] {
   const zone = safeZone(tz);
-  const states = new Set((opts.listing?.states ?? []).map((s) => normalizeStateAbbr(s)).filter((s): s is string => s !== null));
+  const states = new Set((opts.listing?.states ?? []).map((s) => readState(s)).filter((s): s is string => s !== null));
   const current = credentials
     .filter((c) => opts.allowedKinds.includes(c.kind) && isCurrent(c, now, zone))
     .sort((a, b) => (b.verifiedAt as Date).getTime() - (a.verifiedAt as Date).getTime());
   const seen = new Set<string>();
   const badges: Badge[] = [];
   for (const c of current) {
-    const state = c.kind === "LICENSE" ? normalizeStateAbbr(c.jurisdiction) : null;
+    const state = c.kind === "LICENSE" ? readState(c.jurisdiction) : null;
     const key = c.kind + ":" + (state ?? "");
     if (seen.has(key)) continue;
     if (c.kind === "LICENSE") {
@@ -188,18 +224,23 @@ export function reminderDue(c: CredentialLike & { expiryWarned30At: Date | null;
   return null;
 }
 
+/** True when the seller already has a current record of the same kind and state that runs out later, so this one ending changes nothing. */
+export const isReplaced = (c: CredentialLike, others: readonly CredentialLike[], now: Date, tz: string): boolean =>
+  others.some((o) => o.kind === c.kind && readState(o.jurisdiction) === readState(c.jurisdiction) && isCurrent(o, now, tz) && c.expiresAt !== null && (o.expiresAt as Date) > c.expiresAt);
+
 // ---- what a seller or admin may send -----------------------------------------
 
 export const ISSUER_MAX = 120;
 export const NOTE_MAX = 1000;
-const LONG_NUMBER = /\d{6,}/;
+/** Six digits in a row, even when they're split up with spaces, dots or dashes. */
+const hasLongNumber = (v: string) => /\d{6,}/.test(v.replace(/[\s.\p{Pd}]/gu, ""));
 
 const issuer = z
   .string()
   .trim()
   .min(2, "Enter who issued it, like the state board or the insurance company.")
   .max(ISSUER_MAX, "Keep the name to " + ISSUER_MAX + " characters.")
-  .refine((v) => !LONG_NUMBER.test(v), "Leave the full number out of this box. Add only the last four characters below.");
+  .refine((v) => !hasLongNumber(v), "Leave the full number out of this box. Add only the last four characters below.");
 
 const day = z.string().refine((v) => parseDay(v) !== null, "Enter the date like 2027-01-31.");
 
@@ -218,7 +259,7 @@ export const credentialInputSchema = z
   })
   .strict()
   .superRefine((v, ctx) => {
-    if (v.kind === "LICENSE" && normalizeStateAbbr(v.jurisdiction ?? null) === null) {
+    if (v.kind === "LICENSE" && readState(v.jurisdiction ?? null) === null) {
       ctx.addIssue({ code: "custom", path: ["jurisdiction"], message: "Choose the state the license is for. A license counts only in its own state." });
     }
   });
@@ -230,7 +271,7 @@ export function normalizeCredentialInput(v: CredentialInput): { kind: Credential
     kind: v.kind,
     issuer: v.issuer,
     referenceLast4: v.referenceLast4 ? v.referenceLast4 : null,
-    jurisdiction: v.kind === "LICENSE" ? normalizeStateAbbr(v.jurisdiction ?? null) : null,
+    jurisdiction: v.kind === "LICENSE" ? readState(v.jurisdiction ?? null) : null,
     expiresOn: v.expiresOn ?? null,
   };
 }

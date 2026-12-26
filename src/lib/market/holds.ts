@@ -3,9 +3,10 @@
 import type { PayoutHoldReason, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { marketAuditTx, type AuditBy } from "./audit-row";
+import { collectedCents, collectedPart } from "./booking-core";
 import { MarketRuleError } from "./errors";
 import { flagForReview, lockOrder } from "./order-changes";
-import { MAX_NOTE, MIN_NOTE, REVIEW_RELEASE_WARNING } from "./order-text";
+import { LATE_BALANCE_REF, MAX_NOTE, MIN_NOTE, REVIEW_RELEASE_WARNING, UNPAID_BALANCE_NOTE, isRefundOnly } from "./order-text";
 import { lineLeft, shippingLeft } from "./refund-core";
 import { maskText } from "./scrub";
 
@@ -82,35 +83,39 @@ export async function releasePayoutHold(tx: Tx, a: { holdId: string; note: strin
 }
 
 /** The notes on the review holds that are still open, oldest first, are the order's review note. */
-async function rebuildReview(tx: Tx, a: { orderId: string; note: string; by: By }): Promise<void> {
+async function rebuildReview(tx: Tx, a: { orderId: string; note: string; by: By; finish?: boolean }): Promise<void> {
   const open = await tx.marketPayoutHold.findMany({ where: { subOrder: { orderId: a.orderId }, reason: "SELLER_REVIEW", releasedAt: null }, orderBy: [{ placedAt: "asc" }, { id: "asc" }], select: { note: true } });
-  const left = [...new Set(open.flatMap((h) => (h.note ? [h.note] : [])))].join("\n") || null;
   const { reviewReason } = await tx.marketOrder.findUniqueOrThrow({ where: { id: a.orderId }, select: { reviewReason: true } });
+  // An unpaid balance is for an admin to see, but the seller is still paid their deposit, so its note has no hold.
+  const unpaid = !a.finish && reviewReason?.split("\n").includes(UNPAID_BALANCE_NOTE) ? [UNPAID_BALANCE_NOTE] : [];
+  const left = [...new Set([...unpaid, ...open.flatMap((h) => (h.note ? [h.note] : []))])].join("\n") || null;
   if (reviewReason === left) return;
   await tx.marketOrder.update({ where: { id: a.orderId }, data: { reviewReason: left } });
   await marketAuditTx(tx, left === null ? "market.order.review_cleared" : "market.order.review_updated", { ...audited(a.by), resource: "MarketOrder", resourceId: a.orderId, metadata: { reviewReason, left, note: maskText(a.note) } });
 }
 
 /**
- * For the hold a seller's cancel leaves when its refund failed: whether the buyer still has
- * to get that money. Null for every other hold.
+ * For a hold that only a refund can settle: whether the buyer still has to get that money. That's the one a cancel leaves
+ * when its refund failed, and the one for a balance that came in after the booking was refunded. Null for every other hold.
  */
-async function cancelRefundOwed(tx: Tx, hold: { subOrderId: string; refId: string }): Promise<boolean | null> {
-  const failed = await tx.marketRefund.findFirst({ where: { id: hold.refId, status: "FAILED", nonce: { startsWith: "cancel:" } }, select: { orderId: true } });
-  if (!failed) return null;
-  const part = await tx.marketSubOrder.findUniqueOrThrow({ where: { id: hold.subOrderId }, include: { lines: true } });
+async function refundStillOwed(tx: Tx, hold: { subOrderId: string; refId: string }): Promise<boolean | null> {
+  const failed = await tx.marketRefund.findFirst({ where: { id: hold.refId, status: "FAILED", nonce: { startsWith: "cancel:" } }, select: { id: true } });
+  const saved = await tx.marketSubOrder.findUniqueOrThrow({ where: { id: hold.subOrderId }, include: { lines: true, order: { select: { payments: { select: { status: true, amountCents: true } } } } } });
+  if (!failed && !isRefundOnly(saved.status, hold.refId)) return null;
+  // For a booking, only what the buyer paid can be owed back.
+  const part = saved.lines.some((l) => l.type === "SERVICE") ? collectedPart(saved, collectedCents(saved.order.payments)) : saved;
   if (shippingLeft(part) > 0 || part.lines.some((l) => lineLeft(l) > 0)) return true;
   // The totals already count a refund that Stripe hasn't confirmed.
-  return (await tx.marketRefund.count({ where: { orderId: failed.orderId, status: "PENDING" } })) > 0;
+  return (await tx.marketRefund.count({ where: { orderId: saved.orderId, status: "PENDING" } })) > 0;
 }
 
 const openReviewHolds = (tx: Tx, orderId: string) =>
   tx.marketPayoutHold.findMany({ where: { subOrder: { orderId }, reason: "SELLER_REVIEW", releasedAt: null }, select: { id: true, subOrderId: true, refId: true }, orderBy: { id: "asc" } });
 
-/** A canceled part whose refund failed has now been refunded in full, so its hold goes. Call lockOrder() first. */
+/** A part whose hold only a refund could settle has now been refunded in full, so the hold goes. Call lockOrder() first. */
 export async function releaseResentCancels(tx: Tx, a: { orderId: string; now: Date }): Promise<void> {
   for (const h of await openReviewHolds(tx, a.orderId)) {
-    if ((await cancelRefundOwed(tx, h)) === false) await releasePayoutHold(tx, { holdId: h.id, note: "The refund for the canceled part was sent again and went through.", by: "system", now: a.now });
+    if ((await refundStillOwed(tx, h)) === false) await releasePayoutHold(tx, { holdId: h.id, note: h.refId === LATE_BALANCE_REF ? "The late balance was refunded." : "The refund for the canceled part was sent again and went through.", by: "system", now: a.now });
   }
 }
 
@@ -143,8 +148,10 @@ function requireConfirmed(confirmed: boolean): void {
   if (!confirmed) throw new MarketRuleError("confirm_needed", REVIEW_RELEASE_WARNING + " Tick the box to confirm.", 400);
 }
 
-const refundOwed = () =>
-  new MarketRuleError("refund_owed", "The seller canceled, but we have no record of the buyer getting their refund. This review stays open until that refund goes through from this page. If you already refunded it in Stripe, don't send it again.");
+const refundOwed = (hold: { refId: string }) =>
+  new MarketRuleError("refund_owed", hold.refId === LATE_BALANCE_REF
+    ? "This booking was already refunded, so the seller can't be paid for it. Refund the balance from this page, and the review closes once that goes through. If you already refunded it in Stripe, don't send it again."
+    : "This was canceled, but we have no record of the buyer getting their refund. This review stays open until that refund goes through from this page. If you already refunded it in Stripe, don't send it again.");
 
 export async function releaseHold(a: { holdId: string; note: string; confirmed?: boolean; by: AuditBy }): Promise<void> {
   const note = requireNote(a.note);
@@ -153,14 +160,14 @@ export async function releaseHold(a: { holdId: string; note: string; confirmed?:
     if (!hold) throw gone("hold");
     if (hold.reason === "SELLER_REVIEW") requireConfirmed(a.confirmed ?? false);
     await lockOrder(tx, hold.subOrder.orderId);
-    if (hold.reason === "SELLER_REVIEW" && (await cancelRefundOwed(tx, hold))) throw refundOwed();
+    if (hold.reason === "SELLER_REVIEW" && (await refundStillOwed(tx, hold))) throw refundOwed(hold);
     if (!(await releasePayoutHold(tx, { holdId: a.holdId, note, by: a.by, now: new Date() }))) throw new MarketRuleError("already_released", "This hold was already released. Reload the page.");
   }, TX_OPTIONS);
 }
 
 /**
  * Finishes a review: every review hold on the order goes, and so does its note. Dispute and
- * admin holds stay, and so does the one for a canceled part whose buyer is still owed a refund.
+ * admin holds stay, and so does one for a canceled or refunded part whose buyer is still owed money.
  */
 export async function finishReview(a: { orderId: string; note: string; confirmed?: boolean; by: AuditBy }): Promise<{ released: number }> {
   const note = requireNote(a.note);
@@ -171,12 +178,12 @@ export async function finishReview(a: { orderId: string; note: string; confirmed
     if (!order) throw gone("order");
     const open = await openReviewHolds(tx, a.orderId);
     const holds: typeof open = [];
-    for (const h of open) if (!(await cancelRefundOwed(tx, h))) holds.push(h);
-    if (open.length > 0 && holds.length === 0) throw refundOwed();
+    for (const h of open) if (!(await refundStillOwed(tx, h))) holds.push(h);
+    if (open.length > 0 && holds.length === 0) throw refundOwed(open[0]);
     if (holds.length === 0 && order.reviewReason === null) throw new MarketRuleError("nothing_to_review", "This order isn't waiting for a review any more. Reload the page.");
     for (const h of holds) await releasePayoutHold(tx, { holdId: h.id, note, by: a.by, now: new Date() });
-    // A note from before every note had a hold.
-    if (holds.length === 0) await rebuildReview(tx, { orderId: a.orderId, note, by: a.by });
+    // For a note that has no hold of its own.
+    await rebuildReview(tx, { orderId: a.orderId, note, by: a.by, finish: true });
     return { released: holds.length };
   }, TX_OPTIONS);
 }

@@ -115,7 +115,7 @@ test("the market off: the list stays for people with orders and is a 404 for eve
   as(null);
   assert.match(await page("index"), /^\/signin/);
   const nav = async (who, on) => { as(who, { on }); return (await api("account/seller-nav", { method: "GET" })).body; };
-  assert.deepEqual([await nav(buyer, false), await nav(buyer, true), await nav(newcomer, true), await nav(null, true)], [{ show: false, orders: true, cases: false }, { show: false, orders: true, cases: true }, { show: false, orders: false, cases: false }, { show: false, orders: false, cases: false }]);
+  assert.deepEqual([await nav(buyer, false), await nav(buyer, true), await nav(newcomer, true), await nav(null, true)], [{ show: false, orders: true, cases: false, bookings: false }, { show: false, orders: true, cases: true, bookings: false }, { show: false, orders: false, cases: false, bookings: false }, { show: false, orders: false, cases: false, bookings: false }]);
 });
 
 test("test payments: only your own order, only while it waits, and only with the simulated Stripe", { skip }, async () => {

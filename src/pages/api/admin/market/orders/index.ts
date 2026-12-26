@@ -4,9 +4,9 @@ import { requireStaff } from "@/lib/analytics/admin-auth";
 import { badInput } from "@/lib/market/admin-api";
 import { loadAdminOrders } from "@/lib/market/order-views";
 
-const querySchema = z.object({ view: z.enum(["all", "review"]).default("all"), page: z.coerce.number().int().min(1).max(10_000).default(1) });
+const querySchema = z.object({ view: z.enum(["all", "review", "overdue"]).default("all"), page: z.coerce.number().int().min(1).max(10_000).default(1) });
 
-// GET: marketplace orders, newest first. ?view=review has the ones someone needs to look at. Any admin. Read-only.
+// GET: marketplace orders, newest first. ?view=review has the ones someone needs to look at, and ?view=overdue the bookings no seller has said the outcome of. Any admin. Read-only.
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "GET") {
