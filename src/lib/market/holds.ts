@@ -7,6 +7,7 @@ import { collectedCents, collectedPart } from "./booking-core";
 import { MarketRuleError } from "./errors";
 import { flagForReview, lockOrder } from "./order-changes";
 import { LATE_BALANCE_REF, MAX_NOTE, MIN_NOTE, REVIEW_RELEASE_WARNING, UNPAID_BALANCE_NOTE, isRefundOnly } from "./order-text";
+import { auditRefusals, refuseOwnOrder } from "./party";
 import { lineLeft, shippingLeft } from "./refund-core";
 import { maskText } from "./scrub";
 
@@ -35,9 +36,10 @@ export async function placePayoutHold(tx: Tx, a: PlaceHold): Promise<boolean> {
     data: { subOrderId: a.subOrderId, sellerId, reason: a.reason, refId, note: a.note, placedBy: byId(a.by), placedAt: a.now },
     select: { id: true },
   });
+  // What it says is on the hold itself.
   await marketAuditTx(tx, "market.payout.hold_placed", {
     ...audited(a.by), resource: "MarketPayoutHold", resourceId: hold.id,
-    metadata: { orderId, subOrderId: a.subOrderId, sellerId, reason: a.reason, refId, note: maskText(a.note) },
+    metadata: { orderId, subOrderId: a.subOrderId, sellerId, reason: a.reason, refId },
   });
   return true;
 }
@@ -74,6 +76,7 @@ export async function releasePayoutHold(tx: Tx, a: { holdId: string; note: strin
   if (count === 0) return false;
   const hold = await tx.marketPayoutHold.findUniqueOrThrow({ where: { id: a.holdId }, include: { subOrder: { select: { orderId: true } } } });
   const { orderId } = hold.subOrder;
+  // Why it was released is kept nowhere else.
   await marketAuditTx(tx, "market.payout.hold_released", {
     ...audited(a.by), resource: "MarketPayoutHold", resourceId: hold.id,
     metadata: { orderId, subOrderId: hold.subOrderId, sellerId: hold.sellerId, reason: hold.reason, refId: hold.refId, note: maskText(a.note) },
@@ -91,7 +94,7 @@ async function rebuildReview(tx: Tx, a: { orderId: string; note: string; by: By;
   const left = [...new Set([...unpaid, ...open.flatMap((h) => (h.note ? [h.note] : []))])].join("\n") || null;
   if (reviewReason === left) return;
   await tx.marketOrder.update({ where: { id: a.orderId }, data: { reviewReason: left } });
-  await marketAuditTx(tx, left === null ? "market.order.review_cleared" : "market.order.review_updated", { ...audited(a.by), resource: "MarketOrder", resourceId: a.orderId, metadata: { reviewReason, left, note: maskText(a.note) } });
+  await marketAuditTx(tx, left === null ? "market.order.review_cleared" : "market.order.review_updated", { ...audited(a.by), resource: "MarketOrder", resourceId: a.orderId, metadata: { reviewReason: reviewReason && maskText(reviewReason), left: left && maskText(left), note: maskText(a.note) } });
 }
 
 /**
@@ -119,7 +122,7 @@ export async function releaseResentCancels(tx: Tx, a: { orderId: string; now: Da
   }
 }
 
-// ---- What a Super Admin can do ----
+// ---- What a Super Admin can do, but not for an order they bought or a shop they work for ----
 
 /** Trimmed, or a refusal. Every hold, release and refund says why. */
 export function requireNote(note: string): string {
@@ -133,14 +136,15 @@ const gone = (what: string) => new MarketRuleError("not_found", "That " + what +
 
 export async function placeManualHold(a: { subOrderId: string; note: string; by: AuditBy }): Promise<void> {
   const note = requireNote(a.note);
-  await db.$transaction(async (tx) => {
+  await auditRefusals(a.by, () => db.$transaction(async (tx) => {
     const sub = await tx.marketSubOrder.findFirst({ where: { id: a.subOrderId, order: { payments: { some: { status: "PAID" } } } }, select: { orderId: true } });
     if (!sub) throw gone("paid order");
     await lockOrder(tx, sub.orderId);
+    await refuseOwnOrder(tx, a.by, sub.orderId, "hold_place");
     if (!(await placePayoutHold(tx, { subOrderId: a.subOrderId, reason: "MANUAL", note, by: a.by, now: new Date() }))) {
       throw new MarketRuleError("already_held", "An admin hold is already on this part of the order.");
     }
-  }, TX_OPTIONS);
+  }, TX_OPTIONS));
 }
 
 /** After a review the seller can be paid in full, so the admin has to say they know. */
@@ -155,14 +159,15 @@ const refundOwed = (hold: { refId: string }) =>
 
 export async function releaseHold(a: { holdId: string; note: string; confirmed?: boolean; by: AuditBy }): Promise<void> {
   const note = requireNote(a.note);
-  await db.$transaction(async (tx) => {
+  await auditRefusals(a.by, () => db.$transaction(async (tx) => {
     const hold = await tx.marketPayoutHold.findUnique({ where: { id: a.holdId }, select: { reason: true, refId: true, subOrderId: true, subOrder: { select: { orderId: true } } } });
     if (!hold) throw gone("hold");
     if (hold.reason === "SELLER_REVIEW") requireConfirmed(a.confirmed ?? false);
     await lockOrder(tx, hold.subOrder.orderId);
+    await refuseOwnOrder(tx, a.by, hold.subOrder.orderId, "hold_release");
     if (hold.reason === "SELLER_REVIEW" && (await refundStillOwed(tx, hold))) throw refundOwed(hold);
     if (!(await releasePayoutHold(tx, { holdId: a.holdId, note, by: a.by, now: new Date() }))) throw new MarketRuleError("already_released", "This hold was already released. Reload the page.");
-  }, TX_OPTIONS);
+  }, TX_OPTIONS));
 }
 
 /**
@@ -172,8 +177,9 @@ export async function releaseHold(a: { holdId: string; note: string; confirmed?:
 export async function finishReview(a: { orderId: string; note: string; confirmed?: boolean; by: AuditBy }): Promise<{ released: number }> {
   const note = requireNote(a.note);
   requireConfirmed(a.confirmed ?? false);
-  return db.$transaction(async (tx) => {
+  return auditRefusals(a.by, () => db.$transaction(async (tx) => {
     await lockOrder(tx, a.orderId);
+    await refuseOwnOrder(tx, a.by, a.orderId, "review_finish");
     const order = await tx.marketOrder.findUnique({ where: { id: a.orderId }, select: { reviewReason: true } });
     if (!order) throw gone("order");
     const open = await openReviewHolds(tx, a.orderId);
@@ -185,5 +191,5 @@ export async function finishReview(a: { orderId: string; note: string; confirmed
     // For a note that has no hold of its own.
     await rebuildReview(tx, { orderId: a.orderId, note, by: a.by, finish: true });
     return { released: holds.length };
-  }, TX_OPTIONS);
+  }, TX_OPTIONS));
 }

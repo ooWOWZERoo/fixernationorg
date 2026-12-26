@@ -17,9 +17,10 @@ const VIEWS = [{ key: "waiting", label: "Needs us" }, { key: "open", label: "All
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 
 function syncText(r: SyncReport): { ok: boolean; text: string } {
-  const read = r.synced === 0 ? "Stripe has no marketplace disputes to update." : r.synced === 1 ? "1 dispute is up to date with Stripe." : r.synced + " disputes are up to date with Stripe.";
-  if (r.failed > 0) return { ok: false, text: read + " " + r.failed + " couldn't be read. Try again in a few minutes." };
-  return { ok: true, text: read + (r.more ? " There are more to go, so press it again." : "") };
+  const own = r.own === 0 ? "" : r.own === 1 ? " We skipped 1 because you bought or sold the order. The daily check will read it." : " We skipped " + r.own + " because you bought or sold the orders. The daily check will read them.";
+  const read = r.synced === 0 && r.own > 0 ? "Nothing else to update." : r.synced === 0 ? "Stripe has no marketplace disputes to update." : r.synced === 1 ? "1 dispute is up to date with Stripe." : r.synced + " disputes are up to date with Stripe.";
+  if (r.failed > 0) return { ok: false, text: read + own + " " + r.failed + " couldn't be read. Try again in a few minutes." };
+  return { ok: true, text: read + own + (r.more ? " There are more to go, so press it again." : "") };
 }
 
 const AdminChargebacksPage: NextPageWithLayout<MarketAdminBase> = ({ market, isSuper }) => {

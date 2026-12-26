@@ -253,3 +253,11 @@ test("the expiry an admin sets can't be in the past in the seller's zone", () =>
   assert.equal(R.expiryProblem("2027-01-13", now, NY), null, "today counts");
   assert.match(R.expiryProblem("tomorrow", now, NY), /date/);
 });
+
+// The hints come from the owner's own application. The API must give them to the owner only, as the page does.
+import { readFileSync as readSrcForHints } from "node:fs";
+test("the seller credentials API loads application hints for the owner only", () => {
+  const src = readSrcForHints(new URL("../../src/pages/api/market/seller/credentials/index.ts", import.meta.url), "utf8");
+  assert.match(src, /who\.ctx\.role === "OWNER" \? applicationHints\(/);
+  assert.doesNotMatch(src, /Promise\.all\(\[[^\]]*, applicationHints\(seller\.ownerUserId\)\]\)/);
+});

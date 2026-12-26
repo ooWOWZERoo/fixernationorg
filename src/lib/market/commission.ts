@@ -12,7 +12,7 @@ import {
 import { MarketRuleError } from "./errors";
 import { lockJournal, postJournalWith, txLedgerStore } from "./ledger-core";
 import { proportionKept } from "./money";
-import { maskText } from "./scrub";
+import { maskReference } from "./scrub";
 import { isRealSeller } from "./seller-rules";
 
 /** CommissionLedger.sourceType for the mirror row. Its sourceRef is the order line id, with TOP_UP after it on a second row. */
@@ -572,7 +572,7 @@ export type CommissionPayResult =
   | { ok: false; reason: SelfDealingReason };
 
 function checkReference(text: string): string {
-  const reference = maskText(text.trim());
+  const reference = maskReference(text.trim());
   if (reference === "" || reference.length > MAX_PAYMENT_REFERENCE) {
     throw new MarketRuleError("payment_reference_needed", "Add a payment reference, such as the check number or transfer id. It can be up to " + MAX_PAYMENT_REFERENCE + " characters.", 400);
   }
@@ -754,7 +754,7 @@ export async function payAffiliateCommissions(tx: Prisma.TransactionClient, a: A
   if (rows.length === 0) throw new MarketRuleError("nothing_to_pay", "There's nothing left to pay this affiliate. Reload the page to see the latest.");
   if (paidCents <= 0) throw new MarketRuleError("nothing_to_pay", "Refunds took back at least as much as this affiliate is owed, so there's nothing to pay yet. The difference comes off their next payment.");
   if (paidCents !== a.expectedCents) throw new MarketRuleError("amount_changed", "The amount changed while you had this page open, so nothing was recorded. Reload the page and check it.");
-  const payment = { reference: rows.some((r) => lineOf(r) !== null) ? checkReference(a.reference ?? "") : maskText((a.reference ?? "").trim()), payoutBatchId: a.payoutBatchId };
+  const payment = { reference: rows.some((r) => lineOf(r) !== null) ? checkReference(a.reference ?? "") : maskReference((a.reference ?? "").trim()), payoutBatchId: a.payoutBatchId };
 
   // Check them all before the first change, so one that can't be paid leaves the rest alone.
   const payable: Payable[] = [];

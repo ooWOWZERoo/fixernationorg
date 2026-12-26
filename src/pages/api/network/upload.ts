@@ -3,18 +3,24 @@ import { IncomingForm } from "formidable";
 import fs from "fs";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { uploadToR2 } from "@/lib/upload";
 
 export const config = { api: { bodyParser: false } };
 
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"];
 const MAX_BYTES = 5 * 1024 * 1024;
+// Per person. Plenty for a busy chat, and it stops an account from filling the storage.
+const UPLOAD_LIMIT = { max: 60, windowMs: 60 * 60 * 1000 };
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== "POST") return res.status(405).end();
 
   const session = await getServerSession(req, res, authOptions);
   if (!session) return res.status(401).json({ error: "Sign in to upload files." });
+
+  const rl = await checkRateLimit("network-upload:" + session.user.id, UPLOAD_LIMIT.max, UPLOAD_LIMIT.windowMs);
+  if (!rl.allowed) return res.status(429).json({ error: "You've uploaded a lot of pictures in the last hour. Give it a while and try again." });
 
   const form = new IncomingForm({ maxFileSize: MAX_BYTES });
 

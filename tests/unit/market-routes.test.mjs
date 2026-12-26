@@ -111,7 +111,7 @@ test("a flag change and its audit entry are saved together or not at all", async
   assert.deepEqual(plain.f.state.setting, []);
 });
 
-const SELLER = { id: "s1", status: "ACTIVE", tier: "NEW", slug: "shop", suspendedReason: null };
+const SELLER = { id: "s1", status: "ACTIVE", tier: "NEW", slug: "shop", suspendedReason: null, ownerUserId: "someone", members: [] };
 
 test("suspending and reinstating keep the reason in the audit log", async () => {
   const f = fakeDb({ seller: [SELLER] });
@@ -131,9 +131,9 @@ test("suspending and reinstating keep the reason in the audit log", async () => 
 
 test("the first activation date is set once and kept", async () => {
   const f = fakeDb({ seller: [{ ...SELLER, status: "DRAFT", activatedAt: null }] });
-  const { default: handler } = loadServer("src/pages/api/admin/market/sellers/[id]/index.ts", stubs(f.db, "ADMIN"));
+  const { default: handler } = loadServer("src/pages/api/admin/market/sellers/[id]/index.ts", stubs(f.db, "SUPER_ADMIN"));
   const patch = (body) => call(handler, { method: "PATCH", query: { id: "s1" }, body });
-  await patch({ tier: "TRUSTED" });
+  assert.equal((await patch({ tier: "TRUSTED" })).statusCode, 200);
   assert.equal(f.state.seller[0].activatedAt, null);
   await patch({ status: "ACTIVE" });
   assert.ok(f.state.seller[0].activatedAt instanceof Date);
@@ -151,7 +151,7 @@ test("a seller change is undone when its audit entry fails", async () => {
     [{ tier: "TOP" }, SELLER],
   ]) {
     const f = fakeDb({ seller: [before] }, { auditFails: true });
-    const { default: handler } = loadServer("src/pages/api/admin/market/sellers/[id]/index.ts", stubs(f.db, "ADMIN"));
+    const { default: handler } = loadServer("src/pages/api/admin/market/sellers/[id]/index.ts", stubs(f.db, "SUPER_ADMIN"));
     await assert.rejects(call(handler, { method: "PATCH", query: { id: "s1" }, body }), /audit insert failed/);
     assert.deepEqual(f.state.seller, [before]);
   }
@@ -243,4 +243,40 @@ test("the unlock variable is optional, and anything but 1 counts as unset", () =
     for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
     Object.assign(process.env, saved);
   }
+});
+
+test("uploads are limited per person, before the file is read", async () => {
+  const hits = [];
+  let allowed = true, signedIn = true, parsed = 0;
+  const { default: handler } = loadServer("src/pages/api/network/upload.ts", {
+    ...stubs({}, "NONE"),
+    "next-auth": { getServerSession: async () => (signedIn ? { user: { id: "u1" } } : null) },
+    "@/lib/rate-limit": { checkRateLimit: async (...a) => { hits.push(a); return { allowed }; } },
+    "@/lib/upload": { uploadToR2: async () => "https://example.test/a.jpg" },
+    formidable: { IncomingForm: class { async parse() { parsed += 1; return [{}, {}]; } } },
+  });
+  assert.equal((await call(handler, { method: "POST" })).statusCode, 400);
+  assert.deepEqual([hits, parsed], [[["network-upload:u1", 60, 3_600_000]], 1]);
+  allowed = false;
+  assert.deepEqual([(await call(handler, { method: "POST" })).statusCode, parsed], [429, 1]);
+  signedIn = false;
+  assert.deepEqual([(await call(handler, { method: "POST" })).statusCode, hits.length], [401, 2]);
+});
+
+test("a listing's reviews are limited per address, before the database is asked", async () => {
+  const hits = [];
+  let allowed = true, loaded = 0;
+  const { default: handler } = loadServer("src/pages/api/market/listings/[id]/reviews.ts", {
+    ...stubs({}, "NONE"),
+    "@/lib/rate-limit": { checkRateLimit: async (...a) => { hits.push(a); return { allowed }; }, getClientIp: () => "9.9.9.9" },
+    "@/lib/market/gate": { requireMarketApi: async () => true },
+    "@/lib/market/storefront": { showTestSellers: async () => false },
+    "@/lib/market/reviews": { loadListingReviews: async () => { loaded += 1; return { reviews: [] }; } },
+    "@/lib/market/case-api": { pageParam: () => 1 },
+  });
+  const get = () => call(handler, { method: "GET", query: { id: "soy" } });
+  assert.equal((await get()).statusCode, 200);
+  assert.deepEqual(hits, [["market-reviews:9.9.9.9", 60, 60_000]]);
+  allowed = false;
+  assert.deepEqual([(await get()).statusCode, loaded], [429, 1]);
 });

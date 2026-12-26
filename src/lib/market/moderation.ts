@@ -1,7 +1,8 @@
 // Reviewing listings: the admin list, approve, reject, force-unpublish and reinstate.
 // Every change takes the same per-listing lock the seller's own changes take, checks
 // the seller and the go-live gate again inside the transaction, and writes its audit
-// row in that transaction. The seller hears about it after the change is saved.
+// row in that transaction. The seller hears about it after the change is saved. An admin who
+// owns the shop or works for it can do none of it.
 import { Prisma, type ListingStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { sendTransactionalEmail } from "@/lib/email";
@@ -13,7 +14,9 @@ import { errorKind } from "./connect-errors";
 import { MarketRuleError } from "./errors";
 import { depositMessage } from "./listing-gate";
 import { CLEARED_UNPUBLISH, nextListingStatus, unpublishRecord } from "./listing-rules";
+import { maskText } from "./scrub";
 import { LISTING_INCLUDE, listingLock, listingReadiness, type ListingRow } from "./seller-listings";
+import { auditRefusals, refuseOwnShop } from "./party";
 import { keywordHits, reasonProblem, type ModerationStatus } from "./moderation-rules";
 
 const TX = { timeout: 20_000, maxWait: 10_000 };
@@ -145,9 +148,10 @@ async function move(tx: Prisma.TransactionClient, from: Move, data: Prisma.Marke
 }
 
 export async function approveListing(by: AuditBy, adminId: string, id: string): Promise<DecisionResult> {
-  const result = await db.$transaction(async (tx) => {
+  const result = await auditRefusals(by, () => db.$transaction(async (tx) => {
     await listingLock(tx, id);
     const row = await loadForReview(tx, id);
+    await refuseOwnShop(tx, by, row.sellerId, "listing_approve");
     if (nextListingStatus(row.status, "approve", { ...admin, unpublishedBy: row.unpublishedBy }) === null) {
       throw new MarketRuleError("listing_not_pending", "Only a listing that's waiting for review can be approved.", 409);
     }
@@ -158,7 +162,7 @@ export async function approveListing(by: AuditBy, adminId: string, id: string): 
     await move(tx, row, { status: "APPROVED", reviewedBy: adminId, reviewedAt: now, rejectionReason: null, publishedAt: row.publishedAt ?? now, ...CLEARED_UNPUBLISH });
     await audit(tx, by, "market.listing.approved", row, { toStatus: "APPROVED" });
     return { ok: true as const, row, listing: await loadForReview(tx, id) };
-  }, TX);
+  }, TX));
   if (!result.ok) return result;
   await tellSeller(result.row, "approved", null);
   return { ok: true, listing: result.listing };
@@ -168,17 +172,18 @@ export async function rejectListing(by: AuditBy, adminId: string, id: string, re
   const problem = reasonProblem(reason, "a reason");
   if (problem) throw new MarketRuleError("reason_invalid", problem, 400);
   const text = reason.trim();
-  const result = await db.$transaction(async (tx) => {
+  const result = await auditRefusals(by, () => db.$transaction(async (tx) => {
     await listingLock(tx, id);
     const row = await loadForReview(tx, id);
+    await refuseOwnShop(tx, by, row.sellerId, "listing_reject");
     if (nextListingStatus(row.status, "reject", { ...admin, unpublishedBy: row.unpublishedBy }) === null) {
       throw new MarketRuleError("listing_not_pending", "Only a listing that's waiting for review can be sent back.", 409);
     }
     if (row.seller.status !== "ACTIVE") throw sellerNotActive();
     await move(tx, row, { status: "REJECTED", reviewedBy: adminId, reviewedAt: new Date(), rejectionReason: text });
-    await audit(tx, by, "market.listing.rejected", row, { toStatus: "REJECTED", reason: text });
+    await audit(tx, by, "market.listing.rejected", row, { toStatus: "REJECTED", reason: maskText(text) });
     return { row, listing: await loadForReview(tx, id) };
-  }, TX);
+  }, TX));
   await tellSeller(result.row, "rejected", text);
   return { ok: true, listing: result.listing };
 }
@@ -188,25 +193,27 @@ export async function forceUnpublish(by: AuditBy, id: string, reason: string): P
   const problem = reasonProblem(reason, "a reason");
   if (problem) throw new MarketRuleError("reason_invalid", problem, 400);
   const text = reason.trim();
-  const result = await db.$transaction(async (tx) => {
+  const result = await auditRefusals(by, () => db.$transaction(async (tx) => {
     await listingLock(tx, id);
     const row = await loadForReview(tx, id);
+    await refuseOwnShop(tx, by, row.sellerId, "listing_unpublish");
     if (nextListingStatus(row.status, "unpublish", { ...admin, unpublishedBy: row.unpublishedBy }) === null) {
       throw new MarketRuleError("listing_not_live", "Only a live listing can be taken off the shop.", 409);
     }
     await move(tx, row, { status: "UNPUBLISHED", ...unpublishRecord("ADMIN", text, new Date()) });
-    await audit(tx, by, "market.listing.unpublished", row, { toStatus: "UNPUBLISHED", by: "ADMIN", reason: text });
+    await audit(tx, by, "market.listing.unpublished", row, { toStatus: "UNPUBLISHED", by: "ADMIN", reason: maskText(text) });
     return { row, listing: await loadForReview(tx, id) };
-  }, TX);
+  }, TX));
   await tellSeller(result.row, "unpublished", text);
   return { ok: true, listing: result.listing };
 }
 
 /** Puts an unpublished listing back on the shop, as long as it could be approved today. */
 export async function reinstateListing(by: AuditBy, id: string): Promise<DecisionResult> {
-  const result = await db.$transaction(async (tx) => {
+  const result = await auditRefusals(by, () => db.$transaction(async (tx) => {
     await listingLock(tx, id);
     const row = await loadForReview(tx, id);
+    await refuseOwnShop(tx, by, row.sellerId, "listing_reinstate");
     if (nextListingStatus(row.status, "republish", { ...admin, unpublishedBy: row.unpublishedBy }) === null) {
       throw new MarketRuleError("listing_not_unpublished", "Only an unpublished listing can be put back.", 409);
     }
@@ -216,7 +223,7 @@ export async function reinstateListing(by: AuditBy, id: string): Promise<Decisio
     await move(tx, row, { status: "APPROVED", ...CLEARED_UNPUBLISH });
     await audit(tx, by, "market.listing.reinstated", row, { toStatus: "APPROVED", takenDownBy: row.unpublishedBy ?? "SELLER" });
     return { ok: true as const, row, listing: await loadForReview(tx, id) };
-  }, TX);
+  }, TX));
   if (!result.ok) return result;
   await tellSeller(result.row, "reinstated", null);
   return { ok: true, listing: result.listing };

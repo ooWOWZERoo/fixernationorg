@@ -21,6 +21,7 @@ import { releasePayoutHold, requireNote } from "./holds";
 import { postJournal } from "./ledger";
 import { lockOrder } from "./order-changes";
 import { notifyAdmins } from "./order-notify";
+import { isParty, type Parties } from "./party";
 import { getPolicySnapshot } from "./policy";
 import { settleProcessingFee } from "./processing-fee";
 import { PAID_ANOTHER_WAY, previewRefund, previewRefundAgain, recoverRefunds, runRefund, sendRest, startRefund, startRefundAgain, type RefundPreview, type RefundResult } from "./refund";
@@ -28,7 +29,6 @@ import { againNonce, buyerMayHaveIt, coveredBy, firstIdOf, settledBefore, triesO
 import { caseRefunds, ofDecision, progressOf, type OrderRefunds, type Progress } from "./refund-pieces";
 import { lineLeft, shippingLeft, type PartShare, type RefundRequest } from "./refund-core";
 import { resumeReversals } from "./reversals";
-import { maskText } from "./scrub";
 import { TX_OPTIONS, actorOf, assertSameMode, audited, owedOn, sellerDebts, type PayoutBy } from "./transfers";
 
 type Tx = Prisma.TransactionClient;
@@ -114,8 +114,7 @@ type Loaded = Awaited<ReturnType<typeof load>>;
 export type LoadedCase = Loaded;
 export const loadForDecision = load;
 
-type Parties = { buyerId: string; seller: { ownerUserId: string; members: { userId: string }[] } };
-export const isOwnCase = (c: Parties, userId: string): boolean => c.buyerId === userId || c.seller.ownerUserId === userId || c.seller.members.some((m) => m.userId === userId);
+export const isOwnCase = isParty;
 
 /** An admin can also be the buyer, or on the seller's team. Then they get no more than any other buyer or seller. */
 export function refuseOwn(c: Parties, userId: string): void {
@@ -391,7 +390,7 @@ async function execute(gateway: StripeGateway, decisionId: string, by: AuditBy):
     const firstId = firstIdOf(d.refundNonce);
     if (l.partSent?.decisionId === d.id) {
       for (const u of unsent) if (u.bookedId) await finishTakingBack(gateway, u.bookedId);
-      await sendRest(gateway, { orderId, decisionNonce: d.refundNonce, approvedCents: d.approvedRefundCents, by, check: (tx) => checkRest(tx, d.caseId, d.id) });
+      await sendRest(gateway, { orderId, decisionNonce: d.refundNonce, approvedCents: d.approvedRefundCents, by, check: (tx) => checkRest(tx, d.caseId, d.id, by) });
     } else if (pieces.length > 0) for (const r of pieces) await runRefund(gateway, r.id, { resumed: true, by });
     else if (firstId) await startRefundAgain({ ...start, firstId }, async () => gateway);
     else await startRefund({ ...start, request: requestFor(l, d.amountCents) }, async () => gateway);
@@ -404,8 +403,9 @@ async function execute(gateway: StripeGateway, decisionId: string, by: AuditBy):
 }
 
 /** Asked under the lock before the rest of a refund is sent: nothing else may have settled or paid this case. sendRest() asks about bank disputes. */
-async function checkRest(tx: Tx, caseId: string, decisionId: string): Promise<void> {
+async function checkRest(tx: Tx, caseId: string, decisionId: string, by: AuditBy): Promise<void> {
   const { c, refunds } = await load(tx, caseId);
+  refuseOwn(c, by.actor.id ?? "");
   if (FINISHED.includes(c.status)) throw refuse("case_closed", "This case is already closed.");
   const others = c.decisions.filter((d) => d.id !== decisionId);
   if (others.some((d) => d.approvedAt && !d.executedAt && d.failure === null)) throw refuse("already_running", RUNNING);
@@ -521,11 +521,11 @@ async function resolve(tx: Tx, a: { c: CaseRow; d: { id: string; outcome: CaseOu
   for (const h of await tx.marketPayoutHold.findMany({ where: { subOrderId: c.subOrderId, reason: "CASE", refId: c.id, releasedAt: null }, select: { id: true } })) {
     await releasePayoutHold(tx, { holdId: h.id, note: "The case was decided.", by: a.by, now });
   }
-  if (byHand) await tx.marketCaseMessage.create({ data: { caseId: c.id, authorRole: "ADMIN", authorUserId: byHand.by.actor.id ?? null, body: "Closed as refunded by hand. " + byHand.reason, adminOnly: true, createdAt: now } });
+  const why = byHand && (await tx.marketCaseMessage.create({ data: { caseId: c.id, authorRole: "ADMIN", authorUserId: byHand.by.actor.id ?? null, body: "Closed as refunded by hand. " + byHand.reason, adminOnly: true, createdAt: now }, select: { id: true } }));
   await addMessage(tx, c.id, "SYSTEM", null, decidedText(d.outcome, d.amountCents), now);
   await marketAuditTx(tx, isRefund(d.outcome) ? "market.case.refunded" : "market.case.declined", {
     ...audited(a.by), resource: "MarketCase", resourceId: c.id,
-    metadata: { orderId: c.orderId, subOrderId: c.subOrderId, sellerId: c.sellerId, decisionId: d.id, outcome: d.outcome, amountCents: d.amountCents, refundId: a.refund?.ids[0] ?? null, ...(a.refund && a.refund.ids.length > 1 ? { refundIds: a.refund.ids } : {}), refundCents: a.refund?.cents ?? 0, platformCents: a.platformCents, approvedBy: d.approvedBy, ...(byHand ? { closedByHand: true, note: maskText(byHand.reason) } : {}) },
+    metadata: { orderId: c.orderId, subOrderId: c.subOrderId, sellerId: c.sellerId, decisionId: d.id, outcome: d.outcome, amountCents: d.amountCents, refundId: a.refund?.ids[0] ?? null, ...(a.refund && a.refund.ids.length > 1 ? { refundIds: a.refund.ids } : {}), refundCents: a.refund?.cents ?? 0, platformCents: a.platformCents, approvedBy: d.approvedBy, ...(why ? { closedByHand: true, messageId: why.id } : {}) },
   });
   await notifyCase(tx, c, DECIDED_STEP[d.outcome], ["BUYER", "SELLER"], now);
 }

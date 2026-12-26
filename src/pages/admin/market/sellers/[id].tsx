@@ -102,7 +102,7 @@ const AdminSellerPage: NextPageWithLayout<Props> = ({ market, isSuper, sellerId 
             </div>
             <TermsPanel sellerId={seller.id} isSuper={isSuper} refreshKey={seller.tier} />
           </div>
-          <ProfilePanel seller={seller} onSaved={() => { setNotice("Saved."); reload(); }} />
+          <ProfilePanel seller={seller} isSuper={isSuper} onSaved={() => { setNotice("Saved."); reload(); }} />
           <TeamPanel seller={seller} onChanged={(msg) => { setNotice(msg); reload(); }} />
           <AuditPanel sellerId={seller.id} refreshKey={seller.status + seller.tier + seller.members.length + seller.slug + seller.displayName + seller.isTest + (seller.stripeSyncedAt ?? "") + checks} />
         </div>
@@ -356,7 +356,7 @@ function TermsPanel({ sellerId, isSuper, refreshKey }: { sellerId: string; isSup
   );
 }
 
-function ProfilePanel({ seller, onSaved }: { seller: Seller; onSaved: () => void }) {
+function ProfilePanel({ seller, isSuper, onSaved }: { seller: Seller; isSuper: boolean; onSaved: () => void }) {
   const initial = useMemo(
     () => ({ displayName: seller.displayName, slug: seller.slug, tier: seller.tier as string, bio: seller.bio ?? "", logoUrl: seller.logoUrl ?? "", timezone: seller.timezone }),
     [seller.displayName, seller.slug, seller.tier, seller.bio, seller.logoUrl, seller.timezone],
@@ -402,12 +402,12 @@ function ProfilePanel({ seller, onSaved }: { seller: Seller; onSaved: () => void
         </div>
         <div>
           <label htmlFor="p-tier" className={labelCls}>Tier</label>
-          <select id="p-tier" value={form.tier} onChange={set("tier")} className={inputCls}>
+          <select id="p-tier" value={form.tier} onChange={set("tier")} disabled={!isSuper} aria-describedby="p-tier-help" className={inputCls}>
             <option value="NEW">New</option>
             <option value="TRUSTED">Trusted</option>
             <option value="TOP">Top</option>
           </select>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">A tier can have its own terms, so changing it can change this seller's fees.</p>
+          <p id="p-tier-help" className="mt-1 text-xs text-slate-500 dark:text-slate-400">{isSuper ? "The tier can change this seller's fees, how long they wait to be paid and what we hold back. If it's your own shop, ask another Super Admin." : "Only a Super Admin can change this."}</p>
         </div>
         <div>
           <label htmlFor="p-tz" className={labelCls}>Time zone</label>

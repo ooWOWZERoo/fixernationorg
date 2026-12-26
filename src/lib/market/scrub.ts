@@ -20,9 +20,32 @@ const MAX_STRING = 500;
 const MAX_ITEMS = 50;
 export const REDACTED = "[redacted]";
 
-/** Blanks only the emails and secrets inside written text, so a reason that mentions one still says why. */
-export function maskText(text: string): string {
+const STREET_TYPES = "street|str|st|avenue|ave|road|rd|drive|dr|lane|ln|boulevard|blvd|court|ct|circle|cir|place|pl|terrace|ter|parkway|pkwy|highway|hwy|route|rte|trail|trl|square|sq|way|pike|alley|loop";
+// Words that show a number is counting something, as in "5 days on the way".
+const NOT_STREET = "the|a|an|of|on|in|at|to|for|by|and|or|but|was|were|is|are|with|from|times?|days?|hours?|weeks?|months?|minutes?|items?|orders?|units?|buyers?|sellers?|people|photos?|pictures?";
+const UNIT = "(?:,?\\s*(?:(?:apt|apartment|unit|suite|ste|floor|fl)\\b\\.?|#)\\s*[\\w-]{1,10})?";
+const TOWN = "(?:,?\\s+[a-z][a-z .'-]{1,30},?\\s+[a-z]{2}\\.?\\s+\\d{5}(?:-\\d{4})?)?";
+const STREET_VALUE = new RegExp("(?<![\\w.$-])\\d{1,6}[a-z]?(?:-\\d{1,4})?\\s+(?:(?!(?:" + NOT_STREET + ")\\b)[a-z0-9.'\u2019-]{1,20}\\s+){1,4}?(?:" + STREET_TYPES + ")\\b\\.?" + UNIT + TOWN, "gi");
+const PO_BOX_VALUE = new RegExp("\\bp\\.?\\s?o\\.?\\s?box\\s+\\d{1,8}\\b" + TOWN, "gi");
+// Ids and tracking numbers are longer, or have letters or underscores around them. Dates are grouped differently.
+const PHONE_VALUES = [
+  /(?<![\w.$-])\+\d(?:[ ().-]{0,2}\d){7,14}(?![\w-])/g,
+  /(?<![\w.$+-])(?:1[ .-]?)?(?:\(\d{3}\)\s?|\d{3}[ .-]?)\d{3}[ .-]?\d{4}(?![\w-])/g,
+  /(?<![\w.$-])\d{3}[.-]\d{4}(?![\w-])/g,
+];
+
+/** Blanks only the emails and secrets. For text that is a reference of its own, where a long number is the point. */
+export function maskReference(text: string): string {
   return text.replace(new RegExp(EMAIL_VALUE, "g"), REDACTED).replace(new RegExp(SECRET_VALUE, "g"), REDACTED);
+}
+
+/**
+ * Blanks the emails, secrets, phone numbers and street addresses inside written text, so a reason that mentions one
+ * still says why. Patterns can't catch every address: text that's kept on a row of its own doesn't go in the audit log.
+ */
+export function maskText(text: string): string {
+  const masked = [STREET_VALUE, PO_BOX_VALUE, ...PHONE_VALUES].reduce((t, pattern) => t.replace(pattern, REDACTED), maskReference(text));
+  return masked.length > MAX_STRING ? masked.slice(0, MAX_STRING) : masked;
 }
 
 function scrubValue(value: unknown, depth: number): unknown {

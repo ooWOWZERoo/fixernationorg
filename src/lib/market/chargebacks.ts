@@ -20,6 +20,7 @@ import { placePayoutHold, releasePayoutHold } from "./holds";
 import { postJournal } from "./ledger";
 import { lockOrder } from "./order-changes";
 import { notifyAdmins, sendPendingMarketNotifications } from "./order-notify";
+import { ordersOfParty } from "./party";
 import { getPolicy } from "./policy";
 import { planRefund } from "./refund-core";
 import { planTakeBack, resumeReversals } from "./reversals";
@@ -411,6 +412,8 @@ export interface SyncReport {
   /** Ours, brought up to date. */
   synced: number;
   failed: number;
+  /** Disputes about an order that whoever pressed the button bought or sold. The daily run reads those. */
+  own: number;
   /** Ran out of time. The next run goes on. */
   more: boolean;
 }
@@ -422,16 +425,22 @@ const LOOK_BACK_DAYS = 180;
 export async function syncAllChargebacks(loadGateway: () => Promise<StripeGateway>, opts: { by?: PayoutBy; budgetMs?: number; now?: Date } = {}): Promise<SyncReport> {
   const { by = "system", budgetMs = 40_000, now = new Date() } = opts;
   const stopAt = Date.now() + budgetMs;
-  const report: SyncReport = { synced: 0, failed: 0, more: false };
+  const report: SyncReport = { synced: 0, failed: 0, own: 0, more: false };
   // No sale yet means no dispute of ours, so Stripe isn't asked at all.
   if (!(await db.marketPayment.findFirst({ where: { stripeChargeId: { not: null } }, select: { id: true } }))) return report;
   const gateway = await loadGateway();
   const simulated = gateway.kind === "simulated";
   const done = new Set<string>();
-  const one = async (disputeId: string): Promise<boolean> => {
+  const userId = by === "system" ? null : by.actor.id;
+  const isOwn = async (chargeId: string | null) => userId != null && chargeId !== null && (await db.marketPayment.findFirst({ where: { stripeChargeId: chargeId, order: ordersOfParty(userId) }, select: { id: true } })) !== null;
+  const one = async (disputeId: string, chargeId: string | null): Promise<boolean> => {
     if (done.has(disputeId)) return true;
     if (Date.now() > stopAt) return !(report.more = true);
     done.add(disputeId);
+    if (await isOwn(chargeId)) {
+      report.own += 1;
+      return true;
+    }
     try {
       if ((await syncChargeback(gateway, disputeId, { by })).state === "synced") report.synced += 1;
     } catch (err) {
@@ -440,12 +449,12 @@ export async function syncAllChargebacks(loadGateway: () => Promise<StripeGatewa
     }
     return true;
   };
-  for (const c of await db.marketChargeback.findMany({ where: { simulated, ...unfinished }, orderBy: [{ evidenceDueAt: { sort: "asc", nulls: "last" } }, { id: "asc" }], select: { stripeDisputeId: true } })) if (!(await one(c.stripeDisputeId))) return report;
+  for (const c of await db.marketChargeback.findMany({ where: { simulated, ...unfinished }, orderBy: [{ evidenceDueAt: { sort: "asc", nulls: "last" } }, { id: "asc" }], select: { stripeDisputeId: true, stripeChargeId: true } })) if (!(await one(c.stripeDisputeId, c.stripeChargeId))) return report;
   const createdFrom = Math.floor(now.getTime() / 1000) - LOOK_BACK_DAYS * 86_400;
   let startingAfter: string | undefined;
   for (;;) {
     const page = await gateway.listDisputes({ createdFrom, limit: 100, startingAfter });
-    for (const d of page.data) if (!(await one(d.id))) return report;
+    for (const d of page.data) if (!(await one(d.id, d.chargeId))) return report;
     if (!page.hasMore || page.data.length === 0) return report;
     startingAfter = page.data[page.data.length - 1].id;
   }

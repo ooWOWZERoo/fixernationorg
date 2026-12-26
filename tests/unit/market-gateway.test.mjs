@@ -5,7 +5,7 @@ import { loadTs } from "./_market-load.mjs";
 const guards = await loadTs("src/lib/market/gateway/guards.ts");
 const errors = await loadTs("src/lib/market/errors.ts");
 const { createSimulatedGateway, SIM_KEY_PREFIX } = await loadTs("src/lib/market/gateway/simulated-core.ts");
-const { scrubMetadata, maskText, REDACTED } = await loadTs("src/lib/market/scrub.ts");
+const { scrubMetadata, maskText, maskReference, REDACTED } = await loadTs("src/lib/market/scrub.ts");
 const { selectGatewayKind } = guards;
 
 const PREVIEW = { vercelEnv: "preview", gitBranch: "development", stripeKey: "sk_test_abcdefghijkl", stripeMode: "simulated" };
@@ -184,4 +184,26 @@ test("names, postcodes, phones and addresses are scrubbed however the key is wri
 test("maskText blanks only the email or secret", () => {
   assert.equal(maskText("Told a@b.com and c@d.org, key sk_live_abcdefghijkl1 leaked"), "Told [redacted] and [redacted] key [redacted] leaked");
   assert.equal(maskText("Late orders"), "Late orders");
+});
+
+test("maskText blanks phone numbers and street addresses, and leaves the reason readable", () => {
+  for (const [text, want] of [
+    ["Call 717-555-0142 first", "Call [redacted] first"],
+    ["Call (717) 555-0142 first", "Call [redacted] first"],
+    ["Call 7175550142, or +44 20 7946 0958", "Call [redacted], or [redacted]"],
+    ["Call 1-717-555-0142 or 555-0142.", "Call [redacted] or [redacted]."],
+    ["Left at 12 Hidden Lane by mistake", "Left at [redacted] by mistake"],
+    ["Left at 12 hidden ln, apt 4B, by mistake", "Left at [redacted], by mistake"],
+    ["Sent to 1450 N. Martin Luther King Blvd., Carlisle, PA 17013 instead", "Sent to [redacted] instead"],
+    ["Sent to 742 5th Ave instead", "Sent to [redacted] instead"],
+    ["Sent to P.O. Box 123 instead", "Sent to [redacted] instead"],
+  ]) assert.equal(maskText(text), want);
+  for (const text of [
+    "Waited 5 days on the way", "Refunded 2 of the 3 items on 2026-12-25 at 10:30", "Tracking 1Z999AA10123456784 and 9400111899223100001234", "Stripe says re_3PabcD1234567890 and ch_1234567890", "$1,250.00 of $2,000.00", "Order clx1234567890abcdefgh", "Paid 5500 cents, 190 owed",
+  ]) assert.equal(maskText(text), text);
+  assert.equal(maskText("x".repeat(900)).length, 500);
+});
+
+test("a payment reference keeps its long numbers", () => {
+  assert.equal(maskReference("Transfer 7175550142 to a@b.com"), "Transfer 7175550142 to [redacted]");
 });

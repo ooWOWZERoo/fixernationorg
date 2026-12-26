@@ -2,6 +2,7 @@ import type { CommercialTerms, MarketListing, Prisma, Seller, SellerTier } from 
 import { db } from "@/lib/db";
 import { marketAuditTx, type AuditBy } from "./audit-row";
 import { MarketRuleError } from "./errors";
+import { auditRefusals, refuseOwnShop } from "./party";
 import { assertTermsTarget } from "./terms-scope";
 import { buildLineTerms, type LineTerms } from "./terms-snapshot";
 import { TERMS_FIELDS, assertInheritedFeeRange, assertTermsInput, planSupersede, resolveTerms, type ResolvedTerms, type TermsFields, type TermsScopeName } from "./terms";
@@ -39,7 +40,7 @@ async function widerRows(tx: Prisma.TransactionClient, scope: TermsScopeName, sc
 /** Adds a version and closes the ones it replaces, in one transaction with the audit entries. Existing rows only ever get an effectiveTo. */
 export async function createTermsVersion(input: NewTermsInput, createdBy: string, by: AuditBy): Promise<NewTermsResult> {
   const { scope, scopeRef } = input;
-  return db.$transaction(async (tx) => {
+  return auditRefusals(by, () => db.$transaction(async (tx) => {
     // One writer per scope at a time, so two saves can't take the same version number.
     await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${"market-terms:" + scope + ":" + (scopeRef ?? "")}))`;
     const now = new Date();
@@ -50,6 +51,9 @@ export async function createTermsVersion(input: NewTermsInput, createdBy: string
       seller: async (id) => (await tx.seller.count({ where: { id } })) > 0,
       listing: async (id) => (await tx.marketListing.count({ where: { id } })) > 0,
     });
+    // Terms for one shop or one listing set what that shop pays us and when it's paid.
+    const shopId = scope === "SELLER" ? scopeRef : scope === "PRODUCT" && scopeRef ? (await tx.marketListing.findUniqueOrThrow({ where: { id: scopeRef }, select: { sellerId: true } })).sellerId : null;
+    if (shopId) await refuseOwnShop(tx, by, shopId, "terms");
     if (input.agreementVersion !== null) {
       const agreement = await tx.marketDocument.findUnique({
         where: { kind_version: { kind: "SELLER_AGREEMENT", version: input.agreementVersion } },
@@ -87,7 +91,7 @@ export async function createTermsVersion(input: NewTermsInput, createdBy: string
       });
     }
     return { created, superseded };
-  });
+  }));
 }
 
 /** Seller-level terms (GLOBAL, TIER, SELLER). Throws TermsNotConfiguredError when no GLOBAL row is in effect. */

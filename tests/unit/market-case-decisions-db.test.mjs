@@ -713,7 +713,9 @@ test("a Super Admin can close the case as refunded once the buyer has their mone
   assert.deepEqual([now.status, now.outcome, now.resolvedCents, now.resolvedBy], ["RESOLVED", "REFUND_FULL", 5000, superAdmin.id]);
   assert.deepEqual(await activeHolds(c.sub), ["SELLER_REVIEW"]);
   const [trail] = await audits(c.caseId, "market.case.refunded");
-  assert.deepEqual([trail.metadata.closedByHand, trail.metadata.note], [true, "Paid by bank transfer on Monday"]);
+  const why = await db.marketCaseMessage.findUniqueOrThrow({ where: { id: trail.metadata.messageId } });
+  assert.deepEqual([trail.metadata.closedByHand, why.adminOnly, why.body], [true, true, "Closed as refunded by hand. Paid by bank transfer on Monday"]);
+  assert.ok(!JSON.stringify(trail.metadata).includes("bank transfer"), "what they typed is on the case, not in the audit log");
   for (const who of [{ side: "BUYER", userId: c.buyerId }, { side: "SELLER", userId: c.owner.id }]) assert.ok(!JSON.stringify(await views.loadCase(c.caseId, who)).includes("bank transfer"));
   const v = await views.loadAdminCase(c.caseId, superAdmin);
   assert.ok(JSON.stringify(v.messages).includes("bank transfer"));

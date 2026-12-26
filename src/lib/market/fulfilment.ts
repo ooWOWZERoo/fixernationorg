@@ -14,6 +14,7 @@ import {
 } from "./fulfilment-core";
 import { GOODS_PART, lockOrder } from "./order-changes";
 import { notifyFulfilment, sendPendingMarketNotifications } from "./order-notify";
+import { auditRefusals, refuseOwnOrder } from "./party";
 import { getPolicyNumber } from "./policy";
 import { newSellerExtraDays } from "./reserve-core";
 import { maskText } from "./scrub";
@@ -178,7 +179,7 @@ export async function markReceivedByBuyer(a: { orderId: string; subOrderId: stri
 export const MIN_REASON = 5;
 export const MAX_REASON = 500;
 
-/** An admin marks a shipped part delivered, and has to say why. */
+/** An admin marks a shipped part delivered, and has to say why. It starts the payout wait, so nobody does it for their own order or shop. */
 export async function markDeliveredByAdmin(a: { orderId: string; subOrderId: string; reason: string; by: AuditBy; now?: Date }): Promise<"delivered" | "already"> {
   const reason = a.reason.trim();
   if (reason.length < MIN_REASON || reason.length > MAX_REASON) {
@@ -186,12 +187,13 @@ export async function markDeliveredByAdmin(a: { orderId: string; subOrderId: str
   }
   const rules = await getMarketRules(PAYOUT_RULES);
   const now = a.now ?? new Date();
-  return db.$transaction(async (tx) => {
+  return auditRefusals(a.by, () => db.$transaction(async (tx) => {
     const sub = await lockPart(tx, a.subOrderId, { orderId: a.orderId });
+    await refuseOwnOrder(tx, a.by, sub.orderId, "mark_delivered");
     if (sub.status !== "SHIPPED") return afterMiss(tx, sub.id);
     const done = await recordDelivery(tx, { subOrderId: sub.id, now, deliveredBy: "ADMIN", rules, by: a.by, reason });
     return done ? ("delivered" as const) : afterMiss(tx, sub.id);
-  }, TX_OPTIONS);
+  }, TX_OPTIONS));
 }
 
 export type CompleteResult = "completed" | "wrong_status" | "not_yet" | "held";

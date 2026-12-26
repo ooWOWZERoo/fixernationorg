@@ -6,6 +6,7 @@ What to do when something happens with an order, a payout, a dispute or the site
 
 - Words in bold are what you see on the screen. Pages are given by their address, such as `/admin/market/orders`.
 - "Any admin" means ADMIN or SUPER_ADMIN. Most steps that move money need a Super Admin, and the server checks it again.
+- An admin who bought the order, owns the shop or is on its team can't act on it. That covers refunds, holds, delivery, paying one part by hand, cases, disputes and listing decisions. Ask another admin.
 - "Owner decides" means there's no approved rule. Look in [APPROVED_RULES.md](APPROVED_RULES.md), and don't make one up while a buyer waits.
 - The Preview site can use simulated Stripe. Nothing there is real money.
 
@@ -109,7 +110,7 @@ If the bank turns it into a dispute, the order can't be refunded any more. Go to
 
 ## 6. A bank dispute, from open to the end
 
-**Who:** any admin writes the evidence. A Super Admin divides, sends, accepts and syncs. An admin who's the buyer or on the seller's team can do none of it.
+**Who:** any admin writes the evidence. A Super Admin divides, sends, accepts and syncs. An admin who's the buyer or on the seller's team can do none of it, and **Sync from Stripe** skips their own orders.
 
 **When it opens**
 
