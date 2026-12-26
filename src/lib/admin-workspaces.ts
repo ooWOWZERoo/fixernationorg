@@ -134,13 +134,15 @@ export const ADMIN_WORKSPACES: AdminWorkspaceDefinition[] = [
   {
     key: "market",
     label: "Marketplace",
-    description: "Switches, orders, buyer cases, bank disputes, payouts, sellers, listing review, categories, agreements, commercial terms, trust policy and the ledger for Fixer Market, the multi-seller marketplace.",
+    description: "Switches, orders, buyer cases, bank disputes, payouts, seller scorecards, overdue orders, sellers, listing review, categories, agreements, commercial terms, trust policy and the ledger for Fixer Market, the multi-seller marketplace.",
     items: [
       { href: "/admin/market", label: "Overview" },
       { href: "/admin/market/orders", label: "Orders" },
       { href: "/admin/market/cases", label: "Cases" },
       { href: "/admin/market/chargebacks", label: "Bank disputes" },
       { href: "/admin/market/payouts", label: "Payouts" },
+      { href: "/admin/market/scorecards", label: "Seller scorecards" },
+      { href: "/admin/market/overdue", label: "Overdue orders" },
       { href: "/admin/market/sellers", label: "Sellers" },
       { href: "/admin/market/moderation", label: "Listing review" },
       { href: "/admin/market/reports", label: "Reports" },

@@ -90,6 +90,7 @@ const SELLER: NavGroupDef = {
     { href: "/account/seller/chargebacks", label: "Bank disputes", icon: "card" },
     { href: "/account/seller/reviews", label: "Reviews", icon: "star" },
     { href: "/account/seller/bookings", label: "Bookings", icon: "calendar" },
+    { href: "/account/seller/performance", label: "Performance", icon: "chart" },
     { href: "/account/seller/listings", label: "My listings", icon: "list" },
     { href: "/account/seller/shipping", label: "Shipping", icon: "route" },
     { href: "/account/seller/availability", label: "Availability", icon: "calendar" },

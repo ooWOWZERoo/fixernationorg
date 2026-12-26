@@ -3279,6 +3279,7 @@ model Seller {
   ledger      MarketLedgerEntry[]
   listings    MarketListing[]
   credentials MarketSellerCredential[]
+  scorecards  MarketSellerScorecard[]
 
   shippingProfiles ShippingProfile[]
   invitation       SellerInvitation?
@@ -3809,6 +3810,7 @@ model MarketSubOrder {
   refunds   MarketRefund[]
   cases     MarketCase[]
   chargebackAllocations MarketChargebackAllocation[]
+  overdueWarning        MarketOverdueWarning?
 
   @@unique([orderId, sellerId])
   @@index([sellerId, status])
@@ -4553,4 +4555,38 @@ model MarketReviewRequest {
   createdAt   DateTime @default(now())
 
   orderLine MarketOrderLine @relation(fields: [orderLineId], references: [id], onDelete: Restrict)
+}
+
+// ---------------------------------------------------------------------------
+// Fixer Market M5g: seller scorecards. A row is a cache of numbers worked out from
+// orders, cases and disputes, which stay the truth. Recomputing a period replaces its row.
+// ---------------------------------------------------------------------------
+
+model MarketSellerScorecard {
+  id            String   @id @default(cuid())
+  sellerId      String
+  periodStart   DateTime
+  periodEnd     DateTime
+  ordersCounted Int
+  simulatedOnly Boolean  @default(false) // every order in the period was simulated, so those are counted and the card is badged
+  metrics       Json // numerator, denominator and links for each number, see scorecard-core.ts
+  computedAt    DateTime
+
+  seller Seller @relation(fields: [sellerId], references: [id], onDelete: Restrict)
+
+  @@unique([sellerId, periodStart, periodEnd])
+  @@index([periodEnd])
+}
+
+// The warning a seller gets before an overdue order is canceled (only when the owner has turned that on). One per order.
+model MarketOverdueWarning {
+  id          String   @id @default(cuid())
+  subOrderId  String   @unique
+  warnedAt    DateTime
+  cancelAfter DateTime
+  createdAt   DateTime @default(now())
+
+  subOrder MarketSubOrder @relation(fields: [subOrderId], references: [id], onDelete: Restrict)
+
+  @@index([cancelAfter])
 }
