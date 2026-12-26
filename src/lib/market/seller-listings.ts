@@ -18,6 +18,7 @@ import {
 } from "./listing-rules";
 import { lockListingVariants, setVariantStock } from "./listing-stock";
 import { agreementState, connectView } from "./onboarding";
+import { ruleAuditMetadata } from "./prohibited-match";
 import type { SellerContext } from "./seller-access";
 import { firstFreeSlug, slugFromTitle, slugSearchPrefix } from "./slug";
 
@@ -313,7 +314,7 @@ export async function submitListing(who: Who, id: string): Promise<SubmitResult>
     if (moved.count !== 1) throw new MarketRuleError("listing_changed", "This listing changed. Reload it and try again.", 409);
     await marketAuditTx(tx, "market.listing.submitted", {
       actor: { id: ctx.userId, email: ctx.email }, resource: "MarketListing", resourceId: id, ip,
-      metadata: { sellerId: ctx.seller.id, isTest: ctx.seller.isTest, type: row.type },
+      metadata: { sellerId: ctx.seller.id, isTest: ctx.seller.isTest, type: row.type, ...ruleAuditMetadata(row) },
     });
     return { ok: true as const, listing: await loadScoped(tx, ctx.seller.id, id) };
   }, TX);

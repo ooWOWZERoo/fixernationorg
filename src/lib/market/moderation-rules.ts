@@ -1,5 +1,5 @@
-// Rules for reviewing listings: the reasons admins write, the review checklist and
-// the advisory keyword check. Pure: no imports.
+// Rules for reviewing listings: the reasons admins write and the review checklist.
+// What can't be sold is in prohibited-policy.ts and prohibited-rules.ts. Pure: no imports.
 
 export const REASON_MAX = 1000;
 
@@ -33,18 +33,4 @@ export function composeRejectionReason(checked: readonly string[], note: string)
   const lines = REVIEW_CHECKLIST.filter((c) => checked.includes(c.id)).map((c) => "- " + c.text);
   const extra = note.trim();
   return [...(lines.length > 0 && extra !== "" ? [lines.join("\n"), ""] : lines), ...(extra !== "" ? [extra] : [])].join("\n").trim();
-}
-
-/**
- * Words that often mean a listing needs a closer look. It only points; the reviewer
- * decides. A starting list for the owner to replace.
- */
-export const ADVISORY_KEYWORDS: readonly string[] = ["counterfeit", "replica", "knockoff", "knock-off", "bootleg", "fake id", "firearm", "ammunition", "explosive", "recalled"];
-
-const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-/** The listed words found in the text, whole words only, each once, in list order. */
-export function keywordHits(text: string, keywords: readonly string[] = ADVISORY_KEYWORDS): string[] {
-  const haystack = text.toLowerCase();
-  return keywords.filter((k) => new RegExp("(?<![a-z0-9])" + escapeRegex(k.toLowerCase()) + "(?![a-z0-9])").test(haystack));
 }

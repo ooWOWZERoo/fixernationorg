@@ -13,6 +13,8 @@ import { SlideOut } from "@/components/admin/market/SlideOut";
 import { loadMarketAdminBase, type MarketAdminBase } from "@/lib/market/admin-page";
 import { MODERATION_STATUSES, REASON_MAX, REVIEW_CHECKLIST, composeRejectionReason, reasonProblem, type ModerationStatus } from "@/lib/market/moderation-rules";
 import type { DepositAttention } from "@/lib/market/moderation";
+import type { RuleHit } from "@/lib/market/prohibited-match";
+import { SEVERITY_LABEL } from "@/lib/market/prohibited-policy";
 import type { NextPageWithLayout } from "@/types/next";
 
 type Row = {
@@ -52,7 +54,7 @@ type Detail = {
     seller: { id: string; displayName: string; status: string; isTest: boolean };
   };
   problems: string[];
-  keywordHits: string[];
+  ruleHits: RuleHit[];
 };
 
 const TAB: Record<ModerationStatus, { label: string; hint: string }> = {
@@ -257,6 +259,25 @@ export function DepositAttentionList({ rows, onOpen }: { rows: DepositAttention[
   );
 }
 
+/** Prohibited-items rules the listing's words match. Shows nothing when there are none. */
+export function RuleHits({ hits }: { hits: RuleHit[] }) {
+  if (hits.length === 0) return null;
+  return (
+    <section aria-labelledby="mod-keywords" className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200" data-testid="mod-keywords">
+      <h3 id="mod-keywords" className="font-bold">Worth a closer look</h3>
+      <p className="mt-1">Some words here match our list of things sellers can't sell, or can only sell with conditions. This is only a nudge. It's your call.</p>
+      <ul className="mt-2 list-disc space-y-2 pl-5">
+        {hits.map((h) => (
+          <li key={h.id}>
+            <strong>{h.label}</strong> ({SEVERITY_LABEL[h.severity].toLowerCase()}). Found {h.matched.map((k) => `"${k}"`).join(", ")}.
+            <span className="block text-slate-600 dark:text-slate-300">{h.notes}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 type Mode = "reject" | "unpublish" | null;
 
 function ReviewPanel({ id, onDecided }: { id: string; onDecided: (notice: string) => void }) {
@@ -272,7 +293,7 @@ function ReviewPanel({ id, onDecided }: { id: string; onDecided: (notice: string
   if (state.status === "loading") return <div aria-busy="true" className="h-48 rounded-xl bg-slate-200 motion-safe:animate-pulse dark:bg-slate-700" />;
   if (state.status === "error") return <ErrorState message={state.httpStatus === 404 ? "That listing doesn't exist any more." : state.error} onRetry={reload} />;
 
-  const { listing: l, problems, keywordHits } = state.data;
+  const { listing: l, problems, ruleHits } = state.data;
   const chip = STATUS_CHIP[l.status];
   const sellerActive = l.seller.status === "ACTIVE";
   const rejectText = composeRejectionReason(checks, note);
@@ -322,11 +343,7 @@ function ReviewPanel({ id, onDecided }: { id: string; onDecided: (notice: string
           <ul className="mt-2 list-disc space-y-1 pl-5" data-testid="mod-problems">{problems.map((p) => <li key={p}>{p}</li>)}</ul>
         </section>
       )}
-      {keywordHits.length > 0 && (
-        <p className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200" data-testid="mod-keywords">
-          Worth a closer look: the text uses {keywordHits.map((k) => `"${k}"`).join(", ")}. This is only a nudge. It's your call.
-        </p>
-      )}
+      <RuleHits hits={ruleHits} />
 
       {l.status === "UNPUBLISHED" && (
         <section className={cardCls} aria-labelledby="mod-down">
