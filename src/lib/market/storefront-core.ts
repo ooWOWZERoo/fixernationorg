@@ -251,7 +251,8 @@ export interface ListingRow extends CardRow, ReturnColumns {
 
 const blankToNull = (v: string | null | undefined): string | null => (v && v.trim() !== "" ? v : null);
 
-export function toPublicListing(row: ListingRow): PublicListing {
+/** `ruleCancelHours` is our cutoff for a service that doesn't set one. Without it, such a service shows no cutoff. */
+export function toPublicListing(row: ListingRow, ruleCancelHours: number | null = null): PublicListing {
   const { min, max } = range(row.priceCents, row.variants.map((v) => v.priceCents));
   const views = row.variants.map((v) => stockView(v.stockQty, v.reservedQty));
   const d = row.type === "SERVICE" ? row.serviceDetail : null;
@@ -289,7 +290,7 @@ export function toPublicListing(row: ListingRow): PublicListing {
           duration: durationText(d.durationMinutes),
           deposit: depositText(d.depositBps),
           leadTime: leadTimeText(d.leadTimeHours),
-          freeCancel: freeCancelText(d.cancelFreeHours),
+          freeCancel: freeCancelText(d.cancelFreeHours ?? ruleCancelHours),
           cancelPolicyNote: blankToNull(d.cancelPolicyNote),
           licenseNote: blankToNull(d.licenseNote),
           insuranceNote: blankToNull(d.insuranceNote),

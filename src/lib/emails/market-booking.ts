@@ -17,7 +17,7 @@ interface BookingFacts {
 
 const subjectFor = (simulated: boolean, text: string) => (simulated ? "[Simulated] " : "") + text;
 
-export function buildBookingPaidEmail(o: BookingFacts & { totalCents: number }) {
+export function buildBookingPaidEmail(o: BookingFacts & { totalCents: number; /** When free cancellation ends. */ canceling: string }) {
   return build({
     subject: subjectFor(o.simulated, "Your Fixer Market booking is confirmed"),
     heading: "You're booked",
@@ -27,6 +27,7 @@ export function buildBookingPaidEmail(o: BookingFacts & { totalCents: number }) 
       o.title,
       o.when,
       o.balanceCents > 0 ? `That was the deposit. The other ${formatCents(o.balanceCents)} is due after the work is done.` : "You've paid in full, so there's nothing left to pay.",
+      o.canceling,
       "Your order number is " + o.orderId + ".",
     ],
     button: "See your booking",

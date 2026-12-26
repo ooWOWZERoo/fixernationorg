@@ -3,7 +3,7 @@ import { useRouter } from "next/router";
 import { useId, useMemo, useState } from "react";
 import { apiRequest } from "@/components/admin/market/ui";
 import { FormMessage } from "@/components/dashboard/parts";
-import { buildListingPayload, depositHint, emptyDraft, emptyReturns, emptyService, type DraftType, type FormDraft, type VariantDraft } from "@/lib/market/listing-form";
+import { buildListingPayload, cancelHelp, depositHint, emptyDraft, emptyReturns, emptyService, type DraftType, type FormDraft, type VariantDraft } from "@/lib/market/listing-form";
 import {
   ALLOWED_MEDIA_HOSTS, MAX_LISTING_TITLE, MAX_MEDIA_PER_LISTING, MAX_VARIANTS_PER_LISTING, changedMaterialFields, statusAfterEdit,
   type ListingContent, type ListingStatusName, type MaterialField,
@@ -53,7 +53,7 @@ export function CantSellHere() {
 }
 
 /** One form for a new listing and for editing a saved one. */
-export function ListingForm({ sellerId, listingId, status, initial, categories, shipping, canEdit, onPreviewSite, onSaved }: {
+export function ListingForm({ sellerId, listingId, status, initial, categories, shipping, cancelDefault, canEdit, onPreviewSite, onSaved }: {
   sellerId: string;
   /** Absent for a new listing. */
   listingId?: string;
@@ -61,6 +61,8 @@ export function ListingForm({ sellerId, listingId, status, initial, categories, 
   initial?: FormDraft;
   categories: Option[];
   shipping: Option[];
+  /** Our cutoff for a service that doesn't set one. Null while we haven't set it. */
+  cancelDefault: number | null;
   canEdit: boolean;
   onPreviewSite: boolean;
   onSaved?: (result: { toStatus: string; material: string[] }) => void;
@@ -304,7 +306,8 @@ export function ListingForm({ sellerId, listingId, status, initial, categories, 
             </div>
             <div>
               <label htmlFor={id("free")} className={sellerLabel}>Free cancellation until (hours before)</label>
-              <input id={id("free")} inputMode="numeric" value={d.service.cancelFreeHours} onChange={(e) => setService({ cancelFreeHours: e.target.value })} placeholder="Leave blank for none" className={sellerInput} />
+              <input id={id("free")} inputMode="numeric" value={d.service.cancelFreeHours} onChange={(e) => setService({ cancelFreeHours: e.target.value })} aria-describedby={id("free-help")} className={sellerInput} />
+              <p id={id("free-help")} className={sellerHelp} data-testid="cancel-help">{cancelHelp(d.service.cancelFreeHours, cancelDefault)}</p>
             </div>
           </div>
           {([

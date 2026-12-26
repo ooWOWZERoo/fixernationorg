@@ -22,6 +22,7 @@ const bodySchema = z
     promoCode: z.string().max(40).nullish(),
     expectedPriceCents: cents,
     expectedDepositCents: cents,
+    expectedCancelFreeHours: z.number().int().min(0).max(100_000).optional(),
     termsDocumentId: z.string().min(1).max(100),
     termsBodyHash: z.string().regex(/^[0-9a-f]{64}$/),
     agreed: z.literal(true, { errorMap: () => ({ message: "Tick the box to say you agree to the buyer terms." }) }),
@@ -52,10 +53,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const buyer = await db.user.findUnique({ where: { id: userId }, select: { id: true, email: true } });
     if (!buyer) return res.status(401).json({ error: "Sign in to book." });
     const [gateway, flags] = await Promise.all([getGateway(), getMarketFlags()]);
-    const { listingId, startAt, address, promoCode, expectedPriceCents, expectedDepositCents, termsDocumentId, termsBodyHash } = parsed.data;
+    const { listingId, startAt, address, promoCode, expectedPriceCents, expectedDepositCents, expectedCancelFreeHours, termsDocumentId, termsBodyHash } = parsed.data;
     const result = await startBookingCheckout(
       {
-        listingId, startAt: new Date(startAt), address, promoCode: promoCode ?? null, expectedPriceCents, expectedDepositCents,
+        listingId, startAt: new Date(startAt), address, promoCode: promoCode ?? null, expectedPriceCents, expectedDepositCents, expectedCancelFreeHours,
         terms: { documentId: termsDocumentId, bodyHash: termsBodyHash },
         buyer,
         by: { actor: { id: buyer.id, email: buyer.email }, ip: getClientIp(req) },

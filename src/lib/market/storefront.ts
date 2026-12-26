@@ -14,6 +14,7 @@ import { listingSearchWhere, type ListingSearch } from "./listing-search-core";
 import { getGateway } from "./gateway";
 import { searchListings } from "./listings";
 import { freeHeldStock, freeHeldTimes } from "./reservations";
+import { readRule } from "./rules";
 import { DETAIL_SELECT, SELLER_SELECT } from "./storefront-select";
 import {
   SEARCH_RATE_LIMIT, robotsContent, safeImageUrl, siteOrigin, testSellersVisible, toPublicCard, toPublicListing, totalPages,
@@ -157,7 +158,7 @@ export async function loadListing(slug: string, includeTestSellers: boolean, vis
     if (!row) return null;
     cartOptions = toCartOptions(row);
   }
-  return { listing: toPublicListing(row), isTestSeller: row.seller.isTest, checkoutOpen, bookingOpen, cartOptions, badges: await listingBadges(slug), ...(row.type === "SERVICE" && buy.available ? await bookingFor(slug, visit) : { booking: null, bookingNote: null }) };
+  return { listing: toPublicListing(row, row.type === "SERVICE" ? await readRule("cancelFreeHours") : null), isTestSeller: row.seller.isTest, checkoutOpen, bookingOpen, cartOptions, badges: await listingBadges(slug), ...(row.type === "SERVICE" && buy.available ? await bookingFor(slug, visit) : { booking: null, bookingNote: null }) };
 }
 
 export async function loadSeller(slug: string, params: SearchParams, includeTestSellers: boolean) {

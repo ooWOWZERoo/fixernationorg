@@ -1,5 +1,7 @@
 // Turns what people type into cents and basis points, and back. Pure: no database.
 import { depositMessage } from "./listing-gate";
+import { effectiveCancelFreeHours } from "./slots-core";
+import { freeCancelText } from "./storefront-core";
 import { RETURN_LIMITS, type ReturnColumns, type ReturnShippingPayerName } from "./return-terms";
 
 /** "12.50", "$12.5" or "12" as cents. Null for anything else, including more than two decimals. */
@@ -205,4 +207,13 @@ export function draftFromListing(l: {
       feePercent: l.restockingFeeBps ? bpsToInput(l.restockingFeeBps) : "", note: l.returnNote ?? "",
     },
   };
+}
+
+/** Under the free cancellation box: what a buyer would get from what's typed now. `cancelDefault` is our own cutoff. */
+export function cancelHelp(typed: string, cancelDefault: number | null): string {
+  const own = parseWhole(typed);
+  const base = "Leave it blank to use our default. Use 0 to let people cancel for free until the start.";
+  if (Number.isNaN(own)) return base;
+  if (own === null && cancelDefault === null) return base + " We haven't set the default yet, so a service without its own number can't be booked.";
+  return base + " Buyers will see: " + freeCancelText(effectiveCancelFreeHours(own, cancelDefault ?? 0)) + ".";
 }

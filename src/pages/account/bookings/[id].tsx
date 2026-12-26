@@ -17,7 +17,6 @@ import { loadThread, threadAccess, type ThreadMessage } from "@/lib/market/booki
 import { loadBuyerBooking, type BuyerBooking } from "@/lib/market/booking-views";
 import { finishOnView } from "@/lib/market/order-check";
 import { hasOpenTestBalance, loadSimulatedGateway } from "@/lib/market/simulate-payment";
-import { freeCancelText } from "@/lib/market/storefront-core";
 import type { NextPageWithLayout } from "@/types/next";
 
 interface Props {
@@ -108,7 +107,7 @@ const BookingPage: NextPageWithLayout<Props> = (props) => {
             <div><dt className="text-sm font-bold text-navy">When</dt><dd data-testid="booking-when">{b.when}</dd></div>
             <div><dt className="text-sm font-bold text-navy">With</dt><dd>{b.seller}</dd></div>
             <div><dt className="text-sm font-bold text-navy">Where</dt><dd>{b.address.map((l) => <span key={l} className="block">{l}</span>)}</dd></div>
-            {b.status === "CONFIRMED" && <div><dt className="text-sm font-bold text-navy">Canceling</dt><dd>{freeCancelText(b.cancelFreeHours)}</dd></div>}
+            {b.cancelText && <div><dt className="text-sm font-bold text-navy">Canceling</dt><dd data-testid="booking-cancel-text">{b.cancelText}</dd></div>}
           </dl>
         </section>
 

@@ -11,7 +11,7 @@ import { SellerShell, sellerCard, sellerPrimaryBtn, sellerQuietBtn, sellerUrl } 
 import { draftFromListing } from "@/lib/market/listing-form";
 import type { ListingStatusName } from "@/lib/market/listing-rules";
 import { onPreviewSite } from "@/lib/market/preview-env";
-import { activeCategories, loadListingsPage, shippingOptions } from "@/lib/market/seller-listing-page";
+import { activeCategories, defaultCancelHours, loadListingsPage, shippingOptions } from "@/lib/market/seller-listing-page";
 import { getListing, listingProblems, listingView } from "@/lib/market/seller-listings";
 import type { NextPageWithLayout } from "@/types/next";
 
@@ -34,6 +34,7 @@ interface Props {
   problems: string[];
   categories: Option[];
   shipping: Option[];
+  cancelDefault: number | null;
   preview: boolean;
   justCreated: boolean;
 }
@@ -46,7 +47,7 @@ const STATUS: Record<ListingStatusName, { tone: Tone; text: string; line: string
   UNPUBLISHED: { tone: "neutral", text: "Unpublished", line: "This listing is off the shop. Changing the title, price, description, pictures, type or category makes it a draft again." },
 };
 
-const ListingPage: NextPageWithLayout<Props> = ({ isTest, sellerId, canEdit, listing, problems: initialProblems, categories, shipping, preview, justCreated }) => {
+const ListingPage: NextPageWithLayout<Props> = ({ isTest, sellerId, canEdit, listing, problems: initialProblems, categories, shipping, cancelDefault, preview, justCreated }) => {
   const router = useRouter();
   // After a failed submit the API's own list wins until the page loads fresh data.
   const [latest, setLatest] = useState<string[] | null>(null);
@@ -145,6 +146,7 @@ const ListingPage: NextPageWithLayout<Props> = ({ isTest, sellerId, canEdit, lis
           initial={draftFromListing(listing)}
           categories={categories}
           shipping={shipping}
+          cancelDefault={cancelDefault}
           canEdit={editable}
           onPreviewSite={preview}
           onSaved={() => void refresh()}
@@ -198,7 +200,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
   // Scoped by the seller: someone else's listing is a 404, the same as one that doesn't exist.
   const row = await getListing(r.seller.id, id);
   if (!row) return { notFound: true };
-  const [categories, shipping, problems] = await Promise.all([activeCategories(), shippingOptions(r.seller.id), listingProblems(r.seller.id, row)]);
+  const [categories, shipping, problems, cancelDefault] = await Promise.all([activeCategories(), shippingOptions(r.seller.id), listingProblems(r.seller.id, row), defaultCancelHours()]);
   // A listing's current category may have been closed since; keep it in the list so the form still shows it.
   const current = categories.some((c) => c.id === row.categoryId) ? categories : [...categories, { id: row.categoryId, name: row.category.name + " (closed)" }];
   return {
@@ -209,6 +211,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
       problems,
       categories: current,
       shipping,
+      cancelDefault,
       preview: onPreviewSite(),
       justCreated: ctx.query.created === "1",
     },

@@ -136,6 +136,9 @@ test.describe.serial("marketplace on: managing listings", () => {
     await page.getByLabel("Stock").first().fill("12");
     await page.getByLabel("Shipping profile").selectOption({ label: SHIPPING_NAME });
     await page.getByLabel("Days to pack and send").fill("2");
+    await page.getByLabel("Do you take returns?").selectOption({ label: "Yes, I take returns" });
+    await page.getByLabel("Days to return it, counted from delivery").fill("14");
+    await page.getByLabel("Who pays for return shipping?").selectOption({ label: "The buyer" });
 
     // A picture from anywhere but the allowed host is refused, and the page says which host is.
     await expect(page.getByTestId("media-help")).toContainText("res.cloudinary.com");

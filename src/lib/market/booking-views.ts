@@ -2,8 +2,8 @@
 // and terms can't slip in. The address is only for the two people the booking is between.
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { agreedCancelHours, buyerActions, cancelFreeUntil, sellerActions, type BookingFacts } from "./booking-lifecycle-core";
-import { bookingDay, bookingWhen, dueText, type BookingState } from "./booking-text";
+import { agreedCancelHours, buyerActions, cancelFreeUntil, cancelTerms, sellerActions, type BookingFacts } from "./booking-lifecycle-core";
+import { bookingDay, bookingWhen, cancelText, dueText, type BookingState } from "./booking-text";
 import { lineTerms } from "./finalize-core";
 import { UNRECORDED_PAYMENT } from "./order-text";
 import { BUYER_ORDERS, ORDERS_PER_PAGE, isChecking, isLate } from "./order-views";
@@ -81,6 +81,8 @@ export async function loadBuyerBooking(bookingId: string, buyerId: string, now =
   const facts = factsOf(row);
   return {
     ...view(row), can: buyerActions(facts, now), freeUntil: dueText(cancelFreeUntil(facts), row.timezone),
+    /** Only while there is still something to cancel. */
+    cancelText: (facts.status === "CONFIRMED" || facts.status === "PENDING_PAYMENT") && cancelTerms(facts, now) !== "started" ? cancelText({ ...facts, timezone: row.timezone }, now) : null,
     /** Canceled too late for a refund. The wait to pay the seller only starts when they keep it. */
     depositKept: row.status === "CANCELED_BY_BUYER" && row.autoReleaseAt !== null,
     /** What canceling in time gives back, tax included. */

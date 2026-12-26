@@ -4,6 +4,7 @@
 import type { GetServerSidePropsContext } from "next";
 import type { Seller, SellerMemberRole } from "@prisma/client";
 import { db } from "@/lib/db";
+import { readRule } from "./rules";
 import { CHOOSE_FIRST, loadSellerPage, type SellerPageResult } from "./seller-page";
 
 export type ListingsPageResult =
@@ -23,6 +24,9 @@ export async function loadListingsPage(ctx: GetServerSidePropsContext): Promise<
 export async function activeCategories(): Promise<{ id: string; name: string }[]> {
   return db.marketCategory.findMany({ where: { active: true, OR: [{ parentId: null }, { parent: { active: true } }] }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true } });
 }
+
+/** What a service with no cutoff of its own gets. Null while the rule isn't set. */
+export const defaultCancelHours = (): Promise<number | null> => readRule("cancelFreeHours");
 
 export function shippingOptions(sellerId: string): Promise<{ id: string; name: string }[]> {
   return db.shippingProfile.findMany({ where: { sellerId }, orderBy: [{ name: "asc" }, { id: "asc" }], select: { id: true, name: true } });
