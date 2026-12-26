@@ -39,7 +39,10 @@ export interface DuePart {
   eligibleAt: Date;
   owedCents: number;
   held: boolean;
+  /** The same rule as sellerCanBePaid(). */
   sellerActive: boolean;
+  /** The shop has closed, so these are its last payouts. */
+  sellerClosed: boolean;
   sellerReady: boolean;
   feePending: boolean;
 }
@@ -57,7 +60,8 @@ export function dueParts(a: { now: Date; limit: number; ready: boolean; simulate
       SELECT s."id", s."orderId", s."sellerId", v."displayName" AS "shop", s."status"::text AS "status", o."simulated", s."payoutEligibleAt" AS "eligibleAt",
         COALESCE((SELECT -SUM(e."amountCents") FROM "MarketLedgerEntry" e WHERE e."subOrderId" = s."id" AND e."account" = 'SELLER_PAYABLE'), 0)::int AS "owedCents",
         EXISTS (SELECT 1 FROM "MarketPayoutHold" h WHERE h."subOrderId" = s."id" AND h."releasedAt" IS NULL) AS "held",
-        v."status" = 'ACTIVE' AS "sellerActive",
+        (v."status" = 'ACTIVE' OR (v."status" = 'CLOSED' AND v."suspendedAt" IS NULL)) AS "sellerActive",
+        v."status" = 'CLOSED' AS "sellerClosed",
         (v."stripeTransfersActive" AND v."stripeAccountId" IS NOT NULL) AS "sellerReady",
         EXISTS (SELECT 1 FROM "MarketPayment" p WHERE p."orderId" = s."orderId" AND p."status" = 'PAID' AND p."processingFeeCents" IS NULL) AS "feePending",
         EXISTS (SELECT 1 FROM "MarketTransfer" t WHERE t."subOrderId" = s."id" AND t."status" = 'FAILED') AS "failedBefore"

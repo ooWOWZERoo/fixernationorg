@@ -14,6 +14,7 @@ const FIELDS: Record<RuleName, { unit: string; help: string }> = {
   cancelFreeHours: { unit: "hours before the start", help: "Buyers can cancel a booking for free until this point. A listing can set its own cutoff." },
   bookingOverdueDays: { unit: "days after the start", help: "If the seller still hasn't said how a booking went by then, admins get a notice. It doesn't change the booking or any payment." },
   bookingReminderHours: { unit: "hours before the start", help: "The buyer and the seller's owner and managers each get one reminder about this long before a booking starts." },
+  holdReviewDays: { unit: "days on hold", help: "Payout holds older than this get their own list on the Payouts page, so none is forgotten. It doesn't release anything. While it's empty there's no list." },
 };
 
 const DAY_NAMES: Record<(typeof WEEKDAYS)[number], string> = { MON: "Monday", TUE: "Tuesday", WED: "Wednesday", THU: "Thursday", FRI: "Friday", SAT: "Saturday", SUN: "Sunday" };

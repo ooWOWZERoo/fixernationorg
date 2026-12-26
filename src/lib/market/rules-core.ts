@@ -15,6 +15,7 @@ export const RULE_NAMES = [
   "cancelFreeHours",
   "bookingOverdueDays",
   "bookingReminderHours",
+  "holdReviewDays",
 ] as const;
 export type RuleName = (typeof RULE_NAMES)[number];
 
@@ -29,6 +30,9 @@ export type RuleValues<K extends RuleName = RuleName> = { [P in K]: RuleValue<P>
  * The owner still has to confirm these numbers (B16 and B17 in APPROVED_RULES.md).
  */
 export const RULE_DEFAULTS: Partial<Record<RuleName, string>> = { bookingOverdueDays: "3", bookingReminderHours: "24" };
+
+/** Rules that only add a list for admins. Not being set is fine: the list just isn't there. The owner picks the number (APPROVED_RULES.md). */
+export const OPTIONAL_RULES: readonly RuleName[] = ["holdReviewDays"];
 
 export const ruleKey = (name: RuleName): string => "market.rules." + name;
 
@@ -45,6 +49,7 @@ export const RULE_LABELS: Record<RuleName, string> = {
   cancelFreeHours: "Free cancellation cutoff",
   bookingOverdueDays: "Booking with no outcome",
   bookingReminderHours: "Booking reminder",
+  holdReviewDays: "Old payout holds",
 };
 
 /**
@@ -62,6 +67,7 @@ export const RULE_LIMITS: Record<Exclude<RuleName, "payoutCadence">, { min: numb
   cancelFreeHours: { min: 0, max: 8760 },
   bookingOverdueDays: { min: 1, max: 365 },
   bookingReminderHours: { min: 1, max: 168 },
+  holdReviewDays: { min: 1, max: 365 },
 };
 
 export type ParsedRule<K extends RuleName = RuleName> = { ok: true; value: RuleValue<K> } | { ok: false; problem: string };
@@ -91,7 +97,7 @@ export function ruleStates(rows: { key: string; value: string }[]): RuleState[] 
   return RULE_NAMES.map((name) => {
     const value = stored.get(ruleKey(name)) ?? RULE_DEFAULTS[name] ?? null;
     const parsed = parseRule(name, value);
-    return { name, value, problem: parsed.ok ? null : parsed.problem };
+    return { name, value, problem: parsed.ok || (value === null && OPTIONAL_RULES.includes(name)) ? null : parsed.problem };
   });
 }
 
