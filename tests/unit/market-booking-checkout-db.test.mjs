@@ -598,3 +598,69 @@ test("the listing page offers the Book button only while it can be booked, and t
   assert.deepEqual([o.subOrders[0].booking.status, o.subOrders[0].booking.balanceCents, o.subOrders[0].itemsCents, o.subOrders[0].platformFeeCents], ["CONFIRMED", 7500, 2500, 375]);
   assert.doesNotMatch(JSON.stringify(o), /Hidden Lane/);
 });
+
+test("the free cancellation time is the same before paying, in the confirmation and on the booking page", { skip }, async () => {
+  const { cancelText } = loadServer("src/lib/market/booking-text.ts", {});
+  const s = await service();
+  // Midnight UTC is the evening before in New York, so a page that used the wrong clock would name another day.
+  await db.seller.update({ where: { id: s.seller.id }, data: { timezone: "America/New_York" } });
+  const rule = (value) => db.setting.update({ where: { key: "market.rules.cancelFreeHours" }, data: { value } });
+  const startAt = soon(16);
+  await rule("30");
+  try {
+    const { loadBookingOffer } = loadServer("src/lib/market/booking-offer.ts", base);
+    const { offer } = await loadBookingOffer(s.listing.slug, null);
+    assert.deepEqual([offer.cancelFreeHours, offer.timezone], [30, "America/New_York"]);
+    const expected = cancelText({ startAt, timezone: "America/New_York", cancelFreeHours: 30 }, new Date());
+    const { loadListing } = loadServer("src/lib/market/storefront.ts", base);
+    assert.equal((await loadListing(s.listing.slug, true, { req: {}, res: {}, gaveUp: false })).listing.service.freeCancel, "Free to cancel up to 30 hours before the start");
+    assert.match(expected, /That's 30 hours before the start/);
+    const html = (x) => x.replace(/'/g, "&#x27;");
+
+    const { BookingSummary } = loadServer("src/components/market/BookService.tsx", base);
+    const summary = (at) => renderToStaticMarkup(React.createElement(BookingSummary, { offer, startAt: at }));
+    assert.ok(summary(startAt.toISOString()).includes(html(expected)));
+    assert.doesNotMatch(summary(""), /Canceling/);
+    assert.match(fs.readFileSync(new URL("../../src/components/market/BookService.tsx", import.meta.url), "utf8"), /<BookingSummary offer=\{o\} startAt=\{startAt\} \/>[\s\S]*type="submit"/);
+
+    const who = await user();
+    // The seller's cutoff moved after the page was opened: nothing is held or charged until the buyer has seen it.
+    await assert.rejects(start(s, who, gateway(), { startAt, expectedCancelFreeHours: 48 }), refused("cancel_terms_changed"));
+    assert.deepEqual(await count(s), [0, 0]);
+    site.session = who;
+    site.gw = gateway().gw;
+    const res = { setHeader() {}, status(n) { this.code = n; return this; }, json(b) { this.body = b; return this; } };
+    await quiet(() => loadServer("src/pages/api/market/checkout/booking.ts", base).default({
+      method: "POST", headers: {}, socket: {}, query: {},
+      body: { listingId: s.listingId, startAt: startAt.toISOString(), address: ADDRESS, expectedPriceCents: 10_000, expectedDepositCents: 2500, expectedCancelFreeHours: 48, termsDocumentId: terms.documentId, termsBodyHash: terms.bodyHash, agreed: true },
+    }, res));
+    assert.deepEqual([res.code, res.body.code], [409, "cancel_terms_changed"], JSON.stringify(res.body));
+    assert.deepEqual(await count(s), [0, 0]);
+    const c = await open({ s, who }, { startAt, expectedCancelFreeHours: offer.cancelFreeHours });
+    site.gw = c.g.gw;
+    assert.ok((await page("bookings/[id].tsx", { as: who, params: { id: c.bookingId } })).html.includes(html(expected)), "while the deposit is waiting");
+    await pay(c);
+    // The rule changes before the buyer hears back. What they agreed to still counts.
+    await rule("72");
+    assert.equal((await quiet(() => finalize(c.g.gw, c.sessionId))).state, "paid");
+    await quiet(() => loadServer("src/lib/market/order-notify.ts", base).sendPendingMarketNotifications());
+    const mail = mails.find((m) => m.to === who.email);
+    assert.ok(mail.text.includes(expected), mail.text);
+    assert.ok((await db.notification.findFirstOrThrow({ where: { userId: who.id, type: "MARKET_BOOKING_CONFIRMED" } })).body.endsWith(expected));
+    assert.ok((await page("bookings/[id].tsx", { as: who, params: { id: c.bookingId } })).html.includes(html(expected)));
+
+    await db.setting.delete({ where: { key: "market.rules.cancelFreeHours" } });
+    assert.equal((await loadBookingOffer(s.listing.slug, null)).offer, null, "no rule, no booking");
+  } finally {
+    await db.setting.upsert({ where: { key: "market.rules.cancelFreeHours" }, create: { key: "market.rules.cancelFreeHours", value: "48" }, update: { value: "48" } });
+  }
+});
+
+test("a seller adding a service is told what a blank cancellation box means", { skip }, async () => {
+  const s = await service();
+  const r = await page("seller/listings/[id].tsx", { as: s.owner, params: { id: s.listingId } });
+  assert.equal(r.props.cancelDefault, 48);
+  assert.match(r.html, /Leave it blank to use our default\.[^<]*Free to cancel up to 48 hours before the start/);
+  assert.doesNotMatch(r.html, /Leave blank for none/);
+  assert.equal((await page("seller/listings/new.tsx", { as: s.owner })).props.cancelDefault, 48);
+});

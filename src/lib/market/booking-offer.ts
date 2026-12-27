@@ -6,7 +6,8 @@ import { buyerTermsUsable, latestBuyerTerms } from "./documents";
 import { isDraftLabelled } from "./draft-label";
 import { getMarketFlags } from "./flags";
 import { asksForCounty } from "./service-address";
-import { zoneLabel } from "./slots-core";
+import { readRule } from "./rules";
+import { effectiveCancelFreeHours, zoneLabel } from "./slots-core";
 
 export interface BookingOffer {
   /** The one id a service page carries, for asking which times are open. Like a cart option's id, it's only here when it can be booked. */
@@ -15,6 +16,9 @@ export interface BookingOffer {
   priceCents: number;
   depositCents: number;
   zone: string;
+  timezone: string;
+  /** The cutoff this booking would get: the listing's own, or ours when it has none. */
+  cancelFreeHours: number;
   asksForCounty: boolean;
   automaticTax: boolean;
   simulated: boolean;
@@ -30,11 +34,15 @@ export async function loadBookingOffer(slug: string, buyerId: string | null): Pr
   const problem = service?.problem();
   if (!service || problem) return { offer: null, note: problem?.message ?? "This service can't be booked right now." };
   const { listing, depositCents } = service;
+  const ruleHours = await readRule("cancelFreeHours");
+  // Booking fails without the rule, so there's nothing to offer.
+  if (ruleHours === null) return { offer: null, note: "This service can't be booked right now." };
   const doc = buyerId ? await latestBuyerTerms() : null;
   return {
     note: null,
     offer: {
-      listingId: listing.id, slug, priceCents: listing.priceCents, depositCents, zone: zoneLabel(listing.seller.timezone), asksForCounty: asksForCounty(listing),
+      listingId: listing.id, slug, priceCents: listing.priceCents, depositCents, zone: zoneLabel(listing.seller.timezone), timezone: listing.seller.timezone,
+      cancelFreeHours: effectiveCancelFreeHours(listing.serviceDetail?.cancelFreeHours ?? null, ruleHours), asksForCounty: asksForCounty(listing),
       automaticTax: flags.automaticTax, simulated, signedIn: buyerId !== null,
       terms: doc && buyerTermsUsable(doc) ? { id: doc.id, version: doc.version, title: doc.title, body: doc.body, bodyHash: doc.bodyHash, draft: isDraftLabelled(doc.body) } : null,
     },

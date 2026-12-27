@@ -5,7 +5,7 @@ import { apiRequest, DraftBadge, SimulatedBadge } from "@/components/admin/marke
 import { cartCard, cartPrimary, taxNoteFor } from "@/components/market/QuoteSummary";
 import { FOCUS } from "@/components/market/Storefront";
 import type { BookingOffer } from "@/lib/market/booking-offer";
-import { bookingDay, bookingTime } from "@/lib/market/booking-text";
+import { bookingDay, bookingTime, cancelText } from "@/lib/market/booking-text";
 import { addDays, localDay } from "@/lib/market/slots-core";
 import { formatCents } from "@/lib/market/terms-form";
 import { US_STATES, US_STATE_NAMES } from "@/lib/us-states";
@@ -66,8 +66,6 @@ function BookingForm({ offer: o }: { offer: BookingOffer }) {
 
   const move = (next: number) => { setPage(next); void load(next, zone); };
   const set = (k: keyof typeof EMPTY) => (e: { target: { value: string } }) => setAddress((a) => ({ ...a, [k]: e.target.value }));
-  const balance = o.priceCents - o.depositCents;
-  const picked = startAt && zone ? bookingDay(startAt, zone) + " at " + bookingTime(startAt, zone) : null;
 
   async function pay(e: FormEvent) {
     e.preventDefault();
@@ -79,7 +77,7 @@ function BookingForm({ offer: o }: { offer: BookingOffer }) {
       method: "POST",
       body: {
         listingId: o.listingId, startAt, address: { ...rest, ...(line2.trim() ? { line2 } : {}), ...(o.asksForCounty && county.trim() ? { county } : {}) },
-        expectedPriceCents: o.priceCents, expectedDepositCents: o.depositCents, termsDocumentId: o.terms.id, termsBodyHash: o.terms.bodyHash, agreed,
+        expectedPriceCents: o.priceCents, expectedDepositCents: o.depositCents, expectedCancelFreeHours: o.cancelFreeHours, termsDocumentId: o.terms.id, termsBodyHash: o.terms.bodyHash, agreed,
       },
     });
     if (res.ok) {
@@ -175,12 +173,7 @@ function BookingForm({ offer: o }: { offer: BookingOffer }) {
             )}
           </div>
 
-          <dl className="border-t border-navy/10 pt-4 text-ink">
-            {picked && <div className="flex justify-between gap-4 py-1"><dt>When</dt><dd className="text-right font-semibold">{picked}</dd></div>}
-            <div className="flex justify-between gap-4 py-1"><dt>Price</dt><dd className="tabular-nums">{formatCents(o.priceCents)}</dd></div>
-            {balance > 0 && <div className="flex justify-between gap-4 py-1"><dt>Due after the work is done</dt><dd className="tabular-nums">{formatCents(balance)}</dd></div>}
-            <div className="flex items-baseline justify-between gap-4 py-1 text-navy"><dt className="font-bold">{balance > 0 ? "Deposit to pay now" : "To pay now"}</dt><dd className="font-display text-3xl tabular-nums">{formatCents(o.depositCents)}</dd></div>
-          </dl>
+          <BookingSummary offer={o} startAt={startAt} />
           <p className="text-sm text-ink-soft">{taxNoteFor(o.automaticTax)}</p>
           <div>
             {error && <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-red-800">{error}</p>}
@@ -193,5 +186,21 @@ function BookingForm({ offer: o }: { offer: BookingOffer }) {
         </form>
       )}
     </section>
+  );
+}
+
+/** What they're about to pay, for when, and until when they can change their mind. */
+export function BookingSummary({ offer: o, startAt }: { offer: BookingOffer; startAt: string }) {
+  const balance = o.priceCents - o.depositCents;
+  const picked = startAt ? bookingDay(startAt, o.timezone) + " at " + bookingTime(startAt, o.timezone) : null;
+  const cancel = startAt ? cancelText({ startAt, timezone: o.timezone, cancelFreeHours: o.cancelFreeHours }, new Date()) : null;
+  return (
+    <dl className="border-t border-navy/10 pt-4 text-ink">
+      {picked && <div className="flex justify-between gap-4 py-1"><dt>When</dt><dd className="text-right font-semibold">{picked}</dd></div>}
+      {cancel && <div className="flex flex-col gap-1 py-1 sm:flex-row sm:justify-between sm:gap-4"><dt className="shrink-0">Canceling</dt><dd className="text-sm sm:max-w-md sm:text-right" data-testid="booking-cancel-text">{cancel}</dd></div>}
+      <div className="flex justify-between gap-4 py-1"><dt>Price</dt><dd className="tabular-nums">{formatCents(o.priceCents)}</dd></div>
+      {balance > 0 && <div className="flex justify-between gap-4 py-1"><dt>Due after the work is done</dt><dd className="tabular-nums">{formatCents(balance)}</dd></div>}
+      <div className="flex items-baseline justify-between gap-4 py-1 text-navy"><dt className="font-bold">{balance > 0 ? "Deposit to pay now" : "To pay now"}</dt><dd className="font-display text-3xl tabular-nums">{formatCents(o.depositCents)}</dd></div>
+    </dl>
   );
 }

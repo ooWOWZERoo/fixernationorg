@@ -10,6 +10,12 @@ export function owedCents(entries: { account: string; amountCents: number }[]): 
   return 0 - entries.reduce((sum, e) => sum + (e.account === "SELLER_PAYABLE" ? e.amountCents : 0), 0);
 }
 
+/**
+ * Who can still be paid for finished orders. A shop that closed in good standing gets its last payouts; one that was
+ * suspended, or suspended and then closed, doesn't. Reinstating clears `suspendedAt`, closing doesn't.
+ */
+export const sellerCanBePaid = (s: { status: string; suspendedAt: Date | null }): boolean => s.status === "ACTIVE" || (s.status === "CLOSED" && s.suspendedAt === null);
+
 /** What can be sent now. `inFlightCents` is saved but not confirmed by Stripe. `heldBackCents` is what this payout puts in the seller's reserve. */
 export function payableNow(a: { owedCents: number; inFlightCents: number; heldBackCents: number }): number {
   if (a.inFlightCents < 0 || a.heldBackCents < 0) throw new RangeError("in-flight and held-back amounts can't be negative");

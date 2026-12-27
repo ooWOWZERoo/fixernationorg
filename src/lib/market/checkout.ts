@@ -18,7 +18,7 @@ import type { CheckoutLineInput, CreateCheckoutSessionInput, StripeGateway } fro
 import { reserveVariantStock } from "./listing-stock";
 import { buyerOrderPath } from "./order-text";
 import { sellerOwedCents } from "./pricing";
-import { loadPromo, quoteMarketCart, sellerPaysForDiscount, shippingDiscountFor, type Promo, type SellableCart } from "./quote";
+import { loadPromo, quoteMarketCart, returnsHash, sellerPaysForDiscount, shippingDiscountFor, type Promo, type SellableCart } from "./quote";
 import { closeBuyerCheckouts, releaseExpiredReservations } from "./reservations";
 import { stripeReturnOrigin } from "./return-origin";
 import { getMarketRules } from "./rules";
@@ -35,6 +35,8 @@ export interface StartCheckoutInput {
   promoCode: string | null;
   /** The total the buyer was looking at. Only compared with ours, never charged. */
   expectedTotalCents: number;
+  /** The return terms on the page the buyer was looking at (publicQuote). A page from before they were shown sends none. */
+  expectedReturnsHash?: string | null;
   terms: { documentId: string; bodyHash: string };
   buyer: { id: string; email: string | null };
   by: AuditBy;
@@ -151,6 +153,9 @@ async function createOrder(input: StartCheckoutInput, deps: StartCheckoutDeps, p
     const { totalCents } = s.discounted;
     if (totalCents !== input.expectedTotalCents) {
       throw new BuyerError("price_changed", "Prices changed since you opened this page. Review your cart and the new total, then try again.");
+    }
+    if (input.expectedReturnsHash && returnsHash(s) !== input.expectedReturnsHash) {
+      throw new BuyerError("returns_changed", "A seller changed their return terms since you opened this page. Read the new ones under the item, then try again.");
     }
     // Reserved before the order lines exist, because saving a line also locks its option.
     const short = await reserveVariantStock(tx, s.lines.map((l) => ({ variantId: l.variant.id, quantity: l.quantity })));

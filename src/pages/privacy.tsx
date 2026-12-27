@@ -15,7 +15,7 @@ const PrivacyPage: NextPageWithLayout = () => {
         <div className="mb-10">
           <span className="text-xs font-extrabold uppercase tracking-[0.08em] text-ink-soft">Legal</span>
           <h1 className="mt-2 text-4xl font-extrabold text-navy">Privacy policy</h1>
-          <p className="mt-3 text-sm text-ink-soft">Last updated: December 24, 2026</p>
+          <p className="mt-3 text-sm text-ink-soft">Last updated: December 26, 2026</p>
         </div>
 
         <div className="prose-legal">
@@ -79,8 +79,39 @@ const PrivacyPage: NextPageWithLayout = () => {
             and is bound by appropriate data protection agreements.
           </p>
           <p>
+            If you buy something on Fixer Market, the seller also gets the details they need to
+            fill your order. See "When you buy on Fixer Market" below.
+          </p>
+          <p>
             We may disclose information if required by law or to protect the safety and security
             of our users or the platform.
+          </p>
+
+          <h2>When you buy on Fixer Market</h2>
+          <p>
+            Fixer Market sellers are independent businesses. When you pay for an item or book a
+            service, that seller can see your name, your shipping address or the address where the
+            work will be done, and what you ordered. They also see what you write to them in a
+            booking message, a return or a case. We don't show them your email address or your
+            card details. If you bought from several sellers at once, each one sees only their own
+            part of the order.
+          </p>
+          <p>
+            Sellers may use this information only to fill your order and help you with it, and to
+            meet their own legal duties. If one uses it for anything else, tell us.
+          </p>
+          <p>
+            You pay on a page run by Stripe, and your card details stay with Stripe. Stripe also
+            uses your address to work out sales tax. If you dispute a charge with your bank, we
+            may send Stripe and the bank your name, email address, delivery details and messages
+            about the order to answer it.
+          </p>
+          <p>
+            We keep a record of each order: what you bought, the address, what was paid and
+            refunded, and the tax. We also keep the version of the buyer terms you accepted, with
+            the time, your IP address and your browser type. Cases, bank disputes and their
+            messages are kept with the order. If you write a review, it shows your first name and
+            last initial.
           </p>
 
           <h2>How we use website analytics</h2>
@@ -124,15 +155,25 @@ const PrivacyPage: NextPageWithLayout = () => {
 
           <h2>Data retention</h2>
           <p>
-            We keep your account data for as long as your account is active. If you delete your
-            account, we remove your personal information within 30 days, except where we are
-            required to keep it longer for legal or financial record-keeping purposes.
+            We keep your account data for as long as your account is active. To have your account
+            deleted, email <a href="mailto:privacy@fixernation.org">privacy@fixernation.org</a> from
+            the address on the account. Within 30 days, we delete the personal information that we
+            don't have a reason below to keep, such as your profile and your settings.
+          </p>
+          <p>
+            Some records stay after that. We keep orders, payments, refunds, seller payouts and tax
+            records, with the name and address on them, for as long as tax, accounting and other
+            laws require. We keep cases and bank disputes, and the terms you accepted, so that we can
+            show what was agreed and what happened if an order is questioned later. Reviews of
+            Fixer Market items stay up under your first name and last initial. You can ask us
+            what we still hold about you, and why.
           </p>
 
           <h2>Your rights</h2>
           <p>
-            You can access, correct, or delete your personal data at any time by visiting your{" "}
-            <Link href="/account">account settings</Link> or by emailing us. If you are in the
+            You can see and correct your personal data at any time in your{" "}
+            <Link href="/account">account settings</Link>. To get a copy of it or have it deleted,
+            email us. "Data retention" above says what we have to keep. If you are in the
             European Economic Area or California, you have additional rights under GDPR and CCPA
             respectively, including the right to data portability and the right to object to
             certain processing. To exercise these rights, contact us directly.

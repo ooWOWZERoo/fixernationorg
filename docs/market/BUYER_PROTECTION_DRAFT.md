@@ -119,13 +119,13 @@ This box is a summary. The numbered sections below are the policy.
 
 7. RETURNS
 
-7.1 Read the seller's return terms in the listing. If it has none, our default is currently 30 days from delivery to ask for a return. The case form uses the default number of days. If your seller offers longer, contact us when the form says that the time has ended.
+7.1 Each seller sets their own return terms. They're on the listing, at checkout and on your order, and the ones shown when you paid are the ones that count. The case form uses that number of days. If the seller doesn't take returns, you can't open one because you changed your mind, but sections 2.1 and 2.2 still protect you. If your order shows no return terms from the seller, our default is currently 30 days from delivery to ask for a return.
 
 7.2 If your item is wrong or faulty, choose "It isn't what the listing said", so that buyer protection applies.
 
 7.3 Don't send anything back until the seller agrees and gives you instructions. Pack it well, use a tracked service and add the tracking number to the case.
 
-7.4 By default, the seller pays return shipping if the item is wrong or faulty, and you pay it for a change of mind. There's no restocking fee. For a return, the case page shows the shipping rule and any fee that apply.
+7.4 The seller's return terms say who pays return shipping when you've changed your mind, and whether there's a restocking fee. When our default terms apply, the seller pays return shipping if the item is wrong or faulty, you pay it for a change of mind, and there's no restocking fee. For a return, the case page shows the shipping rule and any fee that apply.
 
 7.5 We normally wait until the seller has the item back before we approve a refund. We can approve it sooner when there's a good reason, for example when tracking shows that it arrived. If it comes back used, damaged or incomplete, the refund can be smaller.
 
@@ -195,8 +195,8 @@ PUBLISHED TEXT ENDS HERE
 | 4.1, 4.4 and the summary | 90 days | `market.policy.protection.windowDays` |
 | 4.2 | 14 days in the delivery estimate, and the March 18 example | `market.rules.autoDeliveryDays` |
 | 6.1 | 48 hours for the seller | `market.policy.cases.sellerResponseHours` |
-| 7.1 | 30-day default return window | `market.policy.returns.windowDays` |
-| 7.4 | Who pays return shipping, no restocking fee | `market.policy.returns.shippingPayer`, `returns.restockingFeeBps` |
+| 7.1 | 30-day default return window (when the seller set none) | `market.policy.returns.windowDays` |
+| 7.4 | Default: who pays return shipping, no restocking fee | `market.policy.returns.shippingPayer`, `returns.restockingFeeBps` |
 | 8.1, 8.2 | The item only, not its shipping | `market.policy.protection.claimCap` (`line_amount_paid`) |
 | 8.6 | Seller first, then Fixer Nation | `market.policy.protection.shortfallPayer` (`seller_then_platform`) |
 
@@ -207,3 +207,4 @@ The daily limit in 5.4 (5 new cases) is fixed in `case-core.ts`, so the text giv
 | Version | Date | What changed |
 |---|---|---|
 | Draft 1 | 2026-12-26 | First full text. Replaces the skeleton. Not published. |
+| Draft 2 | 2026-12-26 | Returns follow the terms the seller set on the listing (7.1, 7.4). Not published. |

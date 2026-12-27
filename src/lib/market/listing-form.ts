@@ -1,5 +1,8 @@
 // Turns what people type into cents and basis points, and back. Pure: no database.
 import { depositMessage } from "./listing-gate";
+import { effectiveCancelFreeHours } from "./slots-core";
+import { freeCancelText } from "./storefront-core";
+import { RETURN_LIMITS, type ReturnColumns, type ReturnShippingPayerName } from "./return-terms";
 
 /** "12.50", "$12.5" or "12" as cents. Null for anything else, including more than two decimals. */
 export function parseDollars(text: string): number | null {
@@ -75,6 +78,15 @@ export interface ServiceDraft {
   serviceAreaNote: string;
 }
 
+export interface ReturnsDraft {
+  /** Empty until the seller chooses. */
+  accepted: "" | "yes" | "no";
+  windowDays: string;
+  shippingPaidBy: "" | ReturnShippingPayerName;
+  feePercent: string;
+  note: string;
+}
+
 export interface FormDraft {
   type: DraftType;
   title: string;
@@ -86,16 +98,19 @@ export interface FormDraft {
   variants: VariantDraft[];
   media: { kind: "IMAGE" | "VIDEO"; url: string }[];
   service: ServiceDraft;
+  returns: ReturnsDraft;
 }
 
 export const emptyService = (): ServiceDraft => ({
   durationMinutes: "", depositPercent: "", cancelFreeHours: "", cancelPolicyNote: "", leadTimeHours: "0", licenseNote: "", insuranceNote: "", serviceAreaNote: "",
 });
 
+export const emptyReturns = (): ReturnsDraft => ({ accepted: "", windowDays: "", shippingPaidBy: "", feePercent: "", note: "" });
+
 export const emptyDraft = (type: DraftType = "GOODS_PHYSICAL"): FormDraft => ({
   type, title: "", description: "", categoryId: "", price: "", handlingDays: "", shippingProfileId: "",
   variants: type === "SERVICE" ? [] : [{ label: "Default", sku: "", price: "", stock: "", active: true }],
-  media: [], service: emptyService(),
+  media: [], service: emptyService(), returns: emptyReturns(),
 });
 
 /** A request body for the listings API, or the first thing wrong with the form. */
@@ -142,12 +157,25 @@ export function buildListingPayload(d: FormDraft): BuiltListing {
     };
   }
 
+  let returns: Record<string, unknown> | null = null;
+  if (d.type !== "SERVICE" && d.returns.accepted === "no") {
+    returns = { accepted: false, windowDays: null, shippingPaidBy: null, restockingFeeBps: null, note: orNull(d.returns.note) };
+  } else if (d.type !== "SERVICE" && d.returns.accepted === "yes") {
+    const r = d.returns;
+    const days = parseWhole(r.windowDays);
+    if (days === null || Number.isNaN(days) || days < 1 || days > RETURN_LIMITS.windowDays) return fail("Enter how many days buyers have to return it, from 1 to " + RETURN_LIMITS.windowDays + ".");
+    if (r.shippingPaidBy === "") return fail("Say who pays for return shipping.");
+    const fee = r.feePercent.trim() === "" ? 0 : parsePercentToBps(r.feePercent);
+    if (fee === null || fee > RETURN_LIMITS.restockingFeeBps) return fail("Enter the restocking fee as a percent up to " + RETURN_LIMITS.restockingFeeBps / 100 + ", or leave it blank for no fee.");
+    returns = { accepted: true, windowDays: days, shippingPaidBy: r.shippingPaidBy, restockingFeeBps: fee, note: orNull(r.note) };
+  }
+
   return {
     ok: true,
     payload: {
       type: d.type, title: d.title.trim(), description: d.description.trim(), categoryId: d.categoryId, taxCode: null, priceCents: price,
       handlingDays, shippingProfileId: physical ? orNull(d.shippingProfileId) : null,
-      variants, media: d.media.filter((m) => m.url.trim() !== "").map((m) => ({ kind: m.kind, url: m.url.trim() })), service,
+      variants, media: d.media.filter((m) => m.url.trim() !== "").map((m) => ({ kind: m.kind, url: m.url.trim() })), service, returns,
     },
   };
 }
@@ -161,7 +189,7 @@ export function draftFromListing(l: {
     durationMinutes: number; depositBps: number; cancelFreeHours: number | null; cancelPolicyNote: string | null; leadTimeHours: number;
     licenseNote: string | null; insuranceNote: string | null; serviceAreaNote: string | null;
   } | null;
-}): FormDraft {
+} & Partial<ReturnColumns>): FormDraft {
   const s = l.serviceDetail;
   return {
     type: l.type, title: l.title, description: l.description, categoryId: l.categoryId, price: centsToInput(l.priceCents),
@@ -174,5 +202,18 @@ export function draftFromListing(l: {
           cancelPolicyNote: s.cancelPolicyNote ?? "", leadTimeHours: String(s.leadTimeHours), licenseNote: s.licenseNote ?? "", insuranceNote: s.insuranceNote ?? "", serviceAreaNote: s.serviceAreaNote ?? "",
         }
       : emptyService(),
+    returns: {
+      accepted: l.returnsAccepted == null ? "" : l.returnsAccepted ? "yes" : "no", windowDays: l.returnWindowDays == null ? "" : String(l.returnWindowDays), shippingPaidBy: l.returnShippingPaidBy ?? "",
+      feePercent: l.restockingFeeBps ? bpsToInput(l.restockingFeeBps) : "", note: l.returnNote ?? "",
+    },
   };
+}
+
+/** Under the free cancellation box: what a buyer would get from what's typed now. `cancelDefault` is our own cutoff. */
+export function cancelHelp(typed: string, cancelDefault: number | null): string {
+  const own = parseWhole(typed);
+  const base = "Leave it blank to use our default. Use 0 to let people cancel for free until the start.";
+  if (Number.isNaN(own)) return base;
+  if (own === null && cancelDefault === null) return base + " We haven't set the default yet, so a service without its own number can't be booked.";
+  return base + " Buyers will see: " + freeCancelText(effectiveCancelFreeHours(own, cancelDefault ?? 0)) + ".";
 }

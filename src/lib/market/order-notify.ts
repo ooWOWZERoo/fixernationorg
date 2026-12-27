@@ -9,7 +9,8 @@ import { buildNewOrderEmail, buildOrderCanceledEmail, buildOrderPaidEmail, build
 import { buildCaseEmail } from "@/lib/emails/market-case";
 import { siteOrigin } from "@/lib/site-origin";
 import { NOT_NEEDED, bookingNoticeEmail } from "./booking-notify";
-import { SELLER_BOOKINGS_PATH, bookingPath, bookingWhen } from "./booking-text";
+import { agreedCancelHours } from "./booking-lifecycle-core";
+import { SELLER_BOOKINGS_PATH, bookingPath, bookingWhen, cancelText } from "./booking-text";
 import { buyerCasePath, noticeText, sellerCasePath, type CaseNoticeStep } from "./case-text";
 import { sellerChargebackNotice, sellerChargebackPath, type ChargebackStep } from "./chargeback-text";
 import { errorKind } from "./connect-errors";
@@ -23,7 +24,7 @@ type Tx = Prisma.TransactionClient;
 const sellerPath = (sellerId: string) => "/account/seller?sellerId=" + encodeURIComponent(sellerId);
 const sellerBookingsPath = (sellerId: string) => SELLER_BOOKINGS_PATH + "?sellerId=" + encodeURIComponent(sellerId);
 /** Never the address: it would end up in a notification or an email. */
-const BOOKING = { select: { id: true, startAt: true, endAt: true, timezone: true, depositCents: true, balanceCents: true } } as const;
+const BOOKING = { select: { id: true, startAt: true, endAt: true, timezone: true, cancelFreeHours: true, depositCents: true, balanceCents: true } } as const;
 
 /** Shows up in every admin's notifications. */
 export async function notifyAdmins(tx: Tx, notice: { type: string; title: string; body: string; link: string }): Promise<void> {
@@ -35,16 +36,20 @@ export async function notifyAdmins(tx: Tx, notice: { type: string; title: string
 export const alertAdmins = (tx: Tx, orderId: string, title: string, body: string): Promise<void> =>
   notifyAdmins(tx, { type: "MARKET_ORDER_REVIEW", title, body, link: adminOrderPath(orderId) });
 
+/** When the buyer can cancel for free, worded from the terms saved with their order. */
+const cancelLine = (line: { termsSnapshot: unknown }, booking: { startAt: Date; timezone: string; cancelFreeHours: number }): string =>
+  cancelText({ startAt: booking.startAt, timezone: booking.timezone, cancelFreeHours: agreedCancelHours(line.termsSnapshot, booking.cancelFreeHours) }, new Date());
+
 /** For the buyer and every seller. Call it once, where the payment is recorded. */
 export async function notifyPaidOrder(tx: Tx, orderId: string, paymentId: string): Promise<void> {
   const { buyerId, subOrders } = await tx.marketOrder.findUniqueOrThrow({
     where: { id: orderId },
-    select: { buyerId: true, subOrders: { orderBy: { id: "asc" }, select: { id: true, sellerId: true, seller: { select: { displayName: true, ownerUserId: true } }, lines: { select: { titleSnapshot: true, booking: BOOKING } } } } },
+    select: { buyerId: true, subOrders: { orderBy: { id: "asc" }, select: { id: true, sellerId: true, seller: { select: { displayName: true, ownerUserId: true } }, lines: { select: { titleSnapshot: true, termsSnapshot: true, booking: BOOKING } } } } },
   });
   const [line] = subOrders[0].lines;
   await tx.notification.createMany({
     data: line.booking ? [
-      { userId: buyerId, type: "MARKET_BOOKING_CONFIRMED", title: "Your booking is confirmed", body: line.titleSnapshot + " with " + subOrders[0].seller.displayName + ", " + bookingWhen(line.booking) + ".", link: bookingPath(line.booking.id) },
+      { userId: buyerId, type: "MARKET_BOOKING_CONFIRMED", title: "Your booking is confirmed", body: line.titleSnapshot + " with " + subOrders[0].seller.displayName + ", " + bookingWhen(line.booking) + ". " + cancelLine(line, line.booking), link: bookingPath(line.booking.id) },
       { userId: subOrders[0].seller.ownerUserId, type: "MARKET_NEW_BOOKING", title: "You have a new booking", body: line.titleSnapshot + ", " + bookingWhen(line.booking) + ".", link: sellerBookingsPath(subOrders[0].sellerId) },
     ] : [
       { userId: buyerId, type: "MARKET_ORDER_PAID", title: "Your order is confirmed", body: "We've got your payment and told the " + (subOrders.length === 1 ? "seller" : "sellers") + ".", link: buyerOrderPath(orderId) },
@@ -135,7 +140,7 @@ async function buildEmail(n: { kind: string; ref: string; orderId: string; subOr
       totalCents: true, simulated: true, buyer: { select: { email: true } },
       subOrders: {
         orderBy: { id: "asc" },
-        select: { id: true, sellerId: true, carrier: true, trackingNumber: true, seller: { select: { displayName: true, owner: { select: { email: true } } } }, lines: { orderBy: { id: "asc" }, select: { titleSnapshot: true, quantity: true, booking: BOOKING } } },
+        select: { id: true, sellerId: true, carrier: true, trackingNumber: true, seller: { select: { displayName: true, owner: { select: { email: true } } } }, lines: { orderBy: { id: "asc" }, select: { titleSnapshot: true, quantity: true, termsSnapshot: true, booking: BOOKING } } },
       },
     },
   });
@@ -146,7 +151,7 @@ async function buildEmail(n: { kind: string; ref: string; orderId: string; subOr
     const [part] = order.subOrders;
     const facts = { simulated, orderId: n.orderId, shopName: part.seller.displayName, title: part.lines[0].titleSnapshot, when: bookingWhen(booked), depositCents: booked.depositCents, balanceCents: booked.balanceCents };
     return n.kind === "BUYER_ORDER_PAID"
-      ? { to: order.buyer.email, ...buildBookingPaidEmail({ ...facts, totalCents, url: siteOrigin() + bookingPath(booked.id) }) }
+      ? { to: order.buyer.email, ...buildBookingPaidEmail({ ...facts, totalCents, canceling: cancelLine(part.lines[0], booked), url: siteOrigin() + bookingPath(booked.id) }) }
       : { to: part.seller.owner.email, ...buildNewBookingEmail({ ...facts, url: siteOrigin() + sellerBookingsPath(part.sellerId) }) };
   }
   if (n.kind === "BUYER_ORDER_PAID") {

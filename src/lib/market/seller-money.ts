@@ -2,13 +2,14 @@
 // we're keeping back, why and until when. Admin notes and dispute ids never get in here.
 import { Prisma, type PayoutHoldReason } from "@prisma/client";
 import { db } from "@/lib/db";
+import { sellerCanBePaid } from "./payout-core";
 import { arePayoutsPaused } from "./payout-pause";
 import { getPolicyNumber } from "./policy";
 import { reserveFor, reserveLeft } from "./reserve-core";
 import { owedOn } from "./transfers";
 
 /** Why money that's still owed hasn't gone out. The first one that fits, except that every hold is named. */
-export type SellerWait = "not_delivered" | "on_hold" | "waiting" | "seller_suspended" | "stripe_not_ready" | "paused" | "next_payout";
+export type SellerWait = "not_delivered" | "on_hold" | "waiting" | "seller_suspended" | "closed_suspended" | "stripe_not_ready" | "paused" | "next_payout";
 
 export interface SellerPartMoney {
   sentCents: number;
@@ -32,7 +33,7 @@ export async function loadSellerPartMoney(subOrderId: string, now: Date = new Da
       where: { id: subOrderId },
       select: {
         status: true, payoutEligibleAt: true, reserve: true, lines: true,
-        seller: { select: { status: true, tier: true, stripeTransfersActive: true } },
+        seller: { select: { status: true, suspendedAt: true, tier: true, stripeTransfersActive: true } },
         holds: { where: { releasedAt: null }, orderBy: { placedAt: "asc" }, select: { reason: true } },
         transfers: { where: { status: { not: "FAILED" } }, select: { status: true, amountCents: true, reversedCents: true } },
         order: { select: { payments: { where: { status: "PAID", processingFeeCents: null }, select: { id: true } } } },
@@ -49,7 +50,7 @@ export async function loadSellerPartMoney(subOrderId: string, now: Date = new Da
     holds.length > 0 ? "on_hold"
     : !delivered ? "not_delivered"
     : s.payoutEligibleAt === null || s.payoutEligibleAt > now ? "waiting"
-    : s.seller.status !== "ACTIVE" ? "seller_suspended"
+    : !sellerCanBePaid(s.seller) ? (s.seller.status === "CLOSED" ? "closed_suspended" : "seller_suspended")
     : !s.seller.stripeTransfersActive ? "stripe_not_ready"
     : paused ? "paused" : "next_payout";
   const left = s.reserve ? reserveLeft(s.reserve) : 0;

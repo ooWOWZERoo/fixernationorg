@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { loadServer, loadTs } from "./_market-load.mjs";
 
-const { RULE_DEFAULTS, RULE_NAMES, RULE_LABELS, RULE_LIMITS, parseRule, requireRules, ruleKey, ruleStates } = await loadTs("src/lib/market/rules-core.ts");
+const { OPTIONAL_RULES, RULE_DEFAULTS, RULE_NAMES, RULE_LABELS, RULE_LIMITS, parseRule, requireRules, ruleKey, ruleStates } = await loadTs("src/lib/market/rules-core.ts");
 
 const APPROVED = { autoDeliveryDays: "14", payoutDelayDays: "7", payoutCadence: "weekly:MON", newSellerDelayDays: "14", newSellerPeriodDays: "90", reservationMinutes: "30", balanceDueDays: "7", serviceReleaseDays: "7", cancelFreeHours: "48" };
 const rows = (over = {}) => Object.entries({ ...APPROVED, ...over }).filter(([, v]) => v !== null).map(([k, value]) => ({ key: ruleKey(k), value }));
@@ -12,7 +12,7 @@ test("the migration inserts every approved rule, and never over an existing valu
   const sql = fs.readFileSync(new URL("../../prisma/migrations/20261229_market_m3a_orders/migration.sql", import.meta.url), "utf8");
   const found = Object.fromEntries([...sql.matchAll(/\('market\.rules\.(\w+)', '([^']+)'/g)].map((m) => [m[1], m[2]]));
   assert.deepEqual(found, APPROVED);
-  assert.deepEqual(Object.keys(found).sort(), RULE_NAMES.filter((n) => !(n in RULE_DEFAULTS)).sort());
+  assert.deepEqual(Object.keys(found).sort(), RULE_NAMES.filter((n) => !(n in RULE_DEFAULTS) && !OPTIONAL_RULES.includes(n)).sort());
   assert.match(sql, /ON CONFLICT \("key"\) DO NOTHING/);
   assert.ok(ruleStates(rows()).every((r) => r.problem === null));
 });
@@ -22,7 +22,13 @@ test("only the notice about bookings with no outcome has a default, and a saved 
   assert.deepEqual(requireRules([], ["bookingOverdueDays"]), { bookingOverdueDays: 3 });
   assert.deepEqual(requireRules([{ key: ruleKey("bookingOverdueDays"), value: "5" }], ["bookingOverdueDays"]), { bookingOverdueDays: 5 });
   assert.throws(() => requireRules([{ key: ruleKey("bookingOverdueDays"), value: "0" }], ["bookingOverdueDays"]), (e) => e.code === "rules_not_configured");
-  assert.deepEqual(ruleStates([]).filter((r) => !r.problem), [{ name: "bookingOverdueDays", value: "3", problem: null }, { name: "bookingReminderHours", value: "24", problem: null }]);
+  assert.deepEqual(ruleStates([]).filter((r) => !r.problem), [{ name: "bookingOverdueDays", value: "3", problem: null }, { name: "bookingReminderHours", value: "24", problem: null }, { name: "holdReviewDays", value: null, problem: null }]);
+});
+
+test("the review time for old holds has no fallback: empty is fine on the page, and a job that asked for it would stop", () => {
+  assert.deepEqual(OPTIONAL_RULES, ["holdReviewDays"]);
+  assert.throws(() => requireRules([], ["holdReviewDays"]), (e) => e.code === "rules_not_configured");
+  assert.match(ruleStates([{ key: ruleKey("holdReviewDays"), value: "0" }]).find((r) => r.name === "holdReviewDays").problem, /whole number/);
 });
 
 test("values are checked strictly", () => {

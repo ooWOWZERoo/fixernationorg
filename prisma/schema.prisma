@@ -3529,6 +3529,11 @@ enum ListingUnpublishedBy {
   ADMIN
 }
 
+enum ReturnShippingPayer {
+  BUYER
+  SELLER
+}
+
 model MarketCategory {
   id        String   @id @default(cuid())
   slug      String   @unique
@@ -3562,6 +3567,12 @@ model MarketListing {
   currency          String        @default("usd")
   handlingDays      Int?
   shippingProfileId String?
+  // The seller's own return terms for goods. All null on a listing from before they existed: the Policy page's default counts.
+  returnsAccepted      Boolean?
+  returnWindowDays     Int?
+  returnShippingPaidBy ReturnShippingPayer?
+  restockingFeeBps     Int?
+  returnNote           String?              @db.Text
   reviewedBy        String?
   reviewedAt        DateTime?
   rejectionReason   String?       @db.Text

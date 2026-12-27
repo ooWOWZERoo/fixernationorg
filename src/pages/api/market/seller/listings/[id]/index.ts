@@ -3,7 +3,7 @@ import { onPreviewSite } from "@/lib/market/preview-env";
 import { badInput } from "@/lib/market/admin-api";
 import { listingSchema } from "@/lib/market/listing-input";
 import { idParam, sellerRequest, sendSellerError } from "@/lib/market/seller-api";
-import { deleteListing, getListing, listingReadiness, listingView, saveListing } from "@/lib/market/seller-listings";
+import { deleteListing, getListing, listingProblems, listingView, saveListing } from "@/lib/market/seller-listings";
 
 // GET: one listing, with what's still missing before it can be submitted.
 // PATCH: save the whole form. DELETE: remove a draft that was never published.
@@ -21,7 +21,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (req.method === "GET") {
       const row = await getListing(who.ctx.seller.id, id);
       if (!row) return res.status(404).json({ error: "That listing doesn't exist." });
-      return res.status(200).json({ listing: listingView(row), problems: await listingReadiness(who.ctx.seller.id, row) });
+      return res.status(200).json({ listing: listingView(row), problems: await listingProblems(who.ctx.seller.id, row) });
     }
     if (req.method === "DELETE") {
       await deleteListing(who, id);
@@ -30,7 +30,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const parsed = listingSchema({ preview: onPreviewSite() }).safeParse(req.body);
     if (!parsed.success) return badInput(res, parsed.error);
     const { listing, fromStatus, material } = await saveListing(who, id, parsed.data);
-    return res.status(200).json({ listing: listingView(listing), fromStatus, material, problems: await listingReadiness(who.ctx.seller.id, listing) });
+    return res.status(200).json({ listing: listingView(listing), fromStatus, material, problems: await listingProblems(who.ctx.seller.id, listing) });
   } catch (err) {
     return sendSellerError(res, err);
   }

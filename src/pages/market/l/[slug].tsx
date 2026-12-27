@@ -6,6 +6,7 @@ import { AddToCart } from "@/components/market/AddToCart";
 import { BookService } from "@/components/market/BookService";
 import { CredentialBadges } from "@/components/market/CredentialBadges";
 import { ReportListing } from "@/components/market/ReportListing";
+import { ReturnTermsText } from "@/components/market/ReturnTerms";
 import { ReviewsSection } from "@/components/market/Reviews";
 import { Breadcrumbs, FOCUS, MarketHead, SECTION, type MetaProps } from "@/components/market/Storefront";
 import type { BookingOffer } from "@/lib/market/booking-offer";
@@ -210,6 +211,13 @@ const ListingPage: NextPageWithLayout<Props> = ({ meta, listing: l, checkoutOpen
             {l.shipping && <Fact term="Cost">{l.shipping.flat}{l.shipping.freeOver ? ". " + l.shipping.freeOver : ""}</Fact>}
             {l.packedWithinDays !== null && <Fact term="Packed and sent">{l.packedWithinDays === 0 ? "Right away" : "Within " + l.packedWithinDays + (l.packedWithinDays === 1 ? " day" : " days")}</Fact>}
           </dl>
+        </section>
+      )}
+
+      {l.returns && (
+        <section aria-labelledby="returns-heading" className="mt-12 max-w-3xl">
+          <h2 id="returns-heading" className="font-display text-3xl text-navy">Returns</h2>
+          <ReturnTermsText returns={l.returns} className="mt-3 text-ink" />
         </section>
       )}
 

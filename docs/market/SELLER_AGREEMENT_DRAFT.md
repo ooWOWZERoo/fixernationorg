@@ -10,7 +10,7 @@ Fill these in first. Each one is marked `[OWNER TO FILL: ...]` in the text.
 - [ ] 4.6: the Prohibited Items Policy (text or link)
 - [ ] 11.5: how long a shop may keep a buyer's address after delivery
 - [ ] 14.5: how much notice we give before ending an agreement without cause
-- [ ] 14.7: the longest we may hold money after a shop closes, and how the rest is paid
+- [ ] 14.7: the longest a hold may last, and what happens to money owed to a shop that was suspended when it closed
 - [ ] 16.3: the liability cap
 - [ ] 17.2: how disputes with us are settled
 - [ ] 17.3: governing law
@@ -95,7 +95,7 @@ This box is a summary. The numbered sections below are the agreement.
 
 4.6 Don't list anything that is illegal, counterfeit, recalled, unsafe or stolen, or that breaks our Prohibited Items Policy: [OWNER TO FILL: link to or text of the Prohibited Items Policy]. That policy is part of this agreement. Some items or services may also need our approval or proof of a license.
 
-4.7 State your own return terms in the listing's description. If your listing says nothing about returns, the default return terms shown on the buyer's case apply. Your return terms can't take away Fixer Market Buyer Protection or a right the buyer has by law.
+4.7 Set your own return terms on each item's listing form: whether you take returns, how many days the buyer has from delivery, who pays return shipping, any restocking fee, and a short note. You must fill them in before you send an item for review. Buyers see them on the listing, at checkout and on their order. The terms on the listing when the buyer pays are saved with the order, and a later change doesn't affect it. If an older listing has no return terms, the default return terms shown on the buyer's case apply. Your return terms can't take away Fixer Market Buyer Protection or a right the buyer has by law.
 
 4.8 We review a listing before it goes live. We review it again if you change its title, price, description, pictures, type or category. We can send a listing back or take it off the shop, and we'll give you a reason. You can't put back a listing we took down. If you think we got it wrong, contact us and we'll look again. Our approval doesn't mean that we've checked or endorsed what you sell.
 
@@ -112,7 +112,7 @@ This box is a summary. The numbered sections below are the agreement.
 
 5.2 Card processing is separate. Stripe charges a fee on the buyer's whole payment, and your share of that fee comes off your earnings. We use the amount Stripe actually charged, so it's known only after the payment.
 
-5.3 The fee rate in force when the buyer checks out is saved with the order. A later change to the rate doesn't affect that order.
+5.3 The fee rate in force when the buyer checks out is saved with the order. A later change to the rate doesn't affect that order. The "Fees and payouts" page in your seller area shows the rate, the payout wait and any reserve that would apply to an order placed today.
 
 5.4 If money goes back to the buyer, we return our fee in proportion to the refund. Stripe doesn't return its card fee, so you carry that cost. In rare cases a Super Admin can choose to carry the card fee for one order.
 
@@ -160,7 +160,7 @@ This box is a summary. The numbered sections below are the agreement.
 
 7.6 A hold stays until the reason for it is settled and it's released. If there's more than one hold, each has to be released. Your order page shows the kind of hold. A buyer who withdraws a case doesn't release the hold. An admin does that.
 
-7.7 Payouts also wait while your shop is suspended, while Stripe can't pay you, or while Stripe hasn't told us its card fee. We can pause payouts to all sellers if something is wrong with payments. We'll start them again once it's safe.
+7.7 Payouts also wait while your shop is suspended (or if it was suspended when it closed), while Stripe can't pay you, or while Stripe hasn't told us its card fee. We can pause payouts to all sellers if something is wrong with payments. We'll start them again once it's safe.
 
 7.8 If you owe us money, we take it from your next payouts, oldest debt first. This includes your share of refunds, card fees and lost bank disputes. We can use what you earn on one order to pay what you owe on another.
 
@@ -185,7 +185,7 @@ This box is a summary. The numbered sections below are the agreement.
 
 8.5 Your answer is an offer. Our team sends every case refund, so don't pay the buyer yourself.
 
-8.6 If you take an item back, tell the buyer where and how to send it. Press "I have it back" when it arrives and describe any problem in a message. Under the default return terms, a buyer has 30 days from delivery to ask for a return. The seller pays return shipping when the item is wrong or faulty, the buyer pays it for a change of mind, and there's no restocking fee. The case page shows the return shipping rule and any fee that apply to that case.
+8.6 If you take an item back, tell the buyer where and how to send it. Press "I have it back" when it arrives and describe any problem in a message. Whether a buyer can return an item because they changed their mind, and for how long, follows the return terms saved with the order. If you said that you don't take returns, the buyer can't open one, but they can still report an item that never arrived or isn't what the listing said. When the order has no return terms of yours, our default terms apply: a buyer has 30 days from delivery to ask for a return. The seller pays return shipping when the item is wrong or faulty, the buyer pays it for a change of mind, and there's no restocking fee. The case page shows the return shipping rule and any fee that apply to that case.
 
 8.7 An admin reads both sides and recommends an outcome, and a Super Admin approves it. The outcome can be a full refund, a partial refund, a replacement or redone work, or no refund. Nobody who bought the order, owns the shop or works for it can decide the case. You'll see the outcome and the reason. The decision is final on Fixer Market. It doesn't take away your legal rights against the buyer.
 
@@ -223,7 +223,7 @@ This box is a summary. The numbered sections below are the agreement.
 
 10.1 When a buyer books, they pay your deposit and the time is theirs. Be there on time, do the work that your listing describes, and do it with reasonable care and skill.
 
-10.2 A buyer can cancel for free until the cutoff for that booking. The standard cutoff is currently 48 hours before the start. You can set your own number of hours on the listing. If you leave that field blank, the standard cutoff applies. The number in force when the buyer booked is the one that counts.
+10.2 A buyer can cancel for free until the cutoff for that booking. The standard cutoff is currently 48 hours before the start. You can set your own number of hours on the listing. If you leave that field blank, the standard cutoff applies, and the form shows you what buyers will see. We show the buyer the exact date and time before they pay, on your clock. The number in force when the buyer booked is the one that counts.
 
 10.3 If the buyer cancels in time, they get the deposit back and you carry the card fee. If they cancel later, or you truthfully mark them as not there, you keep the deposit, less our fee and the card fee.
 
@@ -314,7 +314,7 @@ This box is a summary. The numbered sections below are the agreement.
 
 14.6 Closing a shop is permanent. Before a shop closes, open orders must be shipped, completed, canceled or refunded, and we may refund a buyer if you don't do it.
 
-14.7 After a suspension or closure we may keep money for your orders while buyers can still claim, or while a case, dispute, refund or debt is open. We won't hold it for longer than [OWNER TO FILL: maximum period, and how the remaining money is paid out after a shop is closed], unless the law requires it. Then we'll pay what's left after what you owe.
+14.7 If your shop closes while it isn't suspended, we still pay you for orders that were already paid and are delivered or done. Each one goes out with a normal weekly payout once its waiting period is over and no hold is open on it, less what you owe us. A reserve is released on its usual date. If your shop was suspended when it closed, we keep the money until we've decided what happens to it. A hold can last while a case, dispute, refund or review is open. Limits on this: [OWNER TO FILL: the longest a hold may last, and what happens to money owed to a shop that was suspended when it closed].
 
 14.8 Sections that by their nature should continue do so after this agreement ends. They include fees, refunds, cases, disputes, money you owe, taxes, buyer data, content licenses for records, indemnity, liability limits and dispute resolution.
 
@@ -412,7 +412,7 @@ Nothing here is part of the agreement. Paste a clause into the published text on
 | 7.3 | Weekly, Monday | `market.rules.payoutCadence` |
 | 7.4 | 10% reserve for 90 days | `market.policy.reserves.newSellerBps`, `reserves.releaseDays`, and the terms' reserve fields |
 | 8.3 | 48 hours to answer | `market.policy.cases.sellerResponseHours` |
-| 8.6 | 30-day returns, who pays shipping, no restocking fee | `market.policy.returns.windowDays`, `returns.shippingPayer`, `returns.restockingFeeBps` |
+| 8.6 | Default 30-day returns, who pays shipping, no restocking fee (only for orders with no return terms from the seller) | `market.policy.returns.windowDays`, `returns.shippingPayer`, `returns.restockingFeeBps` |
 | 8.9 | 90 days of buyer protection | `market.policy.protection.windowDays` |
 | 8.10 | We may cover a shortfall | `market.policy.protection.shortfallPayer` |
 | 9.2 | 72 hours for evidence | `market.policy.disputes.sellerEvidenceHours`, `disputes.submitBufferHours` |
@@ -428,3 +428,4 @@ The 200 sales and $5,000 in 12.5 come from the law, not from our settings. `mark
 | Version | Date | What changed |
 |---|---|---|
 | Draft 1 | 2026-12-26 | First full text. Replaces the skeleton. Not published. |
+| Draft 2 | 2026-12-26 | Return terms are set on each listing (4.7, 8.6). The "Fees and payouts" page (5.3). Buyers see the cancellation cutoff before they pay (10.2). A closed shop still gets its last payouts (7.7, 14.7). Not published. |

@@ -110,9 +110,9 @@ This box is a summary. The numbered sections below are the terms.
 
 8. RETURNS AND REFUNDS
 
-8.1 Sellers state their own return terms in the listing's description. Read them before you buy. If the listing says nothing, our default terms apply.
+8.1 Each seller sets their own return terms for an item. You see them on the listing, at checkout and on your order: whether they take returns, how many days you have from delivery, who pays return shipping and any restocking fee. The terms shown when you paid are saved with your order and don't change. If a seller doesn't take returns, you can still open a case for an item that never arrived or isn't what the listing said. If your order shows no return terms from the seller, our default terms apply.
 
-8.2 Our default terms currently give you 30 days from delivery to ask for a return. You pay return shipping if you changed your mind. The seller pays it if the item is wrong or faulty. There's no restocking fee. When you open a return, the case page shows the return shipping rule and any fee that apply to it.
+8.2 Our default terms, when they apply, currently give you 30 days from delivery to ask for a return. You pay return shipping if you changed your mind. The seller pays it if the item is wrong or faulty. There's no restocking fee. When you open a return, the case page shows the return shipping rule and any fee that apply to it.
 
 8.3 Open your order and choose "Return or report a problem". Don't send an item back until the seller agrees and tells you where to send it. Use a tracked service and add the tracking number to the case.
 
@@ -131,7 +131,7 @@ This box is a summary. The numbered sections below are the terms.
 
 9.2 Give the address where the work will be done. We check that it's in the places the seller works. The seller sees it once you've paid. Make sure that they can get in safely and that you have permission to have the work done there.
 
-9.3 You can cancel for free until the cutoff. It's currently 48 hours before the start, unless the listing gives a different number of hours. Your booking page shows the cutoff. If you cancel in time, you get your deposit back with its tax.
+9.3 You can cancel for free until the cutoff. It's currently 48 hours before the start, unless the listing gives a different number of hours. We show the exact date and time, on the seller's clock, before you pay, in your confirmation and on your booking page. If you book after the cutoff has passed, you can't cancel for free, and the page says so before you pay. If you cancel in time, you get your deposit back with its tax.
 
 9.4 If you cancel after the cutoff, or you aren't there, the seller keeps the deposit. You won't be asked for the balance. If you were marked as not there and that's wrong, message the seller from your booking page or report a problem.
 
@@ -274,7 +274,7 @@ Nothing here is part of the terms. Paste it into section 16.2 only if you choose
 | 5.2 | Tax worked out by Stripe | The "Automatic tax" switch, which must be on |
 | 5.3 | We fund discounts | Commercial terms: `memberDiscountFundedBy` |
 | 6.2, 6.3 | 14 days to automatic delivery | `market.rules.autoDeliveryDays` |
-| 8.2 | 30-day returns, who pays shipping, no restocking fee | `market.policy.returns.windowDays`, `returns.shippingPayer`, `returns.restockingFeeBps` |
+| 8.2 | Default 30-day returns (when the seller set none), who pays shipping, no restocking fee | `market.policy.returns.windowDays`, `returns.shippingPayer`, `returns.restockingFeeBps` |
 | 8.4 | A claim covers the item, not its shipping | `market.policy.protection.claimCap` (`line_amount_paid`) |
 | 9.3 and the summary | 48-hour free cancellation | `market.rules.cancelFreeHours`, or the listing's own hours |
 | 9.7 | 7 days to pay a balance | `market.rules.balanceDueDays` |
@@ -287,3 +287,4 @@ Nothing here is part of the terms. Paste it into section 16.2 only if you choose
 | Version | Date | What changed |
 |---|---|---|
 | Draft 1 | 2026-12-26 | First full text. Replaces the skeleton. Not published. |
+| Draft 2 | 2026-12-26 | Each seller's return terms are on the listing and saved with the order (8.1, 8.2). The cancellation cutoff shows before you pay (9.3). Not published. |

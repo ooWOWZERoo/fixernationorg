@@ -10,7 +10,7 @@ import { isSimulatedGateway } from "./connect";
 import { closedKinds } from "./credential-policy";
 import { missingCredentialKinds, missingCredentialMessage, uncoveredLicenseStates, type CredentialKind, type MissingDetail } from "./credential-rules";
 import { latestSellerAgreement } from "./documents";
-import type { ListingInput } from "./listing-input";
+import { returnColumns, type ListingInput } from "./listing-input";
 import { goLiveProblems } from "./listing-gate";
 import {
   CLEARED_UNPUBLISH, MAX_LISTINGS_PER_SELLER, changedMaterialFields, nextListingStatus, statusAfterEdit, stockProblem, tracksStock, unpublishRecord, withDefaultVariant,
@@ -19,6 +19,7 @@ import {
 import { lockListingVariants, setVariantStock } from "./listing-stock";
 import { agreementState, connectView } from "./onboarding";
 import { ruleAuditMetadata } from "./prohibited-match";
+import { returnTermsOf } from "./return-terms";
 import type { SellerContext } from "./seller-access";
 import { firstFreeSlug, slugFromTitle, slugSearchPrefix } from "./slug";
 
@@ -115,6 +116,7 @@ export async function createListing(who: Who, input: ListingInput): Promise<List
             priceCents: input.priceCents,
             handlingDays: input.handlingDays,
             shippingProfileId: input.shippingProfileId,
+            ...returnColumns(input),
             variants: { create: variants.map((v) => ({ label: v.label, sku: v.sku, priceCents: v.priceCents, stockQty: v.stockQty, active: v.active })) },
             media: { create: mediaRows(input) },
             ...(input.type === "SERVICE" && input.service ? { serviceDetail: { create: input.service } } : {}),
@@ -172,7 +174,7 @@ export async function saveListing(who: Who, id: string, input: ListingInput): Pr
       where: { id, sellerId: ctx.seller.id, status: before.status },
       data: {
         type: input.type, title: input.title, description: input.description, categoryId: input.categoryId, priceCents: input.priceCents,
-        handlingDays: input.handlingDays, shippingProfileId: input.shippingProfileId, status,
+        handlingDays: input.handlingDays, shippingProfileId: input.shippingProfileId, status, ...returnColumns(input),
         ...(before.status === "UNPUBLISHED" && status !== "UNPUBLISHED" ? CLEARED_UNPUBLISH : {}),
       },
     });
@@ -261,12 +263,14 @@ async function credentialGap(
 
 /**
  * Server-side go-live check for one listing. Used by submit, by moderation before an
- * approval or a reinstatement, and by the page to show what's missing.
+ * approval or a reinstatement, and by the page to show what's missing. `submitting` also asks for
+ * return terms: a listing from before they existed has none, and it can still be approved or put back.
  */
 export async function listingReadiness(
   sellerId: string,
-  listing: Pick<ListingRow, "type" | "priceCents" | "categoryId" | "serviceDetail" | "territories" | "media" | "shippingProfileId">,
+  listing: Pick<ListingRow, "type" | "priceCents" | "categoryId" | "serviceDetail" | "territories" | "media" | "shippingProfileId" | "returnsAccepted" | "returnWindowDays" | "returnShippingPaidBy" | "restockingFeeBps" | "returnNote">,
   client: Pick<Prisma.TransactionClient, "seller" | "marketCategory" | "marketSellerCredential"> = db,
+  submitting = false,
 ): Promise<string[]> {
   const seller = await client.seller.findUnique({ where: { id: sellerId } });
   if (!seller) throw new MarketRuleError("seller_not_found", "That seller doesn't exist.", 404);
@@ -289,10 +293,14 @@ export async function listingReadiness(
     territoryCount: listing.territories.length,
     imageCount: listing.media.filter((m) => m.kind === "IMAGE").length,
     hasShippingProfile: listing.shippingProfileId !== null,
+    returnTermsMissing: submitting && returnTermsOf(listing) === null,
     missingCredentials: gap?.missing,
     missingDetail: gap?.detail,
   });
 }
+
+/** For the seller's own pages: what's missing before the next step, which for a draft is sending it. */
+export const listingProblems = (sellerId: string, row: ListingRow): Promise<string[]> => listingReadiness(sellerId, row, db, row.status === "DRAFT" || row.status === "REJECTED");
 
 export type SubmitResult = { ok: true; listing: ListingRow } | { ok: false; problems: string[] };
 
@@ -308,7 +316,7 @@ export async function submitListing(who: Who, id: string): Promise<SubmitResult>
         409,
       );
     }
-    const problems = await listingReadiness(ctx.seller.id, row, tx);
+    const problems = await listingReadiness(ctx.seller.id, row, tx, true);
     if (problems.length > 0) return { ok: false as const, problems };
     const moved = await tx.marketListing.updateMany({ where: { id, sellerId: ctx.seller.id, status: "DRAFT" }, data: { status: "PENDING_REVIEW", rejectionReason: null } });
     if (moved.count !== 1) throw new MarketRuleError("listing_changed", "This listing changed. Reload it and try again.", 409);

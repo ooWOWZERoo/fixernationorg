@@ -95,6 +95,7 @@ export const SELLER_WAIT_TEXT: Record<SellerWait, string> = {
   on_hold: "It can go out once the hold is lifted and your payout wait is over.",
   waiting: "It goes out with the first weekly payout after your payout wait ends.",
   seller_suspended: "It waits until your seller account is active again.",
+  closed_suspended: "Your seller account was suspended when it closed, so we haven't sent this. Contact us about it.",
   stripe_not_ready: "It waits until your Stripe setup is finished.",
   paused: "We've paused payouts to all sellers for now. It goes out once we start them again.",
   next_payout: "It goes out with the next weekly payout.",

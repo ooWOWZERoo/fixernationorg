@@ -132,7 +132,7 @@ test.describe.serial("listing review: deciding", () => {
     const l = (await (await page.request.get(base)).json()).listing;
     const media = l.media.map((m: { kind: string; url: string }) => ({ kind: m.kind, url: m.url }));
     const patch = await page.request.patch(base, {
-      data: { type: l.type, title: l.title, description: l.description + " Now with more detail.", categoryId: l.categoryId, taxCode: null, priceCents: l.priceCents, handlingDays: l.handlingDays, shippingProfileId: l.shippingProfileId, variants: [], media, service: null },
+      data: { type: l.type, title: l.title, description: l.description + " Now with more detail.", categoryId: l.categoryId, taxCode: null, priceCents: l.priceCents, handlingDays: l.handlingDays, shippingProfileId: l.shippingProfileId, variants: [], media, service: null, returns: { accepted: false } },
     });
     expect(patch.status()).toBe(200);
     expect((await page.request.post(base + "/submit", { data: {} })).status()).toBe(200);

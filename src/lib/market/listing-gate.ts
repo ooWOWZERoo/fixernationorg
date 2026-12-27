@@ -21,6 +21,8 @@ export interface GoLiveInput {
   /** Pictures only; videos don't count. */
   imageCount: number;
   hasShippingProfile: boolean;
+  /** Only when a listing is sent for review: goods need the seller's own return terms. Left out for one that's already been through. */
+  returnTermsMissing?: boolean;
   /** Credentials the listing's category asks for that the seller can't show (M5f). Left out means none. */
   missingCredentials?: readonly CredentialKind[];
   /** Which states have no license, and which kinds can't be sent yet. */
@@ -52,6 +54,7 @@ export function goLiveProblems(i: GoLiveInput): string[] {
     if (i.imageCount < 1) out.push("Add at least one picture of the item.");
     if (!i.hasShippingProfile) out.push("Choose a shipping profile so buyers know what shipping costs.");
   }
+  if (i.type !== "SERVICE" && i.returnTermsMissing) out.push("Set your return terms. Say if you take returns, and if you do, for how long and who pays to send the item back.");
   if (i.type === "SERVICE") {
     const deposit = depositMessage(i.priceCents, i.depositBps);
     if (deposit) out.push(deposit);

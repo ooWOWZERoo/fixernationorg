@@ -14,7 +14,7 @@ import { postJournal } from "./ledger";
 import { lockOrder } from "./order-changes";
 import { alertAdmins } from "./order-notify";
 import { PAUSED_FAILURE, arePayoutsPaused } from "./payout-pause";
-import { netDebts, offsetEntries, payableNow, splitTransfer, type Debt } from "./payout-core";
+import { netDebts, offsetEntries, payableNow, sellerCanBePaid, splitTransfer, type Debt } from "./payout-core";
 import { holdReserve } from "./reserve";
 
 type Tx = Prisma.TransactionClient;
@@ -60,7 +60,7 @@ async function payoutBlock(tx: Tx, subOrderId: string, now: Date): Promise<Payou
     where: { id: subOrderId },
     select: {
       status: true, payoutEligibleAt: true,
-      seller: { select: { status: true, stripeAccountId: true, stripeTransfersActive: true } },
+      seller: { select: { status: true, suspendedAt: true, stripeAccountId: true, stripeTransfersActive: true } },
       holds: { where: { releasedAt: null }, select: { id: true }, take: 1 },
       order: { select: { payments: { where: { status: "PAID", processingFeeCents: null }, select: { id: true } }, refunds: { where: { settledAt: null }, select: { id: true } } } },
     },
@@ -68,7 +68,7 @@ async function payoutBlock(tx: Tx, subOrderId: string, now: Date): Promise<Payou
   if (s.status !== "DELIVERED" && s.status !== "COMPLETED") return "wrong_status";
   if (s.payoutEligibleAt === null || s.payoutEligibleAt > now) return "not_yet";
   if (s.holds.length > 0) return "held";
-  if (s.seller.status !== "ACTIVE") return "seller_not_active";
+  if (!sellerCanBePaid(s.seller)) return "seller_not_active";
   if (!s.seller.stripeTransfersActive || !s.seller.stripeAccountId) return "seller_not_ready";
   if (s.order.payments.length > 0) return "fee_pending";
   return s.order.refunds.length > 0 ? "refund_in_progress" : null;

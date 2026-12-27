@@ -4,6 +4,7 @@ import { selfDealingReason, type GuardSeller } from "./commission-guard";
 import { allocateLargestRemainder } from "./money";
 import { connectView, type ConnectFields } from "./onboarding";
 import type { PriceRefusal, PricedCart } from "./pricing";
+import type { ReturnText } from "./return-terms";
 import { safeImageUrl, stockView } from "./storefront-core";
 
 /** Stripe won't take a US card payment smaller than this. */
@@ -164,6 +165,8 @@ export interface PublicQuoteLine {
   sellerName: string | null;
   unitPriceCents: number | null;
   grossCents: number | null;
+  /** The seller's own return terms, in words. Null when they haven't set any. */
+  returns: ReturnText | null;
   problem: string | null;
 }
 
@@ -182,6 +185,8 @@ export interface PublicQuote {
   problem: string | null;
   promoCode: string | null;
   promoProblem: string | null;
+  /** Sent back at checkout, to be sure the return terms are still the ones on the page. */
+  returnsHash: string | null;
   /** Null until every problem is fixed. */
   totals: PublicQuoteTotals | null;
 }
@@ -197,6 +202,7 @@ export interface QuotedItem {
   sellerId: string;
   sellerName: string;
   unitPriceCents: number;
+  returns: ReturnText | null;
 }
 
 /** Copies fields one by one, so nothing added to a quote later can reach the browser by accident. */
@@ -212,6 +218,7 @@ export function publicLine(line: { variantId: string; quantity: number; item: Qu
     sellerName: i?.sellerName ?? null,
     unitPriceCents: i?.unitPriceCents ?? null,
     grossCents: i ? i.unitPriceCents * line.quantity : null,
+    returns: i?.returns ?? null,
     problem: line.problem?.message ?? null,
   };
 }

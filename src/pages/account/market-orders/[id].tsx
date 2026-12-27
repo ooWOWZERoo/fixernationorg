@@ -9,6 +9,7 @@ import { fmtCents, SimulatedBadge, When } from "@/components/admin/market/ui";
 import { StatusChip } from "@/components/dashboard/parts";
 import { SiteLayout } from "@/components/layout/SiteLayout";
 import { BuyerReceivedButton } from "@/components/market/BuyerReceivedButton";
+import { ReturnTermsText } from "@/components/market/ReturnTerms";
 import { SimulatePayment } from "@/components/market/SimulatePayment";
 import { sellerCard, sellerPrimaryBtn, sellerQuietBtn } from "@/components/market/seller-ui";
 import { useMarketCart } from "@/components/market/useMarketCart";
@@ -117,7 +118,7 @@ const MarketOrderPage: NextPageWithLayout<Props> = (props) => {
                 <ul className="mt-3 divide-y divide-navy/10">
                   {p.lines.map((l) => (
                     <li key={l.id} className="flex justify-between gap-4 py-2 text-ink">
-                      <span>{l.quantity} x {l.titleSnapshot}</span>
+                      <span>{l.quantity} x {l.titleSnapshot}{l.returns && <ReturnTermsText returns={l.returns} className="mt-1 text-sm text-ink-soft" />}</span>
                       <span className="tabular-nums">{fmtCents(l.grossCents)}</span>
                     </li>
                   ))}

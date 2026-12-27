@@ -4,14 +4,14 @@ import { useRouter } from "next/router";
 import { useState } from "react";
 import type { GetServerSideProps } from "next";
 import { FormMessage, StatusChip } from "@/components/dashboard/parts";
-import { ReleaseHold } from "@/components/admin/market/HoldControls";
+import { HoldTable, OldHolds, PayoutStatus } from "@/components/admin/market/HoldTables";
 import { PausePayouts, PausedNotice } from "@/components/admin/market/PausePayouts";
 import {
   ConfirmDialog, EmptyState, ErrorState, MarketFlagBanner, MarketHeader, SimulatedBadge, SkeletonRows, SuperAdminNote, apiRequest, cardCls, fmtCents, fmtDate, fmtDateTime, primaryBtn, quietBtn, tdCls, thCls, useApi,
 } from "@/components/admin/market/ui";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { loadMarketAdminBase, type MarketAdminBase } from "@/lib/market/admin-page";
-import { HOLD_TEXT, PAYOUT_WAIT_TEXT, adminOrderPath, partResultText, sweepText } from "@/lib/market/order-text";
+import { HOLD_TEXT, adminOrderPath, partResultText, sweepText } from "@/lib/market/order-text";
 import type { PartResult, SweepReport } from "@/lib/market/payout";
 import type { HeldMoney, PayoutConsole } from "@/lib/market/payout-views";
 import type { NextPageWithLayout } from "@/types/next";
@@ -156,17 +156,14 @@ function Due({ data }: { data: PayoutConsole }) {
               <th scope="col" className={thCls}>Seller</th><th scope="col" className={thCls}>Status</th><th scope="col" className={thCls}>Due since</th><th scope="col" className={`${thCls} text-right`}>Owed</th>
             </tr></thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
-              {data.due.map((d) => {
-                const t = d.wait ? PAYOUT_WAIT_TEXT[d.wait] : { tone: "ok" as const, text: "Ready" };
-                return (
-                  <tr key={d.id}>
-                    <td className={tdCls}><Link href={adminOrderPath(d.orderId)} className={linkCls}>{d.shop}</Link> {d.simulated && <SimulatedBadge />}</td>
-                    <td className={tdCls}><StatusChip tone={t.tone}>{t.text}</StatusChip></td>
-                    <td className={`${tdCls} whitespace-nowrap`}>{fmtDate(d.eligibleAt)}</td>
-                    <td className={numCls}>{fmtCents(d.owedCents)}</td>
-                  </tr>
-                );
-              })}
+              {data.due.map((d) => (
+                <tr key={d.id}>
+                  <td className={tdCls}><Link href={adminOrderPath(d.orderId)} className={linkCls}>{d.shop}</Link> {d.simulated && <SimulatedBadge />}</td>
+                  <td className={tdCls}><PayoutStatus wait={d.wait} closed={d.closed} /></td>
+                  <td className={`${tdCls} whitespace-nowrap`}>{fmtDate(d.eligibleAt)}</td>
+                  <td className={numCls}>{fmtCents(d.owedCents)}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
           {data.moreDue && <p className={`${mutedCls} mt-2`}>Only the first {data.due.length} are shown.</p>}
@@ -186,6 +183,7 @@ function Held({ isSuper, reload }: { isSuper: boolean; reload: () => void }) {
   const done = () => { reloadHeld(); reload(); };
   return (
     <>
+      <OldHolds data={state.data} isSuper={isSuper} reload={done} />
       <Holds data={state.data} reason={reason} choose={choose} isSuper={isSuper} reload={done} />
       <Reserves data={state.data} />
     </>
@@ -203,24 +201,7 @@ function Holds({ data, reason, choose, isSuper, reload }: { data: HeldMoney; rea
       <p className={`${mutedCls} mt-1`}>To place one, open the order and choose &quot;Hold payout&quot;. Releasing one hold leaves any others on the order where they are.</p>
       {total > 0 && <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Show holds by reason">{filter("", "All", total)}{data.byReason.map((r) => filter(r.reason, HOLD_TEXT[r.reason], r.count))}</div>}
       {data.holds.length === 0 ? <p className={`${mutedCls} mt-3`}>{total === 0 ? "No payouts are on hold." : "No payouts are on hold for this reason."}</p> : (
-        <div className="mt-3 overflow-x-auto">
-          <table className={tableCls}>
-            <caption className="sr-only">Active payout holds</caption>
-            <thead className="bg-slate-50 dark:bg-slate-900"><tr>
-              <th scope="col" className={thCls}>Seller</th><th scope="col" className={thCls}>Reason</th><th scope="col" className={thCls}>Since</th><th scope="col" className={thCls}><span className="sr-only">Actions</span></th>
-            </tr></thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
-              {data.holds.map((h) => (
-                <tr key={h.id}>
-                  <td className={tdCls}><Link href={adminOrderPath(h.orderId)} className={linkCls}>{h.shop}</Link> {h.simulated && <SimulatedBadge />}</td>
-                  <td className={tdCls}><StatusChip tone="action">{HOLD_TEXT[h.reason]}</StatusChip>{h.note && <span className="mt-1 block text-slate-600 dark:text-slate-300">{h.note}</span>}</td>
-                  <td className={`${tdCls} whitespace-nowrap`}>{fmtDateTime(h.placedAt)}</td>
-                  <td className={tdCls}>{isSuper && <ReleaseHold hold={h} onDone={reload} />}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <HoldTable caption="Active payout holds" holds={data.holds} isSuper={isSuper} reload={reload} />
       )}
     </section>
   );

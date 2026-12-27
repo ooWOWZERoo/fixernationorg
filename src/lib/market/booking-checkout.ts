@@ -69,6 +69,8 @@ export interface StartBookingInput {
   /** What the buyer was looking at. Only compared with ours, never charged. */
   expectedPriceCents: number;
   expectedDepositCents: number;
+  /** The free cancellation hours on their page. Left out by a page opened before this was sent. */
+  expectedCancelFreeHours?: number;
   terms: { documentId: string; bodyHash: string };
   buyer: { id: string; email: string | null };
   by: AuditBy;
@@ -103,6 +105,9 @@ async function createBooking(input: StartBookingInput, deps: StartBookingDeps, n
 
     const { cancelFreeHours: ruleHours } = await getMarketRules(["cancelFreeHours"], tx);
     const cancelFreeHours = effectiveCancelFreeHours(detail.cancelFreeHours, ruleHours);
+    if (input.expectedCancelFreeHours !== undefined && input.expectedCancelFreeHours !== cancelFreeHours) {
+      throw new BuyerError("cancel_terms_changed", "The free cancellation time changed since you opened this page. Reload it to see the new one.");
+    }
     const terms = withBookingTerms(await resolveLineTerms({ seller: listing.seller, listing, at: now }, tx), {
       depositBps: detail.depositBps, depositCents, cancelFreeHours, cancelPolicyNote: detail.cancelPolicyNote,
     });

@@ -155,7 +155,7 @@ function StatusPanel({ seller, onChanged }: { seller: Seller; onChanged: (messag
               Suspended {seller.suspendedAt ? fmtDate(seller.suspendedAt) : ""}. Reason: {seller.suspendedReason ?? "none recorded"}.
             </p>
           )}
-          {seller.status === "CLOSED" && <p className="mt-2 text-sm text-slate-500 dark:text-slate-300">This seller is closed. Closing is final.</p>}
+          {seller.status === "CLOSED" && <p className="mt-2 text-sm text-slate-500 dark:text-slate-300">This seller is closed. Closing is final. {seller.suspendedAt ? "They were suspended when it closed, so nothing more is paid out." : "They still get payouts for finished orders."}</p>}
           {seller.status === "DRAFT" && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Only active sellers can be suspended.</p>}
         </div>
         <div className="flex flex-wrap gap-2">
@@ -191,6 +191,7 @@ function StatusPanel({ seller, onChanged }: { seller: Seller; onChanged: (messag
       </ConfirmDialog>
       <ConfirmDialog open={dialog === "close"} title={`Close ${seller.displayName} for good?`} confirmLabel="Close account" tone="danger" busy={busy} error={error} onCancel={cancel} onConfirm={() => run({ status: "CLOSED" }, "The seller account is closed.")}>
         <p>Closing is final. A closed seller can't be reopened, and no one new can be added to the team.</p>
+        <p>{seller.status === "SUSPENDED" ? "This seller is suspended, so money they're still owed won't be sent. To pay it, reinstate them before you close the account." : "They can't take new orders. We still pay them for finished ones once the payout wait is over and nothing is on hold."}</p>
       </ConfirmDialog>
     </section>
   );
