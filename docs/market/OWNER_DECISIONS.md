@@ -19,6 +19,15 @@ Last updated 2026-12-26 (owner approved all defaults) on branch `feat/fixer-mark
 2. **Decisions 75 to 79 need written text from the owner:** the seller agreement, buyer terms, buyer protection policy, the legal sections and the prohibited items list. The approved default is "the owner writes and publishes them". The drafts keep their "DRAFT, not counsel reviewed" label and are refused on production until then.
 3. **Section 4 (setup steps in Stripe and Vercel) and the six launch gate sign-offs are still to do.** `FNO_MARKET_PROD_UNLOCK` is the last step and is not set.
 
+## 1b. Owner answer, 2026-12-27
+
+**The owner approved every default on the new decisions: 90, 91 and 92, and the open part of 74.** Nothing is changed in the code by this answer. What "default" means for each:
+
+- **90:** a closed shop is paid for finished orders if it wasn't suspended when it closed. Money owed to a shop that was suspended when it closed stays with us. The approved default gives it no way out, so an owner decision is still needed if that should ever change.
+- **91:** the approved default has no number. No list of old holds appears and holds stay until an admin releases them. A Super Admin can still save a number as "Old payout holds" at any time.
+- **92:** return terms are required on every item, apply even when our own return policy isn't set, and a change doesn't need a new review. A restocking fee can be up to 50%, and an admin decides if it's taken.
+- **74 (retention):** the approved default is that no keeping period is set. `/privacy` keeps its wording ("as long as tax, accounting and other laws require", no number). A number is still open (B30).
+
 ## 2. Already decided (not asked again)
 
 - **D1 to D12, the scope.** Stripe Connect Express. Separate charges and transfers. Fixer Nation (FNO) is the marketplace facilitator. 15% take on list price. Sellers pay card fees. Goods and services. A curated pilot of 5 to 10 sellers. Sellers ship their own orders. A new `MarketOrder` model. US and USD only. Brand "Fixer Market" at `/market`. No counsel engaged, with the risk logged (B6).
@@ -419,8 +428,8 @@ Where: SP-M5e.
 Recommended: Nothing is built. A buyer with any order can't be deleted, because orders keep their buyer. Handle requests by hand and keep orders and the ledger as records.
 If you say nothing: Same. Build assumption.
 Where: SP-M5e.
-Status 2026-12-26: **implemented in text.** `/privacy` now says what a seller sees, what can be deleted on request, what stays and why, and how to ask. The 30-day promise now covers only what we don't have a reason to keep. Counsel has not reviewed it. Requests are still handled by hand.
-**Still open:** how long we keep orders, payments, tax records, cases, disputes and accepted terms after an account is deleted. The page gives no number because none is decided (B30).
+Status 2026-12-27: owner approved the default. Status 2026-12-26: **implemented in text.** `/privacy` now says what a seller sees, what can be deleted on request, what stays and why, and how to ask. The 30-day promise now covers only what we don't have a reason to keep. Counsel has not reviewed it. Requests are still handled by hand.
+**Still open (default approved: no number):** how long we keep orders, payments, tax records, cases, disputes and accepted terms after an account is deleted. The page gives no number because none is decided (B30).
 
 ### G. Wording and legal text only the owner can approve
 
