@@ -6,7 +6,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { disconnect } from "./_market-db.mjs";
 import { loadServer } from "./_market-load.mjs";
-import { DAY, api, base, by, db, deliver, holds, owed, paid, pay, payout, prepare, shop, skip, sold, stripe, superAdmin, sweep } from "./_market-money.mjs";
+import { DAY, api, base, by, db, deliver, holds, owed, paid, pay, payout, prepare, shop, skip, sold, stripe, superAdmin } from "./_market-money.mjs";
 
 before(prepare);
 after(disconnect);
@@ -18,7 +18,13 @@ const setStatus = async (seller, status) => {
   const r = await api("admin/market/sellers/[id]/index", { as: superAdmin, method: "PATCH", id: seller.id, body: { status, ...(status === "SUSPENDED" ? { suspendedReason: "Checking complaints" } : {}) } });
   assert.equal(r.code, 200, JSON.stringify(r.body));
 };
-const dueRow = async (sub) => (await payout.loadPayoutConsole()).due.find((d) => d.id === sub);
+/** The console lists the oldest 100, so the part is made the oldest first. */
+const dueRow = async (sub) => {
+  await db.marketSubOrder.update({ where: { id: sub }, data: { payoutEligibleAt: new Date("2000-01-01") } });
+  return (await payout.loadPayoutConsole()).due.find((d) => d.id === sub);
+};
+/** Whether the weekly run would pick this part. The run itself pays every test file's orders, so it isn't started here. */
+const picked = async (sub) => (await payout.dueParts({ now: new Date(), limit: 100_000, ready: true })).some((d) => d.id === sub);
 const wait = async (sub) => (await loadServer("src/lib/market/seller-money.ts", base).loadSellerPartMoney(sub)).wait;
 
 test("a shop that closed is still paid for what it finished, once the wait is over and holds are gone", { skip }, async () => {
@@ -31,8 +37,7 @@ test("a shop that closed is still paid for what it finished, once the wait is ov
   await deliver(o.sub);
   await holds.placeManualHold({ subOrderId: o.sub, note: "Checking the last orders", by: by() });
   assert.equal((await pay(s, o.sub)).reason, "held", "a hold still stops a closed shop");
-  await sweep(s);
-  assert.equal(s.made("createTransfer").length, 0);
+  assert.equal(await picked(o.sub), false);
   const [h] = await db.marketPayoutHold.findMany({ where: { subOrderId: o.sub } });
   await holds.releaseHold({ holdId: h.id, note: "All of it was fine", by: by() });
 
@@ -40,7 +45,8 @@ test("a shop that closed is still paid for what it finished, once the wait is ov
   assert.deepEqual([row.wait, row.closed], [null, true]);
   assert.equal(await wait(o.sub), "next_payout");
   const cents = await owed(o.sub);
-  await sweep(s);
+  assert.equal(await picked(o.sub), true);
+  assert.equal((await pay(s, o.sub)).state, "paid");
   assert.equal(await owed(o.sub), 0);
   assert.equal((await part(o.sub)).status, "COMPLETED");
   assert.deepEqual((await db.marketTransfer.findMany({ where: { subOrderId: o.sub } })).map((t) => [t.status, t.amountCents]), [["SENT", cents]]);
@@ -65,8 +71,8 @@ test("a suspended shop isn't paid, closing it doesn't get around that, and reins
   assert.equal(await wait(a.sub), "closed_suspended");
   const row = await dueRow(a.sub);
   assert.deepEqual([row.wait, row.closed], ["seller_not_active", true]);
-  await sweep(s);
-  assert.equal(s.made("createTransfer").length, 0, "the sweep leaves both");
+  assert.deepEqual([await picked(a.sub), await picked(b.sub)], [false, false], "the weekly run leaves both");
+  assert.equal(s.made("createTransfer").length, 0);
   // Suspended by mistake, put back, and closed later: that's a shop in good standing.
   await setStatus(b.seller, "ACTIVE");
   await setStatus(b.seller, "CLOSED");
