@@ -30,7 +30,7 @@ test("the deletion promise leaves out what has to be kept, and gives no number n
   const text = page();
   const kept = text.slice(text.indexOf("Data retention We keep"), text.indexOf("Your rights You"));
   assert.doesNotMatch(text, /If you delete your account, we remove your personal information within 30 days/);
-  assert.match(kept, /email privacy@fixernation\.org from the address on the account/);
+  assert.match(kept, /email admin@fixernation\.org from the address on the account/);
   assert.match(kept, /We keep orders, payments, refunds, seller payouts and tax records, with the name and address on them, for as long as tax, accounting and other laws require/);
   assert.match(kept, /cases and bank disputes/);
   assert.match(kept, /Reviews of Fixer Market items stay up under your first name and last initial/);
