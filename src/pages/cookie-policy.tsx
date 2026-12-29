@@ -120,7 +120,7 @@ const CookiePolicyPage: NextPageWithLayout = () => {
           <h2>Contact</h2>
           <p>
             Questions about cookies? Email us at{" "}
-            <a href="mailto:privacy@fixernation.org">privacy@fixernation.org</a>.
+            <a href="mailto:admin@fixernation.org">admin@fixernation.org</a>.
           </p>
         </div>
 

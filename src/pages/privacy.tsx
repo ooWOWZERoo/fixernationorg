@@ -156,7 +156,7 @@ const PrivacyPage: NextPageWithLayout = () => {
           <h2>Data retention</h2>
           <p>
             We keep your account data for as long as your account is active. To have your account
-            deleted, email <a href="mailto:privacy@fixernation.org">privacy@fixernation.org</a> from
+            deleted, email <a href="mailto:admin@fixernation.org">admin@fixernation.org</a> from
             the address on the account. Within 30 days, we delete the personal information that we
             don't have a reason below to keep, such as your profile and your settings.
           </p>
@@ -197,7 +197,7 @@ const PrivacyPage: NextPageWithLayout = () => {
           <h2>Contact</h2>
           <p>
             Questions about this policy? Email us at{" "}
-            <a href="mailto:privacy@fixernation.org">privacy@fixernation.org</a>.
+            <a href="mailto:admin@fixernation.org">admin@fixernation.org</a>.
           </p>
         </div>
 
