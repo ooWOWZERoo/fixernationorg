@@ -191,7 +191,7 @@ A payout that was being sent at that moment may still go through. Look for **Che
 
 **Who:** Super Admin.
 
-1. Open `/admin/market` and switch off **Checkout** and **Service bookings**.
+1. Open `/admin/market` and switch off **Checkout**, **Service bookings** and **Rehearsal**.
 2. Switch off **Header link**.
 3. Switch off **Marketplace**.
 
@@ -230,7 +230,7 @@ Never fix a difference by making a second refund or payout. If you can't explain
 
 Do these in order, and stop as soon as the problem is gone.
 
-1. Open `/admin/market` and switch off **Checkout** and **Service bookings**. No new money comes in.
+1. Open `/admin/market` and switch off **Checkout**, **Service bookings** and **Rehearsal**. No new money comes in.
 2. Switch off **Header link** and **Marketplace** (section 11).
 3. If money could be going out wrong, pause payouts (section 9).
 4. Only when the code itself is the problem, go back to the recorded deployment. It's on `/admin/market/launch-gate`, item 5, beside **Go back to:**. In Vercel, open the project, find that deployment under Deployments and choose Instant Rollback.

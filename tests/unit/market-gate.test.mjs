@@ -93,7 +93,7 @@ test("clean days are counted back from yesterday, and every gap or bad day stops
 
 // ---- Drills ----
 
-test("a drill passes in real test mode only, and a failure always counts", () => {
+test("a drill passes on real Stripe only, in test or live mode, and a failure always counts", () => {
   const d = (seq, result, over = {}) => ({ seq, drill: "D1", result, simulated: false, stripeMode: "test", ...over });
   const s = (...rows) => drills.drillStanding(rows, "D1");
   assert.equal(s(), "not_run");
@@ -101,7 +101,10 @@ test("a drill passes in real test mode only, and a failure always counts", () =>
   assert.equal(s(d(1, "PASS")), "passed");
   assert.equal(s(d(1, "PASS", { simulated: true })), "only_simulated");
   assert.equal(s(d(1, "PASS", { stripeMode: "simulated" })), "only_simulated");
-  assert.equal(s(d(1, "PASS", { stripeMode: "live" })), "only_simulated");
+  assert.equal(s(d(1, "PASS", { stripeMode: "live" })), "passed");
+  assert.equal(s(d(1, "PASS", { stripeMode: "live", simulated: true })), "only_simulated");
+  assert.equal(s(d(1, "PASS", { stripeMode: "something" })), "only_simulated");
+  assert.equal(s(d(1, "PASS", { stripeMode: "live" }), d(2, "FAIL", { stripeMode: "live" })), "failed");
   assert.equal(s(d(1, "PASS"), d(2, "FAIL", { simulated: true })), "failed");
   assert.equal(s(d(2, "PASS"), d(1, "FAIL")), "passed");
   assert.equal(s(d(3, "PASS", { simulated: true }), d(2, "FAIL")), "failed");
@@ -145,6 +148,18 @@ test("each item goes red for each thing it needs", () => {
   red(5, { ...prod, drills: [{ ...passes("D11")[0], result: "FAIL" }] });
   red(6, { sellers: [] });
   for (const gap of [{ hasAccount: false }, { simulated: true }, { detailsSubmitted: false }, { transfersActive: false }, { requirementsDue: 1 }, { syncedAt: null }, { syncedAt: new Date(NOW - 86_400_001) }]) red(6, { sellers: [seller(), seller(gap)] });
+});
+
+test("on production a live pass counts, a failure blocks, and the rest asks for the Preview proof", () => {
+  const live = (...ids) => passes(...ids).map((d) => ({ ...d, stripeMode: "live" }));
+  const at = (item, drills) => state(item, { production: true, drills });
+  const all = at(1, live("D1", "D2", "D3", "D4"));
+  assert.deepEqual([all.state, all.needsReference, all.checks.map((c) => c.state)], ["met", false, ["met", "met", "met", "met"]]);
+  const some = at(1, live("D1", "D2"));
+  assert.deepEqual([some.state, some.needsReference, some.checks.map((c) => c.state)], ["met", true, ["met", "met", "typed", "typed"]]);
+  assert.equal(at(1, [...live("D1", "D2", "D3"), { ...live("D4")[0], result: "FAIL" }]).state, "not_met");
+  assert.equal(at(1, live("D1").map((d) => ({ ...d, simulated: true }))).checks[0].state, "typed");
+  assert.deepEqual([at(5, live("D11")).needsReference, at(5, []).needsReference], [false, true]);
 });
 
 test("a policy value that a feature needs turns item 4 red until it's set", () => {

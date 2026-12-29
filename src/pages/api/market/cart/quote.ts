@@ -7,6 +7,8 @@ import { BuyerError } from "@/lib/market/errors";
 import { requireCheckoutApi } from "@/lib/market/gate";
 import { getGateway } from "@/lib/market/gateway";
 import { loadPromo, publicQuote, quoteMarketCart, shortVariantIds, type Promo } from "@/lib/market/quote";
+import { cartSellerIds, isRehearsalActive, rehearsalDecision } from "@/lib/market/rehearsal";
+import { CHECKOUT_NOT_OPEN } from "@/lib/market/rehearsal-core";
 import { freeHeldStock } from "@/lib/market/reservations";
 
 // POST: today's prices and problems for a cart. Works signed out. The only thing it can change is
@@ -43,6 +45,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     let quote = await run();
     const short = shortVariantIds(quote);
     if (short.length > 0 && (await freeHeldStock({ variantIds: short, buyerId, loadGateway: async () => gateway }))) quote = await run();
+    // In a rehearsal, a cart that couldn't be paid for gets no total. Checkout checks again.
+    if (await isRehearsalActive()) {
+      const decision = await rehearsalDecision(buyerId, await cartSellerIds(items));
+      if (decision && !decision.allowed) quote = { ...quote, problem: CHECKOUT_NOT_OPEN, sellable: null };
+    }
     return res.status(200).json({ ...publicQuote(quote), ...(promoProblem ? { promoProblem } : {}) });
   } catch (err) {
     return sendBuyerError(res, "cart quote", err);

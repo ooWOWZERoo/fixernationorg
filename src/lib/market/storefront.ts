@@ -10,6 +10,7 @@ import { loadBookingOffer, type BookingOffer } from "./booking-offer";
 import { loadSellerBadges } from "./credentials";
 import type { Badge } from "./credential-rules";
 import { isBookingEnabled, isCheckoutEnabled, isMarketLinkShown, marketEnv } from "./flags";
+import { isRehearsalActive, rehearsalDecision } from "./rehearsal";
 import { listingSearchWhere, type ListingSearch } from "./listing-search-core";
 import { getGateway } from "./gateway";
 import { searchListings } from "./listings";
@@ -143,11 +144,22 @@ async function bookingFor(slug: string, visit: { req: Req; res: Res; gaveUp: boo
   return { booking: offer, bookingNote: note };
 }
 
+/** In a rehearsal, only a listed buyer looking at a listed seller's item gets the buy button. Everyone else sees the page as it was. */
+async function rehearsedFor(slug: string, visit: { req: Req; res: Res }): Promise<boolean> {
+  if (!(await isRehearsalActive())) return false;
+  const [session, row] = await Promise.all([
+    getServerSession(visit.req, visit.res, authOptions),
+    db.marketListing.findUnique({ where: { slug }, select: { sellerId: true } }),
+  ]);
+  return (await rehearsalDecision(session?.user?.id ?? null, row ? [row.sellerId] : []))?.allowed === true;
+}
+
 export async function loadListing(slug: string, includeTestSellers: boolean, visit: { req: Req; res: Res; gaveUp: boolean }): Promise<{ listing: PublicListing; isTestSeller: boolean; checkoutOpen: boolean; bookingOpen: boolean; cartOptions: CartOption[]; booking: BookingOffer | null; bookingNote: string | null; badges: Badge[] } | null> {
   const load = () => db.marketListing.findFirst({ where: { ...listingSearchWhere({ includeTestSellers }), slug }, select: DETAIL_SELECT });
   let row = await load();
   if (!row) return null;
-  const [checkoutOpen, bookingOpen] = await Promise.all([isCheckoutEnabled(), isBookingEnabled()]);
+  const [checkoutForAll, bookingOpen] = await Promise.all([isCheckoutEnabled(), isBookingEnabled()]);
+  const checkoutOpen = checkoutForAll || (await rehearsedFor(slug, visit));
   const buy = buyAction(row.type, { checkoutOpen, bookingOpen });
   const inCart = buy.available && row.type !== "SERVICE";
   let cartOptions = inCart ? toCartOptions(row) : [];

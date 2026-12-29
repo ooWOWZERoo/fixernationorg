@@ -531,6 +531,23 @@ Recommended: Every item needs them before review, and a change to them doesn't n
 If you say nothing: Same.
 Where: B29; `return-terms.ts`.
 
+### J. Rehearsal on production (SP-M6a, built, owner to confirm)
+
+**93. Do drills run with real cards on production count for the launch gate there?**
+Recommended: Yes. A pass counts when the order was paid on real Stripe, in test or live mode. A pass in live mode is only accepted on the unlocked production site, for an order whose Stripe checkout was a live one. A failure always counts, and simulated runs never do. Each site only counts its own runs. For a drill that hasn't passed on production, the person signing still says where the Preview result is, as in decision 3. A drill that failed there blocks the item. Recording a drill is now for Super Admins only. Until now any admin could.
+If you say nothing: Same. Built, owner to confirm.
+Where: `drills-core.ts`, `drills.ts`, `gate-core.ts`; `/admin/market/drills`.
+
+**94. Can a few named people check out on production before the launch gate is signed?**
+Recommended: Yes, through a Rehearsal switch that only a Super Admin can turn on. Production refuses it unless the site is unlocked, the marketplace is on, Stripe is in live mode, automatic tax is on and both lists have someone on them. It's also refused while checkout is on. If any of those is switched off later, rehearsal stops working by itself. Everyone who isn't listed reads "Checkout isn't open yet." It signs nothing, and service bookings still need their own switch, which production keeps locked until all six items are signed. So D3 and D4 can't be run in a rehearsal.
+If you say nothing: The switch is off, so nobody can check out before the gate is signed. Built, owner to confirm.
+Where: B31; `market.rehearsal`; `rehearsal-core.ts`, `rehearsal.ts`; `/admin/market`.
+
+**95. Who can see the shop during a rehearsal, and who can be on the lists?**
+Recommended: Browsing stays open to everyone while the marketplace is on, and the header link stays off. Up to 5 buyers and 5 sellers. A buyer is matched by the verified email on their account. Test sellers can't be listed.
+If you say nothing: Same. Built, owner to confirm.
+Where: B31; `market.rehearsal.buyerEmails`, `market.rehearsal.sellerIds`.
+
 ## 4. Owner-only setup steps before launch
 
 Do these in order. Preview and production have separate databases, so the Policy, Rules, Terms, Agreements and Categories steps are done twice: once on Preview for the drills and again on production. Stripe steps are done in test mode first and again in live mode.
@@ -585,7 +602,7 @@ Do these in order. Preview and production have separate databases, so the Policy
 8. **Publish the three documents** on `/admin/market/documents` (seller agreement, buyer terms, buyer protection) once the wording in group G is final.
 9. **Set up affiliate commission rules** for the Marketplace on the affiliate's page (rule scope "MARKET", percentage only), if any affiliates will earn on market sales.
 10. **Invite and onboard two test sellers** from `/admin/market/sellers` and finish Stripe's hosted Express onboarding by hand, using Stripe's test values (SMS code `000-000`, a test date of birth, address `address_full_match`, a test ID number). Playwright can't do this part.
-11. **Record drills D1 to D12 in Preview** at `/admin/market/drills`, with real Stripe test cards and the two test sellers. A pass needs a paid order, and a pass on simulated Stripe doesn't count. The gate checks D1 to D4 (goods, refunds, booking, cancellations) and D11 (rollback). The rest are your proof it works. Stripe test cards and outcomes: `4000000000002685` (not received), `4061219946393810` (fraud, asynchronous), `4000000000001976` (inquiry), `4000000000005423` (early fraud warning), with `winning_evidence`, `losing_evidence` or `escalate_inquiry_evidence` as the evidence text to set the result.
+11. **Record drills D1 to D12 in Preview** (Super Admin) at `/admin/market/drills`, with real Stripe test cards and the two test sellers. A pass needs a paid order, and a pass on simulated Stripe doesn't count. The gate checks D1 to D4 (goods, refunds, booking, cancellations) and D11 (rollback). The rest are your proof it works. Stripe test cards and outcomes: `4000000000002685` (not received), `4061219946393810` (fraud, asynchronous), `4000000000001976` (inquiry), `4000000000005423` (early fraud warning), with `winning_evidence`, `losing_evidence` or `escalate_inquiry_evidence` as the evidence text to set the result.
     D1 two-seller order, paid and paid out. D2 partial then full refund after payout. D3 booking, deposit to release. D4 booking canceled before and after the cutoff, and a no-show. D5 return case. D6 protection claim with too little seller money. D7 not-received dispute, winning. D8 not-received dispute, losing. D9 two inquiries, one refunded, one escalated. D10 early fraud warning. D11 hide the storefront and pause payouts with open orders. D12 replay every D7 and D8 webhook.
 12. **Run the clean test period.** Scheduled jobs don't run on Preview, so a Super Admin presses "Run for a day" for each day on `/admin/market/ledger`, under "Compare with Stripe". You need `launch.reconcileDays` clean days in a row, with a refund, a lost dispute and a booking inside them. Use "Check history" to see each day.
 13. **Go to production in Stripe.** Turn on Connect and Stripe Tax in live mode. Add the same webhook events to the live endpoint (it already exists and holds `STRIPE_WEBHOOK_SECRET`). Repeat step 4 in live mode.
@@ -595,7 +612,7 @@ Do these in order. Preview and production have separate databases, so the Policy
 17. **Release to production.** Merging to `main` is yours to authorize. The scheduled jobs in `vercel.json` (`market-sweep`, `market-reconcile`, `market-credentials`, `market-cases`, `market-chargebacks`, `market-scorecards`) only start running on production after that.
 18. **Record the rollback target** on `/admin/market/launch-gate`, item 5: the Vercel deployment to go back to. It must already have the order pages, the Stripe webhook and the launch gate.
 19. **Sign the six launch gate items** on production at `/admin/market/launch-gate` (Super Admin):
-    1. Full test runs for goods and a booking, with a refund and a cancellation (type where the Preview proof is).
+    1. Full runs for goods and a booking, with a refund and a cancellation (for each drill that hasn't passed on production, type where the Preview proof is).
     2. The ledger matched Stripe for the whole test period (type where the Preview proof is).
     3. Live Connect and Stripe Tax are on, and tax registrations were reviewed.
     4. Seller agreement and buyer terms are published and accepted.
@@ -603,6 +620,24 @@ Do these in order. Preview and production have separate databases, so the Policy
     6. Every pilot seller can be paid.
 20. **Set `FNO_MARKET_PROD_UNLOCK=1`** in the Vercel production environment and redeploy. This is the last step and belongs to M6, which is not done yet. Never remove it later to stop sales: once real orders exist it also stops refunds and payments. Use the Marketplace switch.
 21. **Then switch things on, in this order,** on `/admin/market`: Stripe mode "live", Automatic tax, Marketplace, Checkout, Service bookings, and last the Header link. Keep the rollback steps (RUNBOOK section 13) handy.
+
+### Rehearsal on production
+
+This is for a first real sale before the gate is signed (decisions 93 to 95). It uses real cards and real money. It replaces the order of steps 13 to 21 above where the two differ.
+
+1. **Turn on Connect and Stripe Tax in live mode**, and check the tax registrations (steps 13 and 14).
+2. **Add the 11 webhook events from step 3 to the live endpoint.** It already exists. Keep its signing secret, which is the `STRIPE_WEBHOOK_SECRET` that production already has.
+3. **Publish the final documents and the commercial terms** on production (steps 7 and 8). Drafts are refused there.
+4. **Save the rules and the policy values** on production (steps 5 and 6).
+5. **Unlock the site:** set `FNO_MARKET_PROD_UNLOCK=1` in Vercel and redeploy. Live mode can't be chosen before this. Then switch on Stripe mode "Live", Automatic tax and Marketplace on `/admin/market`. From here on anyone can browse `/market`.
+6. **Onboard the pilot seller in live mode**, then press "Refresh from Stripe". D1 needs two sellers. You can't buy from a shop you own or work for.
+7. **Fill in both lists** under Rehearsal on `/admin/market`. The buyer's email has to be verified.
+8. **Turn Rehearsal on.**
+9. **Have the seller list something for 50 cents** with free shipping, and approve it. Stripe doesn't take less than 50 cents.
+10. **Buy it** with a real card.
+11. **Record the drills on production** at `/admin/market/drills` as you finish them: D1, D2 (the refunds, after the payout) and D11. D3 and D4 are bookings, and production keeps Service bookings locked until the gate is signed. Run those two on Preview, and say where the results are when you sign item 1.
+12. **Sign the six gate items** when each one is ready. Items 2 to 6 need the same as before.
+13. **Turn Rehearsal off**, then turn Checkout on. If you leave it on, it does nothing while Checkout is on, but it starts again if Checkout is turned off.
 
 ## 5. Known gaps not built
 

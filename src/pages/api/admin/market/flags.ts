@@ -10,26 +10,40 @@ import { FLAG_KEYS, clearMarketFlagCache, marketEnv } from "@/lib/market/flags";
 import { environmentName, isProduction, needsLaunchGate, refuseFlagChange } from "@/lib/market/flags-core";
 import { loadUnsignedItems, lockGate } from "@/lib/market/gate-signoffs";
 import { loadMarketOverview } from "@/lib/market/overview";
+import { changeRehearsalList, loadRehearsalLists, loadRehearsalView } from "@/lib/market/rehearsal";
+import { REHEARSAL_LISTS } from "@/lib/market/rehearsal-core";
 
 const bodySchema = z.object({
   key: z.enum(FLAG_KEYS),
   value: z.string().max(20),
 });
+// Generous, so a list that's too long gets the message that says how many fit.
+const listSchema = z.object({ list: z.enum(REHEARSAL_LISTS), values: z.array(z.string().max(300)).max(50) }).strict();
 
-// GET: flag state and readiness basics (any admin).
-// POST: change one flag (Super Admin only). Always audited. On production, checkout, booking and the header link need the launch gate.
+// GET: flag state, the rehearsal lists and readiness basics (any admin).
+// POST: change one flag, or one rehearsal list (Super Admin only). Always audited. On production, checkout, booking and the header link need the launch gate.
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader("Cache-Control", "no-store");
 
   if (req.method === "GET") {
     const actor = await requireStaff(req, res);
     if (!actor) return;
-    return res.status(200).json({ ...(await loadMarketOverview({ fresh: true })), canEdit: actor.adminRole === "SUPER_ADMIN" });
+    return res.status(200).json({ ...(await loadMarketOverview({ fresh: true })), rehearsal: await loadRehearsalView(), canEdit: actor.adminRole === "SUPER_ADMIN" });
   }
 
   if (req.method === "POST") {
     const actor = await requireStaff(req, res, { superAdminOnly: true });
     if (!actor) return;
+    if (req.body?.list !== undefined) {
+      const list = listSchema.safeParse(req.body);
+      if (!list.success) return res.status(400).json({ error: "That list isn't right. Put one entry on each line." });
+      try {
+        const listChanged = await changeRehearsalList(list.data.list, list.data.values, { ...auditBy(req, actor), actor });
+        return res.status(200).json({ rehearsal: await loadRehearsalView(), canEdit: true, changed: listChanged });
+      } catch (err) {
+        return sendRuleError(res, err);
+      }
+    }
     const parsed = bodySchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: "That setting is not recognised." });
     const { key, value } = parsed.data;
@@ -50,7 +64,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           await lockGate(tx);
           unsigned = await loadUnsignedItems(tx, environmentName(env));
         }
-        const refusal = refuseFlagChange(key, value, before.flags, env, unsigned);
+        const lists = key === "market.rehearsal" ? await loadRehearsalLists(tx) : null;
+        const refusal = refuseFlagChange(key, value, before.flags, env, unsigned, lists ? { buyers: lists.buyerEmails.length, sellers: lists.sellerIds.length } : undefined);
         if (refusal) throw new MarketRuleError("flag_refused", refusal, 400);
         const previous = (await tx.setting.findUnique({ where: { key } }))?.value ?? null;
         if (previous === value) return false;

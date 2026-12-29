@@ -12,15 +12,15 @@ const bodySchema = z.object({
   notes: z.string().trim().min(5, "Say what you saw, in at least 5 characters.").max(4000),
 }).strict();
 
-// GET: the drill history, newest first. POST: add a result. Any admin. Results can't be changed or deleted, and
-// the server works out the site and the Stripe mode. It runs nothing and never calls Stripe.
+// GET: the drill history, newest first (any admin). POST: add a result (Super Admin only).
+// Results can't be changed or deleted, and the server works out the site and the Stripe mode. It runs nothing and never calls Stripe.
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "GET" && req.method !== "POST") {
     res.setHeader("Allow", "GET, POST");
     return res.status(405).json({ error: "Method not allowed" });
   }
-  const actor = await requireMarketAdmin(req, res);
+  const actor = await requireMarketAdmin(req, res, { superAdminOnly: req.method === "POST" });
   if (!actor) return;
 
   if (req.method === "POST") {
@@ -28,7 +28,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (!parsed.success) return badInput(res, parsed.error);
     const { drill, result, notes, orderRef = null } = parsed.data;
     try {
-      await recordDrill({ drill, result, notes, orderRef, by: { ...auditBy(req, actor), actor: { id: actor.id, email: actor.email } } });
+      await recordDrill({ drill, result, notes, orderRef, by: { ...auditBy(req, actor), actor: { id: actor.id, email: actor.email, adminRole: actor.adminRole } } });
     } catch (err) {
       return sendRuleError(res, err);
     }

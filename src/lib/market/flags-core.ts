@@ -1,6 +1,6 @@
 // Marketplace flag rules. Pure: no imports. flags.ts adds the database read.
 
-export const FLAG_KEYS = ["market.enabled", "market.stripeMode", "market.automaticTax", "market.checkoutEnabled", "market.bookingEnabled", "market.payoutsPaused", "market.headerLink"] as const;
+export const FLAG_KEYS = ["market.enabled", "market.stripeMode", "market.automaticTax", "market.checkoutEnabled", "market.bookingEnabled", "market.payoutsPaused", "market.headerLink", "market.rehearsal"] as const;
 export type MarketFlagKey = (typeof FLAG_KEYS)[number];
 /** On production these can only be turned on once all six launch gate items are signed there. */
 export const GATED_FLAGS: readonly MarketFlagKey[] = ["market.checkoutEnabled", "market.bookingEnabled", "market.headerLink"];
@@ -34,6 +34,8 @@ export interface MarketFlags {
   /** For display. Anything that moves money asks arePayoutsPaused(), which isn't cached. */
   payoutsPaused: boolean;
   headerLink: boolean;
+  /** Checkout for the listed buyers and sellers only, while checkout itself is off. */
+  rehearsal: boolean;
 }
 
 export const FLAG_CACHE_TTL_MS = 30_000;
@@ -63,6 +65,7 @@ export function parseFlagRows(rows: { key: string; value: string }[], env: Marke
     bookingEnabled: on("market.bookingEnabled"),
     payoutsPaused: isPausedValue(map.get(PAYOUTS_PAUSED_KEY)),
     headerLink: on("market.headerLink"),
+    rehearsal: on("market.rehearsal"),
   };
 }
 
@@ -86,6 +89,23 @@ export function isCheckoutEnabledFor(flags: MarketFlags, env: MarketEnv): boolea
   return !isProduction(env) || flags.automaticTax;
 }
 
+/**
+ * True while only the listed buyers and sellers can check out. Production checks everything again that
+ * turning it on needed, because any of it can be changed afterwards.
+ */
+export function isRehearsalActiveFor(flags: MarketFlags, env: MarketEnv): boolean {
+  if (!isMarketEnabledFor(flags, env) || !flags.rehearsal || flags.checkoutEnabled) return false;
+  return !isProduction(env) || (isLiveModeAllowed(env) && flags.stripeMode === "live" && flags.automaticTax);
+}
+
+/** "unused": checkout is on, so the switch does nothing. "blocked": it's on, but something it needs isn't. */
+export type RehearsalState = "off" | "active" | "unused" | "blocked";
+export function rehearsalState(flags: MarketFlags, env: MarketEnv): RehearsalState {
+  if (!flags.rehearsal) return "off";
+  if (flags.checkoutEnabled) return "unused";
+  return isRehearsalActiveFor(flags, env) ? "active" : "blocked";
+}
+
 export function isBookingEnabledFor(flags: MarketFlags, env: MarketEnv): boolean {
   return isMarketEnabledFor(flags, env) && flags.bookingEnabled;
 }
@@ -100,11 +120,31 @@ export function needsLaunchGate(key: MarketFlagKey, value: string, env: MarketEn
   return isProduction(env) && value !== "0" && GATED_FLAGS.includes(key);
 }
 
+/** How many are on each rehearsal list. */
+export interface RehearsalCounts {
+  buyers: number;
+  sellers: number;
+}
+
+/** Rehearsal moves real money before the launch gate is signed, so production asks for all of this first. */
+function refuseRehearsal(current: MarketFlags, env: MarketEnv, lists: RehearsalCounts | undefined): string | null {
+  if (!isProduction(env)) return null;
+  if (current.checkoutEnabled) return "Checkout is already on, so there's nothing to rehearse.";
+  if (!isLiveModeAllowed(env)) return "Rehearsal can't be turned on until the marketplace has been unlocked on the production site.";
+  if (!current.enabled) return "Turn the marketplace on before you start the rehearsal.";
+  if (current.stripeMode !== "live") return "Switch Stripe to live mode before you start the rehearsal.";
+  if (!current.automaticTax) return "Turn automatic tax on before you start the rehearsal.";
+  if (!lists?.buyers) return "Add at least one rehearsal buyer first.";
+  if (!lists.sellers) return "Add at least one rehearsal seller first.";
+  return null;
+}
+
 /**
  * Returns an error message if the change must be refused, otherwise null. `unsigned` is the launch
- * gate items not signed on this site. Leaving it out counts as nothing signed.
+ * gate items not signed on this site. Leaving it out counts as nothing signed, and leaving `lists`
+ * out counts as empty.
  */
-export function refuseFlagChange(key: MarketFlagKey, value: string, current: MarketFlags, env: MarketEnv, unsigned?: readonly number[]): string | null {
+export function refuseFlagChange(key: MarketFlagKey, value: string, current: MarketFlags, env: MarketEnv, unsigned?: readonly number[], lists?: RehearsalCounts): string | null {
   if (key === "market.stripeMode") {
     if (!STRIPE_MODES.includes(value)) return "Stripe mode must be simulated, test or live.";
     if (value === "live" && !isLiveModeAllowed(env)) return "Live mode only works on the production site, and only once the marketplace has been unlocked there.";
@@ -113,6 +153,7 @@ export function refuseFlagChange(key: MarketFlagKey, value: string, current: Mar
   }
   if (key === PAYOUTS_PAUSED_KEY) return "Pause or restart payouts on the Payouts page, where you can say why.";
   if (value !== "0" && value !== "1") return "That setting must be on or off.";
+  if (key === "market.rehearsal" && value === "1") return refuseRehearsal(current, env, lists);
   if (key === "market.checkoutEnabled" && value === "1" && isProduction(env) && !current.automaticTax) {
     return "Checkout cannot be turned on in production until automatic tax is on.";
   }
