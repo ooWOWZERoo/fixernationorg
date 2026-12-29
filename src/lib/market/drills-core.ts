@@ -32,14 +32,17 @@ export interface DrillFact {
 
 export type DrillStanding = "passed" | "failed" | "only_simulated" | "not_run";
 
+const REAL_MODES: readonly string[] = ["test", "live"];
+
 /**
  * Where a drill stands. The latest run counts, except that a pass on simulated Stripe never does:
- * it can't stand in for a real one. A failure always counts, however it was run.
+ * it can't stand in for a real one. Test and live mode both count. A failure always counts, however
+ * it was run. Pass in the runs of one site only.
  */
 export function drillStanding(runs: readonly DrillFact[], drill: DrillId): DrillStanding {
   const own = runs.filter((r) => r.drill === drill).sort((a, b) => b.seq - a.seq);
   if (own.length === 0) return "not_run";
-  const latest = own.find((r) => r.result === "FAIL" || (!r.simulated && r.stripeMode === "test"));
+  const latest = own.find((r) => r.result === "FAIL" || (!r.simulated && REAL_MODES.includes(r.stripeMode)));
   if (!latest) return "only_simulated";
   return latest.result === "PASS" ? "passed" : "failed";
 }

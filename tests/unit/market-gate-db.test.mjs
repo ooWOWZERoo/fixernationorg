@@ -136,7 +136,9 @@ test("signing: Super Admin only, never while something is red, and withdrawing n
 });
 
 test("drills: the server decides whether it was simulated, and a pass needs a paid order", { skip }, async () => {
-  const send = (body, as = plainAdmin) => call("drills", { as, body: { drill: "D1", result: "PASS", notes: "Both sellers were paid.", ...body } });
+  const send = (body, as = superAdmin) => call("drills", { as, body: { drill: "D1", result: "PASS", notes: "Both sellers were paid.", ...body } });
+  assert.equal((await send({ result: "FAIL" }, plainAdmin)).code, 403, "recording is for Super Admins");
+  assert.equal((await call("drills", { as: plainAdmin, method: "GET" })).code, 200, "reading isn't");
   delete process.env.VERCEL_ENV; // The orders are made as anywhere else. Only the drills run on Preview.
   const sim = await paid(stripe());
   const real = await paid(live());
@@ -150,7 +152,7 @@ test("drills: the server decides whether it was simulated, and a pass needs a pa
   try {
     assert.equal((await send({ orderRef: sim.orderId })).code, 201);
     let r = await latest();
-    assert.deepEqual([r.simulated, r.stripeMode, r.environment, r.ranBy], [true, "test", "preview", plainAdmin.id]);
+    assert.deepEqual([r.simulated, r.stripeMode, r.environment, r.ranBy], [true, "test", "preview", superAdmin.id]);
     assert.equal((await send({ orderRef: real.orderId })).code, 201);
     r = await latest();
     assert.equal(r.simulated, false);
@@ -161,6 +163,48 @@ test("drills: the server decides whether it was simulated, and a pass needs a pa
   } finally {
     await db.setting.deleteMany({ where: { key: "market.stripeMode" } });
     await db.marketOrder.update({ where: { id: real.orderId }, data: { paidAt: new Date() } });
+  }
+});
+
+test("drills: a live pass needs the unlocked production site and an order paid in live mode, and counts there only", { skip }, async () => {
+  const send = (over = {}) => call("drills", { as: superAdmin, body: { drill: "D2", result: "PASS", notes: "Every cent went back.", ...over } });
+  delete process.env.VERCEL_ENV;
+  const real = await paid(live()), sim = await paid(stripe());
+  const session = (orderId, id) => db.marketPayment.updateMany({ where: { orderId }, data: { stripeCheckoutSessionId: id } });
+  const [was] = await db.marketPayment.findMany({ where: { orderId: real.orderId } });
+  const wasSim = await db.marketPayment.findFirst({ where: { orderId: sim.orderId } });
+  const runs = () => db.marketDrillRun.count({ where: { orderRef: { in: [real.orderId, sim.orderId] } } });
+  await db.setting.upsert({ where: { key: "market.stripeMode" }, create: { key: "market.stripeMode", value: "live" }, update: { value: "live" } });
+  try {
+    on("production");
+    process.env.FNO_MARKET_PROD_UNLOCK = "1";
+    assert.match((await send({ orderRef: real.orderId })).body.error, /real card/, "a test mode session");
+    await session(real.orderId, "cs_live_" + rnd());
+    await session(sim.orderId, "cs_live_" + rnd());
+    assert.match((await send({ orderRef: sim.orderId })).body.error, /real card/, "a simulated order");
+    delete process.env.FNO_MARKET_PROD_UNLOCK;
+    assert.match((await send({ orderRef: real.orderId })).body.error, /real card/, "still locked");
+    on("preview");
+    process.env.FNO_MARKET_PROD_UNLOCK = "1";
+    assert.match((await send({ orderRef: real.orderId })).body.error, /real card/, "not production");
+    assert.equal(await runs(), 0);
+    on("production");
+    process.env.FNO_MARKET_PROD_UNLOCK = "1";
+    assert.equal((await send({ orderRef: real.orderId })).code, 201);
+    const r = await db.marketDrillRun.findFirst({ orderBy: { seq: "desc" } });
+    assert.deepEqual([r.environment, r.stripeMode, r.simulated, r.orderRef], ["production", "live", false, real.orderId]);
+    assert.equal(await db.auditLog.count({ where: { action: "market.drill.recorded", resourceId: r.id } }), 1);
+    const d2 = async () => (await loadServer("src/lib/market/launch-gate.ts", stubs()).loadGateEvidence({ probe: false })).find((e) => e.item === 1).checks[1].text;
+    assert.match(await d2(), /^D2 passed with real Stripe/);
+    await db.marketDrillRun.create({ data: { drill: "D2", environment: "preview", stripeMode: "test", simulated: false, result: "FAIL", notes: "by a test", ranBy: superAdmin.id } });
+    assert.match(await d2(), /^D2 passed/, "Preview has no say here");
+    on("preview");
+    assert.match(await d2(), /^D2 failed/, "and production none there");
+  } finally {
+    on("preview");
+    await db.setting.deleteMany({ where: { key: "market.stripeMode" } });
+    await session(real.orderId, was.stripeCheckoutSessionId);
+    await session(sim.orderId, wasSim.stripeCheckoutSessionId);
   }
 });
 

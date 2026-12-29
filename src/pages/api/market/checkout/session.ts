@@ -11,6 +11,7 @@ import { sendBuyerError } from "@/lib/market/checkout-api";
 import { getMarketFlags } from "@/lib/market/flags";
 import { requireCheckoutApi } from "@/lib/market/gate";
 import { getGateway } from "@/lib/market/gateway";
+import { requireRehearsal } from "@/lib/market/rehearsal";
 
 const bodySchema = z
   .object({
@@ -49,6 +50,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     const buyer = await db.user.findUnique({ where: { id: userId }, select: { id: true, email: true } });
     if (!buyer) return res.status(401).json({ error: "Sign in to check out." });
+    // The sellers are checked where the order is made.
+    await requireRehearsal({ buyerId: buyer.id, ip: getClientIp(req) });
     const [gateway, flags] = await Promise.all([getGateway(), getMarketFlags()]);
     const { url, orderId } = await startMarketCheckout(
       {

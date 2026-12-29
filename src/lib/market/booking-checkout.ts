@@ -17,6 +17,7 @@ import { isProduction } from "./flags-core";
 import { checkoutExpiresAt } from "./gateway/checkout";
 import type { StripeGateway } from "./gateway/types";
 import { priceCart } from "./pricing";
+import { requireRehearsal } from "./rehearsal";
 import { releaseExpiredReservations } from "./reservations";
 import { stripeReturnOrigin } from "./return-origin";
 import { getMarketRules } from "./rules";
@@ -84,7 +85,7 @@ export interface StartBookingDeps {
 }
 
 /** The order, its line, the held time and the deposit to pay, saved together or not at all. */
-async function createBooking(input: StartBookingInput, deps: StartBookingDeps, now: Date, expiresAt: Date) {
+async function createBooking(input: StartBookingInput, deps: StartBookingDeps, now: Date, expiresAt: Date, rehearsal: boolean) {
   const { buyer, by } = input;
   const simulated = deps.gateway.kind === "simulated";
   return db.$transaction(async (tx) => {
@@ -146,7 +147,7 @@ async function createBooking(input: StartBookingInput, deps: StartBookingDeps, n
     // The address stays out of this, and out of every other audit entry.
     await marketAuditTx(tx, "market.checkout.created", {
       ...by, resource: "MarketOrder", resourceId: order.id,
-      metadata: { paymentId: payment.id, bookingId: booking.id, kind: "DEPOSIT", priceCents: p.grossCents, totalCents: depositCents, expiresAt, simulated },
+      metadata: { paymentId: payment.id, bookingId: booking.id, kind: "DEPOSIT", priceCents: p.grossCents, totalCents: depositCents, expiresAt, simulated, ...(rehearsal ? { rehearsal } : {}) },
     });
     return { order, payment, line: saved, booking, listing };
   }, { timeout: 20_000, maxWait: 5_000 });
@@ -154,13 +155,14 @@ async function createBooking(input: StartBookingInput, deps: StartBookingDeps, n
 
 export async function startBookingCheckout(input: StartBookingInput, deps: StartBookingDeps): Promise<{ url: string; orderId: string; bookingId: string }> {
   const { gateway } = deps;
+  const seller = await db.marketListing.findUnique({ where: { id: input.listingId }, select: { sellerId: true } });
+  const rehearsal = await requireRehearsal({ buyerId: input.buyer.id, ip: input.by.ip, sellerIds: async () => (seller ? [seller.sellerId] : []) });
   // Q8: the deposit is too small a part of the sale to say what a code should do to it.
   if (input.promoCode?.trim()) throw new BuyerError("promo_not_for_bookings", "Promo codes don't work on bookings. Remove it to go on.", 400);
   const { reservationMinutes } = await getMarketRules(["reservationMinutes"]);
   const origin = stripeReturnOrigin();
   await closeEarlierCheckouts(gateway, input, deps.now);
   // The time may be held by someone who never paid. Stripe has to close their page before it's free, and that can't wait for the daily run.
-  const seller = await db.marketListing.findUnique({ where: { id: input.listingId }, select: { sellerId: true } });
   if (seller) {
     await releaseExpiredReservations({ loadGateway: async () => gateway, bookingSellerId: seller.sellerId, limit: LAZY_RELEASE_LIMIT, now: deps.now })
       .catch((err) => console.error("[market] overdue bookings weren't cleared:", errorKind(err)));
@@ -169,7 +171,7 @@ export async function startBookingCheckout(input: StartBookingInput, deps: Start
   const now = deps.now ?? new Date();
   // The hold and the payment page end at the same moment.
   const expiresAt = checkoutExpiresAt(now, reservationMinutes);
-  const created = await createBooking(input, deps, now, new Date(expiresAt * 1000));
+  const created = await createBooking(input, deps, now, new Date(expiresAt * 1000), rehearsal);
   const { order, payment, line, booking, listing } = created;
   const full = booking.balanceCents === 0;
   const url = await openPaymentPage(gateway, created, {

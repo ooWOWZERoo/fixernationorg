@@ -1,13 +1,13 @@
 // The pilot launch gate: what the system checks for each of the six items, and what still needs
 // a person (BUILD_SPEC_M5, SP-M5h). Pure: no database. launch-gate.ts collects the facts.
-import { END_TO_END_DRILLS, ROLLBACK_DRILL, drillStanding, type DrillFact, type DrillStanding } from "./drills-core";
+import { END_TO_END_DRILLS, ROLLBACK_DRILL, drillStanding, type DrillFact, type DrillId, type DrillStanding } from "./drills-core";
 import type { PolicyKey } from "./policy-core";
 
 export const GATE_ITEMS = [1, 2, 3, 4, 5, 6] as const;
 export type GateItem = (typeof GATE_ITEMS)[number];
 
 export const GATE_TEXT: Record<GateItem, { title: string; confirms: string }> = {
-  1: { title: "Full test runs for goods and a booking, with a refund and a cancellation", confirms: "The drills were really run, and the money was right." },
+  1: { title: "Full runs for goods and a booking, with a refund and a cancellation", confirms: "The drills were really run, and the money was right." },
   2: { title: "The ledger matched Stripe for the whole test period", confirms: "You looked at the check history and nothing in it worries you." },
   3: { title: "Live Stripe Connect and Stripe Tax are on", confirms: "Tax registrations were reviewed for every state we ship to." },
   4: { title: "Seller agreement and buyer terms are published and accepted", confirms: "The wording is final." },
@@ -199,19 +199,25 @@ const check = (ok: boolean, yes: string, no: string): GateCheck => (ok ? met(yes
 const names = (list: readonly PilotSeller[]) => list.map((s) => s.displayName).join(", ");
 
 const STANDING_TEXT: Record<DrillStanding, string> = {
-  passed: "passed in real test mode",
+  passed: "passed with real Stripe",
   failed: "failed the last time",
   only_simulated: "only passed on simulated Stripe, which doesn't count",
   not_run: "hasn't been run",
 };
-const drillCheck = (f: GateFacts, d: (typeof END_TO_END_DRILLS)[number]): GateCheck => {
+const drillCheck = (f: GateFacts, d: DrillId): GateCheck => {
   const s = drillStanding(f.drills, d);
   return check(s === "passed", d + " " + STANDING_TEXT[s] + ".", d + " " + STANDING_TEXT[s] + ".");
 };
 
+/** Production counts its own live runs. For a drill with no real run there, the person signing says where the Preview result is. */
+const drillOrProof = (f: GateFacts, d: DrillId): GateCheck => {
+  const s = drillStanding(f.drills, d);
+  if (f.production && s !== "passed" && s !== "failed") return { state: "typed", text: d + " hasn't passed on this site. Run it here in live mode, or say where the Preview result is when you sign." };
+  return drillCheck(f, d);
+};
+
 function endToEnd(f: GateFacts): GateCheck[] {
-  if (f.production) return [{ state: "typed", text: "Drills D1 to D4 are run on the Preview site. Say where the results are when you sign." }];
-  return END_TO_END_DRILLS.map((d) => drillCheck(f, d));
+  return END_TO_END_DRILLS.map((d) => drillOrProof(f, d));
 }
 
 function ledgerMatches(f: GateFacts): GateCheck[] {
@@ -265,11 +271,7 @@ function agreements(f: GateFacts): GateCheck[] {
 }
 
 function rollback(f: GateFacts): GateCheck[] {
-  const s = drillStanding(f.drills, ROLLBACK_DRILL);
-  const drill: GateCheck = s === "passed" ? drillCheck(f, ROLLBACK_DRILL)
-    : f.production && s !== "failed" ? { state: "typed", text: "Drill D11 is run on the Preview site. Say where the result is when you sign." }
-    : drillCheck(f, ROLLBACK_DRILL);
-  return [drill, { state: "typed", text: "Fill in the deployment we'd go back to when you sign." }];
+  return [drillOrProof(f, ROLLBACK_DRILL), { state: "typed", text: "Fill in the deployment we'd go back to when you sign." }];
 }
 
 /** How old what we know from Stripe may be. */

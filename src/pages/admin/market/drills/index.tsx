@@ -5,7 +5,7 @@ import type { GetServerSideProps } from "next";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { StatusChip, type Tone } from "@/components/dashboard/parts";
 import {
-  EmptyState, ErrorState, MarketFlagBanner, MarketHeader, SimulatedBadge, SkeletonRows, apiRequest, cardCls, fmtDateTime, inputCls, labelCls, primaryBtn, quietBtn, tdCls, thCls, useApi,
+  EmptyState, ErrorState, MarketFlagBanner, MarketHeader, SimulatedBadge, SkeletonRows, SuperAdminNote, apiRequest, cardCls, fmtDateTime, inputCls, labelCls, primaryBtn, quietBtn, tdCls, thCls, useApi,
 } from "@/components/admin/market/ui";
 import { loadMarketAdminBase, type MarketAdminBase } from "@/lib/market/admin-page";
 import { DRILLS, drillStanding, type DrillId, type DrillStanding } from "@/lib/market/drills-core";
@@ -33,7 +33,7 @@ const STANDING: Record<DrillStanding, { tone: Tone; text: string }> = {
   not_run: { tone: "neutral", text: "Not run" },
 };
 
-const DrillsPage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
+const DrillsPage: NextPageWithLayout<MarketAdminBase> = ({ market, isSuper }) => {
   const { state, reload } = useApi<{ runs: Run[] }>("/api/admin/market/drills");
   const [picked, setPicked] = useState<DrillId>("D1");
   const runs = state.status === "ready" ? state.data.runs : [];
@@ -53,7 +53,7 @@ const DrillsPage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
       <MarketHeader
         current="/admin/market/drills"
         title="Launch drills"
-        intro="Twelve things to try on the Preview site, with Stripe in test mode, before the marketplace opens. Run one by hand, then write down here how it went. Nothing on this page runs a drill or moves money."
+        intro="Twelve things to try with real Stripe before the marketplace opens. On the Preview site that means test mode. On the production site it means live mode, with real cards and real money. Run one by hand, then write down here how it went. Nothing on this page runs a drill or moves money."
       />
       {state.status === "error" && <ErrorState message={state.error} onRetry={reload} />}
       {state.status !== "error" && (
@@ -61,7 +61,7 @@ const DrillsPage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
           <section aria-labelledby="drill-sum" className="mb-6 rounded-2xl bg-navy p-6 text-white dark:bg-navy-dark dark:ring-1 dark:ring-white/10" data-testid="drill-summary">
             <p className="text-xs font-extrabold uppercase tracking-wider text-amber">On this site ({market.environment})</p>
             <h2 id="drill-sum" className="mt-1 font-display text-3xl font-normal tabular-nums">{state.status === "ready" ? passed + " of " + DRILLS.length + " passed" : "Loading..."}</h2>
-            <p className="mt-2 max-w-2xl text-sm text-white/80">Only the latest result of each drill counts. A pass with simulated Stripe is kept, but it doesn&apos;t count.</p>
+            <p className="mt-2 max-w-2xl text-sm text-white/80">Only the latest result of each drill counts. Runs on the other site don&apos;t count here. A pass with simulated Stripe is kept, but it doesn&apos;t count.</p>
             <Link href="/admin/market/launch-gate" className="mt-3 inline-block text-sm font-semibold text-amber underline-offset-2 hover:underline">See what the launch gate still needs</Link>
           </section>
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
@@ -86,7 +86,7 @@ const DrillsPage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
                         <td className={tdCls}>{d.scenario}</td>
                         <td className={tdCls}>{d.show}</td>
                         <td className={`${tdCls} whitespace-nowrap`}><StatusChip tone={s.tone}>{s.text}</StatusChip></td>
-                        <td className={tdCls}><button type="button" className={quietBtn} onClick={() => pick(d.id)}>Record<span className="sr-only"> a result for {d.id}</span></button></td>
+                        <td className={tdCls}>{isSuper && <button type="button" className={quietBtn} onClick={() => pick(d.id)}>Record<span className="sr-only"> a result for {d.id}</span></button>}</td>
                       </tr>
                     );
                   })}
@@ -94,7 +94,7 @@ const DrillsPage: NextPageWithLayout<MarketAdminBase> = ({ market }) => {
               )}
             </table>
           </div>
-          <DrillForm drill={picked} onDrill={setPicked} onSaved={reload} />
+          {isSuper ? <DrillForm drill={picked} onDrill={setPicked} onSaved={reload} /> : <div className="mt-6"><SuperAdminNote isSuper={isSuper} what="record a result" /></div>}
           {state.status === "ready" && <History runs={runs} />}
         </>
       )}
@@ -146,7 +146,7 @@ function DrillForm({ drill, onDrill, onSaved }: { drill: DrillId; onDrill: (d: D
       <div className="mt-4">
         <label htmlFor="d-order" className={labelCls}>Order id</label>
         <input id="d-order" value={orderRef} onChange={(e) => setOrderRef(e.target.value)} required={result === "PASS"} maxLength={100} aria-describedby="d-order-help" className={inputCls} />
-        <p id="d-order-help" className="mt-1 text-xs text-slate-500 dark:text-slate-400">The id at the top of the order page. A pass needs one, so we can tell a real test payment from a simulated one.</p>
+        <p id="d-order-help" className="mt-1 text-xs text-slate-500 dark:text-slate-400">The id at the top of the order page. A pass needs one, so we can tell a real Stripe payment from a simulated one. In live mode it has to be an order paid with a real card.</p>
       </div>
       <div className="mt-4">
         <label htmlFor="d-notes" className={labelCls}>Notes</label>

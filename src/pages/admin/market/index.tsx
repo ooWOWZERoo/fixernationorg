@@ -8,6 +8,7 @@ import { AdminLayout } from "@/components/layout/AdminLayout";
 import { AutoDeliveryPanel } from "@/components/admin/market/AutoDeliveryPanel";
 import { BookingReminderPanel } from "@/components/admin/market/BookingReminderPanel";
 import { CaseSweepPanel } from "@/components/admin/market/CaseSweepPanel";
+import { RehearsalPanel } from "@/components/admin/market/RehearsalPanel";
 import { ReservationsPanel } from "@/components/admin/market/ReservationsPanel";
 import { RulesForm } from "@/components/admin/market/RulesForm";
 import { ConfirmDialog } from "@/components/admin/market/ui";
@@ -15,6 +16,7 @@ import { StatusChip, type Tone } from "@/components/dashboard/parts";
 import { loadMarketOverview, type MarketOverview } from "@/lib/market/overview";
 import type { ProbeState } from "@/lib/market/readiness";
 import { loadPolicyStates } from "@/lib/market/policy";
+import { loadRehearsalView, type RehearsalView } from "@/lib/market/rehearsal";
 import { loadRuleStates } from "@/lib/market/rules";
 import type { RuleState } from "@/lib/market/rules-core";
 import type { NextPageWithLayout } from "@/types/next";
@@ -24,16 +26,18 @@ interface Props {
   canEdit: boolean;
   rules: RuleState[];
   policyUnset: number;
+  rehearsal: RehearsalView;
 }
 
-type ToggleKey = "market.enabled" | "market.automaticTax" | "market.checkoutEnabled" | "market.bookingEnabled" | "market.headerLink";
+type ToggleKey = "market.enabled" | "market.automaticTax" | "market.checkoutEnabled" | "market.bookingEnabled" | "market.headerLink" | "market.rehearsal";
 
-const TOGGLES: { key: ToggleKey; field: "enabled" | "automaticTax" | "checkoutEnabled" | "bookingEnabled" | "headerLink"; label: string; help: string }[] = [
+const TOGGLES: { key: ToggleKey; field: "enabled" | "automaticTax" | "checkoutEnabled" | "bookingEnabled" | "headerLink" | "rehearsal"; label: string; help: string }[] = [
   { key: "market.enabled", field: "enabled", label: "Marketplace", help: "The master switch. While it's off, every other setting is ignored." },
   { key: "market.automaticTax", field: "automaticTax", label: "Automatic tax", help: "Lets Stripe work out sales tax at checkout. Production won't allow checkout until this is on." },
   { key: "market.checkoutEnabled", field: "checkoutEnabled", label: "Checkout", help: "Lets buyers pay for marketplace orders." },
   { key: "market.bookingEnabled", field: "bookingEnabled", label: "Service bookings", help: "Lets buyers book services." },
   { key: "market.headerLink", field: "headerLink", label: "Header link", help: "Shows a Fixer Market link at the top of the site, and lets search engines list the marketplace pages. It only works while the marketplace is on." },
+  { key: "market.rehearsal", field: "rehearsal", label: "Rehearsal", help: "Lets only the buyers and sellers listed under Rehearsal use checkout while Checkout is off. On the production site this charges real cards." },
 ];
 
 const PROBE_TEXT: Record<ProbeState, { tone: Tone; text: string }> = {
@@ -50,7 +54,7 @@ const KEY_MODE_TEXT: Record<MarketOverview["readiness"]["keyMode"], string> = {
   unrecognized: "Not recognised",
 };
 
-const AdminMarketPage: NextPageWithLayout<Props> = ({ overview: initial, canEdit, rules, policyUnset }) => {
+const AdminMarketPage: NextPageWithLayout<Props> = ({ overview: initial, canEdit, rules, policyUnset, rehearsal }) => {
   const [overview, setOverview] = useState(initial);
   const [saving, setSaving] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<{ key: string; value: string } | null>(null);
@@ -80,9 +84,9 @@ const AdminMarketPage: NextPageWithLayout<Props> = ({ overview: initial, canEdit
     }
   }
 
-  /** The master switch and live mode ask first. Everything else saves straight away. */
+  /** The master switch, live mode and starting a rehearsal ask first. Everything else saves straight away. */
   function request(key: string, value: string) {
-    if (key === "market.enabled" || (key === "market.stripeMode" && value === "live")) setConfirming({ key, value });
+    if (key === "market.enabled" || (key === "market.stripeMode" && value === "live") || (key === "market.rehearsal" && value === "1")) setConfirming({ key, value });
     else change(key, value);
   }
 
@@ -113,9 +117,14 @@ const AdminMarketPage: NextPageWithLayout<Props> = ({ overview: initial, canEdit
       : "border-navy/10 bg-cream-panel text-navy dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100";
 
   const goingLive = confirming?.key === "market.stripeMode";
+  const rehearsing = confirming?.key === "market.rehearsal";
   const turningOn = confirming?.value === "1";
-  const confirmTitle = goingLive ? "Switch Stripe to live mode?" : turningOn ? "Turn the marketplace on?" : "Turn the marketplace off?";
-  const confirmText = goingLive
+  const confirmTitle = rehearsing ? "Start the rehearsal?" : goingLive ? "Switch Stripe to live mode?" : turningOn ? "Turn the marketplace on?" : "Turn the marketplace off?";
+  const confirmText = rehearsing
+    ? environment.production
+      ? "Real money will move. The buyers on the list can pay the sellers on the list with real cards. Checkout stays closed for everyone else, and the launch gate isn't signed by this."
+      : "Only the buyers and sellers on the lists will be able to use checkout while Checkout is off. On the production site, real money will move."
+    : goingLive
     ? "Marketplace payments, refunds and payouts will move real money through the live Stripe account."
     : !turningOn
       ? "Visitors won't be able to open /market, and sellers won't be able to open their seller pages. Nothing is deleted."
@@ -149,7 +158,7 @@ const AdminMarketPage: NextPageWithLayout<Props> = ({ overview: initial, canEdit
 
         {environment.production && (
           <p className="mt-2 text-sm text-ink-soft dark:text-slate-300">
-            Checkout, service bookings and the header link can only be turned on here once all six launch gate items are signed.{" "}
+            Checkout, service bookings and the header link can only be turned on here once all six launch gate items are signed. A rehearsal doesn&apos;t need them, but it only works for the people you list.{" "}
             <Link href="/admin/market/launch-gate" className="font-bold text-navy underline underline-offset-2 dark:text-sky-200">Open the launch gate</Link>
           </p>
         )}
@@ -194,8 +203,8 @@ const AdminMarketPage: NextPageWithLayout<Props> = ({ overview: initial, canEdit
       <ConfirmDialog
         open={confirming !== null}
         title={confirmTitle}
-        confirmLabel={goingLive ? "Switch to live" : turningOn ? "Turn it on" : "Turn it off"}
-        tone={goingLive || !turningOn ? "danger" : "primary"}
+        confirmLabel={rehearsing ? "Start rehearsal" : goingLive ? "Switch to live" : turningOn ? "Turn it on" : "Turn it off"}
+        tone={rehearsing || goingLive || !turningOn ? "danger" : "primary"}
         onCancel={() => setConfirming(null)}
         onConfirm={() => {
           if (!confirming) return;
@@ -205,6 +214,8 @@ const AdminMarketPage: NextPageWithLayout<Props> = ({ overview: initial, canEdit
       >
         <p>{confirmText}</p>
       </ConfirmDialog>
+
+      <RehearsalPanel initial={rehearsal} state={effective.rehearsal} canEdit={canEdit} />
 
       <RulesForm initial={rules} canEdit={canEdit} />
 
@@ -254,8 +265,8 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
   if (!session || !["ADMIN", "SUPER_ADMIN"].includes(session.user.adminRole)) {
     return { redirect: { destination: `/signin?callbackUrl=${encodeURIComponent(context.resolvedUrl)}`, permanent: false } };
   }
-  const [overview, rules, policies] = await Promise.all([loadMarketOverview({ fresh: true }), loadRuleStates(), loadPolicyStates()]);
-  return { props: { overview, rules, policyUnset: policies.filter((p) => !p.configured).length, canEdit: session.user.adminRole === "SUPER_ADMIN" } };
+  const [overview, rules, policies, rehearsal] = await Promise.all([loadMarketOverview({ fresh: true }), loadRuleStates(), loadPolicyStates(), loadRehearsalView()]);
+  return { props: { overview, rules, rehearsal, policyUnset: policies.filter((p) => !p.configured).length, canEdit: session.user.adminRole === "SUPER_ADMIN" } };
 };
 
 export default AdminMarketPage;

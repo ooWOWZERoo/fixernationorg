@@ -82,6 +82,7 @@ Found while testing M3d-1. Nothing here is built. Each row says what happens unt
 | B28 | **The longest a payout hold may last** (gap fix, 2026-12-26; owner confirmed 2026-12-27, all defaults approved) | There is no maximum and nothing is released by itself. A Super Admin can set `market.rules.holdReviewDays` ("Old payout holds" on the Marketplace page). Holds older than that get their own list on the Payouts page. It has no fallback: while it's empty there is no list. The owner picks the number, and says if a hold should ever end by itself. |
 | B29 | **Return terms on each listing** (gap fix, 2026-12-26; owner confirmed 2026-12-27, all defaults approved) | The seller fills them in for every item before it can be sent for review, digital items included. They're saved with the order line, and a case uses them even when our own return policy isn't set. A listing without them keeps our default. "No returns" stops a change-of-mind return and nothing else. Changing them doesn't send a live listing back for review. A restocking fee can be up to 50% (the Policy page's limit) and is only shown to the admin who decides the case. |
 | B30 | **How long order records and personal details are kept** (gap fix, 2026-12-26; default approved 2026-12-27, which is no period; a number is still open) | No period is set anywhere. `/privacy` says they are kept as long as tax, accounting and other laws require, with no number. See decisions 67, 68 and 74 in `OWNER_DECISIONS.md`. |
+| B31 | **Rehearsal on production** (SP-M6a, 2026-12-29; built, owner to confirm) | While checkout is off, a Super Admin can let up to 5 buyers check out with up to 5 sellers. The buyer is matched by the verified email on their account, and every item has to come from a listed seller. Production also needs the unlock, the marketplace on, live Stripe and automatic tax. It signs nothing. Browsing isn't restricted. The audit log keeps every change, every refused try and every order made this way, with ids in place of emails. See decisions 93 to 95 in `OWNER_DECISIONS.md`. |
 
 ## M5 build assumptions (2026-12-25)
 
@@ -226,13 +227,13 @@ All of these are **owner confirmed 2026-12-26 (all defaults approved)**. What to
 
 - **On production, checkout, service bookings and the header link need all six sign-offs of that site.** The Marketplace switch itself doesn't. The variable `FNO_MARKET_PROD_UNLOCK` is still a separate lock. Turning something off never needs a sign-off.
 - **An item can't be signed while something the system checks is red.** The spec only asked for the evidence to be shown.
-- **Preview and production have separate databases**, so production can't see the drills or the test period. For items 1 and 2, and for the rollback drill in item 5, the Super Admin types where the proof is. Preview sign-offs are practice.
+- **Preview and production have separate databases**, so production can't see the drills or the test period. For item 2, and for each drill in items 1 and 5 that hasn't passed on production itself, the Super Admin types where the proof is. (Drills on production: decision 93, owner to confirm.) Preview sign-offs are practice.
 - **Taking a sign-off back, or evidence that turns red later, switches nothing off.** The page says so. The owner decides whether it should.
 - **A clean day (OD23)** is a finished check against real Stripe with nothing wrong, test sellers included. The latest check of a day decides, so a day that's fixed and checked again counts. The days are counted back from yesterday in UTC. The refund, the lost dispute and the booking have to fall inside them.
 - **Every check is kept**, not one row a day as the spec said, so that failed tries stay visible. Checks from before this release were only in the audit log and aren't counted. The first nightly run may check those days again.
 - **The nightly check has its own job** at 02:30 UTC. Scheduled jobs don't run on Preview, so there somebody presses "Run for a day".
 - **Pilot sellers** are all sellers that are active and not marked as test sellers.
-- **Any admin can record a drill result.** Results can't be changed. A pass needs a paid order, and a pass on simulated Stripe doesn't count.
+- **Only a Super Admin can record a drill result** (changed in SP-M6a, owner to confirm; it was any admin). Results can't be changed. A pass needs a paid order, and a pass on simulated Stripe doesn't count.
 - **Policy values the gate asks for:** bank disputes, buyer protection and the number of clean days, always. The others only once something uses them: one of their values is set, the commercial terms name them, or a category needs them.
 - **The policy value `launch.headerLink` is gone.** It would have been a second switch for the same link.
 

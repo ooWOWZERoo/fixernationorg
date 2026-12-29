@@ -19,6 +19,7 @@ import { reserveVariantStock } from "./listing-stock";
 import { buyerOrderPath } from "./order-text";
 import { sellerOwedCents } from "./pricing";
 import { loadPromo, quoteMarketCart, returnsHash, sellerPaysForDiscount, shippingDiscountFor, type Promo, type SellableCart } from "./quote";
+import { cartSellerIds, requireRehearsal } from "./rehearsal";
 import { closeBuyerCheckouts, releaseExpiredReservations } from "./reservations";
 import { stripeReturnOrigin } from "./return-origin";
 import { getMarketRules } from "./rules";
@@ -139,7 +140,7 @@ async function checkPromoUses(tx: Prisma.TransactionClient, code: string, now: D
 }
 
 /** Everything the order needs, saved together or not at all. */
-async function createOrder(input: StartCheckoutInput, deps: StartCheckoutDeps, promo: Promo | null, now: Date, expiresAt: Date) {
+async function createOrder(input: StartCheckoutInput, deps: StartCheckoutDeps, promo: Promo | null, now: Date, expiresAt: Date, rehearsal: boolean) {
   const simulated = deps.gateway.kind === "simulated";
   return db.$transaction(async (tx) => {
     await checkOpenCheckouts(tx, input.buyer.id);
@@ -190,7 +191,7 @@ async function createOrder(input: StartCheckoutInput, deps: StartCheckoutDeps, p
       ...input.by, resource: "MarketOrder", resourceId: order.id,
       metadata: {
         paymentId: order.payments[0].id, totalCents, discountCents: s.discounted.discountCents, promoCode: promo?.code ?? null,
-        sellerCount: subOrders.length, lineCount: s.lines.length, expiresAt, simulated,
+        sellerCount: subOrders.length, lineCount: s.lines.length, expiresAt, simulated, ...(rehearsal ? { rehearsal } : {}),
       },
     });
     // The Stripe lines go in the order the discount was worked out in.
@@ -282,6 +283,7 @@ export async function closeEarlierCheckouts(gateway: StripeGateway, input: { buy
 
 export async function startMarketCheckout(input: StartCheckoutInput, deps: StartCheckoutDeps): Promise<{ url: string; orderId: string }> {
   const { gateway } = deps;
+  const rehearsal = await requireRehearsal({ buyerId: input.buyer.id, ip: input.by.ip, sellerIds: () => cartSellerIds(input.items) });
   // Fails here, before anything is written, when the rule is missing.
   const { reservationMinutes } = await getMarketRules(["reservationMinutes"]);
   const origin = stripeReturnOrigin();
@@ -293,7 +295,7 @@ export async function startMarketCheckout(input: StartCheckoutInput, deps: Start
 
   const now = deps.now ?? new Date();
   const expiresAt = checkoutExpiresAt(now, reservationMinutes);
-  const created = await createOrder(input, deps, promo, now, new Date(expiresAt * 1000));
+  const created = await createOrder(input, deps, promo, now, new Date(expiresAt * 1000), rehearsal);
   const { order, sellable } = created;
   const url = await openPaymentPage(gateway, created, {
     lines: stripeLines(created),
