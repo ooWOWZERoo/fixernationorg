@@ -130,7 +130,13 @@ export const buyerTermsUsable = documentUsable;
 /** The buyer protection text people can see, under the same draft rule. Null hides every mention of buyer protection. */
 export async function latestProtection(client: Pick<Prisma.TransactionClient, "marketDocument"> = db): Promise<MarketDocument | null> {
   const doc = await client.marketDocument.findFirst({ where: { kind: "BUYER_PROTECTION", status: "PUBLISHED" }, orderBy: { version: "desc" } });
-  return buyerTermsUsable(doc) ? doc : null;
+  return documentUsable(doc) ? doc : null;
+}
+
+/** The Prohibited Items Policy people can see, under the same draft rule. Nobody has to accept it. */
+export async function latestProhibitedPolicy(): Promise<MarketDocument | null> {
+  const doc = await db.marketDocument.findFirst({ where: { kind: "PROHIBITED_ITEMS", status: "PUBLISHED" }, orderBy: { version: "desc" } });
+  return documentUsable(doc) ? doc : null;
 }
 
 export interface BuyerAcceptance {

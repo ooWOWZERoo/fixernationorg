@@ -38,7 +38,7 @@ export function CantSellHere() {
     <details className={sellerCard} data-testid="cant-sell">
       <summary className="cursor-pointer font-bold text-navy">What you can&apos;t sell here</summary>
       <p className="mt-3 text-sm text-ink">
-        This is the short version of our {POLICY_URL ? <Link href={POLICY_URL} className="font-semibold text-navy underline">{POLICY_NAME}</Link> : POLICY_NAME}. A person reads every listing before it goes live. If you&apos;re not sure about something, <Link href="/contact" className="font-semibold text-navy underline">ask us first</Link>.
+        This is the short version of our <Link href={POLICY_URL} className="font-semibold text-navy underline">{POLICY_NAME}</Link>. A person reads every listing before it goes live. If you&apos;re not sure about something, <Link href="/contact" className="font-semibold text-navy underline">ask us first</Link>.
       </p>
       <dl className="mt-4 space-y-3 text-sm">
         {POLICY_CATEGORIES.map((c) => (
@@ -359,6 +359,7 @@ export function ListingForm({ sellerId, listingId, status, initial, categories, 
       {warn && <p role="status" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">{warn}</p>}
       {editable ? (
         <div>
+          <p className="mb-3 text-sm text-ink">Check the <Link href={POLICY_URL} className="font-semibold text-navy underline">Prohibited Items Policy</Link> before you submit.</p>
           <button type="submit" disabled={busy} className={sellerPrimaryBtn}>{saveLabel}</button>
           {error && <FormMessage ok={false}>{error}</FormMessage>}
           {saved && <FormMessage ok>{saved}</FormMessage>}

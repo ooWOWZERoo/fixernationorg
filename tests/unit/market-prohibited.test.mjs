@@ -222,8 +222,9 @@ test("the listing form shows every category, and no dead link while the policy i
   assert.match(html, /What you can&#x27;t sell here/);
   assert.ok(html.includes(P.POLICY_NAME));
   for (const c of P.POLICY_CATEGORIES) assert.ok(html.includes(c.title.replace(/'/g, "&#x27;")), c.title);
-  assert.equal(P.POLICY_URL, null);
-  assert.doesNotMatch(html, new RegExp("<a[^>]*>" + P.POLICY_NAME));
+  assert.equal(P.POLICY_URL, "/market/prohibited-items");
+  assert.match(html, new RegExp('<a[^>]*href="/market/prohibited-items"[^>]*>' + P.POLICY_NAME));
+  assert.match(html, /Check the <a[^>]*href="\/market\/prohibited-items"[^>]*>Prohibited Items Policy<\/a> before you submit\./);
 });
 
 test("the policy document and the list say the same thing", () => {

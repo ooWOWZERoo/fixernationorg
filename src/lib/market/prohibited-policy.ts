@@ -7,8 +7,8 @@
 export const RULE_LIST_VERSION = "2026-12-26.1";
 
 export const POLICY_NAME = "Prohibited and Restricted Items Policy";
-/** Where sellers can read the full policy. Null until the owner publishes it somewhere, and then the name isn't a link. */
-export const POLICY_URL: string | null = null;
+/** The public page with the full policy. It opens once the policy is published on the Agreements page. */
+export const POLICY_URL = "/market/prohibited-items";
 
 export type Severity = "PROHIBITED" | "RESTRICTED";
 export const SEVERITY_LABEL: Record<Severity, string> = { PROHIBITED: "Never allowed", RESTRICTED: "Allowed with conditions" };
