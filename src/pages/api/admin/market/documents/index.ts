@@ -2,13 +2,13 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/analytics/admin-auth";
-import { auditAs, badInput, requireMarketAdmin } from "@/lib/market/admin-api";
+import { auditBy, badInput, requireMarketAdmin, sendRuleError } from "@/lib/market/admin-api";
 import { isDraftLabelled } from "@/lib/market/draft-label";
 import { createDocumentDraft } from "@/lib/market/documents";
 
 const kind = z.enum(["SELLER_AGREEMENT", "BUYER_TERMS", "BUYER_PROTECTION"]);
 const querySchema = z.object({ kind: kind.optional(), id: z.string().min(1).max(64).optional() });
-// The body is stored exactly as sent, because its hash is what people accept.
+// The body isn't trimmed or tidied. Its {{markers}} are filled in when it's saved, and the hash of that text is what people accept.
 const draftSchema = z
   .object({
     kind,
@@ -45,9 +45,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (!actor) return;
     const parsed = draftSchema.safeParse(req.body);
     if (!parsed.success) return badInput(res, parsed.error);
-    const document = await createDocumentDraft(parsed.data, actor.id);
-    await auditAs(req, actor, "market.document.drafted", "MarketDocument", document.id, { kind: document.kind, version: document.version, bodyHash: document.bodyHash });
-    return res.status(201).json({ document });
+    try {
+      const document = await createDocumentDraft(parsed.data, { ...auditBy(req, actor), actor: { id: actor.id, email: actor.email } });
+      return res.status(201).json({ document });
+    } catch (err) {
+      return sendRuleError(res, err);
+    }
   }
 
   res.setHeader("Allow", "GET, POST");

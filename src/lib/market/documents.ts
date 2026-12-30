@@ -2,6 +2,8 @@ import { createHash } from "crypto";
 import type { MarketDocKind, MarketDocument, MarketDocumentAcceptance, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { marketAuditTx, type AuditBy } from "./audit-row";
+import { resolveDocumentBody } from "./doc-values";
+import { auditableValues, hasUnfilledPlaceholder } from "./doc-values-core";
 import { isDraftLabelled } from "./draft-label";
 import { BuyerError, MarketRuleError } from "./errors";
 import { marketEnv } from "./flags";
@@ -13,13 +15,24 @@ export function hashDocumentBody(body: string): string {
 
 const lockKey = (kind: MarketDocKind) => "market-document:" + kind;
 
-export async function createDocumentDraft(input: { kind: MarketDocKind; title: string; body: string }, createdBy: string): Promise<MarketDocument> {
+/**
+ * Saves a new draft version. Every {{marker}} is replaced by its saved value first, so the
+ * text that's stored, hashed and later signed is final. Refused while a value is missing.
+ * The audit entry says which values went in, and commits with the draft.
+ */
+export async function createDocumentDraft(input: { kind: MarketDocKind; title: string; body: string }, by: AuditBy & { actor: { id: string } }): Promise<MarketDocument> {
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${lockKey(input.kind)}))`;
+    const { body, used } = await resolveDocumentBody(input.body, tx);
     const latest = await tx.marketDocument.aggregate({ where: { kind: input.kind }, _max: { version: true } });
-    return tx.marketDocument.create({
-      data: { ...input, version: (latest._max.version ?? 0) + 1, bodyHash: hashDocumentBody(input.body), createdBy },
+    const document = await tx.marketDocument.create({
+      data: { ...input, body, version: (latest._max.version ?? 0) + 1, bodyHash: hashDocumentBody(body), createdBy: by.actor.id },
     });
+    await marketAuditTx(tx, "market.document.drafted", {
+      ...by, resource: "MarketDocument", resourceId: document.id,
+      metadata: { kind: document.kind, version: document.version, bodyHash: document.bodyHash, values: auditableValues(used) },
+    });
+    return document;
   });
 }
 
@@ -31,6 +44,9 @@ export async function publishDocument(id: string, by: AuditBy): Promise<{ docume
     await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${lockKey(target.kind)}))`;
     const draft = await tx.marketDocument.findUniqueOrThrow({ where: { id } });
     if (draft.status !== "DRAFT") throw new MarketRuleError("document_not_draft", "Only a draft can be published.");
+    if (isProduction(marketEnv()) && (hasUnfilledPlaceholder(draft.body) || hasUnfilledPlaceholder(draft.title))) {
+      throw new MarketRuleError("document_unfilled", "This draft still has blanks to fill in: look for \"[OWNER TO FILL\" or \"{{\". Save the finished text as a new draft first.");
+    }
     const current = await tx.marketDocument.findMany({ where: { kind: draft.kind, status: "PUBLISHED" }, select: { id: true, version: true } });
     if (current.some((d) => d.version > draft.version)) {
       throw new MarketRuleError("document_outdated", "A newer version is already published. Save this text as a new draft first.");
