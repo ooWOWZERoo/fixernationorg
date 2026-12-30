@@ -10,6 +10,8 @@ Each file has notes for you above and below the "PUBLISHED TEXT" lines. Only the
 
 ## How to publish
 
+The quick way: use the texts in `docs/market/final`, where each blank is a marker filled from "Document values" on the Agreements page. See the README there. The steps below are for these drafts.
+
 1. Fill in every placeholder below and read each file against your current settings (listed at the end of each file).
 2. Go to Admin, Marketplace, Agreements (`/admin/market/documents`) and pick the tab: Seller agreement, Buyer terms or Buyer protection.
 3. Press "Write the first version" or "Write a new version". Enter the title and paste only the text between the two lines.
