@@ -5,7 +5,7 @@ import { marketAuditTx, type AuditBy } from "./audit-row";
 import type { DrillId } from "./drills-core";
 import { MarketRuleError } from "./errors";
 import { getMarketFlags, marketEnv } from "./flags";
-import { environmentName, isLiveModeAllowed } from "./flags-core";
+import { environmentName, isLiveModeAllowed, isProduction } from "./flags-core";
 
 export const listDrillRuns = (): Promise<MarketDrillRun[]> => db.marketDrillRun.findMany({ orderBy: { seq: "desc" }, take: 500 });
 
@@ -20,7 +20,7 @@ export async function recordDrill(a: { drill: DrillId; result: MarketDrillResult
   const { stripeMode } = await getMarketFlags();
   const environment = environmentName(marketEnv());
   // An order doesn't say which mode it was paid in, but Stripe puts it in the id of every checkout.
-  if (a.result === "PASS" && stripeMode === "live" && !(isLiveModeAllowed(marketEnv()) && order && !order.simulated && order.payments.length > 0 && order.payments.every((p) => p.stripeCheckoutSessionId?.startsWith("cs_live_")))) {
+  if (a.result === "PASS" && (stripeMode === "live" || isProduction(marketEnv())) && !(isLiveModeAllowed(marketEnv()) && order && !order.simulated && order.payments.length > 0 && order.payments.every((p) => p.stripeCheckoutSessionId?.startsWith("cs_live_")))) {
     throw new MarketRuleError("order_not_live", "Stripe is in live mode here, so a pass needs an order that was paid with a real card on the production site.", 400);
   }
   const simulated = stripeMode === "simulated" || order?.simulated === true;

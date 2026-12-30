@@ -71,6 +71,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         if (previous === value) return false;
         await tx.setting.upsert({ where: { key }, create: { key, value }, update: { value } });
         await marketAuditTx(tx, "market.flag.changed", { ...auditBy(req, actor), resource: "MarketFlag", resourceId: key, metadata: { key, from: previous, to: value } });
+        // Checkout open to everyone ends the rehearsal. Left on, it would restrict checkout to the listed buyers again the next time checkout is switched off.
+        if (key === "market.checkoutEnabled" && value === "1") {
+          const rehearsal = await tx.setting.findUnique({ where: { key: "market.rehearsal" } });
+          if (rehearsal?.value === "1") {
+            await tx.setting.update({ where: { key: "market.rehearsal" }, data: { value: "0" } });
+            await marketAuditTx(tx, "market.flag.changed", { ...auditBy(req, actor), resource: "MarketFlag", resourceId: "market.rehearsal", metadata: { key: "market.rehearsal", from: "1", to: "0", reason: "checkout opened to everyone" } });
+          }
+        }
         return true;
       });
     } catch (err) {

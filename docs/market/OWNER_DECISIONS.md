@@ -637,7 +637,7 @@ This is for a first real sale before the gate is signed (decisions 93 to 95). It
 10. **Buy it** with a real card.
 11. **Record the drills on production** at `/admin/market/drills` as you finish them: D1, D2 (the refunds, after the payout) and D11. D3 and D4 are bookings, and production keeps Service bookings locked until the gate is signed. Run those two on Preview, and say where the results are when you sign item 1.
 12. **Sign the six gate items** when each one is ready. Items 2 to 6 need the same as before.
-13. **Turn Rehearsal off**, then turn Checkout on. If you leave it on, it does nothing while Checkout is on, but it starts again if Checkout is turned off.
+13. **Turn Checkout on.** This also turns Rehearsal off, and writes an audit row saying so, so switching Checkout off again later closes it to everyone instead of reopening it to the lists.
 
 ## 5. Known gaps not built
 

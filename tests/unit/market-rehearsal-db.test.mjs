@@ -217,3 +217,18 @@ test("the switch: production asks for everything first, and each change is audit
     assert.deepEqual((await audits("market.rehearsal")).slice(before).map((x) => [x.action, x.metadata.from, x.metadata.to]), [["market.flag.changed", "0", "1"], ["market.flag.changed", "1", "0"]]);
   } finally { env(); }
 });
+
+test("opening checkout to everyone ends the rehearsal, so switching checkout off again doesn't bring the list back", { skip }, async () => {
+  const [pilot, owner] = [await shop(), await verified()];
+  await rehearse([owner], [pilot], { "market.rehearsal": "1", "market.checkoutEnabled": "0" });
+  const before = (await audits("market.rehearsal")).length;
+  const set = (key, value) => api(FLAG_API, { as: boss, body: { key, value } });
+  assert.equal((await set("market.checkoutEnabled", "1")).code, 200);
+  assert.equal(await stored("market.rehearsal"), "0");
+  assert.equal(await stored("market.checkoutEnabled"), "1");
+  const rows = (await audits("market.rehearsal")).slice(before);
+  assert.deepEqual(rows.map((x) => [x.metadata.from, x.metadata.to, x.metadata.reason]), [["1", "0", "checkout opened to everyone"]]);
+  // An emergency switch-off afterwards leaves checkout closed to everyone, not open to the list.
+  assert.equal((await set("market.checkoutEnabled", "0")).code, 200);
+  assert.equal(await stored("market.rehearsal"), "0");
+});
