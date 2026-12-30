@@ -75,7 +75,9 @@ test("allowed media hosts match what next.config.js lets the browser load", () =
     assert.ok(directive("media-src").includes("https://" + host), "media-src lacks " + host);
   }
   // And the other way round: any https host the CSP allows for images is one a seller may use.
-  const csp = (d) => directive(d).split(" ").filter((t) => t.startsWith("https://")).map((t) => t.slice(8));
+  // The Metricool tracking pixel is allowed as an image source but isn't a place a seller can host media.
+  const NOT_MEDIA = ["tracker.metricool.com"];
+  const csp = (d) => directive(d).split(" ").filter((t) => t.startsWith("https://")).map((t) => t.slice(8)).filter((h) => !NOT_MEDIA.includes(h));
   assert.deepEqual([...new Set([...csp("img-src"), ...csp("media-src")])].sort(), [...rules.ALLOWED_MEDIA_HOSTS].sort());
 });
 

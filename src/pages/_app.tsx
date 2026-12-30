@@ -7,6 +7,7 @@ import Head from "next/head";
 import { useRouter } from "next/router";
 import { adminPageTitle } from "@/lib/admin-titles";
 import { AnalyticsProvider } from "@/components/analytics/AnalyticsProvider";
+import { MetricoolTracker } from "@/components/analytics/MetricoolTracker";
 import "../styles/globals.css";
 import "@xyflow/react/dist/style.css";
 
@@ -40,6 +41,7 @@ export default function App({ Component, pageProps: { session, ...pageProps } }:
         </Head>
         {getLayout(<Component {...pageProps} />)}
         <AnalyticsProvider />
+        <MetricoolTracker />
       </div>
     </CartProvider>
     </SessionProvider>

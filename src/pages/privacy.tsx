@@ -73,6 +73,7 @@ const PrivacyPage: NextPageWithLayout = () => {
             <li><strong>Neon</strong> — managed PostgreSQL database hosting.</li>
             <li><strong>Vercel</strong> — web hosting and deployment infrastructure.</li>
             <li><strong>Cloudflare R2</strong> — file storage for uploaded images.</li>
+            <li><strong>Metricool</strong> (website visit analytics, only if you allow analytics). Subject to Metricool's privacy policy.</li>
           </ul>
           <p>
             Each of these providers processes data only as needed to provide their service to us
@@ -131,6 +132,17 @@ const PrivacyPage: NextPageWithLayout = () => {
             may connect your visits to your account so we can understand how people go from
             visiting to joining. We use this to improve the site and to see which content and
             programs help members most.
+          </p>
+          <p>
+            If you allow analytics, we also use Metricool, an outside analytics service, on our
+            public pages. Metricool gets the web address of the page you are on, including
+            anything after a question mark, plus the page you came from, your screen size and
+            your IP address. It does not set cookies on your device. We only send this from
+            public pages like the home, about, blog and resources pages. Nothing goes to
+            Metricool from your account, the community, sign-in or sign-up pages, checkout or the
+            admin area. If you choose No thanks, or your browser sends a Global Privacy Control
+            signal, we send nothing. Metricool's own privacy policy covers what it does with the
+            data.
           </p>
           <p>
             Separately, we count member activity from our own records: that a check-in was done,

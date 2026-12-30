@@ -68,11 +68,14 @@ const CookiePolicyPage: NextPageWithLayout = () => {
             months, then we ask again.
           </p>
           <p>
-            These are our own cookies. We do not share them with an advertising or analytics
-            company. If you choose No thanks, or your browser sends a Global Privacy Control
-            signal, we set neither analytics cookie. You can change your mind anytime with
-            Privacy choices at the bottom of any page. Choosing No thanks removes the analytics
-            cookies.
+            The two analytics cookies above are our own. We do not share them with an advertising
+            or analytics company. If you choose Allow analytics, we also use Metricool to count
+            visits to our public pages. Metricool does not set any cookies on your device. It gets
+            the address of the page you are viewing, the page you came from, your screen size and
+            your IP address. If you choose No thanks, or your browser sends a Global Privacy
+            Control signal, nothing goes to Metricool and we set neither analytics cookie. You can
+            change your mind anytime with Privacy choices at the bottom of any page. Choosing No
+            thanks removes the analytics cookies.
           </p>
 
           <h2>What we do not do</h2>
