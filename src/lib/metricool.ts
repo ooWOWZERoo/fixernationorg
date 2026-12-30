@@ -16,7 +16,7 @@ const METRICOOL_HOSTS = ["fixernation.org", "www.fixernation.org"];
  */
 const EXACT_PAGES = new Set([
   "/", "/about", "/contact", "/blog", "/resources", "/events", "/pathways", "/challenges", "/morning-boost",
-  "/books", "/providers", "/ambassadors", "/brand-ambassador", "/service-provider",
+  "/books", "/join", "/providers", "/ambassadors", "/brand-ambassador", "/service-provider",
   "/become-a-provider", "/become-an-affiliate", "/become-an-ambassador", "/trial-landing",
   "/privacy", "/terms", "/cookie-policy",
 ]);
@@ -24,7 +24,7 @@ const EXACT_PAGES = new Set([
 /** Public content detail pages (the same set Insights already treats as public content). */
 const CONTENT_PAGES = new Set([
   "/blog/[slug]", "/resources/[slug]", "/events/[slug]", "/pathways/[slug]", "/challenges/[slug]",
-  "/morning-boost/[slug]",
+  "/morning-boost/[slug]", "/books/[slug]",
 ]);
 
 export function isMetricoolPage(routeTemplate: string | null | undefined): boolean {

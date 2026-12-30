@@ -14,6 +14,8 @@ test("public marketing pages report, and only after a yes on the live site", () 
   assert.equal(shouldReportToMetricool(ok), true);
   assert.equal(shouldReportToMetricool({ ...ok, hostname: "www.fixernation.org", routeTemplate: "/blog/[slug]" }), true);
   assert.equal(shouldReportToMetricool({ ...ok, routeTemplate: "/morning-boost/[slug]" }), true);
+  assert.equal(shouldReportToMetricool({ ...ok, routeTemplate: "/join" }), true);
+  assert.equal(shouldReportToMetricool({ ...ok, routeTemplate: "/books/[slug]" }), true);
 });
 
 test("no yes means nothing is sent: undecided, declined, or a privacy signal", () => {
@@ -32,9 +34,9 @@ test("private, account, community, wellness, sign-in, checkout, admin and market
   const blocked = [
     "/account", "/account/billing", "/account/my-plan", "/account/checkin", "/account/reflections", "/account/focus", "/account/profile",
     "/dashboard", "/profile", "/network", "/network/messages", "/network/[id]", "/tune-your-brain", "/tune-your-brain/[game]",
-    "/signin", "/join", "/register", "/redeem", "/forgot-password", "/reset-password", "/invite/[token]", "/unsubscribed", "/apply", "/apply/[id]",
+    "/signin", "/register", "/redeem", "/forgot-password", "/reset-password", "/invite/[token]", "/unsubscribed", "/apply", "/apply/[id]",
     "/cart", "/market", "/market/cart", "/market/invite/[token]", "/market/[slug]", "/admin", "/admin/market", "/admin/contacts/[id]",
-    "/api/health", "/design", "/ask-the-fixer", "/release-notes", "/developers", "/issues", "/404", "/500", "/_error", "/sitemap.xml", "/books/[slug]",
+    "/api/health", "/design", "/ask-the-fixer", "/release-notes", "/developers", "/issues", "/404", "/500", "/_error", "/sitemap.xml",
   ];
   for (const p of blocked) assert.equal(isMetricoolPage(p), false, p);
   for (const p of [null, undefined, "", "/Blog"]) assert.equal(isMetricoolPage(p), false, String(p));
