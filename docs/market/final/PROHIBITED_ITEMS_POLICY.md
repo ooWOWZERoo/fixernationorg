@@ -1,8 +1,8 @@
-# Fixer Market Prohibited and Restricted Items Policy
+Fixer Market Prohibited and Restricted Items Policy
 
 Policy version: 1. Rule list version: 2026-12-26.1.
 
-## The short version
+The short version
 
 Fixer Market is for goods and local services from people in the Fixer Nation community. Most of what
 members make, repair and do is welcome. Some things aren't, because they're illegal, they can hurt
@@ -10,8 +10,8 @@ someone, or we have no safe way to handle them.
 
 Two words matter here:
 
-- **PROHIBITED** means never. A license or a disclaimer doesn't change that.
-- **RESTRICTED** means yes, if you meet the conditions. Usually that's a license, a label, a shipping
+- PROHIBITED means never. A license or a disclaimer doesn't change that.
+- RESTRICTED means yes, if you meet the conditions. Usually that's a license, a label, a shipping
   rule or our approval.
 
 A person reads every listing before it goes live. If you aren't sure about something, contact us before
@@ -21,14 +21,14 @@ doesn't mean an item is legal, safe or licensed.
 This policy covers the title, description, options, pictures and messages, along with what you actually
 deliver. Calling a banned item something else doesn't make it allowed.
 
-## Categories
+Categories
 
 When something under "What happens" says a listing is sent back or removed, the seller is told why. The
 section on consequences explains the rest.
 
-### 1. Weapons, ammunition, explosives and fireworks
+1. Weapons, ammunition, explosives and fireworks
 
-**PROHIBITED**
+PROHIBITED
 
 - Guns of any kind, including antique, printed, unfinished and kit guns
 - Gun parts, silencers, magazines, and files for printing a gun
@@ -36,7 +36,7 @@ section on consequences explains the rest.
 - Explosives, grenades (live or not), fireworks and smoke bombs
 - Brass knuckles, switchblades, stun guns, pepper spray and other weapons made to hurt people
 
-**RESTRICTED** (admin approval, and legal in both states)
+RESTRICTED (admin approval, and legal in both states)
 
 - Hunting and tactical knives, machetes and swords
 - Bows, crossbows, BB guns and airsoft guns
@@ -46,9 +46,9 @@ made from spent casings.
 
 What happens: a prohibited item is removed, and selling a real weapon or explosive can end the account.
 
-### 2. Drugs, cannabis, CBD and kratom
+2. Drugs, cannabis, CBD and kratom
 
-**PROHIBITED**
+PROHIBITED
 
 - Illegal drugs and controlled substances, in any amount
 - Cannabis, THC, delta-8, delta-9 and CBD, including oils, edibles, lotions and pet products
@@ -60,14 +60,14 @@ Fine to sell: hemp rope, fabric and paper, and soap made with hemp seed oil.
 
 What happens: the listing is removed. Illegal drugs end the account.
 
-### 3. Alcohol, tobacco and vapes
+3. Alcohol, tobacco and vapes
 
-**PROHIBITED**
+PROHIBITED
 
 - Cigarettes, cigars, loose and chewing tobacco, and hookah tobacco
 - Vapes, e-liquid and nicotine products, including pouches
 
-**RESTRICTED** (license, age check and admin approval)
+RESTRICTED (license, age check and admin approval)
 
 - Beer, wine, spirits and alcohol gift sets. The seller needs the right liquor license, and shipping has to
   be legal in the buyer's state. We can't check a buyer's age at checkout yet.
@@ -77,16 +77,16 @@ Fine to sell: wine racks, beer glasses, cigar box guitars, and candles that smel
 
 What happens: tobacco and vapes are removed. An alcohol listing without a license is sent back.
 
-### 4. Medicine, medical devices and health claims
+4. Medicine, medical devices and health claims
 
-**PROHIBITED**
+PROHIBITED
 
 - Prescription drugs for people or animals, and anything offered "without a prescription"
 - Weight-loss injections, steroids, hormones and research chemicals sold for people to use
 - Any claim that a supplement, food, oil or gadget cures, treats or prevents a disease. "Cures eczema" is an example.
 - Devices that need a prescription, including all contact lenses (colored ones too), and used devices that touch blood or go in the body
 
-**RESTRICTED** (admin approval)
+RESTRICTED (admin approval)
 
 - Over-the-counter medical devices, such as hearing aids, braces and TENS units
 - Vitamins and supplements, with a full ingredient label and no disease claims
@@ -94,9 +94,9 @@ What happens: tobacco and vapes are removed. An alcohol listing without a licens
 
 What happens: drugs are removed. A listing with a health claim is sent back so the seller can take the claim out.
 
-### 5. Fakes, stolen goods and other people's work
+5. Fakes, stolen goods and other people's work
 
-**PROHIBITED**
+PROHIBITED
 
 - Counterfeits, "replicas" and "dupes" that copy a brand's name, logo or protected design
 - Goods with a brand's logo, a sports team or a film character on them, without the owner's permission
@@ -111,16 +111,16 @@ What happens: the listing is removed. We may ask for proof of purchase or permis
 your own work, use "Report this listing" and choose "It uses my work or brand without permission". That
 report goes to our review queue. It isn't a formal copyright takedown notice.
 
-### 6. Hazardous materials, chemicals and batteries
+6. Hazardous materials, chemicals and batteries
 
-**PROHIBITED**
+PROHIBITED
 
 - Asbestos, lead paint and items coated in it, mercury and radioactive material
 - Poisons, strong acids and chemicals used to make drugs or explosives
 - Restricted-use pesticides, which only certified applicators may buy
 - Damaged, swollen or recalled lithium batteries
 
-**RESTRICTED** (admin approval and the right shipping)
+RESTRICTED (admin approval and the right shipping)
 
 - Other pesticides, weed killers and insect repellents. They need an EPA registration number or a clear reason
   they're exempt, and homemade ones usually have neither.
@@ -132,9 +132,9 @@ Fine to sell: a cordless tool with its own battery, packed to the carrier's rule
 
 What happens: prohibited materials are removed. A restricted item without its paperwork is sent back.
 
-### 7. Recalled products and children's items
+7. Recalled products and children's items
 
-**PROHIBITED**
+PROHIBITED
 
 - Any product under a recall that hasn't been fixed the way the recall says. Check cpsc.gov/recalls, or
   nhtsa.gov/recalls for car seats and vehicles.
@@ -142,7 +142,7 @@ What happens: prohibited materials are removed. A restricted item without its pa
 - Used cribs and bassinets, drop-side cribs, padded crib bumpers, inclined sleepers and sleep positioners
 - Lawn darts, small high-powered magnet sets, water beads, and teething necklaces or bracelets
 
-**RESTRICTED** (safety paperwork)
+RESTRICTED (safety paperwork)
 
 - New toys, clothes, jewelry, furniture and other products made mainly for children 12 and under. Federal law
   (CPSIA) asks for a Children's Product Certificate, a permanent tracking label, and limits on lead and, for
@@ -155,9 +155,9 @@ Used children's clothes, books and toys are fine when they're in good shape and 
 
 What happens: recalled and banned items are removed at once. A children's product without its paperwork is sent back.
 
-### 8. Food and drink
+8. Food and drink
 
-**PROHIBITED**
+PROHIBITED
 
 - Raw milk, home-canned meat, and home-canned vegetables with low acid
 - Homemade baby food and infant formula
@@ -165,7 +165,7 @@ What happens: recalled and banned items are removed at once. A children's produc
 - Food that's expired, opened or recalled
 - Food with cannabis, CBD, alcohol or a drug in it
 
-**RESTRICTED** (state rules and labels)
+RESTRICTED (state rules and labels)
 
 - Homemade food, only if the seller's state cottage food law allows it. States set which foods count, how much
   you can sell, and whether you can ship. Many don't allow shipping to another state.
@@ -177,9 +177,9 @@ What happens: recalled and banned items are removed at once. A children's produc
 
 What happens: unsafe food is removed. Other food listings are sent back until the label or permit is clear.
 
-### 9. Animals and animal parts
+9. Animals and animal parts
 
-**PROHIBITED**
+PROHIBITED
 
 - Live animals, including pets, livestock, fish, reptiles and hatching eggs
 - Breeding and stud services
@@ -187,7 +187,7 @@ What happens: unsafe food is removed. Other food listings are sent back until th
 - Eagle, hawk, owl and other protected bird feathers, even ones found on the ground
 - Bear bile, shark fin, and dog or cat fur
 
-**RESTRICTED** (admin approval, and legal in both states)
+RESTRICTED (admin approval, and legal in both states)
 
 - Taxidermy, bones and skulls from legally taken animals, with the species named
 - Real fur and leather from alligators, crocodiles or pythons. Some states ban them.
@@ -196,9 +196,9 @@ Fine to sell: grooming, dog walking and pet sitting, along with wool, cowhide an
 
 What happens: the listing is removed. Protected species can bring heavy federal penalties, and we may report them.
 
-### 10. Human remains and body fluids
+10. Human remains and body fluids
 
-**PROHIBITED**
+PROHIBITED
 
 - Bones, teeth, skulls, organs and tissue, including antique medical specimens
 - Blood, breast milk, and egg or sperm donation
@@ -208,24 +208,24 @@ Fine to sell: plastic models, hair wigs, and jewelry or urns a family orders to 
 
 What happens: the listing is removed.
 
-### 11. Adult content and services
+11. Adult content and services
 
-**PROHIBITED**
+PROHIBITED
 
 - Pornography, sex toys and used intimate clothing
 - Escort work, sexual massage, webcam shows and any other sexual service
 - Nude or sexual pictures of anyone, made or shared without their consent
 
-**RESTRICTED** (admin approval)
+RESTRICTED (admin approval)
 
 - Boudoir photography, adult party goods and art with nudity. The customer has to be an adult, and the listing's
   pictures must be fit for anyone to see.
 
 What happens: the listing is removed. Sexual services end the account.
 
-### 12. Anything that harms children
+12. Anything that harms children
 
-**PROHIBITED**
+PROHIBITED
 
 - Any sexual content that shows, describes or suggests a child, drawn or generated images included
 - Any product or service used to exploit or groom a child
@@ -234,9 +234,9 @@ What happens: the listing is removed. Sexual services end the account.
 What happens: we remove it, close the account and report child sexual abuse material to the National Center for
 Missing and Exploited Children (NCMEC).
 
-### 13. Gambling and lotteries
+13. Gambling and lotteries
 
-**PROHIBITED**
+PROHIBITED
 
 - Lottery and scratch-off tickets, online casinos, sports bets and betting tips
 - Raffles, paid prize draws, and any listing where the buyer pays for a chance to win
@@ -246,9 +246,9 @@ Fine to sell: board games, card tables, and printing for a charity's own legal r
 
 What happens: the listing is removed.
 
-### 14. Money, investments and gift cards
+14. Money, investments and gift cards
 
-**PROHIBITED**
+PROHIBITED
 
 - Stocks, funds, crypto, NFTs, trading signals and investment advice
 - Loans, cash advances, credit repair and debt settlement
@@ -260,9 +260,9 @@ Fine to sell: bookkeeping, budgeting lessons, and a gift card holder with nothin
 
 What happens: the listing is removed. Fraud ends the account, and we may report it.
 
-### 15. Hate and harassment
+15. Hate and harassment
 
-**PROHIBITED**
+PROHIBITED
 
 - Items that promote hate or violence against people for their race, ethnicity, national origin, religion, sex,
   gender identity, sexual orientation, disability, age or veteran status
@@ -274,9 +274,9 @@ A service can have real limits, like a class for ages 8 to 12 or a home visit ar
 
 What happens: the listing is removed, and the account can be suspended.
 
-### 16. Personal data, hacking and spying
+16. Personal data, hacking and spying
 
-**PROHIBITED**
+PROHIBITED
 
 - Hacked, shared or resold accounts, and account "recovery" for someone else's account
 - Lists of people's personal details, Social Security numbers or card numbers
@@ -284,7 +284,7 @@ What happens: the listing is removed, and the account can be suspended.
 - Signal, GPS and radar jammers, which federal law bans
 - Anything sold for getting into a home, car or device without permission
 
-**RESTRICTED** (admin approval)
+RESTRICTED (admin approval)
 
 - Cameras designed to be hidden, never for bathrooms, bedrooms or other private places
 - Lock picks, bump keys and car-opening tools. State laws differ, and we may limit them to locksmiths.
@@ -293,9 +293,9 @@ Fine to sell: visible security cameras, removing spyware from a customer's own c
 
 What happens: the listing is removed. Selling data or spyware ends the account.
 
-### 17. Fake documents and official items
+17. Fake documents and official items
 
-**PROHIBITED**
+PROHIBITED
 
 - Fake or "novelty" IDs, passports, Social Security cards and driver's licenses
 - Fake diplomas, transcripts, licenses, certificates, pay stubs, receipts and doctor's notes
@@ -307,32 +307,30 @@ Fine to sell: diploma frames, play money that's clearly a toy, and children's co
 
 What happens: the listing is removed. Real-looking IDs or money end the account, and we may report them.
 
-### 18. Services that need a license
+18. Services that need a license
 
-**RESTRICTED** (a valid license or certification in every state where you offer the work)
+RESTRICTED (a valid license or certification in every state where you offer the work)
 
 License rules change from state to state, and sometimes by city or by the price of the job. You have to know
 yours. When a category on Fixer Market asks for a license or insurance, put it on your seller profile. The
 listing can't go live until we've checked it. Our check covers what you sent us on that date. It isn't a
 promise about your work.
 
-| Work | What it usually takes |
-|---|---|
-| Electrical, plumbing, gas, heating and cooling | State or local trade license. Refrigerant work also needs EPA certification. |
-| Roofing, general contracting, structural work | Contractor license or registration, often above a set job price |
-| Locksmiths, alarm installers, guards, private investigators | State license, where the state has one |
-| Pest control | State applicator license |
-| Mold, asbestos, lead paint and radon work | State or EPA certification |
-| Childcare and daycare | State license, or proof you're exempt |
-| Health care, massage, acupuncture, injections | State professional license. Injections also need a prescriber. |
-| Hair, lashes, tattoos, permanent makeup, piercing | State license or local permit |
-| Legal services | Active bar membership. A notary needs a current commission. |
-| Tax preparation and accounting | IRS PTIN, plus a state license or registration where asked |
-| Real estate brokerage, appraisal, home inspection | State license |
-| Auto repair, inspection and towing | State or city registration, where asked |
-| Rides, long-distance moving | Permit, commercial insurance, and a USDOT number across state lines |
+- Electrical, plumbing, gas, heating and cooling: State or local trade license. Refrigerant work also needs EPA certification.
+- Roofing, general contracting, structural work: Contractor license or registration, often above a set job price
+- Locksmiths, alarm installers, guards, private investigators: State license, where the state has one
+- Pest control: State applicator license
+- Mold, asbestos, lead paint and radon work: State or EPA certification
+- Childcare and daycare: State license, or proof you're exempt
+- Health care, massage, acupuncture, injections: State professional license. Injections also need a prescriber.
+- Hair, lashes, tattoos, permanent makeup, piercing: State license or local permit
+- Legal services: Active bar membership. A notary needs a current commission.
+- Tax preparation and accounting: IRS PTIN, plus a state license or registration where asked
+- Real estate brokerage, appraisal, home inspection: State license
+- Auto repair, inspection and towing: State or city registration, where asked
+- Rides, long-distance moving: Permit, commercial insurance, and a USDOT number across state lines
 
-**Work with children.** If your service puts you with children, you must meet every law that applies, including
+Work with children. If your service puts you with children, you must meet every law that applies, including
 any background check your state asks for. Fixer Nation doesn't run background checks, and you can't say or
 imply that we do.
 
@@ -340,9 +338,9 @@ Small jobs a handyman may legally do without a license are fine. Say plainly wha
 
 What happens: a listing without the license it needs is sent back. Using a false license ends the account.
 
-### 19. Unsafe or illegal services
+19. Unsafe or illegal services
 
-**PROHIBITED**
+PROHIBITED
 
 - Work that needs a license or permit, offered without one, or an offer to skip the permit
 - Practicing medicine, law or accounting without a license, including diagnosing people or giving injections
@@ -355,9 +353,9 @@ Fine to sell: same-day and after-hours repairs, tutoring, and proofreading.
 
 What happens: the listing is removed. If someone could be in danger, the account is suspended right away.
 
-### 20. Paying outside Fixer Market and selling leads
+20. Paying outside Fixer Market and selling leads
 
-**PROHIBITED**
+PROHIBITED
 
 - Asking a buyer to pay by cash, check, Venmo, Zelle, PayPal, wire or any way outside checkout
 - Putting payment handles or "message me to pay" in a listing, picture or message
@@ -369,9 +367,9 @@ Buyers who pay outside Fixer Market don't have an order here, so we can't help t
 
 What happens: the listing is sent back or removed. Doing it again can suspend the account.
 
-### 21. Digital goods
+21. Digital goods
 
-**RESTRICTED** (your own work, or proof of your right to sell it)
+RESTRICTED (your own work, or proof of your right to sell it)
 
 You can create a listing for a digital item, but buyers can't check out with one yet. These rules apply now
 and when that opens.
@@ -384,16 +382,16 @@ and when that opens.
 
 What happens: we ask for proof of your rights. Without it, the listing is sent back.
 
-### 22. Used goods
+22. Used goods
 
-**PROHIBITED**
+PROHIBITED
 
 - Used underwear, socks, swimwear and hosiery
 - Opened or used makeup and skin care
 - Used helmets, because damage from a crash often doesn't show
 - Used breast pumps, except models built for several users
 
-**RESTRICTED** (admin approval)
+RESTRICTED (admin approval)
 
 - Used or rebuilt mattresses, box springs and pillows. Many states ask for cleaning and a tag that says so.
 - Used upholstered furniture. Say whether it comes from a home with pets, smoke or past bed bugs.
@@ -403,14 +401,14 @@ and tell the buyer what doesn't work.
 
 What happens: prohibited used items are removed. A listing that hides an item's condition is sent back.
 
-### 23. Tickets, real estate and vehicles
+23. Tickets, real estate and vehicles
 
-**PROHIBITED**
+PROHIBITED
 
 - Homes, land, rentals, timeshares and cemetery plots
 - Airbags, altered or missing VIN plates, temporary tags and plate flippers
 
-**RESTRICTED** (admin approval)
+RESTRICTED (admin approval)
 
 - Event tickets, where resale is legal and the venue allows it. Tickets to your own class or event are simpler.
 - Cars, trucks, motorcycles, boats and trailers. The title must be in your name and the listing has to say if
@@ -422,16 +420,16 @@ Most other used car parts are fine. Give the year, make and model they fit.
 
 What happens: prohibited listings are removed. Restricted ones wait until we've seen the paperwork.
 
-### 24. Elections, tragedies and protected artifacts
+24. Elections, tragedies and protected artifacts
 
-**PROHIBITED**
+PROHIBITED
 
 - Ballots, and paying anyone to vote or register
 - Items that make money from a murder, disaster or terror attack, such as debris or a killer's belongings
 - Items taken from graves, tribal land, caves or public land
 - Headstones and markers taken from a cemetery
 
-**RESTRICTED** (admin approval, and legal where you are)
+RESTRICTED (admin approval, and legal where you are)
 
 - Fundraising for a candidate, party or ballot measure. Campaign finance law applies.
 
@@ -439,9 +437,9 @@ Campaign buttons, yard signs, custom memorial gifts and new grave markers are fi
 
 What happens: the listing is removed. Stolen artifacts can be reported.
 
-### 25. Anything else that puts people in danger
+25. Anything else that puts people in danger
 
-**PROHIBITED**
+PROHIBITED
 
 - An item or service that isn't listed above, when there's a real risk that it could seriously injure someone,
   break the law, or be used to defraud people
@@ -455,7 +453,7 @@ Some items need more than one rule. If something needs a permit or an adult buye
 
 What happens: the listing is sent back or removed, with the reason.
 
-## How to report a listing
+How to report a listing
 
 1. Open the listing and choose "Report this listing" near the bottom. You need to be signed in.
 2. Pick the reason that fits best: it shouldn't be sold here, it looks fake, it could hurt someone, the listing
@@ -468,7 +466,7 @@ can't always tell you what we decided.
 
 If someone is in danger now, call 911 first.
 
-## How we review listings
+How we review listings
 
 - Every new listing waits in a review queue, oldest first. A live listing goes back to the queue when the seller
   changes something important, such as the title, price, description or pictures.
@@ -479,36 +477,36 @@ If someone is in danger now, call 911 first.
 - An admin who owns a shop or works for it can't review that shop's listings.
 - We keep a record of each decision and who made it.
 
-## What happens when a listing breaks the rules
+What happens when a listing breaks the rules
 
 It depends on how serious it is, whether it looks like a mistake, and whether it has happened before.
 
-1. **Sent back.** The listing isn't published. The seller can fix it and send it in again.
-2. **Taken off the shop.** Buyers stop seeing it right away. The seller gets the reason and can't put it back.
+1. Sent back. The listing isn't published. The seller can fix it and send it in again.
+2. Taken off the shop. Buyers stop seeing it right away. The seller gets the reason and can't put it back.
    Only an admin can.
-3. **Warning.** We write to the seller about what has to change.
-4. **Payout hold.** A Super Admin can hold money from an order while we look into it, for example if a buyer
+3. Warning. We write to the seller about what has to change.
+4. Payout hold. A Super Admin can hold money from an order while we look into it, for example if a buyer
    may have received a fake.
-5. **Suspension.** The shop and its listings are hidden. Orders already paid can still be shipped. Payouts wait
+5. Suspension. The shop and its listings are hidden. Orders already paid can still be shipped. Payouts wait
    until the account is active again.
-6. **Closed account.** For serious harm, fraud, or breaking the rules again and again.
+6. Closed account. For serious harm, fraud, or breaking the rules again and again.
 
 We can skip steps when someone could get hurt or the law requires it. We may also give information to the police or
 a regulator. A person decides each of these. None of it happens automatically because of a keyword or a report.
 
-## If you think we got it wrong
+If you think we got it wrong
 
 There's no appeal form yet. Contact us at {{prohibitedContact}}, name the listing, and
 tell us what we missed. Photos, a license or a receipt help. We'll look again and answer within
 {{prohibitedResponseDays}} days. If your listing was sent back, you can also fix it and submit it again.
 
-## Changes to this policy
+Changes to this policy
 
 We'll update this policy when the law changes or when we learn something new. The version table shows what
 changed. Sellers get {{termsChangeNoticeDays}} days' notice of a change that affects what they can sell,
 except when safety or the law can't wait. A change can apply to listings that are already live.
 
-## Laws mentioned here
+Laws mentioned here
 
 These are pointers for looking things up. They aren't legal advice, and the list isn't complete.
 
@@ -524,8 +522,6 @@ These are pointers for looking things up. They aren't legal advice, and the list
 - Endangered Species Act, Lacey Act and Migratory Bird Treaty Act, fws.gov
 - State license boards for trades, health, childcare, law and accounting
 
-## Version history
+Version history
 
-| Version | Date | What changed |
-|---|---|---|
-| 1 | 2026-12-26 | First full draft. Replaces the short starter list. |
+- Version 1, 2026-12-26: First full draft. Replaces the short starter list.
