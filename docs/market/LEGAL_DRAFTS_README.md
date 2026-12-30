@@ -6,14 +6,16 @@
 | `BUYER_TERMS_DRAFT.md` | The terms a buyer accepts at checkout or when booking |
 | `BUYER_PROTECTION_DRAFT.md` | The policy for cases and refunds, shown at `/market/protection` |
 
-Each file has notes for you above and below the "PUBLISHED TEXT" lines. Only the text between them goes on the site, as plain text. It includes the line "DRAFT, not counsel reviewed." While that line is there, production won't publish the document. Taking it out is your decision, and it's the last step.
+`PROHIBITED_ITEMS_POLICY.md` is a fourth document. It's published on the same page, under its own tab, and shown at `/market/prohibited-items`. The text to paste is in `docs/market/final`.
+
+Each file in the table has notes for you above and below the "PUBLISHED TEXT" lines. Only the text between them goes on the site, as plain text. It includes the line "DRAFT, not counsel reviewed." While that line is there, production won't publish the document. Taking it out is your decision, and it's the last step.
 
 ## How to publish
 
 The quick way: use the texts in `docs/market/final`, where each blank is a marker filled from "Document values" on the Agreements page. See the README there. The steps below are for these drafts.
 
 1. Fill in every placeholder below and read each file against your current settings (listed at the end of each file).
-2. Go to Admin, Marketplace, Agreements (`/admin/market/documents`) and pick the tab: Seller agreement, Buyer terms or Buyer protection.
+2. Go to Admin, Marketplace, Agreements (`/admin/market/documents`) and pick the tab: Seller agreement, Buyer terms, Buyer protection or Prohibited Items Policy.
 3. Press "Write the first version" or "Write a new version". Enter the title and paste only the text between the two lines.
 4. Press "Save as draft", then "Read" to check how it looks.
 5. When you're ready to go live, make a version without the DRAFT line and save it.

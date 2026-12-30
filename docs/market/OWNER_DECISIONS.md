@@ -457,7 +457,7 @@ Where: B6; D12; draft documents.
 
 **79. Approve the prohibited items policy and its rule list.**
 Recommended: Read `PROHIBITED_ITEMS_POLICY.md`, fill its blanks, and confirm the choices it lists (CBD, kratom, gift certificates and others). A full list replaced the placeholder on 2026-12-26. The keyword helper is still advice only.
-If you say nothing: The list is used when admins review listings and on the seller's listing form. The policy itself stays an unpublished draft with no page of its own.
+If you say nothing: The list is used when admins review listings and on the seller's listing form. The policy itself stays unpublished, so `/market/prohibited-items` doesn't exist and the links to it lead nowhere.
 Where: `PROHIBITED_ITEMS_POLICY.md`; `prohibited-policy.ts`; `prohibited-rules.ts`; M2c.
 
 **80. Approve the review guidelines and the six rejection reasons as written.**
@@ -599,7 +599,7 @@ Do these in order. Preview and production have separate databases, so the Policy
 
    The gate always asks for the bank dispute, buyer protection and clean-days values. It asks for the others once something uses them.
 7. **Publish the commercial terms** on `/admin/market/terms` (Super Admin): the GLOBAL row (15% take, sellers pay card fees, FNO funds commission and member discounts), plus a Tier row for New sellers if you want a reserve or extra wait. Preview's test seed already has a GLOBAL row. Production gets one only from this page.
-8. **Publish the three documents** on `/admin/market/documents` (seller agreement, buyer terms, buyer protection) once the wording in group G is final.
+8. **Publish the four documents** on `/admin/market/documents` (Prohibited Items Policy, seller agreement, buyer terms, buyer protection) once the wording in group G is final. Publish the Prohibited Items Policy first, as its own document: the other three link to it at `/market/prohibited-items`. It isn't part of gate item 4, and nobody has to accept it.
 9. **Set up affiliate commission rules** for the Marketplace on the affiliate's page (rule scope "MARKET", percentage only), if any affiliates will earn on market sales.
 10. **Invite and onboard two test sellers** from `/admin/market/sellers` and finish Stripe's hosted Express onboarding by hand, using Stripe's test values (SMS code `000-000`, a test date of birth, address `address_full_match`, a test ID number). Playwright can't do this part.
 11. **Record drills D1 to D12 in Preview** (Super Admin) at `/admin/market/drills`, with real Stripe test cards and the two test sellers. A pass needs a paid order, and a pass on simulated Stripe doesn't count. The gate checks D1 to D4 (goods, refunds, booking, cancellations) and D11 (rollback). The rest are your proof it works. Stripe test cards and outcomes: `4000000000002685` (not received), `4061219946393810` (fraud, asynchronous), `4000000000001976` (inquiry), `4000000000005423` (early fraud warning), with `winning_evidence`, `losing_evidence` or `escalate_inquiry_evidence` as the evidence text to set the result.
