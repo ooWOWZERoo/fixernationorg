@@ -3227,6 +3227,7 @@ enum MarketDocKind {
   SELLER_AGREEMENT
   BUYER_TERMS
   BUYER_PROTECTION
+  PROHIBITED_ITEMS
 }
 
 enum MarketDocStatus {

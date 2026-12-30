@@ -10,12 +10,12 @@ import {
   cardCls, fmtDate, fmtDateTime, inputCls, labelCls, primaryBtn, quietBtn, tdCls, thCls, useApi,
 } from "@/components/admin/market/ui";
 import { loadMarketAdminBase, type MarketAdminBase } from "@/lib/market/admin-page";
-import type { DocValueState } from "@/lib/market/doc-values-core";
+import { DOC_KINDS, DOC_NAMES, type DocName, type DocValueState } from "@/lib/market/doc-values-core";
 import { isDraftLabelled } from "@/lib/market/draft-label";
 import { diffLines, diffSummary } from "@/lib/market/text-diff";
 import type { NextPageWithLayout } from "@/types/next";
 
-type Kind = "SELLER_AGREEMENT" | "BUYER_TERMS" | "BUYER_PROTECTION";
+type Kind = DocName;
 type Status = "DRAFT" | "PUBLISHED" | "RETIRED";
 type DocRow = {
   id: string;
@@ -30,11 +30,10 @@ type DocRow = {
 };
 type DocFull = DocRow & { body: string; bodyHash: string };
 
-const KINDS: { value: Kind; label: string; noun: string }[] = [
-  { value: "SELLER_AGREEMENT", label: "Seller agreement", noun: "seller agreement" },
-  { value: "BUYER_TERMS", label: "Buyer terms", noun: "buyer terms" },
-  { value: "BUYER_PROTECTION", label: "Buyer protection", noun: "buyer protection" },
-];
+const NOUNS: Record<Kind, string> = {
+  SELLER_AGREEMENT: "seller agreement", BUYER_TERMS: "buyer terms", BUYER_PROTECTION: "buyer protection", PROHIBITED_ITEMS: "Prohibited Items Policy",
+};
+const KINDS = DOC_KINDS.map((value) => ({ value, label: DOC_NAMES[value], noun: NOUNS[value] }));
 const STATUS_TONE: Record<Status, Tone> = { DRAFT: "watch", PUBLISHED: "ok", RETIRED: "neutral" };
 const STATUS_TEXT: Record<Status, string> = { DRAFT: "Draft", PUBLISHED: "Published", RETIRED: "Replaced" };
 
@@ -80,7 +79,7 @@ const AdminDocumentsPage: NextPageWithLayout<MarketAdminBase> = ({ market, isSup
       <MarketHeader
         current="/admin/market/documents"
         title="Agreements"
-        intro="The seller agreement, buyer terms and buyer protection page. A published version never changes: a new wording is a new version."
+        intro="The seller agreement, buyer terms, buyer protection page and Prohibited Items Policy. A published version never changes: a new wording is a new version."
         actions={
           <button type="button" className={primaryBtn} aria-expanded={composing} onClick={() => go(composing ? { kind } : { kind, new: "1" })}>
             {composing ? "Close" : "Write a new version"}
@@ -92,7 +91,7 @@ const AdminDocumentsPage: NextPageWithLayout<MarketAdminBase> = ({ market, isSup
       {values.state.status === "loading" && <div aria-busy="true" className="mb-6 h-28 rounded-xl bg-slate-100 motion-safe:animate-pulse dark:bg-slate-800" />}
       {values.state.status === "ready" && <DocValuesForm initial={values.state.data.values} canEdit={isSuper && values.state.data.canEdit} />}
 
-      <div role="tablist" aria-label="Document type" className="mb-5 flex gap-1 border-b border-slate-200 dark:border-slate-700">
+      <div role="tablist" aria-label="Document type" className="mb-5 flex flex-wrap gap-1 border-b border-slate-200 dark:border-slate-700">
         {KINDS.map((k, i) => (
           <button
             key={k.value}

@@ -3,10 +3,11 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/analytics/admin-auth";
 import { auditBy, badInput, requireMarketAdmin, sendRuleError } from "@/lib/market/admin-api";
+import { DOC_KINDS } from "@/lib/market/doc-values-core";
 import { isDraftLabelled } from "@/lib/market/draft-label";
 import { createDocumentDraft } from "@/lib/market/documents";
 
-const kind = z.enum(["SELLER_AGREEMENT", "BUYER_TERMS", "BUYER_PROTECTION"]);
+const kind = z.enum(DOC_KINDS);
 const querySchema = z.object({ kind: kind.optional(), id: z.string().min(1).max(64).optional() });
 // The body isn't trimmed or tidied. Its {{markers}} are filled in when it's saved, and the hash of that text is what people accept.
 const draftSchema = z

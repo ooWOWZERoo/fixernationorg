@@ -12,7 +12,8 @@ const { isDraftLabelled } = await loadTs("src/lib/market/draft-label.ts");
 
 const rowsFor = (o) => Object.entries(o).map(([k, value]) => ({ key: docValueKey(k), value }));
 const finalText = (name) => fs.readFileSync(new URL("../../docs/market/final/" + name + ".md", import.meta.url), "utf8");
-const FINALS = ["SELLER_AGREEMENT", "BUYER_TERMS", "BUYER_PROTECTION", "PROHIBITED_ITEMS_POLICY"];
+/** Each document kind and the file its text is in. */
+const FINALS = { SELLER_AGREEMENT: "SELLER_AGREEMENT", BUYER_TERMS: "BUYER_TERMS", BUYER_PROTECTION: "BUYER_PROTECTION", PROHIBITED_ITEMS: "PROHIBITED_ITEMS_POLICY" };
 
 test("every recommended value passes its own check, and the open owner decisions have none", () => {
   for (const key of DOC_VALUE_KEYS) {
@@ -22,7 +23,9 @@ test("every recommended value passes its own check, and the open owner decisions
     assert.equal(/\u2014|escrow/i.test(d.label + d.help + d.defaultValue), false, key);
     assert.equal(isMarketSettingKey(docValueKey(key)), true, key);
   }
-  for (const key of ["legalEntity", "legalNoticeAddress", "effectiveDate", "governingState", "venueCountyState", "closedShopMoneyRule", "prohibitedContact", "prohibitedUrgentContact", "prohibitedPolicyUrl"]) assert.equal(DOC_VALUE_DEFS[key].defaultValue, null, key);
+  for (const key of ["legalEntity", "legalNoticeAddress", "effectiveDate", "governingState", "venueCountyState", "closedShopMoneyRule", "prohibitedContact", "prohibitedUrgentContact"]) assert.equal(DOC_VALUE_DEFS[key].defaultValue, null, key);
+  assert.equal(DOC_VALUE_DEFS.prohibitedPolicyUrl.defaultValue, "https://fixernation.org/market/prohibited-items");
+  assert.deepEqual(fillDocument("See {{prohibitedPolicyUrl}}.", []), { ok: false, missing: ["prohibitedPolicyUrl"], unknown: [] }, "the recommendation is never filled in by itself");
 });
 
 test("days, dates and text are checked", () => {
@@ -74,8 +77,8 @@ test("the audit log keeps the values used, but only the name of the legal notice
 });
 
 test("the final texts use only known markers, match the registry, and have no blanks or draft line left", () => {
-  for (const name of FINALS) {
-    const text = finalText(name);
+  for (const [name, file] of Object.entries(FINALS)) {
+    const text = finalText(file);
     const tokens = findTokens(text);
     assert.deepEqual([...tokens].sort(), DOC_VALUE_KEYS.filter((k) => DOC_VALUE_DEFS[k].usedIn.includes(name)).sort(), name);
     assert.equal(/OWNER TO FILL|PUBLISHED TEXT/.test(text), false, name);

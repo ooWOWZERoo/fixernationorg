@@ -5,13 +5,15 @@
 // replaced by its recommendation: saving the draft is refused instead. Values are
 // Setting rows named market.docvalue.<key>.
 
+/** Every document kind (the MarketDocKind values in the schema; a unit test checks) and what admins see it called. */
 export const DOC_NAMES = {
   SELLER_AGREEMENT: "Seller agreement",
   BUYER_TERMS: "Buyer terms",
   BUYER_PROTECTION: "Buyer protection",
-  PROHIBITED_ITEMS_POLICY: "Prohibited Items Policy",
+  PROHIBITED_ITEMS: "Prohibited Items Policy",
 } as const;
 export type DocName = keyof typeof DOC_NAMES;
+export const DOC_KINDS = Object.keys(DOC_NAMES) as [DocName, ...DocName[]];
 
 export type DocValueKind = "text" | "days" | "money_text" | "date";
 
@@ -69,7 +71,7 @@ export const DOC_VALUE_DEFS = {
     help: "How long sellers get before a change that raises fees, reduces their rights or affects what they can sell.",
     kind: "days",
     defaultValue: "30",
-    usedIn: ["SELLER_AGREEMENT", "PROHIBITED_ITEMS_POLICY"],
+    usedIn: ["SELLER_AGREEMENT", "PROHIBITED_ITEMS"],
   },
   sellerLiabilityCap: {
     label: "Most we could owe a seller",
@@ -125,14 +127,14 @@ export const DOC_VALUE_DEFS = {
     help: "An address or page for questions, approvals and asking for a second look.",
     kind: "text",
     defaultValue: null,
-    usedIn: ["PROHIBITED_ITEMS_POLICY"],
+    usedIn: ["PROHIBITED_ITEMS"],
   },
   prohibitedResponseDays: {
     label: "Days to answer a request for a second look",
     help: "How long we take to answer a seller who thinks we got a listing wrong.",
     kind: "days",
     defaultValue: "7",
-    usedIn: ["PROHIBITED_ITEMS_POLICY"],
+    usedIn: ["PROHIBITED_ITEMS"],
   },
   prohibitedUrgentContact: {
     label: "Contact for urgent safety matters",
@@ -143,9 +145,9 @@ export const DOC_VALUE_DEFS = {
   },
   prohibitedPolicyUrl: {
     label: "Where the Prohibited Items Policy is published",
-    help: "The full web address. The other documents point people to it, so check that it opens before you save it. Leave off the period at the end.",
+    help: "The full web address. The other documents send people there. The page opens once the policy is published on the Agreements page and Fixer Market is on. Leave off the period at the end.",
     kind: "text",
-    defaultValue: null,
+    defaultValue: "https://fixernation.org/market/prohibited-items",
     usedIn: ["SELLER_AGREEMENT", "BUYER_TERMS", "BUYER_PROTECTION"],
   },
 } as const satisfies Record<string, DocValueDef>;
