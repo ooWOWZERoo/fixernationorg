@@ -38,7 +38,7 @@ test("days, dates and text are checked", () => {
 
 test("only exact markers count as markers", () => {
   assert.deepEqual(findTokens("{{legalEntity}} and {{effectiveDate}}, {{legalEntity}}"), ["legalEntity", "effectiveDate"]);
-  const lookalikes = "{legalEntity} {{ legalEntity }} {{legal-entity}} {{{legalEntity}}} {{}} { {legalEntity} } {{legalEntity} legalEntity";
+  const lookalikes = "{legalEntity} {{ legalEntity }} {{legal-entity}} {{{legalEntity}}} {{{legalEntity}} {{legalEntity}}} {{}} { {legalEntity} } {{legalEntity} legalEntity";
   assert.deepEqual(findTokens(lookalikes), []);
   assert.deepEqual(fillDocument(lookalikes, rowsFor({ legalEntity: "Acme" })), { ok: true, body: lookalikes, used: {} });
 });
