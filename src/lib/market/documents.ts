@@ -47,6 +47,10 @@ export async function publishDocument(id: string, by: AuditBy): Promise<{ docume
     if (isProduction(marketEnv()) && (hasUnfilledPlaceholder(draft.body) || hasUnfilledPlaceholder(draft.title))) {
       throw new MarketRuleError("document_unfilled", "This draft still has blanks to fill in: look for \"[OWNER TO FILL\" or \"{{\". Save the finished text as a new draft first.");
     }
+    // Production would treat a draft-labelled text as unusable, so publishing one would retire the good version and leave nothing in its place.
+    if (isProduction(marketEnv()) && (isDraftLabelled(draft.body) || isDraftLabelled(draft.title))) {
+      throw new MarketRuleError("document_draft_label", "This text is still labelled as a draft. Production won't use it, so it can't be published there. Remove the draft label, save it as a new draft, and publish that.");
+    }
     const current = await tx.marketDocument.findMany({ where: { kind: draft.kind, status: "PUBLISHED" }, select: { id: true, version: true } });
     if (current.some((d) => d.version > draft.version)) {
       throw new MarketRuleError("document_outdated", "A newer version is already published. Save this text as a new draft first.");

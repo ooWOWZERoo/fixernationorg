@@ -106,3 +106,24 @@ test("production refuses to publish a draft with blanks left in it, and Preview 
   }
   assert.equal(await publish("production", {}), "PUBLISHED");
 });
+
+test("production refuses to publish a draft-labelled text, so it can't replace a usable version, and Preview still can", async () => {
+  const publish = async (env, over) => {
+    const doc = { id: "d1", kind: "BUYER_TERMS", version: 2, status: "DRAFT", title: "Terms", body: "Final text.", ...over };
+    const retired = [];
+    const tx = {
+      $queryRaw: async () => [], auditLog: { create: async () => {} },
+      marketDocument: { findUnique: async () => doc, findUniqueOrThrow: async () => doc, findMany: async () => [{ id: "old", version: 1 }], updateMany: async () => { retired.push("old"); }, update: async ({ data }) => Object.assign(doc, data) }
+    };
+    const lib = loadServer("src/lib/market/documents.ts", { "@/lib/db": { db: { ...tx, $transaction: (fn) => fn(tx) } } });
+    const saved = process.env.VERCEL_ENV;
+    process.env.VERCEL_ENV = env;
+    try { await lib.publishDocument("d1", { actor: { id: "u1", email: null }, ip: null }); return doc.status + ":" + retired.length; } catch (err) { return err.code + ":" + retired.length; }
+    finally { if (saved === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = saved; }
+  };
+  for (const over of [{ body: "**DRAFT, not counsel reviewed.**\n\nText." }, { body: "DRAFT, not counsel reviewed.\nText." }, { title: "DRAFT, not counsel reviewed. Terms" }]) {
+    assert.equal(await publish("production", over), "document_draft_label:0", JSON.stringify(over));
+    assert.equal(await publish("preview", over), "PUBLISHED:1", JSON.stringify(over));
+  }
+  assert.equal(await publish("production", {}), "PUBLISHED:1");
+});
