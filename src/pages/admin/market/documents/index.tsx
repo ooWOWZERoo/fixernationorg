@@ -4,11 +4,13 @@ import { useEffect, useMemo, useState } from "react";
 import type { GetServerSideProps } from "next";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { StatusChip, type Tone } from "@/components/dashboard/parts";
+import { DocValuesForm } from "@/components/admin/market/DocValuesForm";
 import {
   ConfirmDialog, DraftBadge, EmptyState, ErrorState, MarketFlagBanner, MarketHeader, SkeletonRows, SuperAdminNote, apiRequest,
   cardCls, fmtDate, fmtDateTime, inputCls, labelCls, primaryBtn, quietBtn, tdCls, thCls, useApi,
 } from "@/components/admin/market/ui";
 import { loadMarketAdminBase, type MarketAdminBase } from "@/lib/market/admin-page";
+import type { DocValueState } from "@/lib/market/doc-values-core";
 import { isDraftLabelled } from "@/lib/market/draft-label";
 import { diffLines, diffSummary } from "@/lib/market/text-diff";
 import type { NextPageWithLayout } from "@/types/next";
@@ -46,6 +48,7 @@ const AdminDocumentsPage: NextPageWithLayout<MarketAdminBase> = ({ market, isSup
   const noun = KINDS.find((k) => k.value === kind)?.noun ?? "document";
 
   const list = useApi<{ documents: DocRow[] }>(router.isReady ? "/api/admin/market/documents?kind=" + kind : null);
+  const values = useApi<{ values: DocValueState[]; canEdit: boolean }>("/api/admin/market/doc-values");
   const [notice, setNotice] = useState<string | null>(null);
   const [publishing, setPublishing] = useState<DocRow | null>(null);
   const [publishBusy, setPublishBusy] = useState(false);
@@ -84,6 +87,10 @@ const AdminDocumentsPage: NextPageWithLayout<MarketAdminBase> = ({ market, isSup
           </button>
         }
       />
+
+      {values.state.status === "error" && <div className="mb-6"><ErrorState message={values.state.error} onRetry={values.reload} /></div>}
+      {values.state.status === "loading" && <div aria-busy="true" className="mb-6 h-28 rounded-xl bg-slate-100 motion-safe:animate-pulse dark:bg-slate-800" />}
+      {values.state.status === "ready" && <DocValuesForm initial={values.state.data.values} canEdit={isSuper && values.state.data.canEdit} />}
 
       <div role="tablist" aria-label="Document type" className="mb-5 flex gap-1 border-b border-slate-200 dark:border-slate-700">
         {KINDS.map((k, i) => (
@@ -363,6 +370,7 @@ function Composer({ kind, latest, onCreated, onCancel }: { kind: Kind; latest: D
     <form onSubmit={submit} className={`${cardCls} mx-auto mb-6 max-w-3xl`} aria-label="Write a new version">
       <h2 className="font-display text-xl font-normal text-slate-900 dark:text-slate-100">Write a new version</h2>
       <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">It's saved as a draft. Any admin can save a draft, and a Super Admin publishes it.</p>
+      <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">Markers such as {"{{effectiveDate}}"} are replaced with the saved document values when you save. After that the wording is fixed, so changing a value later means saving a new draft from the text with the markers.</p>
       <div className="mt-4 grid gap-4">
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
